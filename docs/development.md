@@ -71,7 +71,7 @@ GitHub runs one short Linux job for each pull request that is ready for review. 
 | Streaming engine               | `npm run lab:prove` for a [long random run](testing.md)                                                                              |
 | Repository formatting and lint | `npm run lint`, or `npm run check:style` for the formatting alone. `npm run format` repairs it                                       |
 | Documentation                  | `node --test lab/shared/docs.test.mjs`                                                                                               |
-| Public API of an SDK           | `npm run reference -- web`, `apple` or `android`, then commit the [reference](../apps/site/README.md#api-reference)                  |
+| Public API of an SDK           | `npm run reference -- web --check`, `apple` or `android`, for gaps in the [reference](../apps/site/README.md#api-reference)          |
 | Web adapters                   | `npm run build` followed by `npm run test:wasm`                                                                                      |
 | Web player                     | Install Chrome, then run `npm run test:browser -- showcase.spec.mjs`                                                                 |
 | Web SDK archive                | `npm run test:package`, which packs and tests it, and the [distribution checks](../codecs/DISTRIBUTION.md#check-a-local-sdk-archive) |

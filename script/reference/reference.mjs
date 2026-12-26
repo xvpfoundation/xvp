@@ -3,8 +3,10 @@
 //
 //   npm run reference -- [web] [apple] [android] [--check] [--missing]
 //
-// --check writes nothing. It fails if the files are not what the code says, or if a released
-// version changed. --missing lists what has no documentation.
+// It writes nothing for a version that is released, because the code moves on after that.
+// --check never writes. It fails if something has no documentation, if a released version
+// changed, or if the files of the next version are not what the code says. --missing lists what
+// has no documentation.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +22,8 @@ const unknown = named.filter((name) => !readers[name])
 if (unknown.length) throw new Error('No such SDK: ' + unknown.join(', '))
 
 const version = /^version = "(.+)"$/m.exec(readFileSync('Cargo.toml', 'utf8'))[1]
+// The package takes its engine from the last release. Not every copy of the repository has the tags.
+const isReleased = readFileSync('Package.swift', 'utf8').includes(`/v${version}/`)
 const git = (...words) => execFileSync('git', words, { encoding: 'utf8', maxBuffer: 1 << 28 })
 
 /** Items whose name and type say all there is. */
@@ -59,6 +63,12 @@ for (const sdk of named.length ? named : Object.keys(readers)) {
   console.log(`${sdk}: ${symbols.length} symbols, ${missing.length} without documentation`)
   if (flags.has('--missing')) for (const { kind, id } of missing) console.log(`  ${kind} ${id}`)
 
+  if (flags.has('--check') && missing.length)
+    problems.push(
+      `${sdk}: without documentation:\n${missing.map(({ id }) => '  ' + id).join('\n')}`,
+    )
+  if (isReleased) continue
+
   const file = `apps/site/reference/${sdk}/${version}.json`
   const body = JSON.stringify({ sdk, version, symbols }, null, 1) + '\n'
   if (!flags.has('--check')) {
@@ -70,11 +80,12 @@ for (const sdk of named.length ? named : Object.keys(readers)) {
     problems.push(
       `${file} is not what the code says. Run npm run reference -- ${sdk}, and read what changed.`,
     )
-  if (missing.length)
-    problems.push(
-      `${sdk}: without documentation:\n${missing.map(({ id }) => '  ' + id).join('\n')}`,
-    )
 }
+
+if (isReleased && !flags.has('--check'))
+  console.log(
+    `Wrote nothing, because ${version} is released. The next version gets a new reference.`,
+  )
 
 // Whoever uses an older version reads its reference as it was.
 if (flags.has('--check'))
@@ -85,7 +96,7 @@ if (flags.has('--check'))
       if (!file.endsWith(`/${tag.slice(1)}.json`)) continue
       if (!existsSync(file) || readFileSync(file, 'utf8') !== git('show', `${tag}:${file}`))
         problems.push(
-          `${file} belongs to the release ${tag}. Raise the version before changing the API.`,
+          `${file} belongs to the release ${tag} and cannot change. Take it from ${tag} again.`,
         )
     }
 if (problems.length) {
