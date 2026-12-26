@@ -24,7 +24,7 @@ test('a change affects its own area and what builds on it', () => {
 
 test('a file that another area reads affects that area too', () => {
   const expected = {
-    'apps/site/content/news/xvp-0-1-0.md': ['site'],
+    'apps/site/content/news/one-engine-for-web-streams.md': ['site'],
     'apps/site/src/fonts/mona-sans.woff2': ['web', 'lab', 'site'],
     'lab/compare/METHOD.md': ['site'],
     'lab/compare/report.mjs': ['lab', 'site'],
