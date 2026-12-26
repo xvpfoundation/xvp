@@ -78,9 +78,10 @@ function changed(base) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const ci = process.argv[2] === '--ci'
   const base = process.argv[ci ? 3 : 2]
-  // A new branch or a rewritten one has no earlier commit to compare with.
+  // A new branch, a rewritten one and a start by hand have no earlier commit to compare with.
   let paths
   try {
+    if (ci && !base) throw new Error('Nothing to compare with')
     paths = changed(base || 'origin/main')
   } catch (error) {
     if (!ci) throw error
@@ -91,11 +92,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   if (ci) {
     const everything = paths.includes('unknown')
     const node = found.some((area) => area !== 'site')
-    const lines = [
-      'areas=' + found.join(' '),
-      'rust=' + (everything || needsRust(paths)),
-      'node=' + node,
-    ]
+    const lines = ['rust=' + (everything || needsRust(paths)), 'node=' + node]
     appendFileSync(process.env.GITHUB_OUTPUT, lines.join('\n') + '\n')
   }
 }

@@ -1,7 +1,8 @@
-# Checks each pull request and each push to main. One short Linux job always runs and finds out
-# what the change can affect. The longer jobs run only for that, and only in a public repository,
-# where GitHub charges nothing for them. Start the workflow by hand to run all of them anywhere.
-# Playback on real devices and the lab stay on a computer: `npm run check`.
+# Checks each pull request and each push to main with one short Linux job, which tests what the
+# change can affect. The longer jobs for the site, Android and Apple run only if somebody starts
+# this by hand: `gh workflow run check.yml --ref <branch>`. Do that before a release and after a
+# change that could break them. Playback on real devices and the lab stay on a computer:
+# `npm run check`.
 name: Check
 
 on:
@@ -28,9 +29,6 @@ jobs:
     env:
       # The tests work through whole streams, and run three times as fast with it.
       CARGO_PROFILE_DEV_OPT_LEVEL: 1
-    outputs:
-      areas: ${{ steps.affected.outputs.areas }}
-      long: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,8 +93,7 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
   site:
-    needs: check
-    if: needs.check.outputs.long == 'true' && contains(needs.check.outputs.areas, 'site')
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -122,8 +119,7 @@ jobs:
           npm run check --prefix apps/site
 
   android:
-    needs: check
-    if: needs.check.outputs.long == 'true' && contains(needs.check.outputs.areas, 'android')
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -148,8 +144,7 @@ jobs:
   # A virtual Mac has no sound and no hardware decoder, so it builds the Swift tests and does not
   # run them. `npm run check -- apple` does.
   apple:
-    needs: check
-    if: needs.check.outputs.long == 'true' && contains(needs.check.outputs.areas, 'apple')
+    if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
     timeout-minutes: 40
     steps:

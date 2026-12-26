@@ -35,7 +35,7 @@ DerivedData/
 /apps/android/local.properties
 
 # Local configuration and signing material
-.wrangler/
+.cloudflare/
 .dev.vars
 .dev.vars.*
 !.dev.vars.example

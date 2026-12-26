@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
-execFileSync('node', ['build.mjs'], { stdio: 'inherit' })
+execFileSync('npm', ['run', 'build'], { stdio: 'inherit' })
 
 // A free port, so that a Worker someone already runs stays as it is.
 const server = createServer().listen(0, '127.0.0.1')
@@ -17,8 +17,8 @@ await once(server, 'close')
 
 const origin = 'http://127.0.0.1:' + port
 const worker = spawn(
-  'node_modules/.bin/wrangler',
-  ['dev', '--local', '--ip', '127.0.0.1', '--port', port],
+  'node_modules/.bin/vite',
+  ['preview', '--host', '127.0.0.1', '--port', port, '--strictPort'],
   { stdio: ['ignore', 'ignore', 'inherit'] },
 )
 try {

@@ -3,4 +3,4 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 node build.mjs --frontend-only
-node prepare-deploy.mjs
+npx cf build

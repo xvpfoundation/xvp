@@ -66,19 +66,25 @@ test('every app and package belongs to an area', () => {
         assert.notDeepEqual(affected([`${root}/${entry.name}/file`]), areas, entry.name)
 })
 
-test('the workflow gets every answer that it asks for', () => {
+/** What the workflow gets for a change since this commit. */
+function outputs(base) {
   const folder = mkdtempSync(join(tmpdir(), 'xvp-affected-'))
   const env = { ...process.env, GITHUB_OUTPUT: join(folder, 'output') }
-  execFileSync('node', ['script/affected.mjs', '--ci', 'HEAD'], { env })
-  const given = readFileSync(env.GITHUB_OUTPUT, 'utf8').matchAll(/^(\w+)=(true|false|[a-z ]*)$/gm)
-  const names = Array.from(given, ([, name]) => name)
+  execFileSync('node', ['script/affected.mjs', '--ci', base], { env })
+  const given = readFileSync(env.GITHUB_OUTPUT, 'utf8').matchAll(/^(\w+)=(true|false)$/gm)
   rmSync(folder, { recursive: true })
+  return Object.fromEntries(Array.from(given, ([, name, value]) => [name, value]))
+}
+
+test('a start by hand checks everything', () => {
+  assert.deepEqual(outputs(''), { rust: 'true', node: 'true' })
+})
+
+test('the workflow gets every answer that it asks for', () => {
+  const names = Object.keys(outputs('HEAD'))
   // It leaves out a step without a word if the answer is missing.
   const workflow = readFileSync('.github/workflows/check.yml', 'utf8')
   const asked = workflow.matchAll(/steps\.affected\.outputs\.(\w+)/g)
   const steps = new Set(Array.from(asked, ([, name]) => name))
   assert.deepEqual([...steps].toSorted(), names.toSorted())
-  const jobs = Array.from(workflow.matchAll(/outputs\.areas, '(\w+)'\)/g), ([, name]) => name)
-  assert.deepEqual(jobs, ['site', 'android', 'apple'])
-  for (const name of jobs) assert.ok(areas.includes(name), name)
 })

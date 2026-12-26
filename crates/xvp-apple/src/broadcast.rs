@@ -253,8 +253,15 @@ mod tests {
 
     #[test]
     fn only_outputs_that_ran_dry_wait_for_more_and_only_once() {
+        // The first ones start it, 17 finds it dry, and it has enough again with 28. What comes
+        // between those is far ahead of the deadline, also on a computer that is busy.
         let blocks: Vec<_> = (0..40)
-            .map(|n| (if n < 15 { 0 } else { 50 }, sound()))
+            .map(|n| match n {
+                0..15 => (0, sound()),
+                18..29 => (5, sound()),
+                17 | 29 => (200, sound()),
+                _ => (50, sound()),
+            })
             .collect();
         let dry = Dry::default();
         let body = Paced(blocks.into_iter());

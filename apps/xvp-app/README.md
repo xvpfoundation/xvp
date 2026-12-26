@@ -22,10 +22,10 @@ The Worker `xvp-app` serves [xvp.app](https://xvp.app/). Workers Builds deploys 
 | Repository     | `xvpfoundation/xvp`, branch `main`, without preview builds                                                                                                                                                         |
 | Root directory | `apps/xvp-app`                                                                                                                                                                                                     |
 | Build command  | `bash build-cloudflare.sh`                                                                                                                                                                                         |
-| Deploy command | `npx --yes wrangler@4.176.0 deploy`                                                                                                                                                                                |
+| Deploy command | `npx --yes cf@1.4.0 deploy dist`                                                                                                                                                                                   |
 | Watch paths    | `apps/xvp-app/*`, `apps/web/*`, `apps/site/src/fonts/*`, `packages/xvp-web/*`, `crates/xvp-core/*`, `crates/xvp-sound/*`, `crates/xvp-picture/*`, `crates/xvp-web*`, `codecs/*`, `Cargo.lock`, `package-lock.json` |
 | API token      | The one of `xvp-foundation`                                                                                                                                                                                        |
 
 The build compiles the engine from the same commit. The decoders take too long to compile there, so [`fetch-codecs.sh`](../../script/fetch-codecs.sh) downloads them from the published SDK and checks their digests. A change in `codecs/` stops the build until `codecs/published.txt` names the new recipe, and a new decoder has to be published first.
 
-`wrangler.jsonc` holds the address, and `headers.txt` the security and cache rules. A DNS record and a redirect rule in the dashboard send `www.xvp.app` to `xvp.app`.
+`cloudflare.config.ts` holds the address, and `headers.txt` the security and cache rules. A DNS record and a redirect rule in the dashboard send `www.xvp.app` to `xvp.app`.
