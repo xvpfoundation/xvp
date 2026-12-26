@@ -109,6 +109,8 @@ jobs:
           package-manager-cache: false
       - name: Install the tools and take the published codecs
         run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy ffmpeg
           sh script/install-bindgen.sh
           npm ci --ignore-scripts --no-audit --no-fund
           npm ci --prefix apps/site --no-audit --no-fund
