@@ -208,6 +208,44 @@ fn languages_with_three_letters_are_the_same_languages() {
 }
 
 #[test]
+fn a_film_with_its_own_sound_inside_the_video_plays_that() {
+    let inside = "NAME=\"English\",LANGUAGE=\"en\"";
+    let beside = |name: &str, language: &str| {
+        format!("NAME=\"{name}\",LANGUAGE=\"{language}\",URI=\"{name}/list\"")
+    };
+    let (talk, german) = (beside("talk", "en"), beside("german", "de"));
+    let first = format!("{inside},DEFAULT=YES");
+    let other = format!("{german},DEFAULT=YES");
+    for (entries, wish, expected) in [
+        ([&*first, &talk, &german], "", None),
+        ([&talk, &german, &first], "", None),
+        ([inside, &talk, &german], "", None),
+        ([&first, &talk, &german], "en", None),
+        ([&first, &talk, &german], "fr", None),
+        ([&first, &talk, &german], "de", Some("german")),
+        ([inside, &talk, &other], "", Some("german")),
+        ([&talk, inside, &german], "", Some("talk")),
+    ] {
+        let group =
+            entries.map(|entry| format!("#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",{entry}\n"));
+        let (_, variants) = master().split_once("URI=\"sound/list\"\n").unwrap();
+        let mut host = Host::new(|_, _| Ok(20_000));
+        host.source = format!("#EXTM3U\n{}{variants}", group.concat()).into();
+        host.send(Event::Prefer(Preferences {
+            language: wish.to_owned(),
+            ..Preferences::default()
+        }));
+        host.play();
+        assert_eq!(host.error, None);
+        assert_eq!(
+            sounds(&host),
+            Vec::from_iter(expected),
+            "{wish:?} {entries:?}"
+        );
+    }
+}
+
+#[test]
 fn the_sound_is_good_but_no_burden_when_a_language_has_several_qualities() {
     let choices: [(&[u32], u32); 4] = [
         (&[64_000, 128_000, 192_000], 128_000),
