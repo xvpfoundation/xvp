@@ -190,7 +190,8 @@ jobs:
         with:
           subject-path: release/*
       # Xcode reads Package.swift at the tag, so the tag needs a commit with the new checksum.
-      # It sits right on the commit that everything was built from, even if main has moved since.
+      # It sits right on the commit that everything was built from. As main takes changes only from
+      # pull requests, it gets a branch of its own, which replaces the one of an earlier draft.
       - name: Commit the checksum of the engine
         id: commit
         run: |
@@ -198,10 +199,8 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           if ! git diff --quiet -- Package.swift; then
             git commit --message "Release $VERSION" -- Package.swift
-            if ! git push origin HEAD:main; then
-              git push origin "HEAD:refs/heads/release-$VERSION"
-              echo "::warning::main has moved or is protected. Merge the branch release-$VERSION into it."
-            fi
+            git push --force origin "HEAD:refs/heads/release-$VERSION"
+            echo "::notice::After you publish the draft, merge the branch release-$VERSION into main."
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Make the draft

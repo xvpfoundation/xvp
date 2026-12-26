@@ -6,10 +6,11 @@ Everything people download is on the [releases page](https://github.com/xvpfound
 
 1. Run `npm run check -- core web apple android lab site` on a Mac, and `cargo xtask ios-check` and `cargo xtask tvos-check` for the other two Apple players. GitHub cannot test playback on real devices.
 2. Go through the [codec checklist](../codecs/DISTRIBUTION.md).
-3. Set the version in `Cargo.toml`, `package.json`, `packages/xvp-web/package.json`, the Android and Apple projects and `apps/site/data/releases.mjs`. Then run `npm run reference`, which starts the [API reference](../apps/site/README.md#api-reference) of that version. Push to `main`.
+3. Set the version in `Cargo.toml`, `package.json`, `packages/xvp-web/package.json`, the Android and Apple projects and `apps/site/data/releases.mjs`. Then run `npm run reference`, which starts the [API reference](../apps/site/README.md#api-reference) of that version. Merge that into `main`, which takes changes only from pull requests.
 4. Start the workflow with `gh workflow run release.yml`, or with **Run workflow** on GitHub.
 5. Try the files of the draft in an empty project, edit the notes, and publish it. That makes the tag.
-6. Check the links on the [download page](https://xvpfoundation.com/downloads/).
+6. Open a pull request from the branch `release-<version>` and merge it, so that `main` has the new checksum too.
+7. Check the links on the [download page](https://xvpfoundation.com/downloads/).
 
 Raise the version before the next change to an SDK, because the reference of a released version has to stay as it is. To repeat a draft, delete it and start the workflow again.
 
@@ -23,7 +24,7 @@ Raise the version before the next change to an SDK, because the reference of a r
 | `apple`   | Mac     | `XVP-Apple.zip`, its sources, the engine alone as `XVPBridge.xcframework.zip`, and `XVP-macOS-app.zip`   |
 | `draft`   | Linux   | The commit with the new [`Package.swift`](../Package.swift), and the draft release with all of the files |
 
-Xcode reads `Package.swift` at the tag and refuses an engine with another checksum. So the workflow commits the checksum of the engine that it has just built, and the draft points to that commit.
+Xcode reads `Package.swift` at the tag and refuses an engine with another checksum. So the workflow commits the checksum of the engine that it has just built to the branch `release-<version>`, and the draft points to that commit.
 
 The files of a public repository also get an attestation. `gh attestation verify XVP-Apple.zip --repo xvpfoundation/xvp` shows that this workflow made a file.
 
