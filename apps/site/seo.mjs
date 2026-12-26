@@ -71,7 +71,7 @@ ${slugs.map((slug) => '  <url><loc>' + escape(url(slug)) + '</loc></url>').join(
 
 > XVP is an open source video engine written in Rust, with players and SDKs for the web, iOS, macOS, tvOS and Android. Windows and Linux are next on the roadmap.
 
-To build with an SDK, read the guide of its platform, and then its reference, where every public name has a page. The SDKs are on GitHub and in no package registry.
+To build with an SDK, read the guide of its platform, and then its reference, where every public name has a page. The web SDK is on npm as xvp-web, the Android SDK on Maven Central as com.xvpfoundation.xvp, and all of the SDKs are on GitHub.
 
 Links that end in \`index.md\` lead to Markdown. The same pages answer in Markdown to a request with \`Accept: text/markdown\`. A skill for coding agents is at ${site}${skills}xvp/SKILL.md
 

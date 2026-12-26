@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import test from 'node:test'
-import { latest, releases } from './data/releases.mjs'
+import { latest } from './data/releases.mjs'
 import { parse } from './lib/markdown.mjs'
 import { hasMarkdown, plain } from './lib/plain.mjs'
 import { site } from './lib/site.mjs'
@@ -105,8 +105,7 @@ test('the skill is the one of the repository, for this version, and its links wo
 
   for (const url of links(text)) assert.ok(exists(url), url)
   for (const [version] of text.matchAll(/\d+\.\d+\.\d+/g)) assert.equal(version, latest.version)
-  const from = `${releases}/download/v${latest.version}/`
-  for (const id of ['web', 'android']) assert.ok(text.includes(from + latest.sdks[id].file), id)
+  assert.ok(text.includes(`${latest.sdks.web.install}@${latest.version}`))
   assert.ok(text.includes(latest.sdks.android.install))
   assert.ok(
     text.includes(

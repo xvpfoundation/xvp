@@ -76,7 +76,7 @@ function get(id, second) {
   const player = latest.players[id]
   const needs = id === 'web' ? 'Works in a current browser' : player.detail
   return `<div class="get"><div class="actions">${getButton(player)}${second}</div>
-    <p>Version ${latest.version}. ${needs}.</p></div>`
+    <p>Version ${latest.version}. ${needs}.${player.brew ? ` With Homebrew: <code class="whole">${player.brew}</code>` : ''}</p></div>`
 }
 const guide = (id) => `/docs/${kits[id]}/`
 

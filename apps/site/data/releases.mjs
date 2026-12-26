@@ -16,6 +16,7 @@ export const latest = {
       label: 'Get the macOS app',
       url: releases,
       detail: 'macOS 15 or later, Apple silicon',
+      brew: 'brew install --cask xvpfoundation/tap/xvp',
     },
     // An iPhone and an Apple TV take apps only from the App Store or from Xcode.
     ios: {
@@ -34,13 +35,14 @@ export const latest = {
       detail: 'Android 8 or later, ARM64 or x86-64',
     },
   },
-  // `file` is what to take from that page, and `install` adds it to a project.
+  // `file` is what to take from that page, and `install` adds it to a project. npm has the web SDK, and Maven
+  // Central the Android SDK.
   sdks: {
     web: {
       name: 'Web SDK',
       language: 'TypeScript',
       file: `xvp-web-${version}.tgz`,
-      install: `npm install ./xvp-web-${version}.tgz`,
+      install: 'npm install --save-exact xvp-web',
       shell: 'Terminal',
     },
     apple: {

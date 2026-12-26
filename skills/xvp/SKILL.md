@@ -27,12 +27,12 @@ If the project has another version, read the pages of that version, and trust th
 
 ## Install
 
-XVP is in no package registry. Do not try `npm install xvp-web`, Maven Central or CocoaPods: whatever answers there is not XVP. Everything comes from https://github.com/xvpfoundation/xvp/releases.
+The web SDK is on npm as `xvp-web`, the Android SDK on Maven Central in the group `com.xvpfoundation.xvp`, and the Apple SDK is a Swift package on GitHub. Do not try other names or CocoaPods: whatever answers there is not XVP.
 
 ### Web
 
 ```sh
-npm install https://github.com/xvpfoundation/xvp/releases/download/v0.1.1/xvp-web-0.1.1.tgz
+npm install --save-exact xvp-web@0.1.1
 ```
 
 The package brings its types and longer guides: `node_modules/xvp-web/README.md` and `node_modules/xvp-web/docs/`. Read `docs/frameworks.md` for React, Next.js, Vue, Svelte and Angular, and `docs/hosting.md` for headers and a content security policy.
@@ -49,22 +49,12 @@ It needs iOS 18, macOS 15 on Apple silicon or tvOS 18, and Swift 6.2. In an Xcod
 
 ### Android
 
-Run this in the root of the project. It makes the folder `XVP-Android`.
-
-```sh
-curl -LO https://github.com/xvpfoundation/xvp/releases/download/v0.1.1/XVP-Android.zip
-unzip -q XVP-Android.zip && rm XVP-Android.zip
-```
-
 ```kotlin
-// settings.gradle.kts, inside dependencyResolutionManagement.repositories
-maven { url = uri("XVP-Android/repo") }
-
 // app/build.gradle.kts, inside dependencies
 implementation("com.xvpfoundation.xvp:xvp-android-ui:0.1.1")
 ```
 
-It needs `minSdk` 26, `compileSdk` 35, Android Gradle plugin 8.6 and Kotlin 2.2, or higher. Ask whether the folder should go into git: a build server needs it too.
+It needs `minSdk` 26, `compileSdk` 35, Android Gradle plugin 8.6 and Kotlin 2.2, or higher. If the project does not find it, `mavenCentral()` is missing in the repositories of `settings.gradle.kts`.
 
 ## Choose the finished player first
 

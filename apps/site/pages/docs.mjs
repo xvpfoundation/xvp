@@ -94,7 +94,7 @@ const web = {
   ],
   sections: {
     install: {
-      say: `<p>Take <code>${latest.sdks.web.file}</code> from the <a href="${releases}">releases on GitHub</a> and put it into your project. It has its types with it. Vite finds the workers and the WebAssembly files by itself.</p>`,
+      say: `<p>Add the package from npm. It has its types with it. The <a href="${releases}">releases on GitHub</a> have it too, as <code>${latest.sdks.web.file}</code>. Vite finds the workers and the WebAssembly files by itself.</p>`,
       show:
         code(latest.sdks.web.shell, latest.sdks.web.install) +
         `<div id="requirements">${facts([
@@ -950,16 +950,8 @@ const android = {
   ],
   sections: {
     install: {
-      say: `<p>Take <code>XVP-Android.zip</code> from the <a href="${releases}">releases on GitHub</a> and unpack it in the folder of your project. Name its repository in the settings, and add one line to the dependencies of your app module. The library has all that R8 needs, so there is no rule to write.</p>`,
+      say: `<p>Add one line to the dependencies of your app module. XVP is on Maven Central, where new projects look already. The library has all that R8 needs, so there is no rule to write.</p>`,
       show:
-        code(
-          'settings.gradle.kts',
-          `dependencyResolutionManagement {
-    repositories {
-        maven { url = uri("XVP-Android/repo") }
-    }
-}`,
-        ) +
         code(latest.sdks.android.shell, latest.sdks.android.install) +
         `<div id="requirements">${facts([
           ['Device', 'Android 8 or later, on ARM64 or x86-64'],
@@ -969,6 +961,18 @@ const android = {
           ],
           ['Size', `${latest.sdks.android.size} for each type of processor`],
         ])}</div>` +
+        more(
+          'Keep the files in your project',
+          `<p>Take <code>${latest.sdks.android.file}</code> from the <a href="${releases}">releases on GitHub</a>, unpack it in the folder of your project and name its repository.</p>
+          ${code(
+            'settings.gradle.kts',
+            `dependencyResolutionManagement {
+    repositories {
+        maven { url = uri("XVP-Android/repo") }
+    }
+}`,
+          )}`,
+        ) +
         more(
           'Use a version catalog',
           `${code(
@@ -1806,7 +1810,7 @@ curl -H 'Accept: text/markdown' \\
     <div class="show">${facts([
       [
         'Version',
-        `The project uses ${latest.version}, from <a href="${releases}">the releases on GitHub</a>. XVP is in no package registry.`,
+        `The project uses ${latest.version}. The web SDK comes from npm as <code>xvp-web</code>, the Android one from Maven Central as <code>com.xvpfoundation.xvp</code>, and the Apple one from <a href="${releases}">GitHub</a>.`,
       ],
       ['Playback', 'The picture moves, and there is sound after a click or a tap.'],
       ['Errors', 'A wrong address shows a message, and no empty player.'],

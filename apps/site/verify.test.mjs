@@ -118,7 +118,7 @@ test('a planned app is never offered as a download', async () => {
   }
 })
 
-test('every app and SDK comes from the releases page, and from nowhere else', async () => {
+test('every app and SDK comes from the releases page, and some from a registry too', async () => {
   const page = 'https://github.com/xvpfoundation/xvp/releases'
   for (const url of [
     '/downloads/',
@@ -137,11 +137,18 @@ test('every app and SDK comes from the releases page, and from nowhere else', as
     '/docs/apple/',
     '/docs/android/',
   ])
-    assert.doesNotMatch(
-      await html(url),
-      /apps\.apple\.com|npmjs\.com|central\.sonatype|npm install xvp-web/,
+    assert.doesNotMatch(await html(url), /apps\.apple\.com|central\.sonatype|npm install \./, url)
+  for (const url of ['/downloads/', '/docs/web/'])
+    assert.match(
+      (await html(url)).replace(/<\/?span[^>]*>/g, ''),
+      />npm install --save-exact xvp-web</,
       url,
     )
+  assert.ok(
+    (await html('/platforms/macos/')).includes(
+      '<code class="whole">brew install --cask xvpfoundation/tap/xvp</code>',
+    ),
+  )
 })
 
 test('visitors can try playback without installing anything', async () => {

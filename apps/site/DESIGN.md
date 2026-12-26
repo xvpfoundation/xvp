@@ -14,7 +14,9 @@ they saw it play and saw the proof. Simple on the surface, exact underneath.
    the good numbers are believed.
 4. **Every screen is first class.** Web is one of the platforms, not the main one.
 5. **One place to get it.** Every app and SDK is on the releases page on GitHub, and
-   `data/releases.mjs` holds that link. Name no store or package registry that does not have XVP.
+   `data/releases.mjs` holds that link. The web SDK is on npm too, the Android SDK on Maven
+   Central and the Mac player on Homebrew. Name no other store or package registry, because none
+   has XVP.
 
 ## Look
 

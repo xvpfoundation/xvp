@@ -43,6 +43,10 @@
     font-size: var(--type-label);
     color: var(--text-muted);
   }
+  /* A command breaks only if it is longer than the line. */
+  .get .whole {
+    display: inline-block;
+  }
   .platform h1 {
     max-width: 14ch;
   }
