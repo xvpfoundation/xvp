@@ -1,13 +1,13 @@
 //! Host-native checks and a local, unsigned SwiftPM app bundle.
-use super::{Result, command, desktop, execute, lab, run};
+use super::{Result, codecs, command, desktop, desktop_target, execute, lab, run};
 use std::{env, fs, path::Path};
 
 const APP: &str = "apps/macos";
 /// The oldest system that runs the application, as in its package.
 const OLDEST: &str = "15.0";
 
-const PACKAGE: &str = "XVP-macOS-app.zip";
-const SUMS: &str = "XVP-macOS-app.sha256";
+const PACKAGE: &str = "XVP-macOS.dmg";
+const SUMS: &str = "XVP-macOS.sha256";
 /// The name of a Developer ID certificate in the keychain, or the start of it.
 const IDENTITY: &str = "XVP_MAC_IDENTITY";
 /// What `notarytool store-credentials` has saved, for a release from your own Mac.
@@ -141,7 +141,7 @@ fn notary(read: impl Fn(&str) -> Option<String>) -> Result<Vec<String>> {
     Ok(words)
 }
 
-/// Sign the player for the Macs of other people, have Apple check it, and pack it.
+/// Sign the player for the Macs of other people, have Apple check it, and put it into a disk image.
 pub(crate) fn pack() -> Result {
     // Say what is missing now, and not after the build.
     let identity = env::var(IDENTITY)
@@ -150,50 +150,98 @@ pub(crate) fn pack() -> Result {
     let out = super::artifact_directory()?;
     app()?;
     let root = Path::new("target/macos");
-    let app = root.join("XVP.app").to_string_lossy().into_owned();
-    run(
-        "codesign",
-        &[
-            "--force",
-            "--options",
-            "runtime",
-            "--timestamp",
-            "--sign",
-            &identity,
-            &app,
-        ],
-    )?;
+    let app = root.join("XVP.app");
+    licenses(&app.join("Contents/Resources/Licenses"))?;
+    sign(&app, &identity)?;
+    // Apple takes an app only in an archive. Its answer goes into the app and into the image, so
+    // that both also open without a connection.
     let upload = root.join("notarize.zip");
-    let zip = |to: &Path| {
-        execute(
-            command("ditto")
-                .args(["-c", "-k", "--keepParent", &app])
-                .arg(to),
-        )
-    };
-    zip(&upload)?;
     execute(
-        command("xcrun")
-            .args(["notarytool", "submit"])
-            .arg(&upload)
-            .args(["--wait", "--timeout", "30m"])
-            .args(notary),
+        command("ditto")
+            .args(["-c", "-k", "--keepParent"])
+            .args([&app, &upload]),
     )?;
+    notarize(&upload, &app, &notary)?;
     fs::remove_file(&upload)?;
-    // The answer goes into the app, so that it also opens without a connection. This fails if
-    // Apple has refused the app.
-    run("xcrun", &["stapler", "staple", &app])?;
-    run(
-        "spctl",
-        &["--assess", "--type", "execute", "--verbose", &app],
+    execute(
+        command("spctl")
+            .args(["--assess", "--type", "execute", "--verbose"])
+            .arg(&app),
     )?;
-    zip(&out.join(PACKAGE))?;
+    let made = root.join(PACKAGE);
+    image(&app, &made)?;
+    sign(&made, &identity)?;
+    notarize(&made, &made, &notary)?;
+    execute(
+        command("spctl")
+            .args(["--assess", "--type", "open", "--verbose"])
+            .args(["--context", "context:primary-signature"])
+            .arg(&made),
+    )?;
+    fs::copy(&made, out.join(PACKAGE))?;
     execute(
         command("shasum")
             .current_dir(&out)
             .args(["-a", "256", PACKAGE])
             .stdout(fs::File::create(out.join(SUMS))?),
     )
+}
+
+/// Bring the texts of all whose code is in the player. FFmpeg asks for its own.
+fn licenses(folder: &Path) -> Result {
+    codecs::stage_sources()?;
+    execute(
+        command("ditto")
+            .arg(codecs::notices()?.join("Licenses"))
+            .arg(folder),
+    )?;
+    fs::copy("LICENSE", folder.join("XVP.txt"))?;
+    let rust = crate::package::notices("xvp-apple", desktop_target()?)?;
+    Ok(fs::write(folder.join("Rust.txt"), rust)?)
+}
+
+fn sign(path: &Path, identity: &str) -> Result {
+    execute(
+        command("codesign")
+            .args(["--force", "--options", "runtime", "--timestamp", "--sign"])
+            .arg(identity)
+            .arg(path),
+    )
+}
+
+/// Have Apple check a file, and put the answer into what it is about. That fails if Apple refused.
+fn notarize(upload: &Path, about: &Path, notary: &[String]) -> Result {
+    execute(
+        command("xcrun")
+            .args(["notarytool", "submit"])
+            .arg(upload)
+            .args(["--wait", "--timeout", "30m"])
+            .args(notary),
+    )?;
+    execute(command("xcrun").args(["stapler", "staple"]).arg(about))
+}
+
+/// A disk with the player, the folder to drag it to, and the licenses.
+fn image(app: &Path, to: &Path) -> Result {
+    let stage = to.with_extension("image");
+    if stage.exists() {
+        fs::remove_dir_all(&stage)?;
+    }
+    fs::create_dir(&stage)?;
+    execute(command("ditto").arg(app).arg(stage.join("XVP.app")))?;
+    execute(
+        command("ditto")
+            .arg(app.join("Contents/Resources/Licenses"))
+            .arg(stage.join("Licenses")),
+    )?;
+    std::os::unix::fs::symlink("/Applications", stage.join("Applications"))?;
+    execute(
+        command("hdiutil")
+            .args(["create", "-quiet", "-ov", "-volname", "XVP"])
+            .args(["-format", "ULMO", "-srcfolder"])
+            .args([&stage, to]),
+    )?;
+    Ok(fs::remove_dir_all(stage)?)
 }
 
 /// Say which SDK the program was made with. SwiftPM writes the oldest system instead, and then
@@ -308,6 +356,32 @@ mod tests {
             ]
         );
         assert!(notary(|name| (name == "XVP_NOTARY_KEY").then(|| "a.p8".into())).is_err());
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_image_has_the_player_and_where_it_belongs() -> Result {
+        let root = env::temp_dir().join(format!("xvp-image-{}", std::process::id()));
+        let app = root.join("Any.app");
+        fs::create_dir_all(app.join("Contents/Resources/Licenses"))?;
+        fs::write(app.join("Contents/Resources/Licenses/XVP.txt"), "MIT")?;
+        let file = root.join(PACKAGE);
+        image(&app, &file)?;
+        let disk = root.join("disk");
+        execute(
+            command("hdiutil")
+                .args(["attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint"])
+                .args([&disk, &file]),
+        )?;
+        let license = fs::read_to_string(disk.join("Licenses/XVP.txt"));
+        let has_app = disk.join("XVP.app/Contents").is_dir();
+        let folder = fs::read_link(disk.join("Applications"));
+        execute(command("hdiutil").args(["detach", "-quiet"]).arg(&disk))?;
+        fs::remove_dir_all(root)?;
+        assert_eq!(license?, "MIT");
+        assert!(has_app);
+        assert_eq!(folder?, Path::new("/Applications"));
         Ok(())
     }
 }

@@ -16,13 +16,13 @@ Raise the version before the next change to an SDK, because the reference of a r
 
 ## What the workflow does
 
-| Job       | Machine | Makes                                                                                                    |
-| --------- | ------- | -------------------------------------------------------------------------------------------------------- |
-| `version` | Linux   | Nothing. It stops if the version has a release already                                                   |
-| `web`     | Linux   | `xvp-web-0.1.0.tgz`                                                                                      |
-| `android` | Linux   | `XVP-Android.zip` with the SDK as a Maven folder, its sources and symbols, and `XVP-Android.apk`         |
-| `apple`   | Mac     | `XVP-Apple.zip`, its sources, the engine alone as `XVPBridge.xcframework.zip`, and `XVP-macOS-app.zip`   |
-| `draft`   | Linux   | The commit with the new [`Package.swift`](../Package.swift), and the draft release with all of the files |
+| Job       | Machine | Makes                                                                                                                |
+| --------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `version` | Linux   | Nothing. It stops if the version has a release already                                                               |
+| `web`     | Linux   | `xvp-web-0.1.0.tgz`                                                                                                  |
+| `android` | Linux   | `XVP-Android.zip` with the SDK as a Maven folder, its sources and symbols, and `XVP-Android.apk`                     |
+| `apple`   | Mac     | `XVP-Apple.zip`, its sources, the engine alone as `XVPBridge.xcframework.zip`, and the Mac player as `XVP-macOS.dmg` |
+| `draft`   | Linux   | The commit with the new [`Package.swift`](../Package.swift), and the draft release with all of the files             |
 
 Xcode reads `Package.swift` at the tag and refuses an engine with another checksum. So the workflow commits the checksum of the engine that it has just built to the branch `release-<version>`, and the draft points to that commit.
 
