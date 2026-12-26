@@ -211,6 +211,8 @@ pub struct Media {
 struct Format {
     mime: String,
     clock: Option<Clock>,
+    /// The tracks that the browser must not play.
+    hidden: Vec<u32>,
 }
 
 /// A download that the engine waits for.
@@ -524,14 +526,26 @@ impl StreamEngine {
             }
             Some(Load::Setup { .. }) if !fragment::is_whole(&bytes) => false,
             Some(Load::Setup { track, mime }) => {
+                let mut hidden = Vec::new();
+                let bytes = if self.is_doubled(track) {
+                    fragment::hide(bytes, &mut hidden)
+                } else {
+                    bytes
+                };
+                let named = self.hls || mime.is_empty() || !hidden.is_empty();
                 let read = fragment::header(&bytes).ok();
                 let (mime, clock) = match read {
-                    Some((name, clock)) if self.hls || mime.is_empty() => (name, Some(clock)),
+                    Some((name, clock)) if named => (name, Some(clock)),
                     Some((_, clock)) => (mime, Some(clock)),
                     None if mime.is_empty() => return false,
                     None => (mime, None),
                 };
-                self.formats.insert(id, Format { mime, clock });
+                let format = Format {
+                    mime,
+                    clock,
+                    hidden,
+                };
+                self.formats.insert(id, format);
                 if track == Track::Video {
                     self.captions.borrow_mut().setup(id, &bytes);
                 }
@@ -551,6 +565,8 @@ impl StreamEngine {
                             took: Some(took),
                             ..
                         }) => {
+                            let bytes = self.hide(id, bytes);
+                            self.host.store(media, &bytes);
                             let start = self.start(id, &bytes);
                             if self.hls && start.is_none() {
                                 self.damaged(media);
@@ -582,10 +598,17 @@ impl StreamEngine {
                 let Some(bytes) = bytes else {
                     return false;
                 };
+                let setup = setup.map(|setup| self.known(track, setup));
+                let mut hidden = Vec::new();
+                let bytes = match setup {
+                    Some(Some(setup)) => self.hide(setup, bytes),
+                    None if self.is_doubled(track) => fragment::hide(bytes, &mut hidden),
+                    _ => bytes,
+                };
                 if !given {
                     self.segments.insert(id, bytes.clone());
                 }
-                let start = match setup.map(|setup| self.known(track, setup)) {
+                let start = match setup {
                     Some(Some(setup)) => self.start(setup, &bytes),
                     Some(None) => {
                         self.host.store(id, &bytes);
@@ -599,8 +622,12 @@ impl StreamEngine {
                         };
                         let start = origin.and_then(Time::from_seconds);
                         let start = start.or_else(|| fragment::origin(clock, &bytes));
-                        let clock = Some(clock);
-                        self.formats.insert(id, Format { mime, clock });
+                        let format = Format {
+                            mime,
+                            clock: Some(clock),
+                            hidden,
+                        };
+                        self.formats.insert(id, format);
                         start
                     }
                 };
@@ -624,11 +651,30 @@ impl StreamEngine {
         all.find(|setup| self.formats.contains_key(setup))
     }
 
+    /// Whether what this track loads can have sound that also comes on its own.
+    fn is_doubled(&self, track: Track) -> bool {
+        track == Track::Video && !self.rates[1].is_empty()
+    }
+
+    fn hide(&self, setup: u32, media: Uint8Array) -> Uint8Array {
+        match self.formats.get(&setup) {
+            Some(format) if !format.hidden.is_empty() => {
+                fragment::hide(media, &mut format.hidden.clone())
+            }
+            _ => media,
+        }
+    }
+
     fn start(&self, setup: u32, media: &Uint8Array) -> Option<Time> {
         fragment::origin(self.formats.get(&setup)?.clock?, media)
     }
 
     fn began(&mut self, id: u32, setup: u32, bytes: &Uint8Array) {
+        // What is hidden can be anywhere in it, so the output has to wait for all of it.
+        let format = self.formats.get(&setup);
+        if format.is_some_and(|format| !format.hidden.is_empty()) {
+            return;
+        }
         let start = self.start(setup, bytes);
         let id = RequestId::from_host(id);
         self.handle(Event::Started { id, start });
