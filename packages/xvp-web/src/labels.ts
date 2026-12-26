@@ -114,7 +114,9 @@ export function translated(language: string, overrides: Partial<ControlLabels>):
   } catch {
     // Invalid browser or query-string language. Fall back to English.
   }
-  for (const [key, value] of Object.entries(overrides)) {
+  // An app may not have loaded all of its words yet.
+  const given = Object.entries(overrides).filter(([, value]) => value !== undefined)
+  for (const [key, value] of given) {
     if (
       !Object.hasOwn(base, key) ||
       typeof value !== typeof base[key as keyof ControlLabels] ||
@@ -122,7 +124,7 @@ export function translated(language: string, overrides: Partial<ControlLabels>):
     )
       throw new TypeError('Invalid playback label.')
   }
-  const labels = { ...base, ...overrides }
+  const labels = { ...base, ...Object.fromEntries(given) }
   labels.language = new Intl.Locale(labels.language).toString()
   return Object.freeze(labels)
 }
