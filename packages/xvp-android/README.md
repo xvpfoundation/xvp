@@ -6,14 +6,18 @@ XVP plays streams and files with an engine written in Rust, and shows them with 
 
 ## Play a video
 
-Download `XVP-Android.zip` from the [releases](https://github.com/xvpfoundation/xvp/releases), or [make it yourself](docs/building.md#make-the-artifacts), and unpack it in the folder of your project. Then add its repository and one artifact:
+XVP is on Maven Central, where new projects look already. Add one artifact:
+
+```kts
+// app/build.gradle.kts, inside dependencies
+implementation("com.xvpfoundation.xvp:xvp-android-ui:0.1.1")
+```
+
+To keep the files yourself, unpack `XVP-Android.zip` from the [releases](https://github.com/xvpfoundation/xvp/releases) in the folder of your project, or [make it](docs/building.md#make-the-artifacts), and name its repository:
 
 ```kts
 // settings.gradle.kts, inside dependencyResolutionManagement.repositories
 maven { url = uri("XVP-Android/repo") }
-
-// app/build.gradle.kts, inside dependencies
-implementation("com.xvpfoundation.xvp:xvp-android-ui:0.1.0")
 ```
 
 This is a whole player:

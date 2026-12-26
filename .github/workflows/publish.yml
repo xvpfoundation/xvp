@@ -1,0 +1,112 @@
+# Brings a release to npm, Maven Central and Homebrew once you publish its draft.
+# It takes the finished files, builds nothing, and leaves the release as it is, because nobody can
+# change a published one. docs/releasing.md explains the steps and the secrets.
+name: Publish
+
+on:
+  release:
+    types: [published]
+  # To repeat a part that failed, with the workflow of main.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of a published release, such as v0.1.1
+        required: true
+      only:
+        description: What to publish
+        type: choice
+        options: [all, npm, maven, homebrew]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+  WORKFLOW: ${{ github.repository }}/.github/workflows/release.yml
+
+jobs:
+  npm:
+    if: contains(fromJSON('["", "all", "npm"]'), inputs.only || '')
+    runs-on: ubuntu-latest
+    environment: publish
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # npm knows this workflow, so it needs no token.
+      id-token: write
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Publish the web SDK
+        run: |
+          version=${TAG#v}
+          if npm view "xvp-web@$version" version 2> /dev/null | grep -q .; then
+            echo "::notice::npm has xvp-web $version already."
+            exit 0
+          fi
+          gh release download "$TAG" --pattern "xvp-web-$version.tgz"
+          gh attestation verify "xvp-web-$version.tgz" --repo "$GH_REPO" \
+            --signer-workflow "$WORKFLOW" --source-ref refs/heads/main
+          npm publish "./xvp-web-$version.tgz"
+
+  maven:
+    if: contains(fromJSON('["", "all", "maven"]'), inputs.only || '')
+    runs-on: ubuntu-latest
+    environment: publish
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish the Android SDK
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+        run: |
+          version=${TAG#v}
+          folder=https://repo1.maven.org/maven2/com/xvpfoundation/xvp/xvp-android/$version
+          if curl --silent --fail --head "$folder/xvp-android-$version.pom" > /dev/null; then
+            echo "::notice::Maven Central has xvp-android $version already."
+            exit 0
+          fi
+          gh release download "$TAG" --pattern XVP-Android.zip
+          gh attestation verify XVP-Android.zip --repo "$GH_REPO" \
+            --signer-workflow "$WORKFLOW" --source-ref refs/heads/main
+          bash script/maven-central.sh publish XVP-Android.zip
+
+  homebrew:
+    if: contains(fromJSON('["", "all", "homebrew"]'), inputs.only || '')
+    runs-on: ubuntu-latest
+    environment: publish
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/homebrew-tap
+          ssh-key: ${{ secrets.HOMEBREW_KEY }}
+      - name: Update the Mac player
+        run: |
+          version=${TAG#v}
+          image=$RUNNER_TEMP/XVP-macOS.dmg
+          gh release download "$TAG" --pattern XVP-macOS.dmg --dir "$RUNNER_TEMP"
+          gh attestation verify "$image" --repo "$GH_REPO" \
+            --signer-workflow "$WORKFLOW" --source-ref refs/heads/main
+          sum=$(sha256sum "$image" | cut -d ' ' -f 1)
+          sed -i "s/^  version \".*\"$/  version \"$version\"/; s/^  sha256 \".*\"$/  sha256 \"$sum\"/" Casks/xvp.rb
+          grep -qF "version \"$version\"" Casks/xvp.rb
+          grep -qF "sha256 \"$sum\"" Casks/xvp.rb
+          if git diff --quiet; then
+            echo "::notice::Homebrew has XVP $version already."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --message "XVP $version" -- Casks/xvp.rb
+          git push

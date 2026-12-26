@@ -105,6 +105,7 @@ def check(data, rebuild=None):
     manifest = json.loads(files["package.json"])
     require(manifest == json.loads((WEB / "package.json").read_bytes()), "Manifest mismatch")
     require(manifest["name"] == "xvp-web" and manifest["type"] == "module", "Wrong SDK")
+    require("private" not in manifest, "npm refuses a private package")
     require(not any(k in manifest for k in (
         "scripts", "dependencies", "bundledDependencies", "optionalDependencies", "peerDependencies"
     )), "Review new package installation behavior")

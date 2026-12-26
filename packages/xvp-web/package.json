@@ -1,10 +1,10 @@
 {
   "name": "xvp-web",
-  "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Browser playback for XVP with a Rust WebAssembly engine",
   "type": "module",
   "license": "MIT",
+  "author": "XVP Foundation <hello@xvpfoundation.com> (https://xvpfoundation.com)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/xvpfoundation/xvp.git",

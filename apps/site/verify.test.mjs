@@ -465,9 +465,11 @@ test('public routes share canonical URLs across search, social cards and discove
     const url = site + path
     // A page of the reference shares the card of its guide, and its first page stands for all.
     const entry = /^\/docs\/\w+\/reference\/[^/]+\/(.*)$/.exec(path)
+    // An older version of a reference stays on the site, but is not listed.
     if (!entry?.[1])
-      assert.ok(
+      assert.equal(
         llms.includes('](' + url + (hasMarkdown(path.slice(1, -1)) ? 'index.md)' : ')')),
+        !/content="noindex"/.test(page),
         path,
       )
     assert.ok(page.includes('rel="canonical" href="' + url + '"'), path)

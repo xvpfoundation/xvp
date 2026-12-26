@@ -1,3 +1,5 @@
+<img alt="" src="https://raw.githubusercontent.com/xvpfoundation/xvp/main/brand/png/app.png" width="96">
+
 # XVP for the web
 
 **Put a finished player on your page, or bring your own controls.**
@@ -6,13 +8,11 @@ XVP plays files, playlists and live or adaptive streams in the browser. The pack
 
 ## Install
 
-Download `xvp-web-0.1.0.tgz` from the [releases](https://github.com/xvpfoundation/xvp/releases), put it into your project and run
-
 ```sh
-npm install ./xvp-web-0.1.0.tgz
+npm install --save-exact xvp-web
 ```
 
-To make it from the source, run `npm run pack:web` in the root of the repository. The file lands in `artifacts/`. Interfaces can change before 1.0, so keep the exact version.
+Interfaces can change before 1.0, so keep the exact version. The [releases](https://github.com/xvpfoundation/xvp/releases) have the same package as `xvp-web-0.1.1.tgz`. To make it from the source, run `npm run pack:web` in the root of the repository. The file lands in `artifacts/`.
 
 ## The finished player
 
