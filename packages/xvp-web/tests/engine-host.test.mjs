@@ -416,6 +416,53 @@ test('the page hears what the manifest says about the stream and its moments', a
   assert.ok(!hls.asked.includes('cast.json'))
 })
 
+test('a show can end a little later than its playlist says', (t) => {
+  // Like a browser: no length below the last sound or picture.
+  const buffers = []
+  class Source extends Blob {
+    length = Infinity
+    get duration() {
+      return this.length
+    }
+    set duration(seconds) {
+      const late = buffers.some(({ buffered }) => buffered.length && buffered.end(0) > seconds)
+      if (late) throw new DOMException('below the last timestamp', 'InvalidStateError')
+      this.length = seconds
+    }
+    addSourceBuffer() {
+      const buffer = Object.assign(new EventTarget(), { buffered: { length: 0 } })
+      buffers.push(buffer)
+      return buffer
+    }
+  }
+  const usual = globalThis.MediaSource
+  globalThis.MediaSource = Source
+  const connection = new AbortController()
+  t.after(() => {
+    connection.abort()
+    globalThis.MediaSource = usual
+  })
+  const video = Object.assign(new EventTarget(), { currentTime: 0 })
+  const live = []
+  const media = new MediaOutput(
+    video,
+    connection.signal,
+    (is) => live.push(is),
+    () => {},
+  )
+  media.duration(Infinity)
+  media.prepare(0, 'video/mp4')
+  media.prepare(1, 'audio/mp4')
+  buffers[0].buffered = { length: 1, end: () => 32 }
+  buffers[1].buffered = { length: 1, end: () => 32.021 }
+  media.duration(32)
+  assert.equal(media.source.duration, 32.021)
+  assert.deepEqual(live, [true, false])
+  // A longer one stays as it is.
+  media.duration(60)
+  assert.equal(media.source.duration, 60)
+})
+
 test('a request leaves nothing behind on the signal of its connection', async (t) => {
   // A live stream makes thousands of them every hour.
   const { host, seen, output } = simulate(t, serve(film))
