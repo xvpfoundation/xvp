@@ -21,6 +21,10 @@ export const getButton = ({ label, ...player }) => `<a class="button" ${link(pla
 export const more = (summary, body, { wide = false, id = '' } = {}) =>
   `<details class="more"${id ? ` id="${id}"` : ''}><summary>${summary}</summary><div class="more-body${wide ? ' wide' : ''}">${body}</div></details>`
 
+/** The text of the page, for whoever gives it to a coding agent. The build writes the file. */
+export const asMarkdown =
+  '<div class="actions as-markdown"><button type="button" class="button quiet small copy-page" hidden>Copy as Markdown</button><a class="go" href="index.md">View as Markdown</a></div>'
+
 export const list = (items) => new Intl.ListFormat('en').format(items)
 export const number = (value) => value.toLocaleString('en-US')
 

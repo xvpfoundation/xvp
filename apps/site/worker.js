@@ -8,6 +8,28 @@ function serverError(request) {
   })
 }
 
+/** One address has two answers, so a cache keeps them apart. */
+function varied(response) {
+  const headers = new Headers(response.headers)
+  headers.append('Vary', 'Accept')
+  return new Response(response.body, { status: response.status, headers })
+}
+
+/** Whether somebody asks for Markdown before HTML, as coding agents do and no browser does. */
+function wantsMarkdown(accept) {
+  const weight = (type) => {
+    const [name, ...rest] =
+      accept
+        .toLowerCase()
+        .split(',')
+        .map((entry) => entry.trim().split(/\s*;\s*/))
+        .find(([one]) => one === type) ?? []
+    return name ? Number(rest.find((part) => part.startsWith('q='))?.slice(2) ?? 1) : 0
+  }
+  const markdown = weight('text/markdown')
+  return markdown > 0 && markdown >= weight('text/html')
+}
+
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname
@@ -16,13 +38,20 @@ export default {
     const pageRequest = readable && path.endsWith('/')
     let response
     try {
+      if (pageRequest && wantsMarkdown(request.headers.get('Accept') ?? '')) {
+        const markdown = await env.ASSETS.fetch(
+          new Request(new URL('index.md', request.url), request),
+        )
+        // A page without Markdown, or one that moved, answers as always.
+        if (markdown.ok || markdown.status === 304) return varied(markdown)
+      }
       response = await env.ASSETS.fetch(request)
     } catch (error) {
       if (!pageRequest) throw error
       console.error('Page asset request failed', error)
       return serverError(request)
     }
-    if (pageRequest && response.status === 500) return serverError(request)
+    if (pageRequest) return response.status === 500 ? serverError(request) : varied(response)
 
     // Some static asset backends ignore Range. Browsers need partial responses
     // to seek in the short film before it has fully buffered.

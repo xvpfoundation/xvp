@@ -1,7 +1,10 @@
-import { writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { parse } from './lib/markdown.mjs'
 import { out } from './lib/out.mjs'
+import { hasMarkdown } from './lib/plain.mjs'
+import { site } from './lib/site.mjs'
 
-const site = 'https://xvpfoundation.com'
 const name = 'XVP Foundation'
 const url = (slug) => site + '/' + (slug ? slug + '/' : '')
 /** The card of a page. Pages of the reference share the one of their guide. */
@@ -34,9 +37,9 @@ ${slugs.map((slug) => '  <url><loc>' + escape(url(slug)) + '</loc></url>').join(
 `,
   )
   const groups = new Map([
+    ['SDK documentation', []],
     ['Players and platforms', []],
     ['Benchmarks', []],
-    ['SDK documentation', []],
     ['Articles', []],
     ['Foundation', []],
   ])
@@ -55,7 +58,11 @@ ${slugs.map((slug) => '  <url><loc>' + escape(url(slug)) + '</loc></url>').join(
         benchmarks: 'Benchmarks',
       }[slug.split('/')[0]] ?? 'Players and platforms'
     const { title, description } = pages[slug]
-    groups.get(group).push(`- [${title.split(' · ')[0]}](${url(slug)}): ${description}`)
+    groups
+      .get(group)
+      .push(
+        `- [${title.split(' · ')[0]}](${url(slug)}${hasMarkdown(slug) ? 'index.md' : ''}): ${description}`,
+      )
   }
   groups.get('Foundation').push('- [XVP Foundation on GitHub](https://github.com/xvpfoundation)')
   writeFileSync(
@@ -64,10 +71,31 @@ ${slugs.map((slug) => '  <url><loc>' + escape(url(slug)) + '</loc></url>').join(
 
 > XVP is an open source video engine written in Rust, with players and SDKs for the web, iOS, macOS, tvOS and Android. Windows and Linux are next on the roadmap.
 
-Each platform has a page with its requirements, features and measured results. The features page compares all platforms. The Get XVP page has the players and the install line of each SDK.
+To build with an SDK, read the guide of its platform, and then its reference, where every public name has a page. The SDKs are on GitHub and in no package registry.
+
+Links that end in \`index.md\` lead to Markdown. The same pages answer in Markdown to a request with \`Accept: text/markdown\`. A skill for coding agents is at ${site}${skills}xvp/SKILL.md
 
 ${[...groups].map(([heading, items]) => '## ' + heading + '\n\n' + items.join('\n')).join('\n\n')}
 `,
+  )
+}
+
+const skills = '/.well-known/agent-skills/'
+
+/** The skill of the repository, where agents look for one: agentskills.io, discovery 0.2.0. */
+export function skillFiles() {
+  const file = readFileSync('../../skills/xvp/SKILL.md')
+  const { name: skill, description } = parse(file.toString(), 'the skill').data
+  const path = `${skills}${skill}/SKILL.md`
+  mkdirSync(`${out}${skills}${skill}`, { recursive: true })
+  writeFileSync(out + path, file)
+  const digest = 'sha256:' + createHash('sha256').update(file).digest('hex')
+  writeFileSync(
+    `${out}${skills}index.json`,
+    JSON.stringify({
+      $schema: 'https://schemas.agentskills.io/discovery/0.2.0/schema.json',
+      skills: [{ name: skill, type: 'skill-md', description, url: path, digest }],
+    }),
   )
 }
 
@@ -128,6 +156,7 @@ export function metadata(slug, pages, profiles) {
       })),
     })
   }
+  if (pages[slug].date) page.datePublished = pages[slug].date
   if (article) page.author = { ...organization, '@type': 'Organization', name, url: url('') }
   const socialTitle = title + ' · ' + name
   const alt = `${title.split(' · ')[0]}, with the XVP logo`
@@ -161,6 +190,9 @@ export function metadata(slug, pages, profiles) {
       ? [
           `<link rel="alternate" type="application/atom+xml" title="${name} news" href="/news/feed.xml">`,
         ]
+      : []),
+    ...(hasMarkdown(slug)
+      ? ['<link rel="alternate" type="text/markdown" title="Markdown" href="index.md">']
       : []),
     `<meta name="robots" content="${pages[slug].indexed === false ? 'noindex' : 'max-image-preview:large'}">`,
     ...tags('property', 'og', og),

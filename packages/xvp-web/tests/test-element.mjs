@@ -13,6 +13,15 @@ export async function checkElement(page, url) {
     )
   await reaches(0.3)
   assert.equal(await page.title(), 'A film')
+  // The preload has to name the file that the SDK then loads.
+  const engine = await page.evaluate(() => ({
+    preload: document.querySelector('link[rel=preload][as=fetch]').href,
+    loaded: performance
+      .getEntriesByType('resource')
+      .map(({ name }) => name)
+      .filter((name) => name.includes('xvp_bg')),
+  }))
+  assert.deepEqual([...new Set(engine.loaded)], [engine.preload])
 
   await page.locator('xvp-player').hover()
   await button('Settings').click()

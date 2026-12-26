@@ -6,7 +6,7 @@ Everything people download is on the [releases page](https://github.com/xvpfound
 
 1. Run `npm run check -- core web apple android lab site` on a Mac, and `cargo xtask ios-check` and `cargo xtask tvos-check` for the other two Apple players. GitHub cannot test playback on real devices.
 2. Go through the [codec checklist](../codecs/DISTRIBUTION.md).
-3. Set the version in `Cargo.toml`, `package.json`, `packages/xvp-web/package.json`, the Android and Apple projects and `apps/site/data/releases.mjs`. Then run `npm run reference`, which starts the [API reference](../apps/site/README.md#api-reference) of that version. Merge that into `main`, which takes changes only from pull requests.
+3. Set the version in `Cargo.toml`, `package.json`, `packages/xvp-web/package.json`, the Android and Apple projects, `apps/site/data/releases.mjs` and the [skill for coding agents](../skills/xvp/SKILL.md). Then run `npm run reference`, which starts the [API reference](../apps/site/README.md#api-reference) of that version. Merge that into `main`, which takes changes only from pull requests.
 4. Start the workflow with `gh workflow run release.yml`, or with **Run workflow** on GitHub.
 5. Try the files of the draft in an empty project, edit the notes, and publish it. That makes the tag.
 6. Open a pull request from the branch `release-<version>` and merge it, so that `main` has the new checksum too.

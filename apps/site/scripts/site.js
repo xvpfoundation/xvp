@@ -14,26 +14,36 @@ menu?.addEventListener('focusout', ({ relatedTarget: to }) => {
     menu.hidePopover()
 })
 
-const copies = document.querySelectorAll('.copy')
+// One takes a sample, the other the text of the whole page.
+const copies = document.querySelectorAll('.copy, .copy-page')
 // A screen reader hears what the button shows for a moment.
 const said = document.createElement('p')
 said.className = 'visually-hidden'
 said.role = 'status'
 if (copies.length) document.body.append(said)
+const pageText = async () => {
+  const response = await fetch('index.md')
+  if (!response.ok) throw new Error('The page has no text')
+  return new Blob([await response.text()], { type: 'text/plain' })
+}
 for (const button of copies) {
+  const name = button.textContent
   button.hidden = false
   button.addEventListener('click', async () => {
-    const source = button.closest('.code').querySelector('code')
+    const source = button.closest('.code')?.querySelector('code')
     try {
-      await navigator.clipboard.writeText(source.textContent)
+      // Safari takes text that is still on its way only as a promise.
+      if (source) await navigator.clipboard.writeText(source.textContent)
+      else await navigator.clipboard.write([new ClipboardItem({ 'text/plain': pageText() })])
       button.textContent = 'Copied'
     } catch {
+      if (!source) return location.assign('index.md')
       const key = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘C' : 'Ctrl+C'
       button.textContent = `Press ${key} to copy`
       getSelection().selectAllChildren(source)
     }
     said.textContent = button.textContent
-    setTimeout(() => (button.textContent = 'Copy'), 2000)
+    setTimeout(() => (button.textContent = name), 2000)
   })
 }
 

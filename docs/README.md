@@ -12,6 +12,8 @@ Get a player from the [releases](https://github.com/xvpfoundation/xvp/releases) 
 | Apple   | [Play a video in SwiftUI](../packages/xvp-apple/README.md#play-a-video)  | [Swift](../packages/xvp-apple/Sources/) |
 | Android | [Play a video in Kotlin](../packages/xvp-android/README.md#play-a-video) | [Kotlin](../packages/xvp-android/)      |
 
+A coding agent finds the same as Markdown, and [a skill](../skills/xvp/SKILL.md) that says where to look. The [website](https://xvpfoundation.com/docs/agents/) shows how to add it to a project.
+
 ## Build and test XVP
 
 - [Development setup](development.md) covers build tools, local servers and checks.

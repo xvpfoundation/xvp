@@ -28,7 +28,7 @@ const contents = `<ol>${chapters.map(([id, name]) => `<li><a href="#${id}">${nam
 
 /** The body of the page. `sdk` is the folder of the published Web SDK, for the sizes of its
  * source archives. */
-export function buildArticle(sdk) {
+export function buildArticle(sdk, byline) {
   const resources = [
     ['notices.txt', 'Licenses and credits'],
     ['codecs/ffmpeg-9.0.3.tar.xz', 'FFmpeg source'],
@@ -60,6 +60,7 @@ export function buildArticle(sdk) {
 <div class="wrap indexed read">
   <nav class="index section-nav rail" aria-label="Chapters">${contents}</nav>
   <div class="indexed-body reader-content">
+${byline}
 ${content}
   </div>
 </div>

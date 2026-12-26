@@ -11,7 +11,7 @@ export const areas = ['core', 'web', 'apple', 'android', 'lab', 'site']
 // The first match decides. A path that nothing matches affects everything.
 const rules = [
   // The site publishes these as pages.
-  [/^apps\/site\/content\/|^lab\/compare\/METHOD\.md$/, ['site']],
+  [/^apps\/site\/content\/|^lab\/compare\/METHOD\.md$|^skills\//, ['site']],
   [/\.md$|^docs\/|^LICENSE$|^\.gitignore$/, []],
   [/^\.github\/(?!workflows\/check\.yml$)/, []],
   // The texts for what is in the add-on with FFmpeg.

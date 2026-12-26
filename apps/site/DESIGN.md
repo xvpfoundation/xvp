@@ -79,6 +79,7 @@ Small parts, `styles/components.css`: `button` (`quiet`, `small`), `go`, `action
 | A long page                      | `indexed`       | `.indexed > nav.index + details.index-small + article`, mark the link with `aria-current`                                     |
 | Search and filters               | `filters`       | `form.filters > input.field[.large] + .segments`                                                                              |
 | How far a feature is             | `state`         | `span.state.works`, `.limited` or `.planned`, always with its word                                                            |
+| The text of a page               | `as-markdown`   | `asMarkdown` from `lib/ui.mjs`, last in the `page-top` of a page that has Markdown                                            |
 | Tabs                             | `segments`      | `data-tabs`, see the SDK part of `pages/home.mjs`                                                                             |
 
 ### Say it once

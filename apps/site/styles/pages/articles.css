@@ -1,26 +1,30 @@
 /* The list of articles, and the articles that are plain text. */
 @layer page {
-  /* The first article: its title, pictures with their numbers, and its chapters. */
+  /* The first article: its title beside one picture, and its chapters. */
   .first-article {
     display: grid;
     gap: clamp(2rem, 4vw, 3.5rem);
   }
-  .first-article > .opening {
-    display: grid;
-    gap: var(--space-6) clamp(2.5rem, 6vw, 6rem);
+  .first-article > .duo {
+    position: relative;
   }
-  .first-article h2 {
-    font-size: var(--type-feature);
-    font-stretch: var(--stretch-display);
-    letter-spacing: -0.038em;
+  /* The picture leads to the article, too. */
+  .first-article h2 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
   }
   .first-article h2 a,
   .chapters a {
     transition: color var(--transition-ui);
   }
-  .first-article h2 a:hover,
+  .first-article > .duo:hover h2 a,
   .chapters a:hover {
     color: var(--accent);
+  }
+  .chapters h3 {
+    margin-bottom: var(--space-4);
+    font-size: var(--type-subtitle);
   }
   .chapters ol {
     margin: 0;
@@ -32,9 +36,17 @@
   .chapters li {
     break-inside: avoid;
     border-top: 1px solid var(--border-subtle);
+    counter-increment: chapter;
+  }
+  /* The numbers say that these are parts of one article. */
+  .chapters a::before {
+    content: counter(chapter);
+    flex: none;
+    width: 1.75rem;
+    color: var(--text-muted);
   }
   .chapters a {
-    display: block;
+    display: flex;
     padding-block: var(--space-3);
     font-size: var(--type-control);
     font-weight: var(--weight-label);
@@ -45,10 +57,6 @@
     }
   }
   @media (min-width: 60rem) {
-    .first-article > .opening {
-      grid-template-columns: 1fr 1fr;
-      align-items: end;
-    }
     .chapters ol {
       columns: 4;
     }

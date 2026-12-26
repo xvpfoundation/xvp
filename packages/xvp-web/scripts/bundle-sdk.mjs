@@ -22,6 +22,14 @@ const separateSdk = {
   // They name the file of the SDK, and do not bring another one.
   transform: (code, id) =>
     id.endsWith('/ui/engine.ts') ? code.replace("'../../generated/", "'./assets/") : undefined,
+  // Vite does not find that file yet, and writes the address in a way that hides it from
+  // the bundler of an app.
+  generateBundle(_, bundle) {
+    const hidden = /(["'`])\1\s*\+\s*(?=import\.meta\.url)/
+    const { code } = bundle['player.js']
+    if (!hidden.test(code)) this.error('The player does not preload the engine')
+    bundle['player.js'].code = code.replace(hidden, '')
+  },
 }
 
 const shared = { configFile: false, publicDir: false, base: './' }

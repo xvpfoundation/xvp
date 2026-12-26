@@ -17,7 +17,7 @@ const map = [
     ['web', 'ios', 'macos', 'tvos', 'android', 'windows', 'linux'].map((id) => 'platforms/' + id),
   ],
   ['XVP', ['downloads', 'platforms/features', 'formats', 'benchmarks', 'platforms/roadmap']],
-  ['Developers', ['docs', 'docs/web', 'docs/apple', 'docs/android']],
+  ['Developers', ['docs', 'docs/web', 'docs/apple', 'docs/android', 'docs/agents']],
   ['Foundation', ['about', 'news', 'articles', 'sponsors', 'contributors', 'guide']],
 ]
 const names = { downloads: 'Get XVP', docs: 'Getting started', about: 'About', guide: 'Brand' }

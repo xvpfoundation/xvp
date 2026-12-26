@@ -8,7 +8,7 @@ import { local } from './origin.mjs'
 
 const origin = local + '/docs/'
 const guides = ['web/', 'apple/', 'android/']
-const pages = ['', ...guides, 'web/codecs/']
+const pages = ['', ...guides, 'web/codecs/', 'agents/']
 
 async function open(t, options = {}) {
   const browser = await chromium.launch({ channel: 'chrome' })
@@ -190,6 +190,28 @@ test('Copy takes exactly the code, and selects it when there is no clipboard', a
     await page.locator('.code code').first().innerText(),
   )
   assert.doesNotMatch(await button.innerText(), /^Cop(y|ied)$/)
+})
+
+test('the whole page copies as Markdown, and opens when there is no clipboard', async (t) => {
+  const page = await open(t)
+  await page.addInitScript(() => {
+    const write = async ([item]) =>
+      (window.copied = await (await item.getType('text/plain')).text())
+    Object.defineProperty(navigator, 'clipboard', { value: { write } })
+  })
+  for (const slug of ['web/', 'web/reference/0.1.0/createPlayer/']) {
+    await page.goto(origin + slug)
+    await page.getByRole('button', { name: 'Copy as Markdown' }).click()
+    await page.getByRole('button', { name: 'Copied' }).waitFor()
+    const text = await (await fetch(origin + slug + 'index.md')).text()
+    assert.equal(await page.evaluate(() => window.copied), text)
+    await page.getByRole('button', { name: 'Copy as Markdown' }).waitFor()
+  }
+  await page.evaluate(
+    () => (navigator.clipboard.write = () => Promise.reject(new Error('blocked'))),
+  )
+  await page.getByRole('button', { name: 'Copy as Markdown' }).click()
+  await page.waitForURL('**/index.md')
 })
 
 test('older links lead to their part, and each Apple platform to its own', async (t) => {

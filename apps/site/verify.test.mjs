@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { qualities } from './media.mjs'
+import { hasMarkdown } from './lib/plain.mjs'
 import { local } from './origin.mjs'
 
 const origin = local
@@ -413,6 +414,23 @@ test('the list of articles leads to every chapter of the long one', async () => 
     assert.ok(docs.includes(`href="/docs/${sdk}/"`), sdk)
 })
 
+test('every article says when it was published, and the news lead to it', async () => {
+  const index = await html('/articles/')
+  const paths = new Set(
+    [...index.matchAll(/href="(\/articles\/[^"#]+\/)"/g)].map(([, path]) => path),
+  )
+  assert.ok(paths.size > 1)
+  const news = await html('/news/')
+  for (const path of ['/articles/', ...paths]) assert.ok(news.includes(`href="${path}"`), path)
+  for (const path of paths) {
+    const page = await html(path)
+    const byline = page.match(/<p class="byline">[^<]*<time datetime="([^"]+)">/)
+    assert.ok(byline, path)
+    assert.ok(page.includes(`"datePublished":"${byline[1]}"`), path)
+    assert.ok(index.includes(`<time datetime="${byline[1]}">`), path)
+  }
+})
+
 test('the news feed carries every post', async () => {
   const feed = await html('/news/feed.xml')
   const posts = readdirSync('content/news').filter((name) => name.endsWith('.md'))
@@ -447,7 +465,11 @@ test('public routes share canonical URLs across search, social cards and discove
     const url = site + path
     // A page of the reference shares the card of its guide, and its first page stands for all.
     const entry = /^\/docs\/\w+\/reference\/[^/]+\/(.*)$/.exec(path)
-    if (!entry?.[1]) assert.ok(llms.includes('](' + url + ')'), path)
+    if (!entry?.[1])
+      assert.ok(
+        llms.includes('](' + url + (hasMarkdown(path.slice(1, -1)) ? 'index.md)' : ')')),
+        path,
+      )
     assert.ok(page.includes('rel="canonical" href="' + url + '"'), path)
     assert.ok(page.includes('property="og:url" content="' + url + '"'), path)
     assert.ok(page.includes('name="twitter:card" content="summary_large_image"'), path)

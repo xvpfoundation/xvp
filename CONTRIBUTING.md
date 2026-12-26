@@ -41,7 +41,7 @@ Read the guide of an area before you change it.
 | Apple   | `packages/xvp-apple`, `crates/xvp-apple`, `apps/{ios,macos,tvos}` | [Apple SDK](packages/xvp-apple/CONTRIBUTING.md)     | `npm run check -- apple`   |
 | Android | `packages/xvp-android`, `crates/xvp-android*`, `apps/android`     | [Android SDK](packages/xvp-android/CONTRIBUTING.md) | `npm run check -- android` |
 | Lab     | `lab`, `crates/xvp-lab`                                           | [Lab](lab/CONTRIBUTING.md)                          | `npm run check -- lab`     |
-| Site    | `apps/site`, `brand`                                              | [Site](apps/site/CONTRIBUTING.md)                   | `npm run check -- site`    |
+| Site    | `apps/site`, `brand`, `skills`                                    | [Site](apps/site/CONTRIBUTING.md)                   | `npm run check -- site`    |
 
 The [players](apps/CONTRIBUTING.md) have a guide of their own.
 

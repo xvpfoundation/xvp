@@ -27,11 +27,17 @@ With the repository root dependencies installed and Google Chrome available, run
 
 `/docs/<sdk>/reference/` and `/docs/<sdk>/reference/latest/<type>/` lead to the newest version. Older versions stay, link to the newest and tell search engines to leave them out. The checks of each SDK fail if its file differs from the code, if something public has no documentation, or if the file of a released version changed.
 
+## Markdown for coding agents
+
+`lib/plain.mjs` turns the guides, the API reference, the formats and the features into Markdown, from the HTML of the finished page. Each lies beside its page as `index.md`. The Worker sends it for the address of the page when a request prefers `text/markdown` to HTML, and `llms.txt` lists it. A new kind of markup has to come out right there too, so run `plain.test.mjs` and read the page.
+
+The skill for people who build with an SDK is `../../skills/xvp/SKILL.md`. The build puts it under `/.well-known/agent-skills/`, with [an index](https://github.com/cloudflare/agent-skills-discovery-rfc) for the tools that look there. It names the version and the calls that people need first, so change it together with the guides.
+
 ## Accessibility and mobile checks
 
 With the local Worker running, use `node --test accessibility.browser.mjs` for Chrome. To repeat the suite in WebKit, install the matching browser once with `../../node_modules/.bin/playwright install webkit` and run `WEBKIT=1 node --test accessibility.browser.mjs`.
 
-The suite discovers built pages, including both error routes. It checks landmarks and axe findings, mobile and landscape reflow, 200% text, wider text spacing, keyboard order, skip links, touch navigation, and the player and article menus. The axe checks use reduced motion so they sample settled colors. Run `node --test --test-concurrency=1 docs.browser.mjs guide.browser.mjs home.browser.mjs` for the deeper component tests.
+The suite discovers built pages, including both error routes. It checks landmarks and axe findings, mobile and landscape reflow, 200% text, wider text spacing, keyboard order, skip links, touch navigation, and the player and article menus. The axe checks use reduced motion so they sample settled colors. Run `node --test --test-concurrency=1 article.browser.mjs docs.browser.mjs guide.browser.mjs home.browser.mjs` for the deeper component tests.
 
 For release testing, also check real devices with VoiceOver and TalkBack. Follow a section link, select a soundtrack and captions, copy a code sample, and open and dismiss a glossary definition. Listen for the new selection or status and check focus returns to a predictable place.
 
@@ -47,7 +53,7 @@ For production pushes, connect the existing `xvp-foundation` Worker to `xvpfound
 
 Workers Builds runs the frontend only. It installs site dependencies and generates the pages, brand kits and Worker bundle. It reuses the published SDK, codec sources, notices and encoded media from xvpfoundation.com. Every file must match the SHA-256 digest in `published-assets.json`. A missing or changed file stops deployment. No Rust, Emscripten or FFmpeg installation is needed for this path. Run `bash build-cloudflare.sh` from this directory to reproduce it after `npm ci`.
 
-The production watch paths must cover `apps/site/*`, `packages/xvp-web/*`, `lab/compare/*`, `brand/*`, the Apple icon catalogs, the macOS icon, Android resources, the web touch icon and the codec notice template. SDK and movie releases are separate. For a new release, use the full local build and CLI deployment below, then update the paths and SHA-256 digests in `published-assets.json` from the verified release output. Include the SDK files with `sdk/player.js`, except the generated `sdk/notices.txt`, all four MP4s and `seek.jpg`. The player and article share the first frame from the 1080p encode. After changing the movie, refresh the checked-in still for both build modes with `ffmpeg -i dist/night-signal-1080.mp4 -frames:v 1 -q:v 2 -y src/night-signal-start.jpg`, then build again.
+The production watch paths must cover `apps/site/*`, `skills/*`, `packages/xvp-web/*`, `lab/compare/*`, `brand/*`, the Apple icon catalogs, the macOS icon, Android resources, the web touch icon and the codec notice template. SDK and movie releases are separate. For a new release, use the full local build and CLI deployment below, then update the paths and SHA-256 digests in `published-assets.json` from the verified release output. Include the SDK files with `sdk/player.js`, except the generated `sdk/notices.txt`, all four MP4s and `seek.jpg`. The player and article share the first frame from the 1080p encode. After changing the movie, refresh the checked-in still for both build modes with `ffmpeg -i dist/night-signal-1080.mp4 -frames:v 1 -q:v 2 -y src/night-signal-start.jpg`, then build again.
 
 ## Deploy with the Cloudflare CLI
 
@@ -143,5 +149,9 @@ Check a status against the code, tests or package README before changing it, and
 ## Interactive article
 
 [How video works](http://127.0.0.1:8787/articles/how-video-works/) is the web edition of the original standalone XVP article. Its chapters and glossary are in `content/articles/how-video-works.html`, and `article.mjs` puts them together. The exercises and media live in `src/articles/how-video-works/`. It takes the sample video of the homepage apart. The chapter clips, original compressed frame packets and decoder comparison are specific to this article.
+
+The lines of the motion vectors belong to `clips/land.mp4` and `clips/pull.mp4`, four seconds each of `samples/night-signal.mp4` from 42 and 8 seconds. A clip and its `.bin` go together: after encoding one again, export its vectors again too, with FFmpeg's `export_mvs`. `reader.js` describes the file.
+
+The simulations run the engine's own decisions, compiled from `content/articles/how-video-works.rs` and kept in `reader.js`. That file says how to renew them.
 
 The comparison loads the same Web SDK as the homepage on demand. The site build collects the license notices and links to the matching codec sources and relinking files from that SDK.

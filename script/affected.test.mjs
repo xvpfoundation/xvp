@@ -27,6 +27,7 @@ test('a file that another area reads affects that area too', () => {
     'apps/site/content/news/xvp-0-1-0.md': ['site'],
     'apps/site/src/fonts/mona-sans.woff2': ['web', 'lab', 'site'],
     'lab/compare/METHOD.md': ['site'],
+    'skills/xvp/SKILL.md': ['site'],
     'lab/compare/report.mjs': ['lab', 'site'],
     'lab/web/browsers.mjs': ['web', 'lab'],
     'lab/shared/server.mjs': ['web', 'lab'],

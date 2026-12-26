@@ -133,6 +133,9 @@
   }
 
   /* ---- The text ---- */
+  .read .byline {
+    margin-bottom: var(--space-6);
+  }
   .read article > section {
     padding-bottom: var(--section-gap);
   }

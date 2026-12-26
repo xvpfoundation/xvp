@@ -4,13 +4,15 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { buildArticle, chapters, terms } from '../article.mjs'
 import { markdown, parse } from '../lib/markdown.mjs'
 import { escape, more, number } from '../lib/ui.mjs'
-import { frames as row } from '../lib/visuals.mjs'
+import { frames as row, screen } from '../lib/visuals.mjs'
 
 const folder = new URL('../content/articles/', import.meta.url)
 const guide = 'articles/how-video-works'
 
 const day = (date) =>
   new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(date))
+const published = (date) => `<time datetime="${date}">${day(date)}</time>`
+const byline = ({ author, date }) => `<p class="byline">${escape(author)}, ${published(date)}</p>`
 const seconds = (time) => (time / 1000).toFixed(1) + ' s'
 const middle = (values) => {
   const sorted = values.toSorted((a, b) => a - b)
@@ -125,14 +127,17 @@ const list = (all) =>
         `<li><a href="/${path}/"><strong>${escape(title)}</strong><span>${escape(summary)}<small>${detail}</small></span></a></li>`,
     )
     .join('')}</ul>`
-const detail = ({ date, minutes }) => `${day(date)} · ${minutes} minutes to read`
+const detail = ({ date, minutes }) => `${published(date)} · ${minutes} minutes to read`
 const first = {
   path: guide,
   title: 'How video playback works',
+  date: '2026-12-21',
+  author: 'XVP Foundation',
   summary: 'Step through frames, take an MP4 apart and see what keeps picture and sound together.',
-  detail: `${chapters.length} chapters`,
 }
+first.detail = `${published(first.date)} · ${chapters.length} chapters`
 const others = articles.map((one) => ({ ...one, detail: detail(one) }))
+export const every = [first, ...others]
 
 const page = (article) => {
   const parts = `<ol>${article.outline
@@ -141,6 +146,7 @@ const page = (article) => {
     .join('')}</ol>`
   return {
     title: article.title,
+    date: article.date,
     description: article.summary,
     styles: ['/pages/articles.css'],
     body: `<article>
@@ -153,7 +159,7 @@ const page = (article) => {
   <nav class="index" aria-label="In this article">${parts}</nav>
   <details class="index-small"><summary>In this article</summary>${parts}</details>
   <div class="prose">
-    <p class="byline">${escape(article.author)}, <time datetime="${article.date}">${day(article.date)}</time></p>
+    ${byline(article)}
 ${article.html}
   </div>
 </div>
@@ -176,12 +182,15 @@ export default {
   <p>What happens after you press Play.</p>
 </div>
 <article class="wrap first-article">
-  <div class="opening">
-    <h2><a href="/${guide}/">${first.title}</a></h2>
-    <p class="lead">${first.summary} It ends with a glossary of ${number(terms)} terms.</p>
+  <div class="duo">
+    <div>
+      <h2><a href="/${guide}/">${first.title}</a></h2>
+      <p class="lead">${first.summary} It ends with a glossary of ${number(terms)} terms.</p>
+      <p class="byline">${published(first.date)}</p>
+    </div>
+    ${screen('laptop')}
   </div>
-  ${frames(751, 8, 24, 31.25)}
-  <nav class="chapters" aria-label="Chapters of ${first.title}"><ol>${chapters.map(([id, name]) => `<li><a href="/${guide}/#${id}">${name}</a></li>`).join('')}</ol></nav>
+  <nav class="chapters" aria-labelledby="chapters-title"><h3 id="chapters-title">${chapters.length} chapters</h3><ol>${chapters.map(([id, name]) => `<li><a href="/${guide}/#${id}">${name}</a></li>`).join('')}</ol></nav>
 </article>
 ${
   others.length
@@ -194,10 +203,11 @@ ${
   },
   [guide]: {
     title: first.title,
+    date: first.date,
     description:
       'See how video players decode frames, sync audio and buffer streams, with experiments that run in your browser.',
     styles: ['/pages/reader.css', '/articles/how-video-works/experiments.css'],
-    body: ({ out }) => buildArticle(`${out}/sdk`),
+    body: ({ out }) => buildArticle(`${out}/sdk`, byline(first)),
   },
   ...Object.fromEntries(articles.map((article) => [article.path, page(article)])),
 }

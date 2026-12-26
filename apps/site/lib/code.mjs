@@ -18,6 +18,7 @@ const languages = {
   xml: 'xml',
   toml: 'toml',
   terminal: 'shellscript',
+  prompt: 'text',
 }
 const highlighter = await createHighlighter({
   langs: [...new Set(Object.values(languages))],
@@ -74,6 +75,7 @@ function kind(text, scopes, language) {
 
 /** Pieces of the source, each with its kind if it has one. `around` is what the grammar needs to see before it. */
 export function pieces(language, source, around = '') {
+  if (language === 'text') return [{ text: source }]
   const lines = highlighter.codeToTokensBase(around ? around + '\n' + source : source, {
     lang: language,
     theme,
@@ -108,4 +110,4 @@ export const colored = (all) =>
     .join('')
 
 export const code = (label, source, language = languageOf(label)) =>
-  `<div class="code"><div class="code-head"><span>${label}</span><button type="button" class="copy" hidden>Copy</button></div><pre tabindex="0" aria-label="${escape(label)}"><code>${colored(pieces(language, source))}</code></pre></div>`
+  `<div class="code"><div class="code-head" data-language="${language}"><span>${label}</span><button type="button" class="copy" hidden>Copy</button></div><pre tabindex="0" aria-label="${escape(label)}"><code>${colored(pieces(language, source))}</code></pre></div>`

@@ -16,10 +16,11 @@ import { buildMedia, writeFilmSizes, writePreviews } from './media.mjs'
 import { restorePublishedAssets } from './published-assets.mjs'
 import { readNetwork } from './network.mjs'
 import { errors, pages } from './pages.mjs'
-import { discoveryFiles, metadata } from './seo.mjs'
+import { discoveryFiles, metadata, skillFiles } from './seo.mjs'
 import { buildSync } from 'esbuild'
 import { render } from './lib/layout.mjs'
 import { out } from './lib/out.mjs'
+import { hasMarkdown, markdownPage } from './lib/plain.mjs'
 import { newest, searchFiles } from './lib/reference.mjs'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
@@ -84,6 +85,7 @@ const notices = [
   .join('\n\n')
 writeFileSync(`${out}/sdk/notices.txt`, notices)
 discoveryFiles(pages, errors)
+skillFiles()
 
 /** Short addresses that people guess or shorten to. Each leads to the real page. */
 const shortcuts = {
@@ -162,6 +164,7 @@ for (const [slug, page] of Object.entries(pages)) {
   if (twice) throw new Error(`/${slug}/ has the id ${twice} twice.`)
   if (!error) mkdirSync(`${out}/${slug}`, { recursive: true })
   writeFileSync(error ? `${out}/${slug}.html` : `${out}/${slug}/index.html`, mark(html))
+  if (hasMarkdown(slug)) writeFileSync(`${out}/${slug}/index.md`, markdownPage(slug, page, body))
   if (slug === '500')
     writeFileSync('.cache/server-error.js', `export default ${JSON.stringify(alone(html))}\n`)
 }

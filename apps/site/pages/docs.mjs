@@ -8,8 +8,9 @@
 import { latest, releases } from '../data/releases.mjs'
 import { code } from '../lib/code.mjs'
 import { github } from '../lib/layout.mjs'
+import { site } from '../lib/site.mjs'
 import { versions } from '../lib/reference.mjs'
-import { link, more } from '../lib/ui.mjs'
+import { asMarkdown, link, more } from '../lib/ui.mjs'
 
 const sdkNames = { web: 'Web', apple: 'Apple', android: 'Android' }
 const readme = (id) => `${github}/blob/main/packages/xvp-${id}/README.md`
@@ -103,7 +104,8 @@ const web = {
     },
     embed: {
       say: `<p>One element is the whole player. Its controls suit a mouse, a finger and the keyboard, and a screen reader names each of them.</p>
-        <p>It is 16:9 until your CSS gives it another shape. With a <code>poster</code>, the engine loads only when someone reaches for the player.</p>`,
+        <p>It is 16:9 until your CSS gives it another shape. With a <code>poster</code>, the engine loads only when someone reaches for the player.</p>
+        <p>The same element works in <a href="${github}/blob/main/packages/xvp-web/docs/frameworks.md">React, Vue, Svelte and Angular</a>.</p>`,
       show: code(
         'HTML',
         `<script type="module">
@@ -221,7 +223,7 @@ player.subtitles.load(await file.text())`,
     },
     errors: {
       say: `<p>When a source fails to open, <code>open()</code> throws an <code>XvpError</code>. When it fails later, an <code>error</code> event brings the same thing.</p>
-        <p>The code is one of <code>network</code>, <code>http</code>, <code>timeout</code>, <code>unsupported</code>, <code>media</code> or <code>drm</code>. It does not change between versions, so write your own message for each.</p>`,
+        <p>The code is one of <code>network</code>, <code>http</code>, <code>timeout</code>, <code>unsupported</code>, <code>media</code>, <code>drm</code>, <code>live</code> or <code>space</code>. It does not change between versions, so write your own message for each.</p>`,
       show: ts(
         'Errors',
         `import { XvpError } from 'xvp-web'
@@ -251,6 +253,7 @@ const film = downloads.add('https://example.com/video.m3u8', {
 })
 await film.finished()
 
+const video = document.querySelector('xvp-player')
 const player = await video.ready
 await player.open(film)`,
       ),
@@ -1554,6 +1557,7 @@ const guide = (id) => {
     <a class="trail" href="/docs/">Docs</a>
     <h1>${title}</h1>
     <p>${intro}</p>
+    ${asMarkdown}
   </div>
 </div>
 <details class="contents-fold"><summary class="wrap"><span>On this page</span><span class="now"></span></summary><div class="wrap">${contents(id)}</div></details>
@@ -1637,6 +1641,7 @@ const start = {
     <p>Choose your platform, add its SDK, and open an address or a file.</p>
   </div>
   <ul class="pick" id="sdks">
+    <li><a href="/docs/agents/"><strong>Coding agents</strong><span>Skill and Markdown</span><span>For all three SDKs</span></a></li>
     ${ids
       .map(
         (id) =>
@@ -1682,7 +1687,7 @@ const start = {
 <section class="chapter wrap" aria-labelledby="reference-title" id="reference">
   <div class="chapter-head split">
     <h2 id="reference-title">API reference</h2>
-    <p>Every public type, function and property, taken from the code of each SDK. Each version keeps its own.</p>
+    <p>Every public type, function and property. Each version keeps its own.</p>
   </div>
   <ul class="rows">
     ${ids.map((id) => `<li><a href="/docs/${id}/reference/${versions(id)[0]}/"><strong>${latest.sdks[id].name} reference</strong><span>${latest.sdks[id].language}, version ${versions(id)[0]}</span></a></li>`).join('\n    ')}
@@ -1736,8 +1741,84 @@ const codecs = {
 </div>`,
 }
 
+const agents = {
+  title: 'Coding agents',
+  breadcrumb: 'Coding agents',
+  description:
+    'Let a coding agent add XVP to your app: a skill for the SDKs, a prompt to start with, and every guide and API reference as Markdown.',
+  styles: ['/pages/docs.css'],
+  className: 'docs-guide',
+  body: `<div class="wrap">
+  <div class="page-top">
+    <a class="trail" href="/docs/">Docs</a>
+    <h1>Coding agents</h1>
+    <p>Your agent has probably never seen XVP. Give it these pages, and it writes code for the version you use.</p>
+    ${asMarkdown}
+  </div>
+</div>
+<div class="wrap steps">
+  <section id="skill" aria-labelledby="skill-title">
+    <div class="say"><h2 id="skill-title">Add the skill</h2>
+      <p>The skill tells an agent which guide to read, how to install each SDK, and what goes wrong most often. The agent loads it when you ask for a player.</p>
+      <p>The command asks which agent you use and puts the skill into your project. You can also save <a href="/.well-known/agent-skills/xvp/SKILL.md">the file</a> in the skills folder of your agent yourself.</p></div>
+    <div class="show">${code('Terminal', 'npx skills add xvpfoundation/xvp')}</div>
+  </section>
+  <section id="prompt" aria-labelledby="prompt-title">
+    <div class="say"><h2 id="prompt-title">Ask for a player</h2>
+      <p>Say what should play and where. This works without the skill too, because it names the documentation.</p></div>
+    <div class="show">${code(
+      'Prompt',
+      `Add a video player to this project with XVP.
+
+Read ${site}/llms.txt first, then the guide
+for the platform of this project. Look up every name in
+its API reference, and do not guess.
+
+Use the finished player with its controls. Play this:
+https://example.com/video.m3u8
+
+Build the project, play the video, and show me what a
+viewer sees when the address is wrong.`,
+    )}</div>
+  </section>
+  <section id="markdown" aria-labelledby="markdown-title">
+    <div class="say"><h2 id="markdown-title">Read the docs as Markdown</h2>
+      <p>The guides, the API reference, the formats and the features are there as Markdown, without menus and scripts. Many agents ask for it by themselves and get it from the normal address.</p></div>
+    <div class="show">${facts([
+      ['Every page', 'Add <code>index.md</code> to its address'],
+      ['A request', 'With the header <code>Accept: text/markdown</code>'],
+      ['All pages', '<a href="/llms.txt">llms.txt</a>, with one line about each'],
+      [
+        'Skills',
+        '<a href="/.well-known/agent-skills/index.json">The index</a>, for tools that look for skills on a website',
+      ],
+    ])}${code(
+      'Terminal',
+      `curl ${site}/docs/web/index.md
+
+curl -H 'Accept: text/markdown' \\
+  ${site}/docs/web/`,
+    )}</div>
+  </section>
+  <section id="check" aria-labelledby="check-title">
+    <div class="say"><h2 id="check-title">Check what it wrote</h2>
+      <p>An agent can build a player that never plays. Look at these yourself.</p></div>
+    <div class="show">${facts([
+      [
+        'Version',
+        `The project uses ${latest.version}, from <a href="${releases}">the releases on GitHub</a>. XVP is in no package registry.`,
+      ],
+      ['Playback', 'The picture moves, and there is sound after a click or a tap.'],
+      ['Errors', 'A wrong address shows a message, and no empty player.'],
+      ['Leaving', 'The sound stops when the player goes away.'],
+    ])}</div>
+  </section>
+</div>`,
+}
+
 export default {
   docs: start,
+  'docs/agents': agents,
   'docs/web': guide('web'),
   'docs/apple': guide('apple'),
   'docs/android': guide('android'),

@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { latest } from '../data/releases.mjs'
 import { colored, pieces } from './code.mjs'
 import { inline, markdown } from './markdown.mjs'
-import { escape, number } from './ui.mjs'
+import { asMarkdown, escape, number } from './ui.mjs'
 
 // SITE_REFERENCE names another folder, for the tests.
 const folder = process.env.SITE_REFERENCE
@@ -151,7 +151,7 @@ const sentence = (book, text) => inline(linked(book, text).replace(/\s*\n\s*/g, 
 /** Code in a comment names its language, or it is in the language of the SDK. */
 const samples = (sdk) => {
   const show = (language) => (source) =>
-    `<pre class="signature sample"><code>${colored(pieces(language, source))}</code></pre>`
+    `<pre class="signature sample" data-language="${language}"><code>${colored(pieces(language, source))}</code></pre>`
   return {
     '': show(languages[sdk]),
     ts: show('typescript'),
@@ -228,7 +228,7 @@ function signature(book, symbol) {
     html += id ? `<a href="${href(book, id)}">${colored(runs)}</a>` : colored(runs)
     at = end
   }
-  return `<pre class="signature"><code>${html}</code></pre>`
+  return `<pre class="signature" data-language="${languages[book.sdk]}"><code>${html}</code></pre>`
 }
 
 const fields = (book, symbol) => {
@@ -332,6 +332,7 @@ const frame = (book, all, key, { trail, title, intro, body }) => `<div class="wr
     ${trail}
     <h1>${title}</h1>
     <p>${intro}</p>
+    ${asMarkdown}
   </div>
 </div>
 <details class="contents-fold"><summary class="wrap"><span>Contents</span><span class="now">${names[book.sdk]} SDK ${book.version}</span></summary><div class="wrap">${contents(book, all, key)}</div></details>
@@ -433,7 +434,7 @@ function firstPage(book, all) {
     body: frame(book, all, '', {
       trail: `<a class="trail" href="/docs/${book.sdk}/">${name}</a>`,
       title: `${name} reference`,
-      intro: `Version ${book.version}. All ${number(book.symbols.length)} public names, taken from the code.`,
+      intro: `Version ${book.version}, with all ${number(book.symbols.length)} public names.`,
       body: [...modules]
         .map(
           ([module, list]) =>

@@ -2,6 +2,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { markdown, parse } from '../lib/markdown.mjs'
 import { bars, escape } from '../lib/ui.mjs'
+import { every as articles } from './articles.mjs'
 
 const site = 'https://xvpfoundation.com'
 const folder = new URL('../content/news/', import.meta.url)
@@ -131,8 +132,13 @@ const index = {
     <p class="lead">${escape(latest.summary)}</p>
   </div>
 </article>
+<section class="wrap chapter" aria-labelledby="articles-title">
+  <h2 id="articles-title">Articles</h2>
+  ${list(articles.map((one) => ({ ...one, url: `/${one.path}/` })))}
+  <p class="follow"><a class="go" href="/articles/">See all articles</a></p>
+</section>
 <section class="wrap chapter" aria-labelledby="earlier-title">
-  <h2 class="visually-hidden" id="earlier-title">Earlier</h2>
+  <h2 id="earlier-title">Earlier news</h2>
   ${list(earlier)}
   <p class="follow">Use a feed reader? <a href="/news/feed.xml">Follow the news there</a>.</p>
 </section>`
