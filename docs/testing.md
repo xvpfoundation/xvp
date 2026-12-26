@@ -158,7 +158,7 @@ bash script/coverage.sh -p xvp-picture -p xvp-web -p xvp-web-decoders -p xvp-and
 
 Name the crates that build on yours as well, because their tests count for it. Use the Rust of [rust-toolchain.toml](../rust-toolchain.toml), because another one counts lines differently. A line that runs is not a line that is checked. For that there are the [planted mistakes](../xtask/planted.txt).
 
-The sound decoders are left out, because counting makes their tests many times slower. The Swift and Kotlin tests and those in a browser are not counted either.
+The sound decoders are left out, because counting makes their tests many times slower. So is what the Android SDK does with FFmpeg, because GitHub's computers do not have it. The Swift and Kotlin tests and those in a browser are not counted either.
 
 ## When you fix a mistake
 
