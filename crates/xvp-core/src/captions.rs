@@ -1,0 +1,575 @@
+//! Bounded captions shared by file and packet adapters.
+//! Text is never interpreted as HTML or executable styling.
+pub mod ass;
+pub mod bitmap;
+pub mod broadcast;
+pub mod carried;
+mod cea608;
+mod cea708;
+mod cea_video;
+mod dvb;
+pub mod fragment;
+pub mod layout;
+mod legacy;
+mod markup;
+mod pgs;
+mod picture;
+pub mod pictures;
+mod regions;
+pub mod segment;
+mod ttml;
+mod vobsub;
+use crate::order::{rank, sort_by_key};
+pub use markup::StyleRun;
+pub use picture::{Picture, Place};
+pub use regions::Region;
+use std::sync::Arc;
+
+const MAX_BYTES: usize = 2 * 1024 * 1024;
+const MAX_CUE_BYTES: usize = 16 * 1024;
+const MAX_CUES: usize = 20_000;
+
+/// One half-open interval on the media clock, in seconds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cue {
+    /// Inclusive presentation time.
+    pub start: f64,
+    /// Exclusive end time. Infinite for a picture that stays until another one comes.
+    pub end: f64,
+    /// Unicode text with explicit line breaks. Empty if there is a picture.
+    pub text: String,
+    /// Bounded decorations in plain-text order.
+    pub styles: Vec<StyleRun>,
+    /// Optional caption placement, normalized to the video.
+    pub placement: Option<Placement>,
+    /// What to show in place of a text, for a subtitle that is a picture.
+    pub picture: Option<Arc<Picture>>,
+}
+
+/// Direction of successive lines.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Direction {
+    /// Horizontal text with successive lines below.
+    #[default]
+    Horizontal,
+    /// Vertical text with successive lines to the left.
+    Left,
+    /// Vertical text with successive lines to the right.
+    Right,
+}
+
+/// The point on a cue box placed at (x, y).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Placement {
+    /// Horizontal fraction of video width.
+    pub x: f64,
+    /// Vertical fraction of video height.
+    pub y: f64,
+    /// Horizontal text anchor (0 for left, 0.5 for center, 1 for right).
+    pub anchor_x: f64,
+    /// Vertical text anchor (0 for top, 0.5 for center, 1 for bottom).
+    pub anchor_y: f64,
+    /// WebVTT line number. Zero starts at the first line and -1 at the last.
+    /// The renderer offsets the block anchor by the measured line height.
+    pub line: Option<i32>,
+    /// Width for horizontal text or height for vertical text.
+    pub size: Option<f64>,
+    /// Inline alignment, independent of the box anchor.
+    pub align: f64,
+    /// Physical left/right alignment stays fixed for right-to-left text.
+    pub physical: bool,
+    /// With start/end and automatic position alignment, the renderer mirrors
+    /// the inline anchor when the text has a right-to-left base direction.
+    pub logical_anchor: bool,
+    /// Direction of the text lines.
+    pub direction: Direction,
+    /// A shared fixed-height region for horizontal cues.
+    pub region: Option<Region>,
+}
+
+fn percentage(value: &str) -> Option<(f64, Option<&str>)> {
+    let (value, anchor) = value
+        .split_once(',')
+        .map_or((value, None), |(v, a)| (v, Some(a)));
+    let digits = value.strip_suffix('%')?;
+    if !digits.bytes().all(|c| c.is_ascii_digit() || c == b'.') {
+        return None;
+    }
+    let percent: f64 = digits.parse().ok()?;
+    (0.0..=100.0)
+        .contains(&percent)
+        .then_some((percent / 100., anchor))
+}
+
+fn placement<'a>(
+    settings: impl Iterator<Item = &'a str>,
+    regions: &regions::Regions<'_>,
+) -> Option<Placement> {
+    let mut region = None;
+    let mut numbered = None;
+    let mut position = None;
+    let mut line = None;
+    let mut align = 0.5;
+    let mut physical = false;
+    let mut size = None;
+    let mut direction = Direction::Horizontal;
+    for setting in settings {
+        let Some((key, value)) = setting.split_once(':') else {
+            continue;
+        };
+        match key {
+            "position" => position = percentage(value),
+            "region" => region = regions.get(value),
+            "line" => {
+                line = percentage(value);
+                let (number, anchor) = value.split_once(',').unwrap_or((value, "start"));
+                numbered =
+                    if !number.starts_with('+') && matches!(anchor, "start" | "center" | "end") {
+                        number.parse::<i32>().ok()
+                    } else {
+                        None
+                    };
+            }
+            "align" => {
+                physical = matches!(value, "left" | "right");
+                align = match value {
+                    "start" | "left" => 0.,
+                    "end" | "right" => 1.,
+                    _ => 0.5,
+                }
+            }
+            "vertical" => match value {
+                "rl" => direction = Direction::Left,
+                "lr" => direction = Direction::Right,
+                _ => {}
+            },
+            "size" => {
+                size = percentage(value)
+                    .and_then(|(n, anchor)| (anchor.is_none() && n > 0.).then_some(n))
+            }
+            _ => {}
+        }
+    }
+    if let Some(mut region) = region
+        && line.is_none()
+        && numbered.is_none()
+        && size.unwrap_or(1.) == 1.
+        && direction == Direction::Horizontal
+    {
+        region.align = align;
+        region.physical = physical;
+        return Some(region);
+    }
+    if position.is_none()
+        && line.is_none()
+        && numbered.is_none()
+        && align == 0.5
+        && size.is_none()
+        && direction == Direction::Horizontal
+    {
+        return None;
+    }
+    let (x, horizontal) = position.unwrap_or((if physical { align } else { 0.5 }, None));
+    let (y, vertical) = match numbered {
+        Some(n) if n < 0 => (1., Some("end")),
+        Some(_) => (0., Some("start")),
+        None => line.unwrap_or((0.93, Some("end"))),
+    };
+    let anchor_x = match horizontal {
+        Some("line-left") => 0.,
+        Some("line-right") => 1.,
+        Some("center") => 0.5,
+        _ => align,
+    };
+    let anchor_y = match vertical {
+        Some("end") => 1.,
+        Some("center") => 0.5,
+        _ => 0.,
+    };
+    let (x, y, anchor_x, anchor_y) = match direction {
+        Direction::Horizontal => (x, y, anchor_x, anchor_y),
+        Direction::Right => (y, x, anchor_y, anchor_x),
+        Direction::Left => (1. - y, x, 1. - anchor_y, anchor_x),
+    };
+    Some(Placement {
+        x,
+        y,
+        anchor_x,
+        anchor_y,
+        line: numbered,
+        size,
+        align,
+        physical,
+        logical_anchor: !physical && align != 0.5 && matches!(horizontal, None | Some("auto")),
+        direction,
+        region: None,
+    })
+}
+
+fn timestamp(value: &str) -> Option<f64> {
+    // Some tools write whole seconds without a fraction.
+    let value = value.trim();
+    let (whole, fraction) = value.split_once([',', '.']).unwrap_or((value, "0"));
+    let mut fields = whole.rsplit(':');
+    let seconds = fields.next()?.parse::<u32>().ok()?;
+    let minutes = fields.next()?.parse::<u32>().ok()?;
+    let hours = fields.next().unwrap_or("0").parse::<u32>().ok()?;
+    if fields.next().is_some()
+        || hours > 999
+        || minutes >= 60
+        || seconds >= 60
+        || !(1..=3).contains(&fraction.len())
+        || !fraction.bytes().all(|c| c.is_ascii_digit())
+    {
+        return None;
+    }
+    let sub = fraction.parse::<u32>().ok()?;
+    Some(
+        f64::from(hours * 3600 + minutes * 60 + seconds)
+            + f64::from(sub) / 10f64.powi(fraction.len() as i32),
+    )
+}
+
+/// Remove common styling directives from a text packet. In Matroska the
+/// container already carries the start and duration of an ASS event.
+pub fn packet(input: &str, ass: bool) -> Option<String> {
+    styled_packet(input, ass).map(|(text, _)| text)
+}
+
+/// Decode a text packet and retain supported decorations separately from its text.
+pub fn styled_packet(input: &str, ass: bool) -> Option<(String, Vec<StyleRun>)> {
+    if input.len() > MAX_CUE_BYTES {
+        return None;
+    }
+    let text = if ass {
+        input.splitn(9, ',').nth(8)?
+    } else {
+        input
+    };
+    markup::parse(text, ass)
+}
+
+/// Decode a sample of a text track in a film. MOV text has its length in two bytes in
+/// front and can have boxes with styles behind. An ASS event in Matroska has fields
+/// instead of times. None if it says nothing, is damaged or is too long.
+pub fn sample(codec: &str, data: &[u8]) -> Option<(String, Vec<StyleRun>)> {
+    if data.len() > MAX_CUE_BYTES {
+        return None;
+    }
+    let data = if codec == "mov_text" {
+        let (length, rest) = data.split_first_chunk()?;
+        rest.get(..u16::from_be_bytes(*length).into())?
+    } else {
+        data
+    };
+    let ass = matches!(codec, "ass" | "ssa");
+    styled_packet(std::str::from_utf8(data).ok()?, ass)
+}
+
+/// Parse a TTML segment ending at `end` on its original media clock.
+/// A valid empty document represents a silent interval.
+pub fn parse_ttml_segment(input: &str, end: f64) -> Option<Vec<Cue>> {
+    if input.len() > MAX_BYTES || !end.is_finite() || end <= 0. {
+        return None;
+    }
+    ttml::sample(input.trim_start_matches('\u{feff}'), end)
+}
+
+/// Parse a UTF-8 subtitle file: SRT, WebVTT, ASS, media-time TTML, or one of
+/// the older formats such as MicroDVD, SAMI, SubViewer and Scenarist captions.
+/// Excessive input and files with no usable cues fail as a whole.
+pub fn parse(input: &str) -> Option<Vec<Cue>> {
+    parse_at(input, None)
+}
+
+/// Parse with the frame rate of the video, which some old formats count in.
+pub fn parse_at(input: &str, rate: Option<f64>) -> Option<Vec<Cue>> {
+    parse_events(input, rate, false, |cue, _| cue, |cue| cue.start)
+}
+
+/// Keep named styles attached when ordering sidecar events.
+pub fn parse_styled(input: &str, rate: Option<f64>) -> Option<Vec<(Cue, Option<ass::Appearance>)>> {
+    parse_events(
+        input,
+        rate,
+        true,
+        |cue, style| (cue, style),
+        |event| event.0.start,
+    )
+}
+
+fn parse_events<T>(
+    input: &str,
+    rate: Option<f64>,
+    styled: bool,
+    wrap: impl Fn(Cue, Option<ass::Appearance>) -> T,
+    start_time: impl Fn(&T) -> f64,
+) -> Option<Vec<T>> {
+    if input.len() > MAX_BYTES {
+        return None;
+    }
+    let input = input.trim_start_matches('\u{feff}');
+    let markup = input.trim_start().starts_with('<');
+    if markup && let Some(cues) = ttml::parse(input) {
+        return Some(cues.into_iter().map(|cue| wrap(cue, None)).collect());
+    }
+    let source = input.replace("\r\n", "\n").replace('\r', "\n");
+    // Older formats have their own readers, tried when no cue is found below.
+    let older = || {
+        let mut cues = Vec::new();
+        for (start, end, text) in legacy::close(legacy::parse(&source, rate)?) {
+            let Some((text, styles)) = markup::parse(&text, false).filter(|_| end > start) else {
+                continue;
+            };
+            if cues.len() >= MAX_CUES {
+                return None;
+            }
+            let cue = Cue {
+                start,
+                end,
+                text,
+                styles,
+                placement: None,
+                picture: None,
+            };
+            cues.push(wrap(cue, None));
+        }
+        (!cues.is_empty()).then_some(cues)
+    };
+    if markup {
+        return older();
+    }
+    let script = (styled && source.contains("[V4")).then(|| ass::Script::parse(&source));
+    let vtt = source.split_whitespace().next() == Some("WEBVTT");
+    let mut cues = Vec::new();
+    let mut regions = regions::Regions::default();
+    let mut lines = source.lines();
+    while let Some(line) = lines.next() {
+        if vtt {
+            let tag = line.split_whitespace().next();
+            if matches!(tag, Some("NOTE" | "STYLE" | "REGION")) {
+                let block = lines.by_ref().take_while(|line| !line.trim().is_empty());
+                if line.trim() == "REGION" && cues.is_empty() {
+                    regions.read(block);
+                } else {
+                    block.for_each(drop);
+                }
+                continue;
+            }
+        }
+        let mut layout = None;
+        let mut appearance = None;
+        let (start, end, text) = if let Some(value) = line.strip_prefix("Dialogue:") {
+            let mut fields = value.splitn(10, ',');
+            let start = fields.nth(1).and_then(timestamp);
+            let end = fields.next().and_then(timestamp);
+            let style = fields.next().unwrap_or("");
+            let text = fields.nth(5).and_then(|t| {
+                let parsed = markup::parse(t, true)?;
+                appearance = script.as_ref().and_then(|s| s.event(style, t));
+                Some(parsed)
+            });
+            (start, end, text)
+        } else if let Some((start, end)) = line.split_once("-->") {
+            if vtt {
+                layout = placement(end.split_whitespace().skip(1), &regions);
+            }
+            let body = lines
+                .by_ref()
+                .take_while(|s| !s.trim().is_empty())
+                .collect::<Vec<_>>()
+                .join("\n");
+            (
+                timestamp(start),
+                end.split_whitespace().next().and_then(timestamp),
+                markup::parse(&body, false),
+            )
+        } else {
+            continue;
+        };
+        if let (Some(start), Some(end), Some((text, styles))) = (start, end, text)
+            && end > start
+        {
+            if cues.len() >= MAX_CUES {
+                return None;
+            }
+            cues.push(wrap(
+                Cue {
+                    start,
+                    end,
+                    text,
+                    placement: layout,
+                    styles,
+                    picture: None,
+                },
+                appearance,
+            ));
+        }
+    }
+    sort_by_key(&mut cues, |cue| rank(start_time(cue)));
+    if cues.is_empty() { older() } else { Some(cues) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quiet_ttml_segments_still_validate_documents_and_end_times() {
+        let empty = "<tt><body/></tt>";
+        assert_eq!(parse_ttml_segment(empty, 1.), Some(Vec::new()));
+        assert_eq!(parse(empty), None);
+        for end in [0., -1., f64::NAN, f64::INFINITY] {
+            assert_eq!(parse_ttml_segment(empty, end), None);
+        }
+        for invalid in [
+            "<tt><body>",
+            "<!DOCTYPE tt><tt><body/></tt>",
+            "<tt><body><p begin='1f'>bad</p></body></tt>",
+        ] {
+            assert_eq!(parse_ttml_segment(invalid, 1.), None);
+        }
+    }
+
+    #[test]
+    fn unicode_styling_and_intervals() {
+        let cues=parse("\u{feff}WEBVTT\r\n\r\n00:01.250 --> 00:02.000 align:center\r\n<i>سلام</i>\r\nworld\r\n\r\n2\n00:00:00,100 --> 00:00:02,020\nearlier").unwrap();
+        assert_eq!(cues.len(), 2);
+        assert_eq!(
+            cues[1],
+            Cue {
+                start: 1.25,
+                end: 2.,
+                text: "سلام\nworld".into(),
+                styles: vec![StyleRun {
+                    start: 0,
+                    end: 4,
+                    flags: 2
+                }],
+                placement: None,
+                picture: None,
+            }
+        );
+        assert_eq!(
+            parse(r"Dialogue: 0,0:00:01.00,0:00:03.22,Default,,0,0,0,,{\i1}a,b\Nc").unwrap()[0]
+                .text,
+            "a,b\nc"
+        );
+        assert_eq!(
+            packet(r"1,0,Default,,0,0,0,,A\NB", true).as_deref(),
+            Some("A\nB")
+        );
+    }
+    #[test]
+    fn horizontal_cues_respect_anchors_and_ignore_invalid_percentages() {
+        let cues = parse("WEBVTT\n\n00:00.000 --> 00:01.000 line:20%,center position:80% align:end\nA\n\n00:01.000 --> 00:02.000 line:NaN% position:110%\nB").unwrap();
+        assert_eq!(
+            cues[0].placement,
+            Some(Placement {
+                x: 0.8,
+                y: 0.2,
+                anchor_x: 1.,
+                anchor_y: 0.5,
+                line: None,
+                size: None,
+                align: 1.,
+                physical: false,
+                logical_anchor: true,
+                direction: Direction::Horizontal,
+                region: None,
+            })
+        );
+        assert_eq!(cues[1].placement, None);
+    }
+
+    #[test]
+    fn numbered_lines_anchor_to_the_correct_edge() {
+        let placed = |settings| {
+            parse(&format!("WEBVTT\n\n00:00.000 --> 00:01.000 {settings}\nA")).unwrap()[0].placement
+        };
+        for (settings, line, x, y) in [
+            ("line:0", 0, 0.5, 0.),
+            ("line:-1", -1, 0.5, 1.),
+            ("line:-3,end vertical:lr", -3, 1., 0.5),
+            ("line:3 vertical:rl", 3, 1., 0.5),
+            ("line:-2147483648 vertical:rl", i32::MIN, 0., 0.5),
+        ] {
+            let p = placed(settings).unwrap();
+            assert_eq!((p.line, p.x, p.y), (Some(line), x, y));
+            assert_eq!((p.anchor_x, p.anchor_y), (x, y));
+        }
+        for invalid in [
+            "line:+1",
+            "line:2x",
+            "line:2.5",
+            "line:1,bad",
+            "line:2147483648",
+        ] {
+            assert!(placed(invalid).is_none());
+        }
+    }
+
+    #[test]
+    fn physical_and_logical_alignment_have_different_auto_positions() {
+        for (align, x, physical) in [
+            ("left", 0., true),
+            ("right", 1., true),
+            ("start", 0.5, false),
+            ("end", 0.5, false),
+        ] {
+            let script = format!("WEBVTT\n\n00:00.000 --> 00:01.000 align:{align}\nسلام");
+            let p = parse(&script).unwrap()[0].placement.unwrap();
+            assert_eq!((p.x, p.physical), (x, physical));
+        }
+    }
+
+    #[test]
+    fn vertical_cue_axes_and_comment_blocks() {
+        let cues = parse("WEBVTT\n\nNOTE\n00:00.000 --> 00:01.000\nignored\n\n00:00.000 --> 00:01.000 vertical:rl line:25% position:60% size:40%\n海").unwrap();
+        assert_eq!(cues.len(), 1);
+        let placement = cues[0].placement.unwrap();
+        assert_eq!((placement.x, placement.y), (0.75, 0.6));
+        assert_eq!((placement.anchor_x, placement.anchor_y), (1., 0.5));
+        assert_eq!(placement.size, Some(0.4));
+    }
+
+    #[test]
+    fn accessible_text_excludes_ass_drawing_commands() {
+        assert_eq!(
+            packet(r"0,1,Default,,0,0,0,,{\p1}m 0 0 l 1 1{\p0}A\hB", true).as_deref(),
+            Some("A\u{a0}B")
+        );
+    }
+
+    #[test]
+    fn samples_of_every_text_track_are_read() {
+        let text = |codec, data| sample(codec, data).map(|(text, _)| text);
+        assert_eq!(text("mov_text", b"\0\x02HiSTYLE").as_deref(), Some("Hi"));
+        // A film fills the time between two subtitles with samples that say nothing.
+        assert_eq!(text("mov_text", b"\0\0"), None);
+        assert_eq!(text("mov_text", b"\0\x03Hi"), None);
+        assert_eq!(text("mov_text", b"\0"), None);
+        assert_eq!(text("subrip", b"<i>Hi</i>").as_deref(), Some("Hi"));
+        assert_eq!(
+            text("ass", b"0,0,Default,,0,0,0,,Hi").as_deref(),
+            Some("Hi")
+        );
+        assert_eq!(text("ass", b"0,0,Default"), None);
+        assert_eq!(text("subrip", &[0xff, 0xfe]), None);
+        assert_eq!(text("subrip", &[b'a'; MAX_CUE_BYTES + 1]), None);
+    }
+
+    #[test]
+    fn a_missing_fraction_means_a_whole_second() {
+        let cues = parse("1\n00:00:01 --> 00:00:03\nx").unwrap();
+        assert_eq!((cues[0].start, cues[0].end), (1., 3.));
+    }
+
+    #[test]
+    fn limits_and_malformed() {
+        assert!(parse("00:60.000 --> 00:61.001\nx").is_none());
+        assert!(parse("00:02.000 --> 00:01.000\nx").is_none());
+        assert!(parse(&"a".repeat(MAX_BYTES + 1)).is_none());
+        assert!(packet(&"b".repeat(16385), false).is_none());
+    }
+}

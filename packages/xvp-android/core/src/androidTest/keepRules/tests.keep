@@ -1,0 +1,19 @@
+# For the device tests after R8 only. What apps need is in consumer-rules.pro.
+
+# The runner finds the tests by name, and what belongs to them by annotations.
+-keepattributes RuntimeVisibleAnnotations,AnnotationDefault
+-keep @org.junit.runner.RunWith class * { *; }
+-keep class androidx.test.** { *; }
+-keep class org.junit.** { *; }
+# StrictRule knows them by their names.
+-keep class curtains.** { *; }
+-keep class leakcanary.** { *; }
+-keep class mockwebserver3.** { *; }
+-keep class okhttp3.** { *; }
+# AndroidX Test names this class and does not bring it.
+-dontwarn com.google.errorprone.annotations.**
+# LeakCanary looks for these libraries and does without them.
+-dontwarn android.support.v4.app.**
+-dontwarn androidx.fragment.app.**
+-dontwarn androidx.lifecycle.**
+-dontwarn androidx.work.**

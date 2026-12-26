@@ -1,0 +1,37 @@
+import Foundation
+import XVP
+
+/// Decides what this application opens.
+enum MediaAddress {
+  /// Why an address cannot be opened, for whoever typed it.
+  struct Refusal: LocalizedError {
+    let errorDescription: String?
+  }
+
+  /// Read what somebody typed.
+  static func url(from text: String) throws(Refusal) -> URL {
+    var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    if !text.contains("://") { text = "https://" + text }
+    guard let url = URL(string: text), url.host()?.isEmpty == false else {
+      throw Refusal(errorDescription: "This is not an address.")
+    }
+    guard ["http", "https"].contains(url.scheme?.lowercased()) else {
+      throw Refusal(errorDescription: "An address has to begin with http:// or https://.")
+    }
+    guard accepts(url) else {
+      throw Refusal(
+        errorDescription: "An address with a password is not opened, because the window shows it.")
+    }
+    return url
+  }
+
+  static func accepts(_ url: URL) -> Bool {
+    // The films of a folder become a playlist.
+    if url.isFileURL { return true }
+    // The window shows the address, and a password has no place there.
+    return ["http", "https"].contains(url.scheme?.lowercased())
+      && url.host()?.isEmpty == false && url.user() == nil && url.password() == nil
+  }
+
+  static func title(_ url: URL) -> String { MediaSource(url).suggestedTitle ?? "XVP" }
+}

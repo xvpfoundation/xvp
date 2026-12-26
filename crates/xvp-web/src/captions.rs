@@ -1,0 +1,440 @@
+//! Cue lookup for canvas and adaptive playback. The host only has to rebuild
+//! its overlay at a cue boundary or when a packet changes the active set.
+use wasm_bindgen::prelude::*;
+use xvp_core::captions::ass::{Appearance, Script};
+
+/// Extract a bounded family key. Browser font validation is still required.
+#[wasm_bindgen]
+pub fn font_family(bytes: &[u8]) -> Option<String> {
+    captions::ass::font_family(bytes)
+}
+use xvp_core::captions::{self, Cue, Direction, layout::CueBox};
+use xvp_core::order::{rank, sort_by_key};
+use xvp_core::reading::{Reading, Text, best};
+
+/// The place of the subtitles that suit a viewer best, out of tracks in these languages. Forced
+/// ones are for everybody. If only those are wanted, they belong to the sound.
+#[wasm_bindgen]
+pub fn preferred_subtitles(
+    tracks: Vec<String>,
+    forced: &[u8],
+    languages: Vec<String>,
+    only_forced: bool,
+    sound: &str,
+) -> Option<usize> {
+    let offer: Vec<_> = tracks
+        .iter()
+        .zip(forced)
+        .map(|(language, &forced)| Text {
+            language,
+            forced: forced != 0,
+            ..Text::default()
+        })
+        .collect();
+    if !only_forced {
+        return best(&offer, &languages, false);
+    }
+    let reading = Reading {
+        languages,
+        forced_only: true,
+        ..Reading::default()
+    };
+    reading.pick(offer, sound)
+}
+
+/// Schedule decoded bitmap sets while keeping their pixels in the host.
+#[wasm_bindgen]
+#[derive(Default)]
+pub struct BitmapSchedule(captions::bitmap::Schedule);
+
+#[wasm_bindgen]
+impl BitmapSchedule {
+    /// Begin an empty subtitle stream.
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Append a display event, returning false if invalid or over budget.
+    pub fn push(&mut self, start: f64, duration: f64, bytes: usize) -> bool {
+        self.0.push(start, duration, bytes)
+    }
+
+    /// Index into the retained outputs.
+    pub fn visible(&self, time: f64) -> Option<usize> {
+        self.0.visible(time)
+    }
+
+    /// Number of leading host buffers to release.
+    pub fn discard_before(&mut self, time: f64) -> usize {
+        self.0.discard_before(time)
+    }
+}
+
+/// Resolve up to 16 simultaneous cues from each of the two timelines. Each
+/// row is left, top, width, height, flow (0 fixed, 1 horizontal, ±2 vertical).
+/// Return the adjusted left and top of each box in the same picture space.
+#[wasm_bindgen]
+pub fn position_captions(width: f64, height: f64, rows: &[f64]) -> Option<Vec<f64>> {
+    let (boxes, remainder) = rows.as_chunks::<5>();
+    if !remainder.is_empty()
+        || boxes.len() > 32
+        || ![width, height].iter().all(|n| n.is_finite() && *n > 0.)
+        || !rows.iter().all(|v| v.is_finite())
+    {
+        return None;
+    }
+    let mut placed = Vec::with_capacity(boxes.len());
+    for &[x, y, w, h, flow] in boxes {
+        let b = CueBox {
+            origin: [x, y],
+            size: [w, h],
+        };
+        if w < 0. || h < 0. {
+            return None;
+        }
+        let flow = match flow {
+            0. => {
+                placed.push(b);
+                continue;
+            }
+            1. => Direction::Horizontal,
+            2. => Direction::Right,
+            -2. => Direction::Left,
+            _ => return None,
+        };
+        placed.push(b.place([width, height], flow, &placed));
+    }
+    Some(placed.into_iter().flat_map(|b| b.origin).collect())
+}
+
+/// A sidecar document or a bounded window of demuxed text.
+#[wasm_bindgen]
+#[derive(Default)]
+pub struct CaptionTimeline {
+    cues: Vec<(Cue, Option<Appearance>)>,
+    script: Script,
+    // Maximum end time through each sidecar cue. A backward scan can stop
+    // as soon as the remaining prefix has expired, even with overlapping cues.
+    ends: Vec<f64>,
+    bytes: usize,
+    active: Vec<usize>,
+    last: Option<f64>,
+    next: f64,
+}
+
+impl CaptionTimeline {
+    pub(crate) fn from_cues(cues: Vec<Cue>) -> Self {
+        Self::from_events(cues.into_iter().map(|c| (c, None)).collect())
+    }
+
+    fn from_events(mut cues: Vec<(Cue, Option<Appearance>)>) -> Self {
+        sort_by_key(&mut cues, |cue| rank(cue.0.start));
+        let ends = cues
+            .iter()
+            .scan(0_f64, |end, (cue, _)| {
+                *end = end.max(cue.end);
+                Some(*end)
+            })
+            .collect();
+        Self {
+            cues,
+            ends,
+            ..Self::default()
+        }
+    }
+}
+
+#[wasm_bindgen]
+impl CaptionTimeline {
+    /// Parse a UTF-8 sidecar. Invalid documents leave the previous track intact.
+    /// Some old formats count in frames of the video, whose rate is optional.
+    pub fn parse(document: &str, rate: Option<f64>) -> Option<CaptionTimeline> {
+        captions::parse_styled(document, rate).map(Self::from_events)
+    }
+
+    /// Create an empty packet timeline for a new reader.
+    pub fn embedded() -> Self {
+        Self::default()
+    }
+
+    /// Read static styles before the first Matroska event.
+    pub fn script_header(&mut self, data: &[u8]) {
+        if data.len() <= 256 * 1024
+            && let Ok(text) = std::str::from_utf8(data)
+        {
+            self.script = Script::parse(text);
+        }
+    }
+
+    /// Style fields are packed RGBA, relative size, keypad alignment, flags
+    /// and optional normalized anchor coordinates.
+    pub fn appearance(&self, index: usize) -> Option<Vec<f64>> {
+        let style = self.cues[*self.active.iter().rev().nth(index)?]
+            .1
+            .as_ref()?;
+        let mut values = vec![
+            f64::from(style.rgba),
+            style.size,
+            f64::from(style.align),
+            f64::from(style.flags),
+        ];
+        if let Some(position) = style.position {
+            values.extend(position);
+        }
+        Some(values)
+    }
+
+    /// Never use this family key directly as a CSS declaration.
+    pub fn family(&self, index: usize) -> Option<String> {
+        self.cues[*self.active.iter().rev().nth(index)?]
+            .1
+            .as_ref()?
+            .family
+            .clone()
+    }
+
+    /// Add a sample of a text track.
+    pub fn push(&mut self, start: f64, duration: f64, codec: &str, data: &[u8]) -> bool {
+        let end = start + duration;
+        if !start.is_finite() || !end.is_finite() || end <= start {
+            return false;
+        }
+        let Some((text, styles)) = captions::sample(codec, data) else {
+            return false;
+        };
+        let appearance = if matches!(codec, "ass" | "ssa") {
+            std::str::from_utf8(data).ok().and_then(|packet| {
+                let mut fields = packet.splitn(9, ',');
+                let id = fields.nth(2)?;
+                self.script.event(id, fields.nth(5)?)
+            })
+        } else {
+            None
+        };
+        if self.cues.len() >= 2048 || self.bytes + text.len() > 2 * 1024 * 1024 {
+            return false;
+        }
+        self.ends.clear();
+        self.bytes += text.len();
+        let index = self.cues.partition_point(|(cue, _)| cue.start <= start);
+        self.cues.insert(
+            index,
+            (
+                Cue {
+                    start,
+                    end,
+                    text,
+                    styles,
+                    placement: None,
+                    picture: None,
+                },
+                appearance,
+            ),
+        );
+        self.last = None;
+        true
+    }
+
+    /// Release packet history behind the reader. A reverse seek opens a new reader.
+    pub fn discard_before(&mut self, time: f64) {
+        self.ends.clear();
+        let previous = self.cues.len();
+        self.cues.retain(|(cue, _)| {
+            if cue.end > time {
+                true
+            } else {
+                self.bytes -= cue.text.len();
+                false
+            }
+        });
+        if previous != self.cues.len() {
+            self.last = None;
+        }
+    }
+
+    /// Return true when the host needs fresh text. Bound concurrent boxes even
+    /// for malicious documents with thousands of overlapping intervals.
+    pub fn update(&mut self, time: f64) -> bool {
+        if self
+            .last
+            .is_some_and(|last| time >= last && time < self.next)
+        {
+            return false;
+        }
+        let stop = self.cues.partition_point(|(cue, _)| cue.start <= time);
+        let mut next = self
+            .cues
+            .get(stop)
+            .map_or(f64::INFINITY, |(cue, _)| cue.start);
+        let first = self.ends[..self.ends.len().min(stop)].partition_point(|end| *end <= time);
+        let active: Vec<_> = (first..stop)
+            .rev()
+            .filter(|&i| self.cues[i].0.end > time)
+            .take(16)
+            .collect();
+        for &i in &active {
+            next = next.min(self.cues[i].0.end);
+        }
+        let changed = self.last.is_none() || self.active != active;
+        self.last = Some(time);
+        self.next = next;
+        self.active = active;
+        changed
+    }
+
+    /// When the visible cues change next, as of the last update.
+    pub fn next(&self) -> f64 {
+        self.next
+    }
+
+    /// Count of visible cues.
+    pub fn count(&self) -> usize {
+        self.active.len()
+    }
+
+    /// Visible plain text in document order.
+    pub fn text(&self, index: usize) -> Option<String> {
+        Some(
+            self.cues[*self.active.iter().rev().nth(index)?]
+                .0
+                .text
+                .clone(),
+        )
+    }
+
+    /// UTF-16 start, end and decoration bits for each styled range.
+    pub fn styles(&self, index: usize) -> Option<Vec<u16>> {
+        let cue = &self.cues[*self.active.iter().rev().nth(index)?].0;
+        (!cue.styles.is_empty()).then(|| {
+            cue.styles
+                .iter()
+                .flat_map(|run| [run.start, run.end, u16::from(run.flags)])
+                .collect()
+        })
+    }
+
+    /// Half-open interval and optional placement. A single trailing field
+    /// identifies a numbered line. Three fields give a region's index,
+    /// line count and scroll direction. These settings are mutually exclusive.
+    pub fn layout(&self, index: usize) -> Option<Vec<f64>> {
+        let cue = &self.cues[*self.active.iter().rev().nth(index)?].0;
+        let mut layout = Vec::with_capacity(match cue.placement {
+            None => 2,
+            Some(p) if p.region.is_some() => 12,
+            Some(p) if p.line.is_some() => 10,
+            Some(_) => 9,
+        });
+        layout.extend([cue.start, cue.end]);
+        if let Some(p) = cue.placement {
+            let direction = match p.direction {
+                captions::Direction::Horizontal => 0.,
+                captions::Direction::Left => -1.,
+                captions::Direction::Right => 1.,
+            };
+            // 0/1 start/end, 2/3 physical left/right, 4/5 start/end
+            // with a position anchor dependent on the cue's base direction.
+            let alignment = if p.physical {
+                p.align + 2.
+            } else if p.logical_anchor {
+                p.align + 4.
+            } else {
+                p.align
+            };
+            layout.extend([
+                p.x,
+                p.y,
+                p.anchor_x,
+                p.anchor_y,
+                p.size.unwrap_or_default(),
+                alignment,
+                direction,
+            ]);
+            if let Some(region) = p.region {
+                layout.extend([
+                    f64::from(region.index),
+                    f64::from(region.lines),
+                    f64::from(u8::from(region.scroll_up)),
+                ]);
+            } else if let Some(line) = p.line {
+                layout.push(f64::from(line));
+            }
+        }
+        Some(layout)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn geometry_is_bounded_and_preserves_fixed_dialogue() {
+        let data = [12., 36., 20., 10., 0., 10., 35., 20., 10., 1.];
+        assert_eq!(
+            position_captions(60., 48., &data).unwrap(),
+            [12., 36., 10., 26.]
+        );
+        assert_eq!(position_captions(0., 48., &data), None);
+        assert_eq!(position_captions(60., 48., &[0.; 165]), None);
+        assert_eq!(position_captions(60., 48., &[f64::NAN; 5]), None);
+        assert_eq!(position_captions(60., 48., &data[..9]), None);
+    }
+
+    #[test]
+    fn seek_across_overlaps_and_boundaries() {
+        let mut track = CaptionTimeline::parse(
+            "WEBVTT\n\n00:00.000 --> 00:04.000\nA\n\n00:01.000 --> 00:02.000 position:10%\nB",
+            None,
+        )
+        .unwrap();
+        assert!(track.update(1.));
+        assert_eq!(track.count(), 2);
+        assert_eq!(track.layout(1).unwrap()[2], 0.1);
+        assert!(!track.update(1.8));
+        assert_eq!(track.next(), 2.);
+        assert!(track.update(2.));
+        assert_eq!(track.text(0).as_deref(), Some("A"));
+        assert!(track.update(4.));
+        assert_eq!(track.next(), f64::INFINITY);
+        assert_eq!(track.count(), 0);
+        assert!(track.update(1.5));
+        assert_eq!(track.count(), 2);
+    }
+
+    #[test]
+    fn styles_follow_the_correct_event_after_seek_ordering_and_eviction() {
+        let header = "[V4+ Styles]\nFormat: Name, Fontname, Bold\nStyle: Main,Title,-1\n[Events]\n";
+        let mut track = CaptionTimeline::parse(&format!(
+            "{header}Dialogue: 0,0:00:02.00,0:00:05.00,Main,,0,0,0,,Later\nDialogue: 0,0:00:00.00,0:00:04.00,Missing,,0,0,0,,Earlier"
+        ), None).unwrap();
+        assert!(track.update(3.));
+        assert_eq!(track.family(0), None);
+        assert_eq!(track.family(1).as_deref(), Some("Title"));
+        assert!(track.update(1.));
+        assert_eq!(track.appearance(0), None);
+        assert_eq!(track.count(), 1);
+        let mut packets = CaptionTimeline::embedded();
+        packets.script_header(header.as_bytes());
+        assert!(packets.push(0., 1., "ass", b"0,0,Missing,,0,0,0,,Other"));
+        assert!(packets.push(0., 3., "ass", b"1,0,Main,,0,0,0,,Title"));
+        packets.discard_before(2.);
+        assert!(packets.update(2.));
+        assert_eq!(packets.family(0).as_deref(), Some("Title"));
+        assert_eq!(packets.appearance(0).unwrap()[3], 1.);
+    }
+
+    #[test]
+    fn packet_bounds_and_eviction() {
+        let mut track = CaptionTimeline::embedded();
+        assert!(!track.push(1., 1., "mov_text", &[0, 3, 0]));
+        assert!(track.push(1., 1., "mov_text", b"\0\x02HiSTYLE"));
+        assert!(track.push(0., 3., "ass", b"0,0,x,x,0,0,0,,Hey"));
+        track.update(1.);
+        assert_eq!(track.text(1).as_deref(), Some("Hi"));
+        track.discard_before(2.);
+        assert!(track.update(2.));
+        assert_eq!(track.text(0).as_deref(), Some("Hey"));
+        assert_eq!(track.bytes, 3);
+    }
+}

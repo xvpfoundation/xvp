@@ -1,0 +1,4 @@
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/xvpfoundation/xvp/security/advisories/new
+    about: Please keep the details private.

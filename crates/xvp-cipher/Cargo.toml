@@ -1,0 +1,13 @@
+[package]
+name = "xvp-cipher"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aes = "=0.9.4"
+cbc = { version = "=0.2.1", default-features = false, features = ["block-padding"] }

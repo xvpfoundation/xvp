@@ -1,0 +1,36 @@
+name: KeyCheck
+options:
+  bundleIdPrefix: com.xvpfoundation.xvp.keys
+  deploymentTarget:
+    iOS: '18.0'
+packages:
+  XVP:
+    path: ../../../packages/xvp-apple
+settings:
+  SWIFT_VERSION: '6.0'
+  GENERATE_INFOPLIST_FILE: YES
+targets:
+  KeyCheck:
+    type: application
+    platform: iOS
+    sources:
+      - KeyCheck.swift
+    settings:
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+      TARGETED_DEVICE_FAMILY: '1'
+    scheme:
+      testTargets:
+        - KeyTests
+  KeyTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Host.swift
+      - KeyRotationTests.swift
+      - ManagedAssetTests.swift
+      - ../../../packages/xvp-apple/Tests/XVPTests/LabURL.swift
+      - ../../../testdata/Clip.mp4
+    dependencies:
+      - target: KeyCheck
+      - package: XVP

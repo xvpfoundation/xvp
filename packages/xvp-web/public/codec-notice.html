@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>XVP · Media codecs</title>
+    <meta name="color-scheme" content="light dark" />
+    <link rel="stylesheet" href="/assets/xvp-ui.css" />
+    <style>
+      main {
+        max-width: 62ch;
+        margin: clamp(32px, 8vh, 96px) auto;
+        line-height: 1.6;
+        font-size: 1.0625rem;
+      }
+      h1 {
+        margin-block: 2rem 1.5rem;
+        font-size: clamp(1.875rem, 1.4rem + 2vw, 3.125rem);
+        line-height: 1.1;
+      }
+      p {
+        color: var(--secondary);
+        margin-block: 16px;
+      }
+      a {
+        color: var(--accent);
+        text-underline-offset: 0.2em;
+      }
+      a:hover {
+        color: var(--text);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img alt="XVP" src="/xvp.svg" width="96" height="29" />
+      <h1>Media codecs in XVP</h1>
+      <p>
+        The codec worker uses <a href="https://ffmpeg.org/">FFmpeg</a> 9.0.3 under the
+        <a href="/codecs/license.txt">GNU Lesser General Public License, version 2.1 or later</a>.
+      </p>
+      <p>
+        Download the <a href="/codecs/ffmpeg-9.0.3.tar.xz">unmodified FFmpeg source</a> and the
+        <a href="/codecs/source.tar.gz">worker wrapper, build scripts and relinking instructions</a
+        >.
+      </p>
+      <p>
+        The software AV1 decoder uses <a href="/codecs/dav1d-1.5.4.tar.xz">dav1d 1.5.4</a>. Its
+        <a href="/codecs/dav1d.txt">copyright and license</a> accompany the decoder.
+      </p>
+      <p>
+        Rare formats load a separate module with libopenmpt, uavs3d, TinySoundFont,
+        <a href="/codecs/libgme-0.6.6.tar.gz">libgme 0.6.6</a> and
+        <a href="/codecs/codec2-1.2.0.tar.gz">codec2 1.2.0</a>. See
+        <a href="/codecs/extra.txt">all their licenses</a>.
+      </p>
+      <p>
+        AV2 video loads a separate module with the reference decoder of the Alliance for Open Media.
+        See its <a href="/codecs/av2.txt">license and patent license</a>.
+      </p>
+      <p><a href="/THIRD-PARTY-NOTICES.txt">Additional third-party notices</a></p>
+    </main>
+  </body>
+</html>

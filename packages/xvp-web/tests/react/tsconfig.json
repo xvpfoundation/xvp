@@ -1,0 +1,14 @@
+{
+  "extends": "../../../../tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "skipLibCheck": false,
+    "paths": {
+      "react": ["./react.d.ts"],
+      "react/jsx-runtime": ["./jsx-runtime.d.ts"],
+      "xvp-web/react": ["../../src/ui/react.d.ts"],
+      "xvp-web/player": ["../../src/ui/player.ts"]
+    }
+  },
+  "include": ["page.tsx"]
+}

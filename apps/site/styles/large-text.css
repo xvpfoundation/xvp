@@ -1,0 +1,128 @@
+/* Large text on a small screen. No phone is this narrow at the normal text size, so only
+   people who enlarge their text see this. Everything stands in one column and may wrap. */
+@layer large-text {
+  @media (max-width: 19rem) {
+    main :not(.device, .device *, .marks, .marks *, .plot *, .matrix, .matrix *, table *, svg *) {
+      min-width: 0;
+      grid-template-columns: minmax(0, 1fr);
+      grid-column: auto;
+      grid-row: auto;
+    }
+    main :is(li, dl, a) > :not(.marks *) {
+      text-align: start;
+    }
+    /* A wide table moves inside its own frame, not with the page. */
+    main table {
+      display: block;
+      overflow-x: auto;
+    }
+    main td {
+      padding-inline-end: var(--space-2);
+    }
+    .paths {
+      overflow: hidden;
+    }
+    .marks {
+      grid-template-columns: 1fr auto;
+    }
+    .marks .dots {
+      grid-area: 2 / 1 / auto / -1;
+    }
+    :is(h1, h2, .display, .outcome strong) {
+      font-size: 1.375rem;
+    }
+    :is(h1, h2, .display, summary) {
+      overflow-wrap: anywhere;
+    }
+    :is(.button, .go) {
+      max-width: 100%;
+      white-space: normal;
+    }
+    .past p {
+      font-size: 17vw;
+    }
+    h3,
+    a > strong,
+    .prose li {
+      overflow-wrap: anywhere;
+    }
+    /* Big numbers get smaller instead of breaking. */
+    .stats dd,
+    .proofs strong {
+      font-size: min(12vw, 2.5rem);
+    }
+    .setup {
+      position: static;
+    }
+    .setup .segments {
+      flex-wrap: wrap;
+    }
+    .setup .segments label {
+      min-width: max-content;
+    }
+  }
+}
+
+/* The narrowest screens, also with wide spacing between letters. */
+@layer large-text {
+  @media (max-width: 22rem) {
+    .track .value {
+      white-space: normal;
+    }
+    .standing tr {
+      column-gap: var(--space-2);
+    }
+    .outcome {
+      flex-wrap: wrap;
+    }
+    .outcome strong {
+      overflow-wrap: anywhere;
+    }
+    .duel {
+      display: block;
+      overflow-x: auto;
+    }
+    .past p {
+      max-width: 100%;
+      font-size: min(15vw, 9em);
+      overflow: hidden;
+    }
+    h1 {
+      overflow-wrap: anywhere;
+    }
+    .duel :is(th, td) {
+      padding-inline-end: var(--space-2);
+    }
+  }
+}
+
+/* A very low window, such as a phone on its side with large text: nothing stays on top. */
+@layer large-text {
+  @media (max-height: 15rem) {
+    .site-header,
+    .contents-fold,
+    .mobile-index {
+      position: static;
+    }
+    html,
+    html:is(:has(.docs-guide), :has(.mobile-index)) {
+      scroll-padding-top: var(--space-4);
+    }
+  }
+}
+
+/* The same phones with text at its normal size: a shorter bar leaves room for the numbers. */
+@layer large-text {
+  @media (min-width: 19.01rem) and (max-width: 22rem) {
+    .columns ul {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 2rem auto auto;
+      column-gap: var(--space-2);
+    }
+    .columns :is(li, li a) {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+    }
+  }
+}

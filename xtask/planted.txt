@@ -1,0 +1,2658 @@
+# Mistakes that somebody could make. `cargo xtask plant` makes them one at a
+# time in a copy of the repository and expects a test to notice each.
+#
+#   what it does wrong
+#   @ the file, below crates/xvp-core/src or, after its name, below the sources of
+#     xvp-sound or xvp-picture
+#   - the right code, however it is wrapped
+#   + the wrong code
+
+a live show that moved on is never followed
+@ engine/lane.rs
+- self.live && begun && idle && self.oldest() > self.edge + HOLE
++ false && begun && idle
+
+sound from before the picture is kept
+@ engine/lane.rs
+- if self.landing.is_none() || !early {
++ if true || !early {
+
+a segment about to leave a live list is loaded anyway
+@ engine/lane.rs
+- let fading = over || self.current().is_fading(self.next);
++ let fading = over;
+
+a finished show is still treated as live
+@ engine/lane.rs
+- let over = self.live && !self.current().is_live();
++ let over = false;
+
+a live stream starts where a recording would
+@ engine/mod.rs
+- self.seek(start.unwrap_or(self.position), &[]);
++ self.seek(start.filter(|_| !self.chosen).unwrap_or(self.position), &[]);
+
+nothing goes after a long way back
+@ engine/mod.rs
+- self.timeline.released = keep.map_or(self.position, |_| since);
++ let _ = (keep, since);
+
+a server that never waits for news is asked without a break
+@ engine/list.rs
+- self.read.as_ref().filter(|read| read.news)?;
++ self.read.as_ref()?;
+
+one missing playlist keeps a film from starting
+@ engine/lane.rs
+- let other = self.choices(now).first().copied();
++ let other = None;
+
+a segment that left the list is waited for
+@ engine/lane.rs
+- start < current.start() || !current.is_live() && start >= current.end()
++ !current.is_live() && start >= current.end()
+
+the first missing live segment ends the show
+@ engine/lane.rs
+- const HOLES: u32 = 3;
++ const HOLES: u32 = 0;
+
+a live estimate is never corrected
+@ engine/lane.rs
+- if self.live && !exact {
++ if false && !exact {
+
+a new live quality is not lined up
+@ engine/lane.rs
+- self.renditions[quality].align(next, start);
++ let _ = (next, start);
+
+an old live list replaces a newer one
+@ engine/list.rs
+- next.filter(|_| !older)
++ next.filter(|_| !older || true)
+
+segments that a list left out shift the rest
+@ engine/list.rs
+- end(last) + missed - next.start
++ end(last) - next.start
+
+playback starts with a part that needs others
+@ engine/list.rs
+- first.get_or_insert(at);
++ first = first.or(Some(0));let _=at;
+
+the rest of a started segment is lost
+@ engine/list.rs
+- && s.part.is_none() && s.init.is_some()
++ && s.part.is_none() && s.init.is_some() && false
+
+live qualities are matched by time only
+@ engine/list.rs
+- let segment = match (&from.list, &to.list)
++ let live = false; let segment = match (&from.list, &to.list)
+
+a seek goes closer to live than allowed
+@ engine/mod.rs
+- (start, end - self.timeline.delay)
++ (start, end)
+
+a late viewer lands right at the start of the window
+@ engine/mod.rs
+- start + self.timeline.delay
++ start
+
+the clock of a service is never asked
+@ engine/mod.rs
+- let clocks = if first { dash::clocks(&text) } else { Vec::new() };
++ let clocks = if false && first { dash::clocks(&text) } else { Vec::new() };
+
+a silent clock blocks forever
+@ engine/service.rs
+- && now >= self.asked + LIMIT
++ && now >= self.asked + LIMIT * 1000
+
+a live manifest is read only once
+@ engine/mod.rs
+- .get_or_insert_with(|| Attempt::new(now + refresh));
++ .take_if(|_| refresh.is_zero());
+
+a hole is loaded again and again
+@ engine/lane.rs
+- end(*place) > floor + HOLE
++ end(*place) >= start(*place)
+
+most of a segment behind a hole is left out
+@ engine/lane.rs
+- end(*place) > floor + HOLE
++ end(*place) < start(*place)
+
+a trace of a segment behind a hole is loaded
+@ engine/lane.rs
+- end(*place) > floor + HOLE
++ end(*place) > floor
+
+a failed server is avoided forever
+@ engine/routes.rs
+- self.failed.retain(|(_, until)| *until > now);
++ self.failed.retain(|(_, until)| *until > now || true);
+
+leaving a server changes nothing
+@ engine/routes.rs
+- self.failed.push((route.pathway.clone(), now + PENALTY)); self.changed = true;
++ self.failed.push((route.pathway.clone(), now + PENALTY));
+
+the priority of servers is ignored
+@ engine/routes.rs
+- (rank.unwrap_or(usize::MAX), *index)
++ (rank.map_or(0, |_| 0), *index)
+
+servers without a priority come first
+@ engine/routes.rs
+- (rank.unwrap_or(usize::MAX), *index)
++ (rank.unwrap_or(0), *index)
+
+a steering server that is gone is asked again
+@ engine/routes.rs
+- if failure == Failure::Status(410) {
++ if failure == Failure::Status(411) {
+
+steering is asked only once
+@ engine/routes.rs
+- steering.attempt = Attempt::new(now + wait);
++ steering.attempt.flight = Some(id); let _ = wait;
+
+a silent server is waited for although there is another
+@ engine/routes.rs
+- (self.elsewhere || self.spare(rendition)).then_some(SILENCE)
++ None.filter(|_: &Duration| self.elsewhere || self.spare(rendition))
+
+a failure of the old server counts against the new one
+@ engine/lane.rs
+- let left = work.route != self.renditions[self.quality].route;
++ let left = false && work.route != 0;
+
+damaged media does not change the server
+@ engine/lane.rs
+- if !early && routes.leave(current, now) {
++ if !early && failure != Failure::Damaged && routes.leave(current, now) {
+
+a list that stopped is followed forever
+@ engine/lane.rs
+- let stuck = playlist.is_stuck(now);
++ let stuck = false && playlist.is_stuck(now);
+
+a list from another server loses its place
+@ engine/list.rs
+- self.moved = self.read.is_some();
++ self.moved = false;
+
+one missing live segment changes the server
+@ engine/lane.rs
+- (true, _) => 1,
++ (true, _) => 0,
+
+a service that is late is never asked later
+@ engine/mod.rs
+- self.date.late = late;
++ let _ = late;
+
+a wait that hides a transfer looks like a fast network
+@ adaptive/mod.rs
+- wait.as_secs_f64().min(self.usual_wait());
++ wait.as_secs_f64();
+
+a seek waits for all of a large segment
+@ engine/lane.rs
+- *at == choices[0] || takes.is_none_or(|takes| takes <= SOON)
++ *at == choices[0] || takes.is_none_or(|takes| takes > Time::ZERO)
+
+choosing the language again needs a seek
+@ engine/lane.rs
+- None => self.track == Track::Audio && !self.ladder.contains(&self.quality),
++ None => false,
+
+another language also empties the picture
+@ engine/mod.rs
+- if anew || lane.resumes(from).is_some() {
++ if true {
+
+the clock runs while a track is replaced
+@ engine/mod.rs
+- lane.jump(from, Vec::new(), &mut self.outbox); self.run(false);
++ lane.jump(from, Vec::new(), &mut self.outbox);
+
+media from before a seek is loaded again
+@ engine/mod.rs
+- held.iter().any(is_kept).then_some(keep)
++ held.iter().any(is_kept).then_some(keep).filter(|_| false)
+
+what lies far from the place of a seek is loaded again
+@ engine/mod.rs
+- if self.weight(held, wider) <= self.spare()
++ if self.weight(held, wider) + self.spare() < 0.
+
+a viewer of a low-latency stream stays as far back as its key picture was
+@ engine/mod.rs
+- wanted.map_or(behind, |wanted| wanted.min(behind));
++ wanted.map_or(behind, |wanted| wanted.max(behind));
+
+a live show keeps media over a seek
+@ engine/lane.rs
+- !self.live && self.current().is_steady()
++ self.current().is_steady()
+
+playback starts with almost nothing
+@ engine/mod.rs
+- const START: Time = start::RESERVE;
++ const START: Time = Time::from_millis(10);
+
+the clock runs on empty
+@ engine/mod.rs
+- self.run(self.wanted && ready && !over);
++ self.run(self.wanted && !over);
+
+a paused viewer hears the film
+@ engine/mod.rs
+- self.run(self.wanted && ready && !over);
++ self.run(ready && !over);
+
+nothing says when a film is over
+@ engine/mod.rs
+- (true, ..) => Status::Ended,
++ (true, true, ..) => Status::Ended,
+
+subtitles ignore the delay
+@ engine/text.rs
+- let at = (scene.position - delay).max(Time::ZERO);
++ let at = scene.position.max(delay - delay);
+
+subtitles wait for nobody
+@ engine/text.rs
+- if from - at >= AHEAD { return None; }
++
+
+old subtitles stay after another choice
+@ engine/text.rs
+- self.given.clear();
++
+
+live subtitles drift from the picture
+@ engine/text.rs
+- source.follow(scene.picture, false);
++ let _ = Source::follow;
+
+a broken subtitle holds up the rest
+@ engine/text.rs
+- if body.len() > MAX_BYTES { self.hand(span, None, out);
++ if body.len() > MAX_BYTES {
+
+subtitles of a service come twice
+@ engine/text.rs
+- old.position(|(old, used)| !used && old.is_twin(&track))
++ old.position(|(old, used)| !used && old.is_twin(&track) && false)
+
+a seek leaves the clocks as they are
+@ engine/mod.rs
+- self.clock.restart();
++
+
+dates are told only once
+@ engine/mod.rs
+- self.dates.restart();
++
+
+a stream loads more than there is memory for
+@ engine/lane.rs
+- let most = ahead >= MOST || self.fills_room(ahead);
++ let most = ahead >= MOST;
+
+a limit for memory stops a stream from playing
+@ engine/lane.rs
+- ahead >= self.room && self.tempo.lasts(ahead) >= LEAST
++ ahead >= self.room
+
+a limit for memory is only there for what is ahead
+@ engine/mod.rs
+- history.within(behind)
++ history
+
+the media that plays goes if there is no memory for it
+@ history.rs
+- let most = most.max(SCARCE);
++
+
+a replay is dropped too early
+@ history.rs
+- const LEAST: Time = Time::from_millis(25_000);
++ const LEAST: Time = Time::from_millis(5_000);
+
+sound that starts a little later counts as lost
+@ engine/lane.rs
+- self.live && begun && idle && self.oldest() > self.edge + HOLE
++ self.live && begun && idle && self.oldest() > self.edge + ROUNDING
+
+the oldest moment of a show sends the viewer back to live
+@ engine/mod.rs
+- let wanted = lost.all(Lane::is_misplaced);
++ let wanted = lost.all(Lane::is_misplaced) && false;
+
+a missing segment is asked for forever
+@ engine/lane.rs
+- if span.1 <= self.edge + HOLE && next
++ if span.1 <= self.edge - HOLE && next
+
+a quality that left twice breaks the engine
+@ engine/lane.rs
+- let quality = &old.get(at)?.quality;
++ let quality = &old[at].quality;
+
+the clock of a service can be a file of the device
+@ engine/service.rs
+- address::follow(base, first)?
++ address::resolve(base, first)?
+
+a corrected list makes a track skip a segment
+@ engine/list.rs
+- if begun.is_some_and(|s| edge - s.start > end(s) - edge) && !whole {
++ if begun.is_some_and(|s| s.start < edge - ROUNDING) && !whole {
+
+a segment that starts a moment late is thrown away
+@ engine/lane.rs
+- let lost = self.live && late && self.oldest() > position + HOLE;
++ let lost = self.live && self.oldest() > position + HOLE;
+
+a new list moves what is on its way to the output
+@ engine/lane.rs
+- let begun = self.last.is_some() || next.is_some();
++ let begun = self.last.is_some();
+
+subtitles that count in their own way drift away
+@ engine/text.rs
+- match twin.or_else(near) {
++ match twin.or_else(|| near().filter(|_| false)) {
+
+a hole between two pieces of a film is forgotten
+@ engine/lane.rs
+- self.holes.push((self.edge, start));
++ let _ = (self.edge, start);
+
+playback starts right before a picture and never shows it
+@ engine/lane.rs
+- if empty { BLINK } else { HOLE }
++ if empty { HOLE } else { HOLE }
+
+a clip with nothing to show just ends
+@ engine/lane.rs
+- let nothing = self.landing.is_some_and(first);
++ let nothing = self.landing.is_some_and(first) && self.live;
+
+only one quality is asked for the end
+@ engine/lane.rs
+- let cut = self.lacks_end();
++ let cut = false;
+
+a missing end is an error for who starts there
+@ engine/lane.rs
+- let nothing = self.landing.is_some_and(first);
++ let nothing = self.landing.is_some() || self.landing.is_some_and(first);
+
+a frozen picture stays frozen behind a short hole
+@ engine/mod.rs
+- if (to > from || passed) && self.lanes.iter().all(ready) {
++ if to > from && self.lanes.iter().all(ready) {
+
+playback jumps before there is something behind the hole
+@ engine/mod.rs
+- let ready = |lane: &Lane| lane.ended || lane.counts_on(to);
++ let ready = |_: &Lane| true;
+
+playback stops between two holes
+@ engine/mod.rs
+- while let Some(later) = end(to, HOLE).filter(|_| to > from) {
++ while let Some(later) = end(to, HOLE).filter(|_| false) {
+
+what is yet to load is skipped because later media was kept
+@ engine/mod.rs
+- if let Some(to) = next.filter(|to| *to > self.position).filter(last) {
++ let _ = last; if let Some(to) = next.filter(|to| *to > self.position) {
+
+an old report of the output makes playback jump twice
+@ engine/mod.rs
+- Event::Starved { .. } if self.skipped => (),
++ Event::Starved { .. } if false => (),
+
+sound waits forever for a picture that is over
+@ engine/mod.rs
+- if self.lanes.iter().filter(|lane| !lane.ended).count() == going {
++ if going < 9 {
+
+another quality comes too late for the sound that was left out
+@ engine/mod.rs
+- let anew = !self.primed && self.lanes.iter().any(Lane::starts_late);
++ let anew = false;
+
+a missing segment ends the film
+@ engine/lane.rs
+- if (alone && !media) || self.misfits > HOLES * self.allowed().len() as u32 {
++ if alone {
+
+a film without any segments is searched to its end
+@ engine/lane.rs
+- if (alone && !media) || self.misfits > HOLES * self.allowed().len() as u32 {
++ if alone && !media {
+
+a missing segment is never asked for again
+@ engine/lane.rs
+- rendition.absent.retain(|(_, again)| *again > now);
++ rendition.absent.retain(|_| now < Duration::MAX);
+
+a missing segment is asked for over and over
+@ engine/lane.rs
+- self.current_mut().absent.push((start, now + LACKING));
++ let _ = start;
+
+failures from before a seek count after it
+@ engine/lane.rs
+- self.misfits = 0; // There can be better media elsewhere.
++ self.misfits += 0;
+
+the sound decides where the picture belongs while that looks for another quality
+@ engine/lane.rs
+- return true; // Another quality can have what this one lacks.
++ return false;
+
+the sound follows a picture that has yet to choose
+@ engine/lane.rs
+- next.filter(|_| !self.faces_hole())
++ next
+
+kept media hides what another quality has
+@ engine/lane.rs
+- if start > self.edge + HOLE && self.resumes(self.edge).is_none() {
++ if false {
+
+one missing part takes the whole stream with it
+@ adaptive/hls.rs
+- if partial { part_index += 1; continue; }
++ if partial { return Err("Expected contiguous fragmented MP4 parts."); }
+
+a segment stays in parts although they do not add up
+@ adaptive/hls.rs
+- let complete = adds_up && !partial && !gap;
++ let complete = !partial && !gap;
+
+a live picture close to the edge never gets better
+@ engine/lane.rs
+- held < UPGRADE && !(newest && self.is_light(wanted, throughput, held))
++ held < UPGRADE
+
+the list of another quality holds up the current one
+@ engine/lane.rs
+- if !self.reads(self.quality) { let missing
++ if self.reading.is_empty() { let missing
+
+a picture waits for the list of a better one until it stops
+@ engine/lane.rs
+- let share = held.max(Time::ZERO).as_seconds() / 4.;
++ let share = held.max(Time::ZERO).as_seconds() * 9.;
+
+what the output kept from another quality is loaded again
+@ engine/lane.rs
+- let places = [current.upcoming(self.edge), self.next];
++ let places = [self.next, self.next];
+
+what the output refused before is loaded again
+@ engine/lane.rs
+- let refused = |resource: &Resource| avoided.contains(resource);
++ let refused = |_: &Resource| avoided.len() > 999;
+
+a page of a hotel counts as the film
+@ engine/mod.rs
+- const DOUBTS: u32 = 2;
++ const DOUBTS: u32 = 0;
+
+a quality that was never read starts at the beginning
+@ engine/lane.rs
+- if quality == self.quality && self.landing.is_some() {
++ if quality == self.quality && self.live {
+
+a seek loads what is over before it
+@ engine/list.rs
+- let over = self.end_of(place).is_some_and(|end| end + APART < at);
++ let over = false && at > Time::ZERO;
+
+lost downloads count as damage
+@ engine/mod.rs
+- .filter(|wait| self.doubts < DOUBTS
++ .filter(|wait| self.retries < DOUBTS
+
+kept media behind a missing segment is loaded again
+@ engine/lane.rs
+- self.step_over(); } self.drop_work(out);
++ } self.drop_work(out);
+
+broken subtitles with a setup are loaded forever
+@ engine/mod.rs
+- doubts: self.doubts, fresh: self.fresh, ..Self::new(now)
++ fresh: self.fresh, ..Self::new(now)
+
+a seek preview goes on loading after it gave up
+@ engine/preview.rs
+- self.drop_reading(out); self.drop_piece(out); if self.wanted
++ if self.wanted
+
+sound after a gap between two fragments comes too early
+@ file/movie/fragments.rs
+- } else if longer != *last {
++ } else if false {
+
+the data of the second track in a fragment is looked for in the wrong place
+@ file/movie/fragments.rs
+- _ => end,
++ _ => start,
+
+a subtitle stays until the next one if a recorder left a gap
+@ file/movie/fragments.rs
+- if self.kind == Some(Kind::Text) && longer > *last {
++ if false {
+
+a long list of a fragment is loaded again and again
+@ file/movie/pieces.rs
+- let all = window.view(at, (end - at) as usize)?; Ok(&all[(start - at) as usize..])
++ let _ = at; window.view(start, (end - start) as usize)
+
+a seek in a film in fragments begins with a picture after the one that is wanted
+@ file/movie/pieces.rs
+- Some(sample) if sample.time <= target => self.best = Some((piece, next)),
++ Some(_) => self.best = Some((piece, next)),
+
+a seek with a wrong index of fragments reads the film from its start
+@ file/movie/pieces.rs
+- cursor.lost |= is_over;
++ let _ = is_over;
+
+a film in fragments ends where its header comes again
+@ file/movie/pieces.rs
+- b"moof" => return Ok(None),
++ b"moof" | b"moov" => return Ok(None),
+
+every fragment before the first sound is looked at again
+@ file/movie/pieces.rs
+- let low = low.filter(|low| low.at > first.at).unwrap_or(first);
++ let low = low.unwrap_or(first);
+
+a film without an index of fragments is read up to the wanted moment
+@ file/movie/pieces.rs
+- if !index.is_empty() && time - low.time <= SPARSE {
++ if time - low.time <= SPARSE {
+
+captions are lost if the index of the fragments is wrong
+@ file/movie/pieces.rs
+- None if is_over && !cursor.lost && cursor.walk.reached.is_none() => {
++ None if false && is_over => {
+
+small pictures in front of the film are played instead of it
+@ file/movie.rs
+- if !strip.known && strip.about.kind == Kind::Video && !strips.iter().any(film) {
++ if false {
+
+a picture in a fragment that needs others counts as a place to start
+@ file/movie/fragments.rs
+- if flags & 0x1_0000 == 0 && flags >> 24 & 3 != 1 {
++ if true {
+
+every fragment of a long remote recording is requested before it plays
+@ file/movie.rs
+- left: FRAGMENTS,
++ left: NEARBY,
+
+a sound that nobody here knows ends a film that no other reader can open
+@ file/movie.rs
+- .or_else(|| Strip::unknown(body).filter(|_| alone));
++ .or_else(|| None);
+
+a film with a sound that the other reader knows plays without it
+@ file/matroska/track.rs
+- if !alone {
++ if false {
+
+frames of one size in a block are cut in the wrong places
+@ file/matroska/walk.rs
+- let count = u64::from(more) + 1;
++ let count = u64::from(more) + 2;
+
+the sizes of frames in a block do not add up
+@ file/matroska/walk.rs
+- let middle = (1_i64 << (7 * length - 1)) - 1;
++ let middle = 1_i64 << (7 * length - 1);
+
+pictures that need others count as places to start
+@ file/matroska/walk.rs
+- key: !group.refers,
++ key: true,
+
+damage in one cluster ends the film
+@ file/matroska/walk.rs
+- let found = find(window, &mut self.at, self.end)?;
++ let found = None;
+
+a name in the middle of a picture counts as a cluster
+@ file/matroska/seek.rs
+- None => (self.search, self.found) = (Some((tried, at + 1)), None),
++ None => self.settle(tried, None),
+
+a track starts from the index of another one
+@ file/matroska/seek.rs
+- own.or(until.last()).copied()
++ until.last().or(own).copied()
+
+pictures with a second eye are shown side by side
+@ file/matroska/track.rs
+- if number(id::STEREO_MODE, 0) != 0 ||
++ if false ||
+
+the older name of a language counts beside the newer one
+@ file/matroska/track.rs
+- find(id::LANGUAGE_TAG).or_else(|| find(id::LANGUAGE))
++ find(id::LANGUAGE).or_else(|| find(id::LANGUAGE_TAG))
+
+the sound of old AAC files has half its rate
+@ file/matroska/track.rs
+- let output = if output > 0. { output } else { rate * 2. };
++ let output = if output > 0. { output } else { rate };
+
+a seek to just before a key picture skips the one that is seen then
+@ file/matroska.rs
+- let goal = (seconds * 1e9 + HAIR as f64) as i64;
++ let goal = (seconds * 1e9 + 1e3) as i64;
+
+a full range without names of colors is lost
+@ file/matroska/track.rs
+- (color != [2, 2, 2, 0])
++ (color[..3] != [2; 3])
+
+older video is taken for MPEG-4 because it has the same name
+@ file/movie/track.rs
+- let (0x20, stream) = descriptor(config)? else {
++ let (_, stream) = descriptor(config)? else {
+
+the shape of a sample in MPEG-4 video is never asked for
+@ file/movie/track.rs
+- else if track.about.codec == "mpeg4" {
++ else if false {
+
+a picture that needs one from before the start goes to the decoder
+@ file/track.rs
+- 8 | 9 => Some(false),
++ 8 | 9 => Some(true),
+
+one damaged picture ends the film
+@ media.rs
+- n => Self::PARTS.get(n - 3).copied().map(Renewal::Behind),
++ _ => None,
+
+a decoder that was lost twice is never replaced again
+@ media.rs
+- if returned { self.failures = 0; }
++ if false { self.failures = 0; }
+
+quiet bands of the left channel are turned around too
+@ xvp-sound/ac3/share.rs
+- channel == 1 && self.phased
++ self.phased
+
+a value at the end of a packet loses its last bits
+@ xvp-sound/bits.rs
+- byte(0) << 24 | byte(1) << 16 | byte(2) << 8
++ byte(0) << 24 | byte(1) << 16
+
+the second of two short blocks comes first
+@ xvp-sound/transform.rs
+- (input[2 * (N / 4 - 2 * k - 1) + half], input[4 * k + half])
++ (input[2 * (N / 4 - 2 * k - 1) + 1 - half], input[4 * k + 1 - half])
+
+a coarse value of the second transform takes its neighbour
+@ xvp-sound/ac3/values.rs
+- &VECTORS[level - 1][bits.take(width)? as usize]
++ &VECTORS[level - 1][bits.take(width)? as usize ^ 1]
+
+noise gets louder than what it stands for
+@ xvp-sound/ac3/values.rs
+- self.0 as i32 as f32 / (1_u32 << 31) as f32
++ self.0 as i32 as f32 / (1_u32 << 30) as f32
+
+damage is played with half a frame before it
+@ xvp-sound/ac3.rs
+- self.patience = if self.patience == 0 { 1 } else { PATIENCE };
++ self.patience = 0;
+
+a checksum of AC-3 that is right by accident silences eight frames
+@ xvp-sound/ac3.rs
+- self.patience = if self.patience == 0 { 1 } else { PATIENCE };
++ self.patience = PATIENCE;
+
+the values of a sound with few steps come backward
+@ xvp-sound/mpeg/frame.rs
+- Ok([code % STEPS, code / STEPS % STEPS, code / (STEPS * STEPS)])
++ Ok([code / (STEPS * STEPS), code / STEPS % STEPS, code % STEPS])
+
+the second of two scale factors begins a part late
+@ xvp-sound/mpeg/frame.rs
+- [a, b, b]
++ [a, a, b]
+
+what both sides share is as loud on the right as on the left
+@ xvp-sound/mpeg/frame.rs
+- let factor = line.factors[channel][part];
++ let factor = line.factors[line.first][part];
+
+layer I packs its smallest values like layer II
+@ xvp-sound/mpeg/frame.rs
+- _ if simple => width(steps),
++ _ if simple && steps > 3 => width(steps),
+
+a frame that promises more than it has is read anyway
+@ xvp-sound/mpeg/frame.rs
+- cost(code).is_some_and(|cost| cost <= *left)
++ cost(code).is_some()
+
+both sides share their bands four too early
+@ xvp-sound/mpeg/header.rs
+- let bound = 4 * (bits.take(2)? as usize + 1);
++ let bound = 4 * bits.take(2)? as usize;
+
+a frame of layer I fills up with a single byte
+@ xvp-sound/mpeg/header.rs
+- Some(unit * (whole + usize::from(self.padded)))
++ Some(unit * whole + usize::from(self.padded))
+
+slow sound at 32 kHz loses its highest bands
+@ xvp-sound/mpeg/tables.rs
+- (32_000, _) => NARROWER,
++ (32_000, _) => NARROW,
+
+a frame without a speed counts as a slow one
+@ xvp-sound/mpeg/tables.rs
+- header.speed.map_or(usize::MAX, |all| all / header.channels())
++ header.speed.map_or(64, |all| all / header.channels())
+
+a checksum covers the wrong half of the header
+@ xvp-sound/mpeg.rs
+- (16..32).chain(48..48 + protected)
++ (0..16).chain(48..48 + protected)
+
+a checksum is counted in another way than everybody does
+@ xvp-sound/mpeg.rs
+- 0x8005
++ 0x1021
+
+a checksum covers what both sides share twice
+@ xvp-sound/mpeg/frame.rs
+- owners(band) * row.width as usize
++ header.channels() * row.width as usize
+
+a wrong checksum is never damage
+@ xvp-sound/mpeg.rs
+- self.patience = if self.patience == 0 { 1 } else { PATIENCE };
++ self.patience = 0;
+
+every checksum that is right by accident silences eight frames
+@ xvp-sound/mpeg.rs
+- if self.patience == 0 { 1 } else { PATIENCE }
++ PATIENCE
+
+a film whose writer was right once by accident stays silent
+@ xvp-sound/mpeg.rs
+- self.patience -= 1;
++ self.patience -= 0;
+
+the frame behind a damaged one starts with an old sound
+@ xvp-sound/mpeg.rs
+- if played.is_err() { self.reset(); }
++ let _ = played;
+
+a frame ends where its own values look like the next one
+@ xvp-sound/mpeg.rs
+- frame.map_or(body, |frame| body + frame.size)
++ frame.map_or(body, |_| body)
+
+a packet that ends with a damaged frame is too short
+@ xvp-sound/mpeg.rs
+- samples.resize(start, 0.);
++ let _ = samples;
+
+half a frame at the end of a packet silences the start of the next one
+@ xvp-sound/mpeg.rs
+- header.is_like(like) && header.size().is_none_or(|size| at + size <= data.len())
++ header.is_like(like)
+
+frames of another rate in the same packet play too fast
+@ xvp-sound/mpeg/header.rs
+- (header.simple, header.rate, header.speed.is_none())
++ (header.simple, 0, header.speed.is_none())
+
+one speed of layer I has a wrong digit
+@ xvp-sound/mpeg/header.rs
+- 352, 384, 416, 448,
++ 352, 384, 418, 448,
+
+a film with a speed that is not meant for its channels is silent
+@ xvp-sound/mpeg/header.rs
+- if bits.is_strict() && !simple
++ if !simple
+
+everything behind an unknown part of a packet is lost
+@ xvp-sound/mpeg.rs
+- rest = &rest[find(rest, &first).unwrap_or(rest.len())..];
++ let _ = first;
+
+one wrong bit in a header ends the film
+@ xvp-sound/mpeg.rs
+- if self.known { Error::Damaged } else { error }
++ if false { Error::Damaged } else { error }
+
+a small packet fills the memory
+@ xvp-sound/mpeg.rs
+- while start < MOST
++ while start < usize::MAX
+
+the right side goes on with a sound from before the middle
+@ xvp-sound/mpeg.rs
+- if self.mono && !header.mono {
++ if false {
+
+the filter forgets a step too early
+@ xvp-sound/mpeg/filter.rs
+- row.copy_within(STEPS..STEPS + PAST, 0);
++ row.copy_within(STEPS..STEPS + PAST, 0); row[1] = 0.;
+
+one number of the filter window has two digits in the wrong order
+@ xvp-sound/mpeg/window.rs
+- 2037, 2000, 1952,
++ 2037, 2000, 1925,
+
+a damaged frame of FLAC is played
+@ xvp-sound/flac.rs
+- checksum::long(frame) != 0
++ false
+
+a sample of FLAC keeps the depth of the stream, whatever its frame says
+@ xvp-sound/flac/header.rs
+- code => [8, 12, 0, 16, 20, 24, 32][code as usize - 1]
++ _ => info.depth
+
+the difference of two channels in FLAC has no bit of its own
+@ xvp-sound/flac/header.rs
+- Pair::SideRight => channel == 0
++ Pair::SideRight => channel == 1
+
+low bits that a frame of FLAC leaves out stay away
+@ xvp-sound/flac/part.rs
+- bits.zeros()? + 1
++ bits.zeros()?
+
+the first part of the differences in FLAC is as long as the others
+@ xvp-sound/flac/part.rs
+- if part == 0 { len - order } else { len }
++ len
+
+a guess of FLAC with large weights has too few bits for its sum
+@ xvp-sound/flac/predict.rs
+- depth <= 32 && total << (depth - 1) <= i32::MAX as u64
++ depth <= 32
+
+the last samples of a frame of FLAC are never guessed
+@ xvp-sound/flac/predict.rs
+- (start + 4 * fours..len).for_each(|at| one(out, at));
++ (start + 4 * fours..len.min(start)).for_each(|at| one(out, at));
+
+a guess of FLAC can move its sum up
+@ xvp-sound/flac/part.rs
+- bits.valid(5, |shift| shift < 16)?
++ bits.take(5)?
+
+a reserved code of FLAC is read like the others
+@ xvp-sound/flac/part.rs
+- bits.valid(2, |method| method < 2)?
++ bits.take(2)?
+
+a frame of FLAC plays at the rate of its stream, whatever it says
+@ xvp-sound/flac.rs
+- rate: header.rate,
++ rate: self.info.rate,
+
+a mask for the channels of a FLAC stream counts for a frame with more of them
+@ xvp-sound/flac.rs
+- self.places.len() <= count as usize && count == self.info.channels
++ self.places.len() <= count as usize
+
+a long code of FLAC is read as a short one
+@ xvp-sound/flac/codes.rs
+- count <= left && zeros < many
++ count <= left
+
+channels of ALAC play in the order of the packet
+@ xvp-sound/alac.rs
+- channels.sort_by_key(|(place, _)| *place);
++ channels.rotate_left(0);
+
+an element of ALAC can be longer than a packet
+@ xvp-sound/alac/element.rs
+- same && (1..=info.samples).contains(&count)
++ same && count > 0
+
+the low bits of two channels of ALAC change places
+@ xvp-sound/alac/element.rs
+- low.iter().skip(at).step_by(count)
++ low.iter().skip(count - 1 - at).step_by(count)
+
+a cut packet of ALAC goes on with silence
+@ xvp-sound/alac/codes.rs
+- // Whether the data had all of that. bits.skip(0)
++ Ok(())
+
+the number after zeros in ALAC can be zero as well
+@ xvp-sound/alac/codes.rs
+- more = u32::from(count < 0xffff);
++ more = 0;
+
+the zeros before a number in ALAC make it too large
+@ xvp-sound/alac/codes.rs
+- if code > 0xffff {
++ if value > 0xffff {
+
+ALAC without any packing is refused
+@ xvp-sound/alac/cookie.rs
+- && info.rate > 0;
++ && info.rate > 0 && info.limit > 0;
+
+a weight of ALAC learns nothing from the last miss
+@ xvp-sound/alac/predict.rs
+- *weight = weight.wrapping_add((sign * far.signum()) as i16);
++ *weight = weight.wrapping_add(0);
+
+the differences of ALAC are guessed only once
+@ xvp-sound/alac/element.rs
+- guess.twice > 0
++ guess.twice > 15
+
+ADPCM begins a byte with its upper half
+@ xvp-sound/adpcm/ima.rs
+- [byte, byte >> 4]
++ [byte >> 4, byte]
+
+a packet of QuickTime forgets where the last one ended
+@ xvp-sound/adpcm/ima.rs
+- (last.sample - sample).abs() < 128
++ last.sample == sample
+
+a header of ADPCM with an unknown step is played
+@ xvp-sound/adpcm/ima.rs
+- let mut voice = (step <= LAST).then_some(Voice { sample, step })?;
++ let mut voice = Voice { sample, step };
+
+the ADPCM of Microsoft rounds guesses below zero up
+@ xvp-sound/adpcm/microsoft.rs
+- (sum >> 8) as i32
++ (sum / 256) as i32
+
+the ADPCM of Microsoft begins with the newer one of two samples
+@ xvp-sound/adpcm/microsoft.rs
+- [voice.older, voice.newer].map(sound)
++ [voice.newer, voice.older].map(sound)
+
+sound of an unusual layout goes to the browser as it is
+@ speakers.rs
+- if self.is_usual() || length == 0 {
++ if self.0 != 0 || length == 0 {
+
+the back of 7.1 is as loud as if it were alone
+@ speakers.rs
+- let crowded = has(SIDES) && has(BACK | 0b11 << 33);
++ let crowded = false;
+
+the average of a picture block follows the neighbor that changed more
+@ xvp-picture/mpeg4/block.rs
+- let from_above = (left - corner).abs() < (corner - above).abs();
++ let from_above = (left - corner).abs() > (corner - above).abs();
+
+a picture block takes a neighbor as if it was just as coarse
+@ xvp-picture/mpeg4/block.rs
+- *place += divide(i32::from(value) * scale, self.scale);
++ *place += i32::from(value) + 0 * scale;
+
+the sum of all frequencies of a picture block can be even
+@ xvp-picture/mpeg4/block.rs
+- if self.matrices.is_some() { block.make_odd(matters); } Ok(block)
++ Ok(block)
+
+frequencies without a code are one place too early
+@ xvp-picture/mpeg4/block.rs
+- events.runs[usize::from(event.last)][usize::from(event.level)] + 1;
++ events.runs[usize::from(event.last)][usize::from(event.level)];
+
+a vector that goes too far does not come back from the other side
+@ xvp-picture/mpeg4/motion.rs
+- Ok((value + half).rem_euclid(2 * half) - half)
++ Ok(value.clamp(-half, half - 1))
+
+the last macroblock of a row has a neighbor to its right
+@ xvp-picture/mpeg4/motion.rs
+- let right = || near(column + 1 < across, across - 1, 2);
++ let right = || near(true, across - 1, 2);
+
+a picture between two others rounds twice on the way back
+@ xvp-picture/mpeg4/motion.rs
+- 0 => part(value, since - whole),
++ 0 => before - value,
+
+the fields of a picture are shown in the wrong order
+@ xvp-picture/mpeg4/motion.rs
+- let later = if time.top_first { later } else { -later };
++ let later = if time.top_first { -later } else { later };
+
+the colors of four blocks move by the plain average
+@ xvp-picture/mpeg4/predict.rs
+- 3..14 => 1,
++ 4..13 => 1,
+
+a block is not reflected where it ends
+@ xvp-picture/mpeg4/predict.rs
+- let at = if at < 0 { -1 - at } else { at };
++ let at = at.max(0);
+
+the middle of two pictures rounds down
+@ xvp-picture/rows.rs
+- R::load(to_go, 0).middle::<false>(taken)
++ R::load(to_go, 0).middle::<true>(taken)
+
+four blocks with the same vector are one, whatever it is
+@ xvp-picture/mpeg4/predict.rs
+- vectors == [first; 4] && (!self.quarters || (first.x | first.y) & 3 == 0)
++ vectors == [first; 4]
+
+samples beyond the picture are not those of its edge
+@ xvp-picture/mpeg4/predict.rs
+- (y * self.step + self.first).clamp(0, self.height - 1);
++ (y * self.step + self.first).rem_euclid(self.height);
+
+the corners of a background all count from their own place
+@ xvp-picture/mpeg4/warp.rs
+- let first = if i > 0 { moved[0] } else { [0; 2] };
++ let first = [0; 2];
+
+the average of a background rounds down
+@ xvp-picture/mpeg4/warp.rs
+- let mean = divide(sum, 1 << shift);
++ let mean = sum >> shift;
+
+the colors of a background miss half a step
+@ xvp-picture/mpeg4/warp.rs
+- start: first.map(|value| value >> 1 | value & 1),
++ start: first.map(|value| value >> 1),
+
+a row of macroblocks begins with the vector of the last row
+@ xvp-picture/mpeg4/paint.rs
+- if at % across == 0 {
++ if at == 0 {
+
+a background that moves counts as a copy
+@ xvp-picture/mpeg4/paint.rs
+- self.traces[at].skipped = !warped;
++ self.traces[at].skipped = true;
+
+a part of a picture uses what came before it
+@ xvp-picture/mpeg4/paint.rs
+- canvas.first = place;
++ canvas.first = 0;
+
+a damaged picture asks for the same work without an end
+@ xvp-picture/mpeg4/paint.rs
+- let mut work = 2 * total;
++ let mut work = usize::MAX;
+
+a macroblock that fails the second time does not show the last picture
+@ xvp-picture/mpeg4/paint.rs
+- missing[at] = true;
++ missing[at] |= false;
+
+averages have their own codes for too long
+@ xvp-picture/mpeg4/header.rs
+- step => 11 + 2 * step,
++ step => 13 + 2 * step,
+
+the rest of a matrix stays empty
+@ xvp-picture/mpeg4/header.rs
+- matrix[usize::from(place)] = last;
++ matrix[usize::from(place)] = last.min(1);
+
+a damaged stream asks for a picture of any size
+@ xvp-picture/mpeg4/header.rs
+- supported(width * height <= MOST)?;
++ supported(width * height <= 4 * MOST)?;
+
+wide samples are a little too wide
+@ xvp-picture/mpeg4/header.rs
+- 2 => (12, 11),
++ 2 => (11, 10),
+
+a picture between two others counts from the wrong second
+@ xvp-picture/mpeg4/clock.rs
+- self.before + passed
++ self.seconds + passed
+
+a picture that is rounded to the time of another one is a copy of it
+@ xvp-picture/mpeg4/clock.rs
+- if fields.0 <= 0 || fields.0 >= fields.1 {
++ if fields.1 <= 0 {
+
+how long a picture lasts is never measured again
+@ xvp-picture/mpeg4/clock.rs
+- self.step = None;
++ self.step = self.step.take();
+
+pictures take the times in the order of the packets
+@ xvp-picture/mpeg4/order.rs
+- times.min_by_key(|(_, time)| **time)?;
++ times.min_by_key(|(at, _)| *at)?;
+
+a packet without a picture makes all later ones late
+@ xvp-picture/mpeg4/order.rs
+- if self.times.len() > usize::from(self.waiting.is_some())
++ if self.times.len() > usize::MAX - usize::from(self.waiting.is_some())
+
+a picture that waits for others is never shown for an empty one
+@ xvp-picture/mpeg4.rs
+- self.order.release(); self.order.skip(); if let Some(last) = &self.newer {
++ self.order.skip(); if let Some(last) = &self.newer {
+
+a packet can have any number of pictures
+@ xvp-picture/mpeg4.rs
+- if pictures > PACKED {
++ if pictures > usize::MAX - PACKED {
+
+a marker inside of another one is found
+@ xvp-picture/bits.rs
+- at = next(start + 4);
++ at = next(start + 3);
+
+a picture remembers the time before a jump
+@ xvp-picture/mpeg4.rs
+- self.clock = Clock::default();
++ self.clock.restart();
+
+a picture that somebody still looks at is painted over
+@ xvp-picture/mpeg4.rs
+- let free = made.iter().position(|old| Arc::strong_count(old) == 1);
++ let free = made.iter().position(|old| Arc::strong_count(old) >= 1);
+
+the middle of four samples always rounds up
+@ xvp-picture/rows.rs
+- let round = eight(if DOWN { 1 } else { 2 });
++ let round = eight(2);
+
+sixteen of them round up too
+@ xvp-picture/rows.rs
+- let round = if DOWN { 1 } else { 2 };
++ let round = 2;
+
+frequencies in the middle of a block are left out
+@ xvp-picture/block.rs
+- self.places & 0b100_100 == 0
++ self.places & 0b100_000 == 0
+
+only films without fields have the right number of rows
+@ xvp-picture/mpeg2/header.rs
+- down.next_multiple_of(2)
++ down
+
+numbers for the frequencies of the brightness do not hold for the colors
+@ xvp-picture/mpeg2/header.rs
+- if at < 2 { self.matrices[at + 2] = own; }
++ if at < 2 { self.matrices[at] = own; }
+
+a wide film of a DVD becomes even wider
+@ xvp-picture/mpeg2/header.rs
+- if 100 * u64::from(x) * width <= u64::from(widest) * u64::from(y) * height {
++ if u64::from(x) * width > 0 {
+
+a vector that goes too far does not come back
+@ xvp-picture/mpeg2/motion.rs
+- Ok(((guess + far + half) & (2 * half - 1)) - half)
++ Ok(guess + far)
+
+the way to the other field rounds down
+@ xvp-picture/mpeg2/motion.rs
+- let part = |value: i32| (value * fields + i32::from(value > 0)) >> 1;
++ let part = |value: i32| (value * fields) >> 1;
+
+an even sum of frequencies stays even
+@ xvp-picture/block.rs
+- self.values[7][7] ^= 1;
++ self.values[7][7] |= 0;
+
+an old stream has even frequencies
+@ xvp-picture/mpeg2/block.rs
+- if self.old && value > 0 { (value - 1) | 1 } else { value }
++ value
+
+an old stream has no level beyond -128
+@ xvp-picture/mpeg2/block.rs
+- -128 => (more - 256, 16),
++ -128 => (short, 8),
+
+averages go on after macroblocks that are left out
+@ xvp-picture/mpeg2/paint.rs
+- state.averages = self.usual(); if self.head.kind != Kind::Between {
++ if self.head.kind != Kind::Between {
+
+vectors go on after macroblocks that are left out
+@ xvp-picture/mpeg2/paint.rs
+- state.last = Default::default(); return self.take(bits, at, self.still(at), canvas);
++ return self.take(bits, at, self.still(at), canvas);
+
+a macroblock that is left out moves half as far in an old stream
+@ xvp-picture/mpeg2/paint.rs
+- vector: self.unit(state.last[0][usize::from(after)], after),
++ vector: state.last[0][usize::from(after)],
+
+a second field never looks at the first one
+@ xvp-picture/mpeg2/paint.rs
+- if from != self.head.lower { source = None;
++ if from != self.head.lower && source.is_none() { source = None;
+
+a damaged part takes any amount of time
+@ xvp-picture/mpeg2/paint.rs
+- let work = canvas.work.checked_sub(1 + skipped.len());
++ let work = canvas.work.checked_sub(0);
+
+missing parts of a picture stay as they were in an old one
+@ xvp-picture/mpeg2.rs
+- let missing = task.conceal(&Bits::new(&[]), &mut canvas);
++ let missing = false;
+
+pictures that need a missing one are shown after a jump
+@ xvp-picture/mpeg2.rs
+- let possible = newer.is_some() && (older.is_some() || self.closed);
++ let possible = newer.is_some();
+
+pictures around a cut are shown
+@ xvp-picture/mpeg2.rs
+- if broken && !closed {
++ if broken && closed {
+
+a stream that wrongly promises to be in order is believed
+@ xvp-picture/mpeg2.rs
+- if open.sequence.prompt && !self.mixed {
++ if open.sequence.prompt {
+
+the colors of two moments mix
+@ xvp-picture/mpeg2.rs
+- (at / 2 * 4 + at % 2, at / 2 * 4 + at % 2 + 2)
++ (2 * at, 2 * at + 1)
+
+a second field that comes in a packet of its own is a new picture
+@ xvp-picture/mpeg2.rs
+- Some(open) if open.whole => self.close(),
++ Some(_) => self.close(),
+
+a one in the last place is left out of a quiet block
+@ xvp-picture/transform.rs
+- between[7] = ONE.map(|value| value * last);
++ between[7] = ONE.map(|value| value * last * 0);
+
+after a lost field, each one finds a wrong partner
+@ xvp-picture/mpeg2.rs
+- && (self.fresh || head.number == self.head.number)
++ && (self.fresh || head.number < 1024)
+
+a head without its extension costs all pictures until the next one
+@ xvp-picture/mpeg2.rs
+- self.sequence = sequence.like(last).map(Arc::new);
++ let _ = sequence.like(last);
+
+a damaged head in the middle of a film ends it
+@ xvp-picture/mpeg2.rs
+- Err(Error::Unsupported) if self.last.is_some() => return Err(Error::Damaged),
++ Err(Error::Unsupported) if self.last.is_some() => return Err(Error::Unsupported),
+
+a group does not end the picture before it
+@ xvp-picture/mpeg2.rs
+- GROUP => { self.close();
++ GROUP => {
+
+a picture of exactly 2800 lines has more bits for its rows
+@ xvp-picture/mpeg2.rs
+- open.sequence.height > 2800
++ open.sequence.height >= 2800
+
+a row that nobody sees counts as damage
+@ xvp-picture/mpeg2/paint.rs
+- any |= 16 * (at / across) < self.sequence.height;
++ any = true;
+
+a distance beyond what a code can say is one too short
+@ xvp-picture/mpeg2/paint.rs
+- Distance::Far => at += 33,
++ Distance::Far => at += 32,
+
+the first picture has nothing to show where its second field is damaged
+@ xvp-picture/mpeg2/paint.rs
+- from = self.head.lower.map(|lower| !lower);
++ from = self.head.lower;
+
+a level goes beyond twelve bits
+@ xvp-picture/mpeg2/block.rs
+- value.min(2047)
++ value.min(4095)
+
+the fast transform takes blocks that do not fit
+@ xvp-picture/block.rs
+- if self.sum >= LOUD {
++ if self.sum >= 2 * LOUD {
+
+a stream of an AVI file that starts late starts at once
+@ file/avi.rs
+- let count = u128::from(self.start) + u128::from(count);
++ let count = u128::from(count);
+
+a picture ends before the empty chunks that repeat it
+@ file/avi.rs
+- let next = self.full(index + 1).unwrap_or(self.chunks.len());
++ let next = index + 1;
+
+a seek forgets that a decoder holds H.264 pictures back
+@ file/avi.rs
+- for _ in 0..held {
++ for _ in 0..0 {
+
+a seek believes the index of an AVI file about H.264
+@ file/avi.rs
+- head.starts() && self.start(goal, held) >= Some(start)
++ self.start(goal, held) >= Some(start)
+
+plain sound is cut within a sample after a seek
+@ file/avi.rs
+- let within = place.within % size;
++ let within = 0;
+
+sound in an AVI file begins where something looks like a frame
+@ file/avi/frames.rs
+- if !good && !self.sure {
++ if false && !self.sure {
+
+a frame of sound before a damaged one is lost with it
+@ file/avi/frames.rs
+- if !good && !self.sure {
++ if !good {
+
+added channels of Enhanced AC-3 are cut off their frame
+@ file/avi/frames.rs
+- let size = frame.size + self.extra;
++ let size = frame.size;
+
+H.264 pictures come in a wrong order once their numbers start over
+@ file/avi/order.rs
+- if low < self.low && self.low - low >= whole / 2 {
++ if false && low < self.low {
+
+H.264 pictures that no other needs move the numbers after them
+@ file/avi/order.rs
+- if number.needed {
++ if number.needed || true {
+
+an MPEG-4 picture between two others is not recognised after a seek
+@ file/avi/mpeg4.rs
+- pub const BETWEEN: u8 = 2;
++ pub const BETWEEN: u8 = 3;
+
+an old index is taken for all of a file beyond a gigabyte
+@ file/avi/open.rs
+- end - at <= MAX_INDEX && !self.more
++ end - at <= MAX_INDEX
+
+an index that points elsewhere in an AVI file is believed
+@ file/avi/open.rs
+- riff::stream(&name) == Some(index) && size == chunk.size
++ riff::stream(&name) == Some(index) || size == chunk.size || true
+
+sound at another speed than an AVI file states plays anyway
+@ file/avi.rs
+- (stated / samples - 1.).abs() < 0.02
++ (stated / samples - 1.).abs() < 2000.
+
+frames of sound in an AVI file leave tiny gaps between them
+@ file/avi.rs
+- if self.next != Some(from) || off > DRIFT * f64::from(self.scale) {
++ if self.next != Some(from) || off > 0. {
+
+sound slowly moves away from the times that an AVI file states
+@ file/avi.rs
+- if self.next != Some(from) || off > DRIFT * f64::from(self.scale) {
++ if self.next != Some(from) {
+
+the sound after a damaged frame comes too early
+@ file/avi.rs
+- if self.next != Some(from) || off > DRIFT * f64::from(self.scale) {
++ if self.next.is_none() || off > DRIFT * f64::from(self.scale) {
+
+plain sound in an AVI file goes on within a sample
+@ file/avi/open.rs
+- if !stream.chunks.iter().all(whole) {
++ if false && !stream.chunks.iter().all(whole) {
+
+AAC keeps a head that no decoder expects
+@ file/avi/open.rs
+- frames::read(kind, begin(PEEK)?).map(|_| kind)
++ frames::read(kind, begin(PEEK)?).map(|_| kind).filter(|_| false)
+
+a joined H.264 film is read with the headers of the first one
+@ file/avi/order.rs
+- let mut layout = own.unwrap_or(coding.layout);
++ let mut layout = coding.layout;
+
+a seek forgets that a joined film holds more pictures back
+@ file/avi.rs
+- head.starts() && self.start(goal, held) >= Some(start)
++ head.starts()
+
+a seek believes the index of an AVI file about MPEG-4
+@ file/avi.rs
+- (kind.is_none_or(|kind| kind == mpeg4::OWN), false)
++ (true, false)
+
+a seek to just before a picture in an AVI file starts with that one
+@ file/avi.rs
+- if sound { -SETTLE } else { 0.5e-6 };
++ if sound { -SETTLE } else { 1e-6 };
+
+nobody hears that a frame of sound goes on in the next chunk
+@ file/avi.rs
+- more: left > 0,
++ more: false,
+
+a packet of Vorbis lasts as long as its own block
+@ file/ogg/clock.rs
+- Some(i64::from((before + block) / 4))
++ Some(i64::from((before + block) / 4 + block / 2 - (before + block) / 4))
+
+what a writer of Ogg put behind the end of the sound is heard
+@ file/ogg/clock.rs
+- at = (at + length).min(until);
++ at += length;
+
+the last page of an Ogg stream counts back like all others
+@ file/ogg/clock.rs
+- if is_last && before + sum > to => before,
++ if is_last && before + sum > to + sum => before,
+
+packets on an Ogg page without a position are lost
+@ file/ogg/clock.rs
+- (None, Some(before)) => before,
++ (None, Some(_)) => return Vec::new(),
+
+Vorbis with other tables goes on with the same decoder
+@ file/ogg/codec.rs
+- equal(0) && equal(2)
++ equal(0)
+
+old files of Theora show each picture too early
+@ file/ogg/codec.rs
+- early: version < 0x03_0201,
++ early: false,
+
+a packet of Opus with several frames is as short as one
+@ file/ogg/codec.rs
+- 1 | 2 => 2,
++ 1 | 2 => 1,
+
+reading Vorbis starts within a packet
+@ file/ogg/codec.rs
+- Some(last.page)
++ Some(last.page.max(page.at))
+
+a page of the booklet is shown as the cover
+@ file/ogg/comment.rs
+- .is_none_or(|(front, _)| is_front && !front)
++ .is_none()
+
+a long hole in a chain of Ogg files is read to its end
+@ file/ogg/links.rs
+- look.until - look.from < MAX_HOLE
++ true
+
+a film in Ogg ends with a page that is not its last
+@ file/ogg/links.rs
+- if end.round == round {
++ if true {
+
+the rest of a packet is taken for all of it
+@ file/ogg/packets.rs
+- let mut lost = page.continued && open.is_none();
++ let mut lost = false;
+
+a packet goes on behind a lost page
+@ file/ogg/packets.rs
+- let follows = self.next == Some(page.number);
++ let follows = true;
+
+a damaged Ogg page is believed
+@ file/ogg/page.rs
+- if checksum(bytes)? != word(SUM)? {
++ if false {
+
+a damaged Ogg page takes others with it
+@ file/ogg/page.rs
+- self.at = if patient { self.at + 1 } else { end };
++ self.at = end;
+
+bytes that only look like Ogg pages keep a reader busy
+@ file/ogg/page.rs
+- let patient = self.wasted <= PATIENCE + 4 * (self.at - self.from);
++ let patient = true;
+
+a seek in Ogg learns nothing from the pages that it saw
+@ file/ogg/seek.rs
+- self.hint = Some((at as f64 + way) as u64);
++ self.hint = None;
+
+a seek in Ogg gives up in a film with large pictures as early as in a song
+@ file/ogg/seek.rs
+- self.gap = bytes.clamp(GAP, MAX_GAP);
++ self.gap = GAP;
+
+a seek in Ogg begins with a page behind the wanted sound
+@ file/ogg/seek.rs
+- packets.first().is_some_and(|first| first.start <= goal)
++ !packets.is_empty()
+
+a seek in Ogg gives a decoder no time to settle
+@ file/ogg.rs
+- let settle = SETTLE.max(track.seconds(stream.codec.settle()));
++ let settle = track.seconds(stream.codec.settle());
+
+all links of a chain of Ogg files play at once
+@ file/ogg.rs
+- let units = position.saturating_add(self.shift);
++ let units = position.saturating_sub(self.codec.skip());
+
+a picture of Theora ends before the empty packets that repeat it
+@ file/ogg.rs
+- self.held = if stream.codec.is_sound() { 0 } else { count };
++ self.held = 0;
+
+a lost picture hides all of those before the next independent one
+@ file/ogg.rs
+- left: MAX_BACK,
++ left: 0,
+
+a stream of Ogg goes on with another one that took its number
+@ file/ogg.rs
+- if page.first && page.at > stream.begin.0 {
++ if false {
+
+Opus begins with sound that nobody should hear
+@ file/ogg/open.rs
+- _ => (first.start + skip).max(skip),
++ _ => first.start,
+
+nobody looks for the end of a track that ends before the others
+@ file/ogg/open.rs
+- return Ok(whole || !tail.back());
++ return Ok(true);
+
+a setup header of Vorbis that was read wrong is believed
+@ file/ogg/vorbis.rs
+- (bits.take(1)? == 1).then_some(Self { sizes, long, last })
++ Some(Self { sizes, long, last })
+
+the first packet of a song in a chain of Ogg files hides the end of the one before
+@ file/ogg.rs
+- let moves = self.link > 0 && matches!(stream.codec, Codec::Vorbis(_));
++ let moves = false;
+
+a decoder goes on from one link of a chain of Ogg files to the next
+@ file/ogg.rs
+- self.begins = std::mem::take(&mut self.border);
++ self.begins = false;
+
+a song without any sound ends the recording of a radio station
+@ file/ogg/open.rs
+- let skips = self.at > 0 && self.media.is_none();
++ let skips = false;
+
+a track that is only in the middle of an Ogg film is forgotten
+@ file/ogg/open.rs
+- draft.start.is_some() || last.is_some() || !all
++ draft.start.is_some() || last.is_some()
+
+the headers of a song without any sound are taken for a track
+@ file/ogg/open.rs
+- before.passed = before.known.is_some();
++ before.passed = false;
+
+a seek into a long silence reads all that lies before it
+@ file/ogg.rs
+- hunt.yields = aside.is_some();
++ hunt.yields = false;
+
+the first packet of Vorbis behind a silence is lost
+@ file/ogg.rs
+- (Joiner::default(), Clock::within(&stream.codec))
++ (Joiner::default(), Clock::default())
+
+an index that belongs to another version of an FLV file is believed
+@ file/flv.rs
+- match time.filter(|time| (time - cue.time).abs() <= WRONG) {
++ match time {
+
+an index of an FLV file that leaves pictures out is taken for complete
+@ file/flv.rs
+- let enough = listed && late < self.interval();
++ let enough = listed;
+
+a pause in an FLV film makes every later seek longer
+@ file/flv.rs
+- && time - self.last <= PAUSE
++ && self.last <= time
+
+sound asks for the picture first, although its own place is before that
+@ file/flv.rs
+- return if sound && heard < cue.time {
++ return if false {
+
+sound begins at a place in the index of an FLV file that nobody has checked
+@ file/flv.rs
+- Some(cue) if cue == found => Phase::Check(cue, hunt.high()),
++ Some(cue) if cue == found => Phase::Begin(cue),
+
+a second recording in an FLV file starts at zero again
+@ file/flv/clock.rs
+- end + STEP - stamp
++ 0
+
+the sound of a second recording in an FLV file hurries to join the first
+@ file/flv.rs
+- cursor.row.follow(walk.shift());
++ let _ = walk.shift();
+
+a clock of an FLV file that lacks its upper byte loses time when it starts over
+@ file/flv/clock.rs
+- let mut known = [0, self.shift + SHORT].into_iter();
++ let mut known = [0, self.shift].into_iter();
+
+one damaged time in an FLV file moves all that follow
+@ file/flv/walk.rs
+- let time = if next.is_some_and(|next| self.clock.continues(&next)) {
++ let time = if false {
+
+a seek to right before a second recording in an FLV file goes back to the first
+@ file/flv/walk.rs
+- let start = file.starts(tag.at);
++ let start = file.starts(tag.at).filter(|_| false);
+
+a second recording in an FLV file goes back to what someone in the middle believed
+@ file/flv/walk.rs
+- if let Some(part) = start.filter(|part| part.time > self.clock.last() - LEAD) {
++ if let Some(part) = start {
+
+the first sound behind a new start in an FLV file proves that there was none
+@ file/flv/walk.rs
+- let time = if next.is_some_and(|next| self.clock.continues(&next)) {
++ let time = if next.is_some_and(|next| self.clock.fits(&next)) {
+
+a second recording in an FLV file starts at zero after a seek to right before it
+@ file/flv/clock.rs
+- let first = self.own[index(tag)].is_none() && others.all(|other| time > other - LEAD);
++ let first = self.own[index(tag)].is_none() && others.all(|_| time == time);
+
+a second recording in an FLV file has the time of someone who saw no first one
+@ file/flv.rs
+- restarts.truncate(place);
++ if place < restarts.len() { return; }
+
+damage in an FLV file ends the film
+@ file/flv/walk.rs
+- let end = file.size.min(self.at.saturating_add(DAMAGE));
++ let end = self.at;
+
+bytes that look like a tag of FLV are taken for one
+@ file/flv/walk.rs
+- if follows(file, end, behind) == Some(true) {
++ if follows(file, end, behind).is_some() {
+
+a search in an uneven FLV film never gets there
+@ file/flv/seek.rs
+- (true, _) => (0, 1),
++ (true, _) => (0, 9),
+
+packets of sound in an FLV file leave tiny gaps between them
+@ file/flv/sound.rs
+- if !known || late.saturating_abs() > GAP || self.off.abs() > PATIENCE {
++ if true {
+
+sound slowly moves away from the times that an FLV file states
+@ file/flv/sound.rs
+- if !known || late.saturating_abs() > GAP || self.off.abs() > PATIENCE {
++ if !known || late.saturating_abs() > GAP {
+
+several frames of MP3 in a tag of FLV count as one
+@ file/flv/sound.rs
+- if rest.is_empty() && head.len() == size as usize && !pieces.is_empty() {
++ if false {
+
+headers in the middle of an FLV file have too short a size
+@ file/flv/config.rs
+- if width > 2 {
++ if width > 9 {
+
+pictures of an FLV file go on although their units are cut another way now
+@ file/flv/config.rs
+- if width < 2 || Some(width) != self::width(tag.codec, old) {
++ if width < 2 {
+
+sound at another rate goes to a decoder that began with the first one
+@ file/flv/config.rs
+- AAC => aac(one).is_some_and(|one| aac(other) == Some(one)),
++ AAC => aac(one).is_some(),
+
+the notes of an FLV file that was cut off since still count
+@ file/flv/open.rs
+- self.notes.is_whole(self.file.size)
++ true
+
+an FLV file that only someone with a license can read plays as noise
+@ file/flv/open.rs
+- if tag.locked {
++ if false {
+
+an index of an FLV file that counts from its first picture leads nowhere
+@ file/flv/open.rs
+- if off.abs() > WRONG {
++ if false {
+
+the end of an FLV film is looked for without the size behind its last tag
+@ file/flv/end.rs
+- (self.span == FIRST).then_some(Way::Size)
++ None
+
+a picture of an FLV file is never shown before it is decoded
+@ file/flv/tag.rs
+- let delay = i32::from_be_bytes([a, b, c, 0]) >> 8;
++ let delay = i32::from_be_bytes([0, a, b, c]);
+
+what a decoder of Opus throws away at the start of an FLV file is heard
+@ file/flv/draft.rs
+- self.first = Some((cue, shown.saturating_add(skip * MILLI / 48)));
++ self.first = Some((cue, shown.saturating_add(skip * 0)));
+
+plain sound that FFmpeg wrote into an FLV file is noise
+@ file/flv/track.rs
+- } else if tag.codec == PCM && notes.ffmpeg {
++ } else if false {
+
+a frame of sound that a tag of FLV cuts is given away in parts
+@ file/flv/sound.rs
+- let samples = pieces.iter().map(|piece| piece.samples).sum();
++ let samples = 0;
+
+a stream with samples that are not square looks too narrow
+@ transmux/mp4.rs
+- self.atom(b"pasp", &[width, height]);
++ self.atom(b"free", &[width, height]);
+
+a converted stream says that its picture is as wide as it is stored
+@ transmux/mp4.rs
+- let (width, height) = video.aspect.unwrap_or((1, 1));
++ let (width, height) = video.aspect.map_or((1, 1), |_| (1_u32, 1_u32));
+
+a sequence header with a full sample ratio is taken for one without
+@ transmux/avc.rs
+- 255 => Some((b.take(16)?, b.take(16)?)).filter(|&(w, h)| w > 0 && h > 0),
++ 255 => Some((b.take(16)?, b.take(16)?)).filter(|&(w, h)| w > h && h > w),
+
+an empty list takes the kind of what follows it
+@ file/avi/open.rs
+- .filter(|_| size >= 4)
++ .filter(|_| true)
+
+a film whose end is broken is an error
+@ stream.rs
+- next + REST >= end)
++ next > end + end)
+
+a stream ends when the clock of its recorder starts over
+@ engine/lane.rs
+- shift + clock::turns(late)
++ shift + clock::turns(late - late)
+
+a segment whose clock starts over jumps back by a day
+@ transmux/mod.rs
+- *time += if *time < MINUTE { WRAP } else { 0 };
++ *time += 0;
+
+a segment whose sound ends early is skipped although nobody else reads it
+@ transmux/mod.rs
+- && !alone && (a.abs_diff(v)
++ && (a.abs_diff(v)
+
+a film plays without its sound and nobody says so
+@ transmux/ts.rs
+- _ if alone => other |= !silent(*kind, descriptors),
++ _ if alone => {}
+
+the second slice of a picture counts as another picture
+@ transmux/avc.rs
+- Some(ref mut last) if last.precedes(&slice) => *last = slice,
++ Some(_) if false => {}
+
+slices of two pictures are put together
+@ transmux/avc.rs
+- next.first > self.first && (next.key, next.frame) == (self.key, self.frame)
++ next.first > self.first
+
+a wide picture is shown too narrow
+@ transmux/mp4.rs
+- if let Some((width, height)) = video.aspect {
++ if let Some((width, height)) = video.aspect.filter(|_| false) {
+
+sound after a gap in a stream comes too early
+@ transmux/sound.rs
+- if off > u64::from(frame.samples / 2) * 90_000 {
++ if false {
+
+a frame of sound that runs on into the next packet ends the stream
+@ transmux/sound.rs
+- if alone && (left.len() < F::HEADER || header.is_some()) {
++ if false {
+
+the sound behind damaged frames comes too early
+@ file/frames/walk.rs
+- self.next.time = time.saturating_add(gone);
++ self.next.time = time;
+
+a frame that lost its end takes the start of the next one along
+@ file/frames/walk.rs
+- if !goes_on && is_cut(window, ground, at, size)? {
++ if false && is_cut(window, ground, at, size)? {
+
+what only looks like the head of a frame is heard among damaged ones
+@ file/frames/walk.rs
+- for heads in 0..ground.sound.proof() {
++ for heads in 0..1 {
+
+a tag between two songs takes time
+@ file/frames/walk.rs
+- if let Some(after) = behind_tag(data, at, ground) {
++ if let Some(after) = behind_tag(data, at, ground).filter(|_| false) {
+
+a tag that claims too much takes the next song along
+@ file/frames/walk.rs
+- (end > at && end <= ground.end).then_some(end)
++ (end > at).then_some(end)
+
+only the last frame of a song can hold silence
+@ file/frames.rs
+- Ok(all.saturating_sub(self.silence.saturating_sub(after)))
++ Ok(if after > 0 { all } else { all.saturating_sub(self.silence) })
+
+sound that goes on where a cursor stopped gets another clock
+@ file/frames.rs
+- if let Some(mark) = before(&known.last, from).filter(|_| from < known.reached) {
++ if let Some(mark) = before(&known.last, from).filter(|_| false) {
+
+a decoder of sound starts right at the moment of a seek
+@ file/frames.rs
+- let from = ticks.saturating_sub(self.settle);
++ let from = ticks;
+
+a song that was cut off lasts as long as all of it
+@ file/frames.rs
+- if last.at > self.size {
++ if false {
+
+nobody knows that a decoder of MP3 is late
+@ file/frames/draft.rs
+- first.time = -i64::from(front + LATE);
++ first.time = -i64::from(front);
+
+the frame that holds the table of a song is heard
+@ file/frames/draft.rs
+- first.at += u64::from(frame.size);
++ first.at += 0;
+
+the table of a song is believed whatever it says
+@ file/frames/draft.rs
+- if frames > 0 && !LENGTHS.contains(&length) {
++ if false && !LENGTHS.contains(&length) {
+
+a song with a changing speed counts as one with a constant speed
+@ file/frames/draft.rs
+- sensible && marks.all(|mark| self.is_near(*pace, *mark))
++ sensible && marks.next().is_some()
+
+the silence in the middle of one part of a song lasts for all of that part
+@ file/frames/draft.rs
+- mark.time = mark.time.saturating_add(*time.min(&most));
++ mark.time = mark.time.saturating_add(*time);
+
+the head of a frame hides that AAC has an upper band
+@ file/frames/draft.rs
+- track.config = [&config[..], &layers].concat();
++ track.config = config.to_vec();
+
+a song that somebody put behind another one is not heard
+@ file/frames/open.rs
+- if let Some(stop) = draft.stop.filter(more) {
++ if let Some(stop) = draft.stop.filter(|_| false) {
+
+sound within another format is taken for a song
+@ file/frames/start.rs
+- if !self.tagged && is_foreign(self.data) { return None; }
++ if !self.tagged && self.data.is_empty() { return None; }
+
+two frames behind something else make a song
+@ file/frames/start.rs
+- row.count >= ROW && (row.ends || row.length >= PROOF)
++ row.count >= 2
+
+another program between the frames of a song is heard as well
+@ file/frames/head.rs
+- _ => Role::Other,
++ _ => Role::Main,
+
+MP3 at a low speed begins with noise after a seek
+@ file/frames/head.rs
+- let frames = 2 + back / least.saturating_sub(other).max(1);
++ let frames = 1;
+
+any encoder of MP3 is believed about silence
+@ file/frames/table.rs
+- let silence = silence.filter(|_| encoder.iter().any(|name| data.starts_with(name)));
++ let silence = silence.filter(|_| !encoder.is_empty());
+
+a program that counts in ID3 as the version before is not understood
+@ file/id3.rs
+- Some(seven) if version > 3 && (leads(seven) || !leads(size)) => seven,
++ Some(seven) if version > 3 => seven,
+
+a film with the packets of a disc in it passes for one
+@ file.rs
+- if host.is_only() && !movie::is(bytes) {
++ if host.is_only() {
+
+a tag with too many entries is read to its end
+@ file/id3.rs
+- while self.left > 0 {
++ loop {
+
+a tag with zeros put in between is read in pieces that nobody can put together
+@ file/id3.rs
+- window.view(self.at, MAX_SPLIT)?;
++ let _ = MAX_SPLIT;
+
+every host gets files that are nothing but frames of sound
+@ file.rs
+- if host.is_only() && !movie::is(bytes) {
++ if !movie::is(bytes) {
+
+a song waits until all of the first read is here
+@ file.rs
+- || frames::Opening::enough(bytes, self.size, self.host))
++ || false)
+
+music in Ogg waits until all of the first read is here
+@ file.rs
+- || ogg::Opening::enough(bytes, self.size, self.host)
++ || false
+
+an Ogg file opens before the end of a short one is here
+@ file/ogg/open.rs
+- Step::Read { offset, .. } => offset >= READ as u64,
++ Step::Read { .. } => true,
+
+FLV waits for the end of a file that comes in one piece
+@ file/flv/open.rs
+- if self.host.in_order {
++ if false {
+
+a song that begins before all of the first read is here loses its cover
+@ file/frames/open.rs
+- Step::Read { offset, .. } => offset >= READ as u64,
++ Step::Read { .. } => true,
+
+a server that cannot seek has to send all of a song before anybody hears it
+@ file/frames/open.rs
+- if self.host.in_order && !here {
++ if false {
+
+a title right in front of the sound takes a request of its own
+@ file/frames/open.rs
+- self.window.stride(if is_near { LOOK } else { PEEK });
++ self.window.stride(PEEK);
+
+nobody finds FLAC behind a tag with a large picture
+@ file.rs
+- Step::Done(None) if opening.is_tagged() => {
++ Step::Done(None) if false => {
+
+every file with a tag whose end is not here yet passes for FLAC
+@ file/flac.rs
+- let Some(more) = end.and_then(|end| rest.get(end..)) else { return false; };
++ let Some(more) = end.and_then(|end| rest.get(end..)) else { return true; };
+
+a song of a single frame is not known
+@ file/frames/start.rs
+- if row.is_enough() || row.fits && !is_foreign(self.data) {
++ if row.is_enough() {
+
+a text that begins like a frame and is as long as one is heard
+@ file/frames/start.rs
+- if row.is_enough() || row.fits && !is_foreign(self.data) {
++ if row.is_enough() || row.fits {
+
+a tag right behind the last frame that was seen counts as sound
+@ file/frames/tail.rs
+- let fits = |size: u64| self.count < MAX_TAGS && size <= left;
++ let fits = |size: u64| self.count < MAX_TAGS && size < left;
+
+attempts without a network count against the server
+@ stream.rs
+- if self.budget.network(away) && waits {
++ if self.budget.network(false) && waits {
+
+a zero byte that only protects a byte of ones counts as data
+@ xvp-picture/jpeg/bits.rs
+- [0xff, 0, ..] => (0xff, 2),
++ [0xff, 0, ..] => (0xff, 1),
+
+what follows a lost restart of a picture moves up
+@ xvp-picture/jpeg/scan.rs
+- let next = total.min(at + lost * interval);
++ let next = total.min(at + 0 * lost * interval);
+
+restarts of a picture are not counted
+@ xvp-picture/jpeg/scan.rs
+- number += lost + 1;
++ number += lost;
+
+a restart does not begin with a new average
+@ xvp-picture/jpeg/scan.rs
+- let mut state = State::default();
++ let mut state = State { averages: [1; 4], empty: 0 };
+
+a picture that gets better skips one block too many
+@ xvp-picture/jpeg/scan.rs
+- done.min(left)
++ (done + 1).min(left)
+
+a new bit of a frequency always makes it larger
+@ xvp-picture/jpeg/scan.rs
+- *value = value.saturating_add(worth * value.signum());
++ *value = value.saturating_add(worth);
+
+a block with a few frequencies of a picture has only one
+@ xvp-picture/jpeg/transform.rs
+- 3..10 =>
++ 3..20 =>
+
+the colors of a picture are those to the left
+@ xvp-picture/jpeg/paint.rs
+- let pair = [self.to * at, self.to * at + self.to - 1];
++ let pair = [self.to * at, self.to * at];
+
+both fields of a picture have the same lines
+@ xvp-picture/jpeg/paint.rs
+- let field = fields[at % 2];
++ let field = fields[at % 1];
+
+a hole in a picture is always gray
+@ xvp-picture/jpeg/paint.rs
+- let last = last.filter(|last| (last.width, last.height) == size);
++ let last = last.filter(|last| (last.width, last.height) != size);
+
+the even lines of two fields come first
+@ xvp-picture/jpeg/header.rs
+- [b'A', b'V', b'I', b'1', 1, ..] => Some(0),
++ [b'A', b'V', b'I', b'1', 1, ..] => Some(1),
+
+a gray picture has units of more than one block
+@ xvp-picture/jpeg/header.rs
+- part.often = [1, 1];
++ part.often = part.often;
+
+components with the same name are all the first one
+@ xvp-picture/jpeg/header.rs
+- if count == frame.parts.len() {
++ if count > frame.parts.len() {
+
+a few bytes can ask for a picture of any size
+@ xvp-picture/jpeg.rs
+- if frame.blocks() / 8 > data.len() - *at {
++ if frame.blocks() / 8 > usize::MAX - *at {
+
+limited colors of one picture count for all that follow
+@ xvp-picture/jpeg.rs
+- self.is_limited = is_limited;
++ self.is_limited |= is_limited;
+
+a picture can have any number of scans
+@ xvp-picture/jpeg/draft.rs
+- if self.looks > LOOKS {
++ if self.looks > usize::MAX {
+
+a new table changes how coarse the averages of a picture are
+@ xvp-picture/jpeg/draft.rs
+- self.steps[turn.part].get_or_insert(tables.steps[table]);
++ self.steps[turn.part] = Some(tables.steps[table]);
+
+a field that breaks off makes a picture smaller
+@ xvp-picture/jpeg.rs
+- if !is_field && !was_woven {
++ if second.is_none() && !was_woven {
+
+a hole in the second field of a picture shows the first one
+@ xvp-picture/jpeg.rs
+- let last = &self.last[field.or(other).unwrap_or(0)];
++ let last = &self.last[0 * field.or(other).unwrap_or(0)];
+
+pictures of old encoders for Windows are upside down
+@ xvp-picture/jpeg.rs
+- is_flipped |= header::is_flipped(found.body);
++ is_flipped |= header::is_flipped(&[]);
+
+details of a picture without its averages are all of it
+@ xvp-picture/jpeg/draft.rs
+- if !self.has_averages[part] {
++ if self.steps[part].is_none() {
+
+a picture whose details are broken is not damaged
+@ xvp-picture/jpeg/draft.rs
+- self.is_damaged |= !missing.is_empty();
++ self.is_damaged |= false;
+
+a hole in one component of a picture is as large as a whole unit
+@ xvp-picture/jpeg/draft.rs
+- [turn] => Fit::new(&self.frame, turn.part).block(),
++ [_] => most,
+
+a large picture keeps its memory for ever
+@ xvp-picture/jpeg/draft.rs
+- if all.len() != count {
++ if all.len() < count {
+
+broken data leaves its mark on a block of a picture
+@ xvp-picture/jpeg/draft.rs
+- *block = before;
++ *block = [before, *block][1];
+
+sound that begins late in an FLV film is listed as something that nobody knows
+@ file/flv/draft.rs
+- self.known = track::sound(tag, data, &[], notes);
++ self.known = None;
+
+sound without a configuration that begins late in an FLV film is missing
+@ file/flv/open.rs
+- Some(true) => LATE,
++ Some(true) => LONG,
+
+a hole between two songs in Ogg stops all songs around it
+@ file/ogg/links.rs
+- None if self.low >= self.high.at => return Ok(Some(self.low)),
++ None if self.low >= self.high.at => return Ok(None),
+
+a song in Ogg that lost its first page stops all others of its chain
+@ file/ogg/links.rs
+- return Ok(Some(page.at)); } else {
++ return Ok(None); } else {
+
+a song in Ogg with damaged headers stops all others of its chain
+@ file/ogg/open.rs
+- Err(Stop::Declined) if self.first.is_some() => {}
++ Err(Stop::Declined) if false => {}
+
+a packet that the receiver could not correct counts
+@ file/transport/packet.rs
+- if is_broken(packet) {
++ if false {
+
+a packet that was sent twice is there twice
+@ file/transport/packet.rs
+- if !afresh && content == data {
++ if false {
+
+nobody notices that packets are missing
+@ file/transport/packet.rs
+- } else if (*last + 1) & 15 != count && !afresh {
++ } else if false {
+
+a header that lies in two packets is lost
+@ file/transport/packet.rs
+- Reading::Cut if before + data.len() < MAX_HEAD => {
++ Reading::Cut if before + data.len() < MAX_HEAD && false => {
+
+packets with 16 bytes behind each of them are unknown
+@ file/transport.rs
+- const STEPS: [usize; 3] = [PACKET, 192, 204];
++ const STEPS: [usize; 3] = [PACKET, 192, 192];
+
+the first program plays, whatever it has
+@ file/transport.rs
+- if best.is_none_or(|(_, most)| score > most) {
++ if best.is_none() {
+
+a stream that goes on under another number is lost
+@ file/transport.rs
+- if self.program.is_some() { self.renew();
++ if false { self.renew();
+
+the sound between two packets of a picture gets into it
+@ file/transport.rs
+- if packet[0] != SYNC || *own.get_or_insert(number) != number {
++ if packet[0] != SYNC || *own.get_or_insert(number) > 0x1fff {
+
+a scrambled file is taken
+@ file/transport.rs
+- strands.any(|(_, strand, _)| strand.is_locked())
++ strands.any(|(_, strand, _)| strand.is_locked() && false)
+
+a film of which only some packets are scrambled is taken
+@ file/transport/packet.rs
+- const WEIGHT: u32 = 16;
++ const WEIGHT: u32 = 1;
+
+a stream with scrambled content is left out without a word
+@ file/transport/packet.rs
+- if self.state == State::Locked { self.lock();
++ if self.state == State::Locked && false { self.lock();
+
+a receiver that was late to open a film gets nothing of it
+@ file/transport/packet.rs
+- self.locked = self.locked.saturating_sub(1);
++ self.locked = self.locked.saturating_sub(0);
+
+a decoder gets pictures of another codec under the same number
+@ file/transport.rs
+- if entries.iter().any(|new| new.pid == entry.pid) {
++ if false {
+
+a list can name more programs than anybody can follow
+@ file/transport/tables.rs
+- if self.programs.iter().any(known) || self.programs.len() >= MAX_PROGRAMS {
++ if self.programs.iter().any(known) {
+
+one flipped bit locks a whole disc
+@ file/program.rs
+- self.locked * LOCKED > self.count
++ self.locked > 0
+
+a frame of sound goes on behind a scrambled packet
+@ file/program.rs
+- own.for_each(|entry| entry.torn = true);
++ own.for_each(drop);
+
+thousands of streams are counted again after every packet
+@ file/transport.rs
+- if self.asked.replace(hurry) == Some(hurry) {
++ if self.asked.replace(hurry) == Some(hurry) && false {
+
+a stream that comes after the tables does not count for its program
+@ file/transport.rs
+- if seen.is_some_and(|seen| !std::mem::replace(seen, true)) { self.asked = None; }
++ if seen.is_some_and(|seen| !std::mem::replace(seen, true)) {}
+
+a server can state a size that no file has
+@ file/multiplex/open.rs
+- if size > LARGEST {
++ if false {
+
+a film can last for thousands of years
+@ file/multiplex/open.rs
+- let end = start + (bytes as f64 / self.pace).min(LONGEST) as i64;
++ let end = start + (bytes as f64 / self.pace) as i64;
+
+the end that a seek guesses has no limit
+@ file/multiplex/hunt.rs
+- self.high.1 = time + (rest * ticks.max(1) as f64).min(LONGEST) as i64;
++ self.high.1 = time + (rest * ticks.max(1) as f64) as i64;
+
+a film is declined because something else follows it for long
+@ file/multiplex/open.rs
+- if !ended { self.guess();
++ if false { self.guess();
+
+a second part of the list of programs replaces the first one
+@ file/transport/tables.rs
+- let several = section.get(7).is_some_and(|&last| last > 0);
++ let several = false;
+
+the table of the network counts as a program
+@ file/transport/tables.rs
+- if number > 0 && pid > 0 {
++ if pid > 0 {
+
+the numbers of a disc mean the same as those of a broadcast
+@ file/transport/tables.rs
+- let disc = is_from(about, &[b"HDMV", b"HDPR"]);
++ let disc = is_from(about, &[b"HDPR"]);
+
+a reader waits for sound where breaks are announced
+@ file/transport/tables.rs
+- let kind = if breaks && *kind == 0x86 { 5 } else { *kind };
++ let kind = *kind;
+
+private data counts as sound although nothing says so
+@ file/transport/tables.rs
+- known.unwrap_or((Other, "", None))
++ known.unwrap_or((Audio, "ac3", DOLBY))
+
+the clock of a long recording starts over
+@ file/multiplex/timeline.rs
+- let ahead = (raw.cast_signed() - self.base).rem_euclid(Timeline::LAP);
++ let ahead = raw.cast_signed() - self.base;
+
+one wrong time moves all of a film
+@ file/multiplex/timeline.rs
+- let patience = if other && stream != self.guide { 16 } else { 2 };
++ let patience = if other && stream != self.guide { 16 } else { 1 };
+
+a clock that comes back is taken for a new one
+@ file/multiplex/timeline.rs
+- let at = times.find(|time| (next..next + HOLE).contains(time));
++ let at = times.find(|time| (next..next + HOLE).contains(time) && false);
+
+a clock that starts again and again costs more each time
+@ file/multiplex/timeline.rs
+- if self.others.len() < MAX_SECTIONS {
++ if self.others.len() < MAX_SECTIONS || true {
+
+pictures are shown after a seek without those that they need
+@ file/multiplex/gate.rs
+- self.over || !(packet.needs || open && packet.time < time)
++ self.over || !(packet.needs || open && packet.time < time) || true
+
+pictures are left out long after a seek
+@ file/multiplex/gate.rs
+- self.over |= packet.key;
++ self.over |= false;
+
+one damaged number sets the pace of all pictures
+@ file/multiplex/order.rs
+- && (1..=SECOND * parts).contains(&(passed / numbers))
++ && passed != 1
+
+a picture is shown hours after it was decoded
+@ file/multiplex/order.rs
+- let near = |time: &i64| time.abs_diff(decode) <= (WAIT * parts).unsigned_abs();
++ let near = |_: &i64| true;
+
+a hole in a recording is one long picture
+@ file/multiplex/times.rs
+- let fits = (1..=HOLE).contains(&lasts);
++ let fits = lasts > 0;
+
+pictures of MPEG-2 are shown in the order in which they are decoded
+@ file/multiplex/times.rs
+- let at_once = shot.turn.free || self.prompt;
++ let at_once = true;
+
+a header can say that a picture lasts for hours
+@ file/multiplex/times.rs
+- if let Some(lasts) = lasts.filter(|lasts| (1..=HOLE).contains(lasts)) {
++ if let Some(lasts) = lasts.filter(|lasts| *lasts > 0) {
+
+a picture takes along the end of the one before it
+@ file/multiplex/spans.rs
+- packet: None, run: span.run,
++ packet: span.packet, run: span.run,
+
+a picture goes on where the packets are out of step
+@ file/multiplex/spans.rs
+- let along = |span: &&Span| first.packet.is_some() && span.run == first.run;
++ let along = |span: &&Span| first.packet.is_some() && (span.run == first.run || true);
+
+the two halves of a picture count as two pictures
+@ file/multiplex/pictures.rs
+- if completes {
++ if completes && false {
+
+half of a header counts for all pictures
+@ file/multiplex/pictures.rs
+- let counts = !(unit.cut && place == Place::Front);
++ let counts = !(unit.cut && place == Place::Front) || true;
+
+a picture that never ends fills the memory
+@ file/multiplex/pictures.rs
+- if at.saturating_sub(first) > MAX_PICTURE || count.saturating_sub(begin) > MAX_PICTURE {
++ if false {
+
+a start code that lies in two packets is missed
+@ file/multiplex/scan.rs
+- ([_, 0, 0], [1, ..]) => return Some(1),
++ ([_, 0, 0], [1, ..]) if false => return Some(1),
+
+a slice goes on behind lost packets
+@ file/multiplex/pictures.rs
+- if piece.torn {
++ if false {
+
+a file is read to its end to open it
+@ file/multiplex/open.rs
+- Err(_) if enough => false,
++ Err(_) if enough && self.passed() > MOST => false,
+
+the empty rest of a file is read as if it were film
+@ file/multiplex/open.rs
+- if let Some(high) = self.walk.hole().filter(|_| !self.short) {
++ if let Some(high) = self.walk.hole().filter(|_| false) {
+
+a film that somebody joined is as long as its last part
+@ file/multiplex/open.rs
+- if self.joins < MAX_JOINS && is_apart(low, high, self.pace) =>
++ if self.joins < MAX_JOINS && is_apart(low, high, self.pace) && false =>
+
+pictures play in a wrong order if nobody knows the right one
+@ file/multiplex/open.rs
+- if guessed && track.held() != Some(0) {
++ if false {
+
+a stream that never comes is a track
+@ file/multiplex/open.rs
+- if !draft.is_here && matches!(kind, Kind::Video | Kind::Audio) {
++ if false {
+
+a seek believes that every second has as many bytes
+@ file/multiplex/hunt.rs
+- let half = self.count % 3 == 2 || self.guessed && part > 0.5;
++ let half = self.guessed && part > 0.5;
+
+a stretch without times ends a seek
+@ file/multiplex/hunt.rs
+- && let Some((last, behind)) = self.beyond.take()
++ && let Some((last, behind)) = self.beyond.take().filter(|_| false)
+
+a seek to a picture shows the one before it
+@ file/multiplex/cursor.rs
+- let goal = ((seconds + 1e-6) * SECOND as f64) as i64;
++ let goal = (seconds * SECOND as f64) as i64;
+
+a seek does not go back to the key picture
+@ file/multiplex/cursor.rs
+- return (late && !whole).then_some(false);
++ return None;
+
+the sound begins where the search ended
+@ file/multiplex/cursor.rs
+- if until <= from {
++ if false {
+
+nobody says that the sound is of another kind from now on
+@ file/multiplex/cursor.rs
+- if packet.shape != self.shape {
++ if false {
+
+a host lets go of a picture before its end
+@ file/multiplex/cursor.rs
+- Phase::Run => next.or(self.lane.since()),
++ Phase::Run => next,
+
+any two bytes that look like a frame are one
+@ file/multiplex/sound.rs
+- Look::Take(size, frame, follows) if follows || self.sure => {
++ Look::Take(size, frame, follows) => {
+
+sound is heard twice where another clock begins
+@ file/multiplex/sound.rs
+- .is_some_and(|over| (1..SECOND).contains(&(over - middle)))
++ .is_some_and(|over| (1..SECOND).contains(&(over - middle)) && false)
+
+frames of sound without a time are lost
+@ file/multiplex/sound.rs
+- if let (Some(until), Some(first)) = (self.until, waiting.first()) {
++ if let (Some(until), Some(first)) = (self.until.filter(|_| false), waiting.first()) {
+
+a frame of sound goes on over lost packets
+@ file/multiplex/sound.rs
+- if piece.torn {
++ if false {
+
+a frame of LATM cannot use the layout of the one before it
+@ file/multiplex/sound.rs
+- self.layout = layout.or(self.layout.take());
++ self.layout = layout;
+
+the low channel of DTS is not counted
+@ file/multiplex/dts.rs
+- let low = u32::from(matches!(take(2), 1 | 2));
++ let low = u32::from(matches!(take(2), 3));
+
+the headers of MPEG-2 pile up
+@ file/multiplex/mpeg.rs
+- self.config.clear();
++ self.config.truncate(1 << 20);
+
+an extension of a header counts each time it comes
+@ file/multiplex/mpeg.rs
+- if self.extensions & kind == 0 {
++ if self.extensions & kind == 0 || true {
+
+a picture that is shown for three fields lasts for two
+@ file/multiplex/mpeg.rs
+- (false, true) if whole & 0x80 != 0 => 3,
++ (false, true) if whole & 0x80 != 0 => 2,
+
+one time in a header stands for two
+@ file/multiplex/pes.rs
+- decode: decode.filter(|_| flags & 0xc0 == 0xc0),
++ decode: decode.filter(|_| flags & 0x80 != 0),
+
+the sound of a DVD is too early
+@ file/multiplex/plain.rs
+- let bytes = usize::from(u16::from_be_bytes([high, low])).saturating_sub(4);
++ let bytes = usize::from(u16::from_be_bytes([high, low]));
+
+what stands in front of the sound of a DVD is played
+@ file/program.rs
+- 0x80..=0x9f | 0xc0..=0xcf => 4,
++ 0x80..=0x9f | 0xc0..=0xcf => 1,
+
+the sound of a broadcast is lost in a program stream
+@ file/program.rs
+- if id == PRIVATE && !self.settled && !self.bare && data.starts_with(&[0x0b, 0x77]) {
++ if false {
+
+a frame has bytes from both sides of a hole in a disc
+@ file/program.rs
+- if skipped > BETWEEN {
++ if false {
+
+pictures that follow a recovery point need nothing from before it
+@ transmux/units.rs
+- seen.open = seen.key && !fresh;
++ seen.open = seen.key && false;
+
+a picture in one packet is taken for a row of packets
+@ file/track.rs
+- Self::Transport(step) if part.len() > transport::PACKET => {
++ Self::Transport(step) => {
+
+a seek reads its way through a hole
+@ file/multiplex/hunt.rs
+- Found::Nothing if walk.hole().is_some() => {
++ Found::Nothing if walk.hole().is_some() && false => {
+
+a seek begins in a hole that it looked behind
+@ file/multiplex/hunt.rs
+- return Ok(begin);
++ return Ok(from);
+
+a seek reads what lies behind a hole and is of no use
+@ file/multiplex/cursor.rs
+- let hopeless = self.walk.hole().is_some() && self.held.is_empty() && !self.before;
++ let hopeless = false;
+
+a look into a hole goes on in steps that do not grow
+@ file/multiplex/hunt.rs
+- self.begin = self.from + (4 * passed).min(REACH);
++ self.begin = self.from + passed;
+
+a film is taken for silent before its sound can come
+@ file/program.rs
+- const OTHER: i64 = 3 * SECOND;
++ const OTHER: i64 = SECOND / 2;
+
+a film is complete without the pictures that nobody can read yet
+@ file/program.rs
+- let long = passed.any(|passed| passed >= wait) && !self.unknown;
++ let long = passed.any(|passed| passed >= wait);
+
+the clocks of two streams of a disc count as one
+@ file/program.rs
+- let mut passed = times.map(|(first, last)| Timeline::distance(first, last));
++ let mut passed = times.clone().flat_map(|(first, _)| times.clone().map(move |(_, last)| Timeline::distance(first, last)));
+
+another language of a disc is lost if it comes right behind the first sound
+@ file/program.rs
+- entry.times = None;
++ entry.times = entry.times;
+
+a recording begins only when its end has arrived
+@ file/multiplex/open.rs
+- if self.host.in_order && !ended {
++ if false {
+
+a first picture tells how long a recording is
+@ file/multiplex/open.rs
+- if self.host.in_order && passed.is_none_or(|passed| passed < SOON) {
++ if false {
+
+a guess of the end counts as what the clock shows there
+@ file/multiplex/hunt.rs
+- let last = if self.guessed {
++ let last = if false {
+
+a seek waits for the end of a file that comes in order
+@ file/multiplex/hunt.rs
+- let half = self.count % 3 == 2 || self.guessed && part > 0.5;
++ let half = self.count % 3 == 2;
+
+a seek learns nothing about the end from what it finds
+@ file/multiplex/hunt.rs
+- self.high.1 = time + (rest * ticks.max(1) as f64).min(LONGEST) as i64;
++ let _ = rest * ticks as f64;
+
+a picture subtitle of a broadcast waits for the next one
+@ file/multiplex/signs.rs
+- let size = piece.rest.filter(|_| self.kind == Kind::Single);
++ let size = None::<usize>;
+
+a picture subtitle of a DVD ends with the first part of it
+@ file/multiplex/signs.rs
+- let goes_on = self.kind == Kind::Dvd && moment.present.is_none() && !doubt;
++ let goes_on = false;
+
+a hole in a file goes through the middle of a picture subtitle
+@ file/multiplex/signs.rs
+- if piece.torn {
++ if false && piece.torn {

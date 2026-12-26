@@ -1,0 +1,23 @@
+[package]
+name = "xvp-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["files"]
+# The file readers that only a host without another one uses. The browser has FFmpeg.
+files = []
+# The simulator of the engine's tests, for `npm run lab:same`. No release has it.
+lab = []
+
+[[example]]
+name = "decisions"
+required-features = ["lab"]
+
+[dependencies]
+roxmltree = { version = "0.21", default-features = false, features = ["positions"] }

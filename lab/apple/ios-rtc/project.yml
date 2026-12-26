@@ -1,0 +1,32 @@
+name: PeerCheck
+options:
+  bundleIdPrefix: com.xvpfoundation.xvp.peer
+  deploymentTarget:
+    iOS: '18.0'
+packages:
+  XVP:
+    path: ../../../packages/xvp-apple
+settings:
+  SWIFT_VERSION: '6.0'
+  GENERATE_INFOPLIST_FILE: YES
+targets:
+  PeerCheck:
+    type: application
+    platform: iOS
+    sources:
+      - PeerCheck.swift
+    settings:
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+      TARGETED_DEVICE_FAMILY: '1'
+    scheme:
+      testTargets:
+        - PeerTests
+  PeerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - PeerTests.swift
+    dependencies:
+      - target: PeerCheck
+      - package: XVP

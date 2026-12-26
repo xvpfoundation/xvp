@@ -1,0 +1,27 @@
+{
+  "categories": { "correctness": "error" },
+  "rules": {
+    "eqeqeq": ["error", "smart"],
+    "no-duplicate-imports": "error",
+    "no-shadow": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "typescript/consistent-type-imports": "error"
+  },
+  "overrides": [
+    {
+      "files": ["packages/xvp-web/src/**"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "AbortSignal",
+            "property": "any",
+            "message": "Use anySignal from signals.ts."
+          }
+        ]
+      }
+    }
+  ],
+  "ignorePatterns": ["packages/xvp-web/generated/**", "packages/xvp-web/public/**"]
+}

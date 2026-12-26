@@ -1,0 +1,25 @@
+name: Something does not play
+description: A file, a stream or a control that does not do what it should
+body:
+  - type: dropdown
+    attributes:
+      label: Platform
+      options: [Web, iOS, macOS, tvOS, Android]
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version, device and system
+      placeholder: XVP 0.1.0, Pixel 10, Android 17
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What happened
+      description: The steps, what you expected, and what you saw or heard. For a seek, add the time.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: File or stream
+      description: Its format, and a sample if you may share it. Leave out private addresses and tokens.

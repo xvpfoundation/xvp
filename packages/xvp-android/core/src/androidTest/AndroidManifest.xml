@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- FormatSupport.kt listens to what the device puts out. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <application
+        android:gwpAsanMode="always"
+        android:networkSecurityConfig="@xml/network">
+        <activity
+            android:name="com.xvpfoundation.xvp.StageActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+        <provider
+            android:name="com.xvpfoundation.xvp.ClipProvider"
+            android:authorities="com.xvpfoundation.xvp.test.clips"
+            android:exported="false" />
+    </application>
+
+</manifest>

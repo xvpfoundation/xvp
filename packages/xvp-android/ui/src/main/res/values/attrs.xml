@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="XvpPlayerView">
+        <!-- How the video fills the view, see VideoFit. The core has it too. -->
+        <attr name="xvp_fit" />
+        <!-- Whether the controls say what is playing. -->
+        <attr name="xvp_shows_title" format="boolean" />
+        <!-- The color of what was played, what is selected and what has the focus. -->
+        <attr name="xvp_accent" format="color" />
+    </declare-styleable>
+</resources>

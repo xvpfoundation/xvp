@@ -1,0 +1,5 @@
+<resources>
+    <color name="deep_green">#102E2A</color>
+    <!-- Behind the app until it draws. The same as canvas in Theme.kt. -->
+    <color name="canvas">#FAF9FC</color>
+</resources>

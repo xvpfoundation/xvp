@@ -1,0 +1,103 @@
+@layer page {
+  .yours {
+    display: grid;
+    gap: var(--space-5);
+    align-content: end;
+  }
+  .yours > div {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .yours .actions {
+    gap: var(--space-3);
+  }
+  .yours > div > p {
+    font-size: var(--type-control);
+    color: var(--text-secondary);
+  }
+  /* The script picks the visitor's device. Nothing shows until it has, so the
+     button never changes under a hand. If the script is lost, it shows anyway. */
+  @media (scripting: enabled) {
+    .yours:not(.found) > div {
+      visibility: hidden;
+      animation: show-anyway 0s 2s forwards;
+    }
+  }
+  @keyframes show-anyway {
+    to {
+      visibility: visible;
+    }
+  }
+  @media (min-width: 60rem) {
+    .get-top {
+      grid-template-columns: 7fr 5fr;
+      align-items: end;
+    }
+  }
+
+  .players {
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .players > li {
+    display: grid;
+    gap: var(--space-1) var(--space-8);
+    padding-block: var(--space-5);
+    border-top: 1px solid var(--border-subtle);
+  }
+  .players h3 a:hover {
+    color: var(--accent);
+  }
+  .players p {
+    color: var(--text-secondary);
+  }
+  @media (min-width: 48rem) {
+    .players > li {
+      grid-template-columns: 3fr 4fr calc((100% - var(--space-12)) * 5 / 12);
+      column-gap: var(--space-12);
+      align-items: baseline;
+    }
+  }
+
+  .sdks > li {
+    display: grid;
+    gap: var(--space-5);
+    padding-block: var(--space-8);
+    border-top: 1px solid var(--border-subtle);
+  }
+  .sdks > li:last-child {
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .sdks li > div:first-child {
+    display: grid;
+    gap: var(--space-1) var(--space-6);
+    justify-items: start;
+  }
+  .sdks p {
+    color: var(--text-secondary);
+  }
+  @media (min-width: 48rem) {
+    .sdks li > div:first-child {
+      grid-template-columns: 1fr auto;
+      align-items: baseline;
+    }
+    .sdks li p {
+      grid-row: 2;
+    }
+    .sdks .go {
+      margin-inline-end: 0.25em;
+    }
+  }
+  @media (min-width: 60rem) {
+    .sdks > li {
+      grid-template-columns: 5fr 7fr;
+      gap: var(--space-12);
+      align-items: center;
+    }
+    .sdks li > div:first-child {
+      grid-template-columns: 1fr;
+    }
+    .sdks li p {
+      grid-row: auto;
+    }
+  }
+}

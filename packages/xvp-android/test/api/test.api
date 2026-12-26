@@ -1,0 +1,38 @@
+public final class com/xvpfoundation/xvp/test/CheckMediaLoaderKt {
+	public static final fun checkMediaLoader (Lcom/xvpfoundation/xvp/MediaLoader;Ljava/lang/String;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/xvpfoundation/xvp/test/PlayerSimulation {
+	public fun <init> (Lkotlinx/coroutines/test/TestScope;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lkotlinx/coroutines/test/TestScope;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun disconnect ()V
+	public final fun endInterruption ()V
+	public final fun fail (Lcom/xvpfoundation/xvp/XvpException;)V
+	public final fun failSubtitles (Lcom/xvpfoundation/xvp/SubtitleFile;Lcom/xvpfoundation/xvp/XvpException;)V
+	public final fun getPlayer ()Lcom/xvpfoundation/xvp/XvpPlayer;
+	public final fun interrupt-GFC9XgY (Ljava/lang/String;)V
+	public static synthetic fun interrupt-GFC9XgY$default (Lcom/xvpfoundation/xvp/test/PlayerSimulation;Ljava/lang/String;ILjava/lang/Object;)V
+	public final fun loseAudioFocus ()V
+	public final fun recover ()V
+	public final fun showAd (Lcom/xvpfoundation/xvp/Ad;)V
+	public final fun showCues (Ljava/util/List;)V
+	public final fun stall ()V
+	public final fun unplugHeadphones ()V
+}
+
+public final class com/xvpfoundation/xvp/test/SimulatedMedia {
+	public fun <init> ()V
+	public synthetic fun <init> (Lkotlin/time/Duration;JLcom/xvpfoundation/xvp/Tracks;Lcom/xvpfoundation/xvp/Metadata;Ljava/util/List;Lcom/xvpfoundation/xvp/VideoSize;Lcom/xvpfoundation/xvp/XvpException;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lkotlin/time/Duration;JLcom/xvpfoundation/xvp/Tracks;Lcom/xvpfoundation/xvp/Metadata;Ljava/util/List;Lcom/xvpfoundation/xvp/VideoSize;Lcom/xvpfoundation/xvp/XvpException;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChapters ()Ljava/util/List;
+	public final fun getDuration-FghU774 ()Lkotlin/time/Duration;
+	public final fun getError ()Lcom/xvpfoundation/xvp/XvpException;
+	public final fun getLoadsIn-UwyO8pc ()J
+	public final fun getMetadata ()Lcom/xvpfoundation/xvp/Metadata;
+	public final fun getTracks ()Lcom/xvpfoundation/xvp/Tracks;
+	public final fun getVideoSize ()Lcom/xvpfoundation/xvp/VideoSize;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+

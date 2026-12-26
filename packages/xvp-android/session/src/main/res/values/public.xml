@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What apps may use and replace. Everything that is not named here is private. -->
+<resources>
+    <public name="xvp_library" type="bool" />
+</resources>

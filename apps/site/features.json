@@ -1,0 +1,613 @@
+{
+  "checked": "2026-12-25",
+  "platforms": ["Web", "iOS", "macOS", "tvOS", "Android"],
+  "planned": ["Windows", "Linux"],
+  "sections": [
+    {
+      "id": "sources",
+      "title": "Sources and access",
+      "rows": [
+        ["Local files and bundled media", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["HTTP and HTTPS URLs", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["HTTP byte ranges and seeking", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Servers without range support", "Bounded", "Partial", "Partial", "Partial", "Bounded"],
+        ["App-supplied bytes and random reads", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Custom request headers", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Per-source timeout controls", "Yes", "Reader", "Reader", "Reader", "Yes"],
+        ["Token refresh and expiring URLs", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        [
+          "Proxy configuration and cookie storage",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ],
+        ["Origin allowlists and redirect controls", "Yes", "Partial", "Partial", "Partial", "Yes"],
+        ["Offline downloads", "Yes", "Yes", "Yes", "Files", "Yes"]
+      ]
+    },
+    {
+      "id": "streaming",
+      "title": "Streaming and recovery",
+      "rows": [
+        ["HLS on demand and live", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["HLS over TS and fragmented MP4", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        [
+          "Low-latency HLS parts and reloads",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ],
+        ["DASH on demand and live", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        [
+          "DASH timelines, lists and byte indexes",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ],
+        ["DASH across periods", "Partial", "Partial", "Partial", "Partial", "Partial"],
+        ["Low-latency DASH", "Partial", "Partial", "Partial", "Partial", "Partial"],
+        ["Smooth Streaming on demand and live", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        [
+          "Seamless discontinuities and codec changes",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ],
+        [
+          "Adaptive failover across CDNs",
+          "HLS, DASH",
+          "HLS, DASH",
+          "HLS, DASH",
+          "HLS, DASH",
+          "HLS, DASH"
+        ],
+        ["Automatic adaptive bitrate", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Manual rendition selection", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        [
+          "Maximum bitrate and language policy",
+          "HLS, DASH",
+          "HLS, DASH",
+          "HLS, DASH",
+          "HLS, DASH",
+          "HLS, DASH"
+        ],
+        ["Live MPEG-TS over HTTP", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Reconnect after stalls or disconnects", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Live DVR seeking", "HLS, DASH", "Yes", "Yes", "Yes", "Yes"],
+        ["Jump to the live edge", "HLS, DASH", "Yes", "Yes", "Yes", "Yes"],
+        [
+          "Live latency target and catch-up",
+          "HLS, DASH",
+          "HLS, DASH",
+          "HLS, DASH",
+          "HLS, DASH",
+          "HLS, DASH"
+        ],
+        [
+          "Local timeshift buffer and instant replay",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ],
+        [
+          "Stream health checks and alternate URLs",
+          "HLS, DASH",
+          "HLS, DASH",
+          "HLS, DASH",
+          "HLS, DASH",
+          "HLS, DASH"
+        ],
+        ["HLS interstitial ad breaks", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Playback data for CDNs (CMCD)", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["RTSP and RTP", "Gateway", "Gateway", "Gateway", "Gateway", "Gateway"],
+        ["UDP multicast", "Gateway", "Gateway", "Gateway", "Gateway", "Gateway"],
+        ["SRT and RIST contribution feeds", "Gateway", "Gateway", "Gateway", "Gateway", "Gateway"],
+        ["WebRTC playback", "Yes", "Yes", "Yes", "Gateway", "Planned"],
+        ["HLS AES-128 segments", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Temporary protected playback", "EME", "Partial", "Partial", "Partial", "Planned"],
+        [
+          "Commercial DRM and license renewal",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Planned"
+        ],
+        [
+          "Hardware-protected output and HDCP",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Planned"
+        ],
+        ["Offline licenses", "Partial", "Planned", "Planned", "Planned", "Planned"]
+      ]
+    },
+    {
+      "id": "formats",
+      "title": "Containers and codecs",
+      "rows": [
+        ["MP4, MOV, 3GP and fragmented MP4", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Matroska and WebM", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["MPEG-TS, MPEG-PS and VOB files", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["AVI, ASF, WMV and FLV", "Yes", "Reader", "Reader", "Reader", "Partial"],
+        ["MPEG-2 in GXF and WTV", "Yes", "Reader", "Reader", "Reader", "FFmpeg"],
+        ["MXF, NUT and Y4M", "Yes", "Reader", "Reader", "Reader", "FFmpeg"],
+        ["Ogg, RealMedia and DV", "Yes", "Reader", "Reader", "Reader", "Partial"],
+        ["H.264 / AVC and H.265 / HEVC", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["VP8 and VP9", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["AV1", "Yes", "Yes", "Yes", "Yes", "Partial"],
+        ["MPEG-1, MPEG-2, MPEG-4 Part 2 and H.263", "Yes", "Yes", "Yes", "Yes", "Partial"],
+        ["WMV, MJPEG and Cinepak", "Yes", "Reader", "Reader", "Reader", "Partial"],
+        ["ProRes and DNxHD / DNxHR", "Yes", "Reader", "Reader", "Reader", "FFmpeg"],
+        ["FFV1, HuffYUV and raw video", "Yes", "Reader", "Reader", "Reader", "FFmpeg"],
+        ["QuickTime RLE, RPZA, v210 and r210", "Yes", "Reader", "Reader", "Reader", "FFmpeg"],
+        ["CineForm, Ut Video, MagicYUV, SMC", "Yes", "Reader", "Reader", "Reader", "FFmpeg"],
+        ["Avid AVRP and AJA R10k", "Yes", "Reader", "Reader", "Reader", "FFmpeg"],
+        ["RealVideo 1 and 2", "Yes", "Reader", "Reader", "Reader", "FFmpeg"],
+        ["Theora and VC-1", "Files", "Reader", "Reader", "Reader", "FFmpeg"],
+        ["IVF with AV1 or VP9", "Yes", "Reader", "Reader", "Reader", "FFmpeg"],
+        ["VVC / H.266", "MP4", "Reader", "Reader", "Reader", "FFmpeg"],
+        ["AVS video", "Yes", "Planned", "Planned", "Planned", "Planned"],
+        [
+          "AVS3 video",
+          {
+            "claim": "Files"
+          },
+          "Planned",
+          "Planned",
+          "Planned",
+          "Planned"
+        ],
+        ["JPEG 2000, Dirac, HAP and DXV", "Yes", "Planned", "Planned", "Planned", "Planned"],
+        [
+          "Indeo, Bink, Smacker and other game video",
+          "Yes",
+          "Planned",
+          "Planned",
+          "Planned",
+          "Planned"
+        ],
+        [
+          "Screen recordings in ZMBV, TSCC, G2M and MSS",
+          "Yes",
+          "Planned",
+          "Planned",
+          "Planned",
+          "Planned"
+        ],
+        ["AV2", "Files", "Planned", "Planned", "Planned", "Planned"],
+        ["AAC, MP2 and MP3", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Opus and Vorbis", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["FLAC, ALAC, WavPack and TTA", "Yes", "Yes", "Yes", "Yes", "Partial"],
+        ["AC-3, E-AC-3, DTS and TrueHD decode", "Yes", "Yes", "Yes", "Yes", "Partial"],
+        ["WMA, PCM and ADPCM", "Yes", "Yes", "Yes", "Yes", "Partial"],
+        [
+          "AMR-NB, AMR-WB, GSM, GSM MS, G.722 and Speex",
+          "Yes",
+          "Reader",
+          "Reader",
+          "Reader",
+          "Partial"
+        ],
+        ["SBC, aptX, G.723.1 and G.726", "Yes", "Planned", "Planned", "Planned", "Planned"],
+        [
+          "Musepack, TAK, Shorten, ATRAC1 and ATRAC9",
+          "Yes",
+          "Planned",
+          "Planned",
+          "Planned",
+          "Planned"
+        ],
+        ["MIDI and MOD tracker music", "Yes", "Planned", "Planned", "Planned", "Planned"],
+        ["VGM game music", "Yes", "Planned", "Planned", "Planned", "Planned"],
+        ["Dolby AC-4 and MPEG-H audio", "Browser", "Planned", "Planned", "Planned", "Planned"],
+        ["Monkey’s Audio (APE)", "Files", "Reader", "Reader", "Reader", "FFmpeg"],
+        ["Audio-only playback", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Video without audio", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Common formats without FFmpeg", "Partial", "Partial", "Partial", "Partial", "Partial"]
+      ]
+    },
+    {
+      "id": "controls",
+      "title": "Playback and navigation",
+      "rows": [
+        ["Play, pause, replay and replace source", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Seek to time", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Relative jumps and fractional seeks", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Playback rate from 0.5× to 2×", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Chapter list and chapter jumps", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["A–B section repeat", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Step forward one frame", "Files", "Yes", "Yes", "Yes", "Yes"],
+        ["Step backward one frame", "Files", "Yes", "Yes", "Yes", "Yes"],
+        ["Reverse playback", "Files", "Reader", "Reader", "Reader", "Planned"],
+        [
+          "Frame-accurate seeking across codecs",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ],
+        [
+          "Scrub previews and trick-play tracks",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ],
+        ["Bookmarks and persistent resume", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Skip silence", "Files", "Reader", "Reader", "Reader", "Planned"],
+        ["Intro and credit markers", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Multiple synchronized players", "Yes", "Yes", "Yes", "Yes", "Yes"]
+      ]
+    },
+    {
+      "id": "queues",
+      "title": "Queues and metadata",
+      "rows": [
+        ["M3U and PLS channel lists", "HTTP(S)", "Yes", "Yes", "Yes", "Yes"],
+        ["XSPF, ASX, WPL and podcast lists", "HTTP(S)", "HTTP(S)", "HTTP(S)", "HTTP(S)", "Yes"],
+        ["Queue edits, next and previous", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Automatic advance and repeat one or all", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Shuffle and saved queues", "Shuffle", "Yes", "Yes", "Yes", "Shuffle"],
+        [
+          "Gapless transitions and preloading",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ],
+        ["Crossfade", "Partial", "Partial", "Partial", "Partial", "Planned"],
+        ["Track inventory and language tags", "Partial", "Yes", "Yes", "Yes", "Partial"],
+        ["Probe metadata without playing", "Files", "Yes", "Yes", "Yes", "Yes"],
+        ["Embedded fonts", "Files", "Reader", "Reader", "Reader", "Planned"],
+        ["Artwork and extended metadata", "Files", "Reader", "Reader", "Reader", "Files"],
+        [
+          "Timed ID3, ICY and event metadata",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ],
+        ["Events and SCTE-35 in HLS and DASH manifests", "Partial", "Yes", "Yes", "Yes", "Yes"],
+        ["Titles and data for a whole HLS stream", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Multiple video angles", "Files", "Reader", "Reader", "Reader", "Planned"]
+      ]
+    },
+    {
+      "id": "video",
+      "title": "Video and display",
+      "rows": [
+        [
+          "Hardware decode when available",
+          "System",
+          "VideoToolbox",
+          "VideoToolbox",
+          "VideoToolbox",
+          "MediaCodec"
+        ],
+        [
+          "4K files",
+          "Yes",
+          {
+            "claim": "Yes"
+          },
+          {
+            "claim": "Yes"
+          },
+          {
+            "claim": "Yes"
+          },
+          {
+            "claim": "Yes"
+          }
+        ],
+        [
+          "8K files",
+          "Planned",
+          {
+            "claim": "System"
+          },
+          {
+            "claim": "System"
+          },
+          {
+            "claim": "System"
+          },
+          "Planned"
+        ],
+        ["FFmpeg software decode", "WASM", "Reader", "Reader", "Reader", "FFmpeg"],
+        ["Automatic decoder fallback", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Force software decoding", "Partial", "Partial", "Partial", "Partial", "Partial"],
+        ["Variable frame durations", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Interlaced input", "Partial", "Partial", "Partial", "Partial", "Partial"],
+        [
+          "Selectable deinterlacing and inverse telecine",
+          "Files",
+          "Reader",
+          "Reader",
+          "Reader",
+          "Planned"
+        ],
+        ["Fit, fill and stretch", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Aspect ratio override", "Yes", "Yes", "Yes", "Yes", "Partial"],
+        ["Rotation, mirroring, zoom and pan", "Yes", "Reader", "Reader", "Planned", "Partial"],
+        ["Brightness, contrast and saturation", "Yes", "Reader", "Reader", "Reader", "Planned"],
+        ["10-bit picture path", "Partial", "Partial", "Partial", "Partial", "Partial"],
+        ["HDR10 and HLG output validation", "Partial", "Planned", "Planned", "Planned", "Planned"],
+        [
+          "Dolby Vision and HDR10+ validation",
+          "Partial",
+          "Planned",
+          "Planned",
+          "Planned",
+          "Planned"
+        ],
+        ["HDR to SDR tone mapping", "Files", "Reader", "Reader", "Reader", "Planned"],
+        [
+          "Color profiles and calibrated output",
+          "Partial",
+          "Planned",
+          "Planned",
+          "Planned",
+          "Planned"
+        ],
+        ["Display refresh matching", "Partial", "Partial", "Partial", "Partial", "Partial"],
+        ["GPU scaling and custom shaders", "Files", "Partial", "Partial", "Planned", "Planned"],
+        [
+          "End-to-end zero-copy hardware path",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ],
+        ["Adaptive resolution changes", "Adaptive", "Adaptive", "Adaptive", "Adaptive", "Adaptive"],
+        ["360° and stereoscopic viewing", "Files", "Partial", "Partial", "Planned", "Planned"],
+        ["Snapshot of current picture", "Yes", "Partial", "Partial", "Partial", "Yes"],
+        ["Thumbnail at a requested time", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        [
+          "External displays and independent outputs",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ]
+      ]
+    },
+    {
+      "id": "audio",
+      "title": "Audio and synchronization",
+      "rows": [
+        ["Volume and mute", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Audio and video clock synchronization", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Audio selection during playback", "Partial", "Yes", "Yes", "Yes", "Partial"],
+        ["Manual audio delay", "Files", "Yes", "Yes", "Yes", "Yes"],
+        ["Ten-band EQ and presets", "Web Audio", "Reader", "Reader", "Reader", "Partial"],
+        ["Multichannel PCM output", "Partial", "Reader", "Reader", "Reader", "Partial"],
+        ["Pitch preservation at different speeds", "Yes", "System", "System", "System", "System"],
+        ["External audio file synchronization", "Files", "Reader", "Reader", "Reader", "Planned"],
+        ["Independent pitch control", "Files", "Reader", "Reader", "Reader", "Yes"],
+        ["ReplayGain and loudness normalization", "Files", "Reader", "Reader", "Reader", "Planned"],
+        [
+          "Dialogue boost and dynamic range control",
+          "Files",
+          "Reader",
+          "Reader",
+          "Reader",
+          "Planned"
+        ],
+        [
+          "Channel mapping and stereo downmix controls",
+          "Files",
+          "Reader",
+          "Reader",
+          "Reader",
+          "Planned"
+        ],
+        [
+          "Bitstream passthrough to receivers",
+          "Planned",
+          "Planned",
+          "Planned",
+          "Planned",
+          "Planned"
+        ],
+        ["Spatial and object-based audio", "Partial", "Partial", "Partial", "Planned", "Planned"],
+        ["App-selected audio output device", "Yes", "Partial", "Yes", "Planned", "Yes"],
+        ["Route latency compensation", "Files", "Reader", "Reader", "Planned", "Partial"]
+      ]
+    },
+    {
+      "id": "captions",
+      "title": "Subtitles and accessibility",
+      "rows": [
+        ["Embedded text subtitles", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["External SRT, WebVTT and ASS", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        [
+          "External MicroDVD, SAMI, SCC and MPL2",
+          "Yes",
+          {
+            "claim": "Yes"
+          },
+          {
+            "claim": "Yes"
+          },
+          {
+            "claim": "Yes"
+          },
+          "Yes"
+        ],
+        [
+          "Styled ASS / SSA with embedded fonts",
+          "Partial",
+          "Reader",
+          "Reader",
+          "Reader",
+          "Partial"
+        ],
+        ["PGS, DVD and DVB bitmap subtitles", "Partial", "Yes", "Yes", "Yes", "Partial"],
+        ["Subtitle delay", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Active cues for custom rendering", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Bold, italic, underline and strike-through", "Text cues", "Yes", "Yes", "Yes", "Yes"],
+        ["Horizontal WebVTT cue positioning", "Yes", "Partial", "Partial", "Partial", "Partial"],
+        [
+          "Vertical text, regions and collision handling",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Planned",
+          "Partial"
+        ],
+        ["TTML and IMSC subtitle rendering", "Partial", "Partial", "Partial", "Partial", "Partial"],
+        [
+          "Explicit CEA-608 and CEA-708 selection",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ],
+        ["Forced tracks and language preferences", "Partial", "Yes", "Yes", "Yes", "Yes"],
+        ["Simultaneous subtitle tracks", "Partial", "Yes", "Yes", "Yes", "Partial"],
+        ["Caption font, size, background and contrast", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        [
+          "Screen-reader text for active captions",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ],
+        ["Audio description selection by role", "Partial", "Yes", "Yes", "Yes", "Yes"],
+        ["Labels for machine-made and translated tracks", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        [
+          "Accessible controls and focus validation",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ]
+      ]
+    },
+    {
+      "id": "system",
+      "title": "System integration",
+      "rows": [
+        ["Picture in Picture", "System", "AVKit", "AVKit", "AVPlayer", "Yes"],
+        [
+          "Audio focus and interruption handling",
+          {
+            "claim": "Partial"
+          },
+          "Yes",
+          "Sleep / wake",
+          "Yes",
+          "Yes"
+        ],
+        ["Pause on audio route loss", "Partial", "Yes", "Partial", "Yes", "Yes"],
+        [
+          "Background audio and playback restoration",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Opt-in"
+        ],
+        [
+          "Lock screen and system media commands",
+          "Browser",
+          "Opt-in",
+          "Opt-in",
+          "Opt-in",
+          "Opt-in"
+        ],
+        ["Fullscreen playback", "System", "Demo", "System", "System", "Partial"],
+        [
+          "Primary example controls",
+          "Keyboard and touch",
+          "Touch",
+          "Keyboard and trackpad",
+          "Remote",
+          "Touch, keys and remote"
+        ],
+        ["Configurable shortcuts and gestures", "Yes", "Yes", "Yes", "Planned", "Partial"],
+        ["AirPlay and Google Cast controls", "Browser", "AVKit", "AVKit", "Planned", "Planned"],
+        [
+          "Remote renderer discovery and pairing",
+          "Browser",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Planned"
+        ],
+        ["Route handoff and playback continuity", "Files", "Yes", "Yes", "Yes", "Partial"],
+        ["Watch parties and synchronized viewing", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["TV focus and directional navigation", "Yes", "Planned", "Planned", "Yes", "Yes"]
+      ]
+    },
+    {
+      "id": "embedding",
+      "title": "Embedding and diagnostics",
+      "rows": [
+        ["Embeddable player library", "ES module", "SwiftPM", "SwiftPM", "SwiftPM", "Gradle"],
+        ["Example application", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Host-defined controls", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Observable state and errors", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Position, duration and live status", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Rendered and dropped frame counters", "Yes", "Partial", "Partial", "Partial", "Yes"],
+        ["Decoder path reporting", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Reconnect and stall statistics", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Cancel pending work on replacement", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Awaitable worker shutdown", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        [
+          "Playback capability queries before opening",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ],
+        ["Raw frame and PCM callbacks", "Yes", "Yes", "Yes", "Yes", "Partial"],
+        ["Headless decode without a display", "Yes", "Yes", "Yes", "Yes", "Partial"],
+        [
+          "Pluggable filters and custom rendering",
+          "Yes",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Planned"
+        ],
+        ["Localization of built-in controls", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Quality of experience event export", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Redacted support reports and traces", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        [
+          "Stable versioned SDK and migration policy",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial",
+          "Partial"
+        ],
+        ["Release packages from one command", "Yes", "Yes", "Yes", "Yes", "Yes"]
+      ]
+    }
+  ]
+}

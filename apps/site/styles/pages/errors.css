@@ -1,0 +1,15 @@
+@layer page {
+  /* A long word breaks before it makes the page wider, also with very large text. */
+  .error .page-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .error-actions .button {
+    white-space: normal;
+  }
+  .error-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4) var(--space-6);
+  }
+}

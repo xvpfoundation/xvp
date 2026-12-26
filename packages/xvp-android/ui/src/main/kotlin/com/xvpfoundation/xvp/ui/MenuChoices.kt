@@ -1,0 +1,156 @@
+package com.xvpfoundation.xvp.ui
+
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import com.xvpfoundation.xvp.Chapter
+import com.xvpfoundation.xvp.PlayerState
+import com.xvpfoundation.xvp.Repeat
+import com.xvpfoundation.xvp.Track
+import com.xvpfoundation.xvp.XvpPlayer
+import java.text.NumberFormat
+import java.util.Locale
+
+/** The pages of the menu. [All] leads to the others. */
+internal enum class MenuPage(@param:StringRes val title: Int, @param:DrawableRes val icon: Int) {
+    All(R.string.xvp_settings, R.drawable.xvp_settings),
+    Quality(R.string.xvp_quality, R.drawable.xvp_quality),
+    Subtitles(R.string.xvp_subtitles, R.drawable.xvp_subtitles),
+    Audio(R.string.xvp_audio, R.drawable.xvp_audio),
+    Speed(R.string.xvp_speed, R.drawable.xvp_speed),
+    Chapters(R.string.xvp_chapters, R.drawable.xvp_chapters),
+    Playlist(R.string.xvp_playlist, R.drawable.xvp_playlist),
+    Repeat(R.string.xvp_repeat, R.drawable.xvp_repeat),
+}
+
+/** One line of a page. */
+internal class Choice(
+    val text: String,
+    /** Null if it is not one of several to choose from. */
+    val isSelected: Boolean? = null,
+    val detail: String? = null,
+    @param:DrawableRes val icon: Int? = if (isSelected == true) R.drawable.xvp_selected else null,
+    /** Where the line leads to. Null closes the menu. */
+    val page: MenuPage? = null,
+    /** Does what the line says. */
+    val choose: () -> Unit = {},
+)
+
+/** The pages with something to choose. An ad has none, and neither has a film that cannot play. */
+internal val PlayerState.menuPages: List<MenuPage>
+    get() = buildList {
+        if (ad != null || media == null || error?.canRetry == false) return@buildList
+        if (tracks.video.size > 1) add(MenuPage.Quality)
+        if (tracks.subtitles.any { !it.isForced }) add(MenuPage.Subtitles)
+        if (tracks.audio.size > 1) add(MenuPage.Audio)
+        if (!isLive) add(MenuPage.Speed)
+        if (chapters.isNotEmpty()) add(MenuPage.Chapters)
+        if (queue.items.size > 1) add(MenuPage.Playlist)
+        if (!isLive) add(MenuPage.Repeat)
+    }
+
+/** What the pages offer for [state], in the words of the viewer. */
+internal class MenuChoices(
+    private val context: Context,
+    private val player: XvpPlayer,
+    private val state: PlayerState,
+    private val chapter: Chapter?,
+    private val settings: List<PlayerSetting>,
+) {
+    private val locale = context.resources.configuration.locales[0]
+    private val tracks = state.tracks
+
+    fun of(page: MenuPage): List<Choice> =
+        when (page) {
+            MenuPage.All -> all()
+            MenuPage.Quality -> qualities()
+            MenuPage.Subtitles -> subtitles()
+            MenuPage.Audio -> audio()
+            MenuPage.Speed -> speeds()
+            MenuPage.Chapters -> chapters()
+            MenuPage.Playlist -> playlist()
+            MenuPage.Repeat -> repeats()
+        }
+
+    private fun all(): List<Choice> {
+        val pages =
+            state.menuPages.map { page ->
+                val chosen = of(page).find { it.isSelected == true }?.text // to see it without going there
+                Choice(context.getString(page.title), detail = chosen, icon = page.icon, page = page)
+            }
+        return pages + settings.map { Choice(it.title, detail = it.value, icon = it.icon, choose = it.onClick) }
+    }
+
+    private fun qualities(): List<Choice> {
+        val current = tracks.currentVideo?.takeIf { tracks.selectedVideo == null }
+        val automatic =
+            if (current == null) context.getString(R.string.xvp_automatic)
+            else context.getString(R.string.xvp_automatic_now, name(current))
+        return listOf(Choice(automatic, tracks.selectedVideo == null) { player.selectVideo(null) }) +
+            tracks.video.map { Choice(name(it), it.id == tracks.selectedVideo?.id) { player.selectVideo(it) } }
+    }
+
+    private fun subtitles(): List<Choice> {
+        // Forced ones come by themselves, also while subtitles are off.
+        val current = tracks.currentSubtitles?.takeIf { !it.isForced }
+        val off = Choice(context.getString(R.string.xvp_off), current == null) { player.selectSubtitles(null) }
+        val all = tracks.subtitles.filter { !it.isForced }
+        return listOf(off) +
+            all.map { Choice(name(it), it.id == current?.id) { player.selectSubtitles(it) } } +
+            listOfNotNull(look())
+    }
+
+    /** How subtitles look is chosen once for all apps, in the settings of Android. Null if they have no such page. */
+    private fun look(): Choice? {
+        val intent = Intent(Settings.ACTION_CAPTIONING_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (intent.resolveActivity(context.packageManager) == null) return null
+        return Choice(context.getString(R.string.xvp_subtitle_settings), icon = R.drawable.xvp_settings) {
+            context.startActivity(intent)
+        }
+    }
+
+    private fun audio(): List<Choice> =
+        tracks.audio.map { Choice(name(it), it.id == tracks.currentAudio?.id) { player.selectAudio(it) } }
+
+    private fun speeds(): List<Choice> =
+        (Speeds + state.speed).distinct().sorted().map {
+            val text = if (it == 1f) context.getString(R.string.xvp_usual_speed) else it.asSpeed(context, locale)
+            Choice(text, it == state.speed) { player.setSpeed(it) }
+        }
+
+    private fun chapters(): List<Choice> =
+        state.chapters.map { Choice(it.title, it == chapter, it.start.asClock(locale)) { player.seekTo(it.start) } }
+
+    private fun playlist(): List<Choice> =
+        state.queue.items.mapIndexed { at, item ->
+            Choice(item.title ?: item.uri.substringAfterLast('/'), at == state.queue.index, item.artist) {
+                player.skipTo(at)
+            }
+        }
+
+    private fun repeats(): List<Choice> {
+        val all = if (state.queue.items.size > 1) R.string.xvp_repeat_all else null
+        return listOfNotNull(
+            Choice(context.getString(R.string.xvp_off), state.queue.repeat == Repeat.Off) {
+                player.setRepeat(Repeat.Off)
+            },
+            Choice(context.getString(R.string.xvp_repeat_one), state.queue.repeat == Repeat.One) {
+                player.setRepeat(Repeat.One)
+            },
+            all?.let {
+                Choice(context.getString(it), state.queue.repeat == Repeat.All) { player.setRepeat(Repeat.All) }
+            },
+        )
+    }
+
+    private fun name(track: Track) = track.displayName(context)
+}
+
+/** What a viewer can choose from. An app can set others. */
+internal val Speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+
+/** Such as 1.5×. */
+internal fun Float.asSpeed(context: Context, locale: Locale): String =
+    context.getString(R.string.xvp_speed_value, NumberFormat.getInstance(locale).format(this))

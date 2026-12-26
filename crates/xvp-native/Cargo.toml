@@ -1,0 +1,17 @@
+[package]
+name = "xvp-native"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+xvp-cipher = { path = "../xvp-cipher" }
+xvp-core = { path = "../xvp-core" }
+
+[dev-dependencies]
+aes = "=0.9.4"
+cbc = { version = "=0.2.1", default-features = false, features = ["block-padding"] }

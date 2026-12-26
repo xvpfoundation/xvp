@@ -1,0 +1,276 @@
+[
+  {
+    "codec": "aac_latm",
+    "kind": "audio",
+    "container": "loas",
+    "remux": {
+      "duration": 7
+    },
+    "source": "https://fate-suite.ffmpeg.org/aac/latm_000000001180bc60.mpg",
+    "sha256": "be03349733ec4e5cbe16b1e45a7fc4f687b8dfb1627c6f7e4b92f2509d6c011d",
+    "bytes": 129720
+  },
+  {
+    "codec": "atrac3",
+    "kind": "audio",
+    "container": "wav",
+    "remux": {
+      "duration": 5
+    },
+    "source": "https://fate-suite.ffmpeg.org/atrac3/mc_sich_at3_066_small.wav",
+    "sha256": "594aa0cb2e99f8ca7bd85fd1a10a0b36f6ac2515e393a551f36c22ad4e3d3cbf",
+    "bytes": 50000
+  },
+  {
+    "codec": "atrac3p",
+    "kind": "audio",
+    "variant": "oma",
+    "container": "oma",
+    "source": "https://fate-suite.ffmpeg.org/atrac3p/at3p_sample1.oma",
+    "sha256": "3b65c6354fa99df436ccd43629faf89f031bdbe516b3da6749a600193855d4d3",
+    "bytes": 671184
+  },
+  {
+    "codec": "atrac3p",
+    "kind": "audio",
+    "variant": "wave",
+    "container": "wav",
+    "source": "https://samples.ffmpeg.org/A-codecs/ATRAC3/SND0.AT3",
+    "sha256": "dda2790e790f7ec83dd1419c501bab8ec174c846a40d4487bcb098a12505ccc9",
+    "bytes": 77724
+  },
+  {
+    "codec": "cook",
+    "kind": "audio",
+    "container": "rm",
+    "source": "https://samples.ffmpeg.org/real/AC-cook/FUN_RM_64.rm",
+    "sha256": "e53ea69cd0efde373f4e7d0a8381e08e31b41378d57a27684adca0b38c0f0f1c",
+    "bytes": 136725
+  },
+  {
+    "codec": "mp1",
+    "kind": "audio",
+    "container": "mkv",
+    "remux": {
+      "duration": 7
+    },
+    "source": "https://samples.ffmpeg.org/A-codecs/MP3/mpeg_layer1_audio.mpg",
+    "sha256": "249b1023271024f4b92f6f76c8b808961acfc29fe806108499660ab1a0f6d515",
+    "bytes": 3860484
+  },
+  {
+    "codec": "ra_288",
+    "kind": "audio",
+    "container": "ra",
+    "source": "https://samples.ffmpeg.org/real/AC-28_8/luckynightmono2.ra",
+    "sha256": "2f77ea9bf6f57c68316ca014c77ad0942730fa1d694f54f6db85d745cf2fd40e",
+    "bytes": 117748
+  },
+  {
+    "codec": "truehd",
+    "kind": "audio",
+    "container": "thd",
+    "source": "https://samples.ffmpeg.org/A-codecs/TrueHD/TrueHD.raw",
+    "sha256": "221b59a28347b610c60019e4d4896bb9ac0be88642c6964c5876ba558f0d511c",
+    "bytes": 3793626
+  },
+  {
+    "codec": "wmalossless",
+    "kind": "audio",
+    "container": "wma",
+    "remux": {
+      "duration": 7
+    },
+    "source": "https://fate-suite.ffmpeg.org/lossless-audio/luckynight-partial.wma",
+    "sha256": "33d7dc28f717abcc8ef7f35c1c836840503e2d888c3dec833c53314eba81aa1b",
+    "bytes": 1048576
+  },
+  {
+    "codec": "wmapro",
+    "kind": "audio",
+    "container": "wma",
+    "remux": {
+      "duration": 7
+    },
+    "source": "https://samples.ffmpeg.org/A-codecs/WMA9/wmapro/New%20Stories%20%28Highway%20Blues%29-2.wma",
+    "sha256": "a3aacb561f34bf2974423fa2d78e7f7e7637a79b3a39da44dff942e196b1cf75",
+    "bytes": 1511032
+  },
+  {
+    "codec": "wmavoice",
+    "kind": "audio",
+    "container": "wma",
+    "source": "https://fate-suite.ffmpeg.org/wmavoice/streaming_CBR-19K.wma",
+    "sha256": "8c27217adb15e65da49502ddd0b7188b71011fd4cc23b548d8576e4fa80764e1",
+    "bytes": 41006
+  },
+  {
+    "codec": "h263i",
+    "kind": "video",
+    "container": "avi",
+    "source": "https://samples.ffmpeg.org/V-codecs/I263/i263.avi",
+    "sha256": "e80ade1a4c928cdcd256dab9aaec835c834d79e8d2be667211449cea96c30815",
+    "bytes": 339968
+  },
+  {
+    "codec": "mjpegb",
+    "kind": "video",
+    "container": "mov",
+    "remux": {},
+    "source": "https://samples.ffmpeg.org/V-codecs/MJPEGs/mjpa-b.mov/mjpegb.mov",
+    "sha256": "b47e572313213284df8336257964b0b04a0f9dd64d7f4809dc23bbde94a8415f",
+    "bytes": 884461
+  },
+  {
+    "codec": "msmpeg4v1",
+    "kind": "video",
+    "container": "avi",
+    "source": "https://fate-suite.ffmpeg.org/msmpeg4v1/mpg4.avi",
+    "sha256": "b410cdbb97c64f2ecf75ace0dc6a7fd941411283bc0972f7cc0cd745d4d3939a",
+    "bytes": 317440
+  },
+  {
+    "codec": "rv30",
+    "kind": "video",
+    "container": "rm",
+    "source": "https://samples.ffmpeg.org/real/RLV8_19.rm",
+    "sha256": "0e95ec48d1b67446a01d93bc0671f956905fdef9acd15909fe1d3bf99d3be435",
+    "bytes": 59090
+  },
+  {
+    "codec": "rv40",
+    "kind": "video",
+    "container": "mkv",
+    "remux": {
+      "duration": 6.3,
+      "fps": 25
+    },
+    "source": "https://samples.ffmpeg.org/real/VC-RV40/gorleben.rm",
+    "sha256": "51a5445acd998e6ae6161c9f58d3f47ac167819674371c40fc936c835eaf8bdb",
+    "bytes": 8599552
+  },
+  {
+    "codec": "svq3",
+    "kind": "video",
+    "container": "mov",
+    "remux": {
+      "duration": 11
+    },
+    "source": "https://fate-suite.ffmpeg.org/svq3/Vertical400kbit.sorenson3.mov",
+    "sha256": "2231f6e48999d9734aa74d9d70515a16a248013008e4921a66367e8a2467de78",
+    "bytes": 3161989
+  },
+  {
+    "codec": "theora",
+    "kind": "video",
+    "container": "ogv",
+    "remux": {
+      "start": 5.705,
+      "duration": 6
+    },
+    "source": "https://samples.ffmpeg.org/V-codecs/Theora/WobblyWindowsIntro.ogg",
+    "sha256": "bd0d1410317d94a61fcff14377a6138f6061c52ef968c42cc0812d0be9395ace",
+    "bytes": 1876808
+  },
+  {
+    "codec": "vc1",
+    "kind": "video",
+    "container": "mp4",
+    "remux": {
+      "fps": 25
+    },
+    "source": "https://fate-suite.ffmpeg.org/vc1/SA20021.vc1",
+    "sha256": "99098ebb84a71b3a62d48988d79169843d73dbfd12c620961ab5f1973a9f1b05",
+    "bytes": 772025
+  },
+  {
+    "codec": "vp3",
+    "kind": "video",
+    "container": "avi",
+    "source": "https://fate-suite.ffmpeg.org/vp3/vp31.avi",
+    "sha256": "457f17e9ebe46ca7f217f853976199c77c8321c170b40ce8531317137f0cf5c3",
+    "bytes": 634880
+  },
+  {
+    "codec": "vp4",
+    "kind": "video",
+    "container": "avi",
+    "remux": {
+      "duration": 10
+    },
+    "source": "https://samples.ffmpeg.org/V-codecs/VP4/ot171_vp40.avi",
+    "sha256": "d6533c94eaad4dc0ec3cfec1154a2dd9e6571f650c1e3e6077f7996506de25cc",
+    "bytes": 743424
+  },
+  {
+    "codec": "vp5",
+    "kind": "video",
+    "container": "avi",
+    "remux": {
+      "start": 37.41,
+      "duration": 10
+    },
+    "source": "https://samples.ffmpeg.org/V-codecs/VP5/potter512-400.avi",
+    "sha256": "a6ef198111543a27e06de5cfdc8439b7d9a33d92fbae035eccbbb1e24427ac42",
+    "bytes": 4432120
+  },
+  {
+    "codec": "vp6",
+    "kind": "video",
+    "container": "avi",
+    "remux": {
+      "duration": 8
+    },
+    "source": "https://samples.ffmpeg.org/V-codecs/VP6/vid.avi",
+    "sha256": "8852404f8efebc02d30fabe108aac42ed8b5e63dadbf10f8c520a4c1f9cfb55a",
+    "bytes": 3035236
+  },
+  {
+    "codec": "vp6a",
+    "kind": "video",
+    "container": "mov",
+    "source": "https://fate-suite.ffmpeg.org/flash-vp6/300x180-Scr-f8-056alpha.mov",
+    "sha256": "15b6d79ca75fb350803fa9b2c93acf908165cbcb77727fe56dd931eec8b54b9c",
+    "bytes": 148658
+  },
+  {
+    "codec": "vp6f",
+    "kind": "video",
+    "container": "flv",
+    "source": "https://fate-suite.ffmpeg.org/flash-vp6/clip1024.flv",
+    "sha256": "f61d4a1696000cbb6d1e6a8bd7e4682656da3ad017c49fd6d7c47a7f28d8aefe",
+    "bytes": 111648
+  },
+  {
+    "codec": "vp7",
+    "kind": "video",
+    "container": "avi",
+    "remux": {
+      "start": 37.45,
+      "duration": 10
+    },
+    "source": "https://fate-suite.ffmpeg.org/vp7/potter-40.vp7",
+    "sha256": "f1fd4420353ff5a17d9bbfd582f2f79dd9943a2351472bb71b429e07da86be44",
+    "bytes": 662310
+  },
+  {
+    "codec": "wmv3",
+    "kind": "video",
+    "container": "wmv",
+    "remux": {
+      "duration": 10
+    },
+    "source": "https://samples.ffmpeg.org/V-codecs/WMV9/nokia_n90.wmv",
+    "sha256": "a4145c073333b2b54d0f8dafaa75366e2e72b9d84f38d5a01294ed3fcf5b7e98",
+    "bytes": 2021734
+  },
+  {
+    "codec": "wmv3",
+    "kind": "video",
+    "variant": "vc1test",
+    "container": "rcv",
+    "source": "https://fate-suite.ffmpeg.org/vc1/SMM0015.rcv",
+    "sha256": "67baabd762ed35f70cd70c492e83e8744d068a5a567d9b19cc509851bf9f1d44",
+    "bytes": 437157
+  }
+]

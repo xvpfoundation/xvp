@@ -1,0 +1,20 @@
+[package]
+name = "xvp-web-decoders"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+xvp-picture = { path = "../xvp-picture" }
+xvp-sound = { path = "../xvp-sound" }
+wasm-bindgen = "=0.2.130"
+
+[dev-dependencies]
+xvp-picture = { path = "../xvp-picture", features = ["lab"] }

@@ -1,0 +1,511 @@
+import { CaptionFonts } from './caption-fonts'
+import { BitmapCaptions, bitmapCodec } from './bitmap-captions'
+import { decorations, fitCues, renderCues } from './caption-layout'
+import { CaptionTimeline } from '../generated/xvp.js'
+import { NeedsFFmpeg } from './codecs'
+import { textPackets } from './file'
+import type { TextMenu, TextReader } from './text-menu'
+import type { Player } from './player'
+import type { CaptionCue, CaptionStyle, SubtitleTrack } from './sdk'
+
+/** Text stays outside the picture surface so it can also be read by assistive
+ * technology. A sidecar can accompany an embedded track for bilingual viewing. */
+export class Captions {
+  readonly overlay = document.createElement('div')
+  private announcements?: HTMLDivElement
+  private external?: CaptionTimeline
+  private embedded?: CaptionTimeline
+  private bitmaps?: BitmapCaptions
+  private fonts = new CaptionFonts()
+  private authored = false
+  private embeddedFonts = false
+  private prior?: CaptionTimeline
+  private track?: SubtitleTrack
+  private reader?: TextReader
+  private reconnect?: SubtitleTrack
+  private lastChecked?: SubtitleTrack
+  private segment?: CaptionTimeline
+  private request?: AbortController
+  private resume?: () => void
+  private watermark = 0
+  private reverseFrom?: number
+  private time = 0
+  private offset = 0
+  private dirty = false
+  private layout?: ReturnType<typeof renderCues>
+  private cues: CaptionCue[] = []
+  error = ''
+
+  constructor(
+    private readonly files: Player,
+    private readonly wake: () => void,
+    private readonly menu: () => TextMenu | undefined = () => undefined,
+  ) {
+    this.overlay.dataset.xvpCaptions = ''
+    // Keep distinct dialogue boxes separated even when the browser
+    // rounds adjacent fractional edges in opposite directions.
+    this.overlay.style.cssText =
+      'position:absolute;inset:0;pointer-events:none;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;row-gap:1px;justify-content:end;align-items:center;padding-bottom:max(var(--xvp-caption-inset,6%),var(--xvp-bitmap-inset,0px));text-align:center;white-space:pre-line;overflow-wrap:anywhere;line-height:1.35'
+    this.style({})
+  }
+
+  style(options: CaptionStyle) {
+    const {
+      font = 'sans-serif',
+      size = 22,
+      color = 'white',
+      background = 'rgba(0,0,0,.8)',
+      announce = false,
+      hidden = false,
+    } = options
+    if (typeof size === 'string') {
+      if (!CSS.supports('font-size', size)) throw new RangeError('Unknown caption size.')
+    } else if (!Number.isFinite(size) || size < 8 || size > 120)
+      throw new RangeError('Caption size must be 8–120 pixels.')
+    this.overlay.style.fontFamily = font
+    this.overlay.style.fontSize = typeof size === 'string' ? size : size + 'px'
+    this.overlay.style.color = color
+    this.overlay.style.setProperty('--caption-background', background)
+    const switching = Boolean(this.announcements) !== announce
+    if (switching) {
+      this.overlay.setAttribute('aria-live', 'off')
+      if (announce) {
+        this.announcements = this.overlay.appendChild(document.createElement('div'))
+        this.announcements.dataset.xvpAnnouncements = ''
+        this.announcements.style.cssText =
+          'position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)'
+      } else {
+        this.announcements?.remove()
+        this.announcements = undefined
+      }
+      for (const child of this.overlay.children) {
+        if (child === this.announcements) continue
+        if (announce && !child.hasAttribute('aria-hidden')) {
+          child.setAttribute('aria-hidden', 'true')
+          child.setAttribute('data-xvp-visual', '')
+        } else if (!announce && child.hasAttribute('data-xvp-visual')) {
+          child.removeAttribute('aria-hidden')
+          child.removeAttribute('data-xvp-visual')
+        }
+      }
+    }
+    this.overlay.setAttribute('aria-live', announce ? 'polite' : 'off')
+    this.overlay.setAttribute('aria-relevant', 'additions')
+    this.overlay.style.display = hidden && !announce ? 'none' : 'flex'
+    this.overlay.style.clipPath = hidden && announce ? 'inset(50%)' : ''
+    if (switching) this.updateAnnouncements()
+    const authored = options.authored === true
+    const fonts = authored && options.embeddedFonts === true
+    if (this.authored === authored && this.embeddedFonts === fonts) return
+    this.authored = authored
+    const reload =
+      !this.embeddedFonts && fonts && this.track && ['ass', 'ssa'].includes(this.track.codec)
+    this.embeddedFonts = fonts
+    if (!fonts) this.fonts.clear()
+    if (reload) this.restart(this.time + this.offset)
+    this.dirty = true
+    // Remove an opted-out alias from both the DOM and active cue snapshot
+    // before returning. The script itself is independent of the font data.
+    if (!fonts && !this.reader) this.update(this.time + this.offset)
+    this.wake()
+  }
+
+  private updateAnnouncements() {
+    const target = this.announcements
+    if (!target) return
+    const pending = new Map<string, CaptionCue>()
+    for (const cue of this.cues)
+      if (cue.text.trim()) pending.set((cue.language ?? '') + ' ' + cue.text, cue)
+    for (const node of Array.from(target.children))
+      if (!pending.delete((node.getAttribute('lang') ?? '') + ' ' + node.textContent)) node.remove()
+    for (const { text, language } of pending.values()) {
+      const phrase = document.createElement('div')
+      phrase.dir = 'auto'
+      if (language) phrase.lang = language
+      phrase.textContent = text
+      target.append(phrase)
+    }
+  }
+
+  get active() {
+    return this.cues
+  }
+  /** Where the texts change next, as of the last update. */
+  get next() {
+    const texts = [this.external, this.segment].map((timeline) => timeline?.next() ?? Infinity)
+    return Math.min(...texts, this.reader?.next ?? Infinity) + this.offset
+  }
+  get selected() {
+    return this.track?.index ?? null
+  }
+  get tracks(): readonly SubtitleTrack[] {
+    return this.menu()?.tracks ?? this.files.media?.subtitles ?? []
+  }
+
+  load(text: string | null) {
+    if (text && text.length > 2 * 1024 * 1024) throw new RangeError('Subtitles exceed 2 MiB.')
+    // Some old formats count frames of the video.
+    const next =
+      text === null ? undefined : CaptionTimeline.parse(text, this.files.media?.fps || undefined)
+    if (text !== null && !next)
+      throw new Error('XVP cannot read this as SRT, WebVTT, ASS, TTML or another subtitle format.')
+    this.external?.free()
+    this.external = next
+    this.dirty = true
+    this.wake()
+  }
+
+  delay(seconds: number, position: number) {
+    if (!Number.isFinite(seconds) || Math.abs(seconds) > 600)
+      throw new RangeError('Subtitle delay must be within ten minutes.')
+    this.offset = seconds
+    this.reader?.delay(seconds)
+    this.dirty = true
+    this.seek(position)
+    this.wake()
+  }
+
+  select(index: number | null, position: number) {
+    const track = this.tracks.find((t) => t.index === index)
+    if (index !== null && !track) throw new RangeError('Unknown subtitle track.')
+    if (this.track !== track) this.fonts.clear()
+    this.track = track
+    this.restart(position)
+    this.wake()
+  }
+
+  seek(position: number) {
+    // A reader follows the playhead by itself.
+    if (this.track && !this.reader) this.restart(position)
+  }
+
+  private stop(reason?: DOMException) {
+    this.reconnect = undefined
+    this.lastChecked = undefined
+    this.reader?.close()
+    this.reader = undefined
+    this.segment = undefined
+    this.request?.abort(reason)
+    this.request = undefined
+    this.resume?.()
+    this.resume = undefined
+    this.bitmaps?.close()
+    this.bitmaps = undefined
+    this.prior?.free()
+    this.prior = undefined
+    this.embedded?.free()
+    this.embedded = undefined
+    this.reverseFrom = undefined
+    this.dirty = true
+    this.error = ''
+  }
+
+  private restart(position: number, continuous = false) {
+    // When the same track changes direction, retain its timed cues until
+    // the replacement reader reaches the playhead. Never reuse them across
+    // a source, track or explicit position change.
+    const prior = continuous ? (this.prior ?? this.embedded) : undefined
+    if (prior === this.prior) this.prior = undefined
+    if (prior === this.embedded) this.embedded = undefined
+    this.stop()
+    const { source, media } = this.files
+    const track = this.track
+    const menu = this.menu()
+    if (!track || !source || !media || menu) prior?.free()
+    if (track && menu) {
+      this.time = position - this.offset
+      this.reader = menu.open(track.index, this.offset)
+      return
+    }
+    if (!track || !source || !media) return
+    this.time = position - this.offset
+    this.prior = prior
+    const caughtUp = () => {
+      if (!this.prior || signal.aborted) return
+      this.prior.free()
+      this.prior = undefined
+      this.dirty = true
+      this.wake()
+    }
+    const { signal } = (this.request = new AbortController())
+    // A forward decoder must read earlier cues before the first backward
+    // step. Keep a bounded lookbehind instead of reopening it every frame.
+    this.reverseFrom = this.files.reversing ? this.time - 10 : undefined
+    const timeline = (this.embedded = CaptionTimeline.embedded())
+    const bitmaps = bitmapCodec(track.codec) ? (this.bitmaps = new BitmapCaptions()) : undefined
+    const reader = textPackets(
+      source,
+      signal,
+      track.index,
+      Math.max(0, (this.reverseFrom ?? this.time) - 15),
+      media.fullReader || Boolean(bitmaps),
+      this.embeddedFonts && !this.fonts.requested,
+    )
+    const read = async () => {
+      try {
+        while (!signal.aborted) {
+          const { value, done } = await reader.read()
+          if (signal.aborted) return
+          if (done) return caughtUp()
+          const { start, duration, data } = value
+          if (value.fonts) {
+            timeline.script_header(data)
+            if (this.embeddedFonts)
+              this.fonts.load(value.fonts, () => {
+                this.dirty = true
+                this.wake()
+              })
+          } else if (value.bitmap && bitmaps) {
+            bitmaps.push(value, (this.reverseFrom ?? this.time) - 1)
+            this.wake()
+          } else if (duration > 0) {
+            if (
+              start + duration > (this.reverseFrom ?? this.time) &&
+              timeline.push(start, duration, track.codec, data)
+            )
+              this.wake()
+          } else {
+            timeline.discard_before((this.reverseFrom ?? this.time) - 1)
+            this.watermark = start
+            if (start > this.time + 0.5) caughtUp()
+            if (start > this.time + 6)
+              await new Promise<void>((resolve) => {
+                this.resume = resolve
+              })
+          }
+        }
+      } catch (error) {
+        if (!signal.aborted) {
+          caughtUp()
+          this.error =
+            error instanceof NeedsFFmpeg ? error.message : 'Could not read the subtitle track.'
+          this.wake()
+        }
+      } finally {
+        await reader.cancel().catch(() => {})
+      }
+    }
+    void read()
+  }
+
+  update(position: number, video?: HTMLVideoElement) {
+    if (this.layout) fitCues(this.layout.plane, video ?? this.files.canvas)
+    if (this.reader?.signal.aborted) {
+      this.stop()
+      this.reconnect = this.track
+      this.track = undefined
+    }
+    const menu = this.reconnect && this.menu()
+    if (this.reconnect && menu?.ready && menu.tracks.at(-1) !== this.lastChecked) {
+      // Tracks are append-only for each connection. A live MPD can publish
+      // the selected language later, or move it to a different index.
+      this.lastChecked = menu.tracks.at(-1)
+      const old = this.reconnect
+      this.track = menu.tracks.find(
+        (t) =>
+          t.label === old.label &&
+          t.language.toLowerCase() === old.language.toLowerCase() &&
+          t.codec === old.codec &&
+          t.instreamId === old.instreamId &&
+          t.forced === old.forced &&
+          t.machineGenerated === old.machineGenerated &&
+          t.translation === old.translation,
+      )
+      if (this.track) this.restart(position)
+    }
+    if (!this.dirty && !this.external && !this.embedded && !this.reader) return
+    if (this.track) {
+      const earlier = position - this.offset < (this.reverseFrom ?? this.time - 0.01)
+      const changedDirection =
+        this.embedded && Boolean(this.files.reversing) !== (this.reverseFrom !== undefined)
+      const prefetch =
+        this.reverseFrom !== undefined &&
+        this.reverseFrom > 0 &&
+        position - this.offset < this.reverseFrom + 2
+      if (changedDirection || prefetch) this.restart(position, true)
+      else if (earlier) this.seek(position)
+    }
+    this.time = position - this.offset
+    if (this.reader) {
+      const next = this.reader.update(this.time)
+      if (next !== this.segment) this.dirty = true
+      this.segment = next
+      this.error = this.reader.error
+    }
+    if (this.resume && this.watermark <= this.time + 6) {
+      this.resume()
+      this.resume = undefined
+    }
+    if (this.bitmaps) {
+      try {
+        this.bitmaps.update(
+          this.time,
+          (this.reverseFrom ?? this.time) - 1,
+          this.overlay,
+          this.files.canvas,
+        )
+      } catch {
+        this.stop()
+        this.error = 'Could not render the subtitle image.'
+      }
+    }
+    const changed = this.external?.update(this.time)
+    const selected = this.segment ?? this.prior ?? this.embedded
+    const packets = selected?.update(this.time)
+    if (!changed && !packets && !this.dirty) return
+    this.dirty = false
+    const cues: CaptionCue[] = []
+    const aliases = new Map<CaptionCue, string>()
+    for (const timeline of [selected, this.external]) {
+      if (!timeline) continue
+      const language = timeline === selected ? captionLanguage(this.track?.language) : undefined
+      const count = timeline.count()
+      for (let i = 0; i < count; i++) {
+        const [start, end, x, y, anchorX, anchorY, size, align, direction, index, lines, scroll] =
+          timeline.layout(i)!
+        const text = timeline.text(i)!
+        const mirror = (align === 4 || align === 5) && rightToLeft(text)
+        const style = this.authored ? timeline.appearance(i) : undefined
+        const family = style ? timeline.family(i) : undefined
+        const alias = timeline === selected ? this.fonts.family(family) : undefined
+        const cue: CaptionCue = {
+          start: start! + this.offset,
+          end: end! + this.offset,
+          text,
+          ...(language && { language }),
+          runs: decorations(timeline.styles(i)),
+          size: size || undefined,
+          align: align === undefined ? undefined : alignment.get(align),
+          line: lines === undefined ? index : undefined,
+          region:
+            lines === undefined ? undefined : { index: index!, lines, scrollUp: scroll === 1 },
+          vertical: direction === 1 ? 'lr' : direction === -1 ? 'rl' : undefined,
+          x,
+          y,
+          anchorX: mirror && !direction ? 1 - anchorX! : anchorX,
+          anchorY: mirror && direction ? 1 - anchorY! : anchorY,
+          ...(style ? authoredCue(style, family, alias !== undefined) : {}),
+        }
+        if (alias) aliases.set(cue, alias)
+        cues.push(cue)
+      }
+    }
+    if (
+      this.cues.length === cues.length &&
+      cues.every((cue, i) => {
+        const old = this.cues[i]!
+        return (
+          !cue.appearance &&
+          !old.appearance &&
+          cue.text === old.text &&
+          cue.language === old.language &&
+          cue.size === old.size &&
+          cue.align === old.align &&
+          cue.vertical === old.vertical &&
+          cue.line === old.line &&
+          cue.region?.index === old.region?.index &&
+          cue.region?.lines === old.region?.lines &&
+          cue.region?.scrollUp === old.region?.scrollUp &&
+          cue.runs?.length === old.runs?.length &&
+          (!cue.runs ||
+            cue.runs.every((run, j) => {
+              const previous = old.runs![j]!
+              return (
+                run.start === previous.start &&
+                run.end === previous.end &&
+                run.bold === previous.bold &&
+                run.italic === previous.italic &&
+                run.underline === previous.underline &&
+                run.strike === previous.strike
+              )
+            })) &&
+          cue.start === old.start &&
+          cue.end === old.end &&
+          cue.x === old.x &&
+          cue.y === old.y &&
+          cue.anchorX === old.anchorX &&
+          cue.anchorY === old.anchorY
+        )
+      })
+    )
+      return
+    this.cues = cues
+    this.layout?.observer.disconnect()
+    this.layout = renderCues(this.overlay, cues, aliases, this.announcements)
+    this.updateAnnouncements()
+    this.bitmaps?.attach(this.overlay, this.files.canvas)
+    if (this.layout) fitCues(this.layout.plane, video ?? this.files.canvas)
+  }
+
+  reset(reason?: DOMException) {
+    this.stop(reason)
+    this.fonts.clear()
+    this.track = undefined
+    this.external?.free()
+    this.external = undefined
+    this.offset = 0
+    this.update(0)
+  }
+}
+
+const alignment = new Map<number, CaptionCue['align']>([
+  [0, 'start'],
+  [0.5, 'center'],
+  [1, 'end'],
+  [2, 'left'],
+  [3, 'right'],
+  [4, 'start'],
+  [5, 'end'],
+])
+
+// Use the browser's Unicode direction algorithm on plain text. An explicit
+// line-left/line-right/center anchor never follows the reading direction.
+function rightToLeft(text: string) {
+  if (!CSS.supports('selector(:dir(rtl))')) return false
+  const probe = document.createElement('span')
+  probe.dir = 'auto'
+  probe.textContent = text
+  return probe.matches(':dir(rtl)')
+}
+
+// ASS anchors use the numeric keypad. Keep unpositioned dialogue inset
+// from the picture edges. The existing collision pass stacks shared anchors.
+function authoredCue(
+  style: Float64Array,
+  family: string | undefined,
+  embedded: boolean,
+): Partial<CaptionCue> {
+  const [rgba, size, keypad, flags, x, y] = style
+  const anchorX = ((keypad! - 1) % 3) / 2
+  const anchorY = 1 - Math.floor((keypad! - 1) / 3) / 2
+  const edge = (anchor: number) => 0.05 + anchor * 0.9
+  return {
+    x: x ?? edge(anchorX),
+    y: y ?? edge(anchorY),
+    anchorX,
+    anchorY,
+    align: anchorX === 0 ? 'left' : anchorX === 1 ? 'right' : 'center',
+    appearance: {
+      color: '#' + rgba!.toString(16).padStart(8, '0'),
+      size: size!,
+      family,
+      embedded,
+      bold: Boolean(flags! & 1),
+      italic: Boolean(flags! & 2),
+      underline: Boolean(flags! & 4),
+      strike: Boolean(flags! & 8),
+    },
+  }
+}
+
+// Canonicalize three-letter container tags for browser speech engines.
+// Missing, unspecified and malformed metadata inherits the host language.
+function captionLanguage(tag?: string) {
+  if (!tag || tag.length > 128) return
+  try {
+    const locale = new Intl.Locale(tag)
+    return locale.language === 'und' ? undefined : locale.baseName
+  } catch {
+    return
+  }
+}

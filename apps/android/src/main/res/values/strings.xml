@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts of the controls come with the SDK, in five languages. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="app_name" translatable="false">XVP</string>
+    <!-- Next to the icon when another app asks where to open a film. -->
+    <string name="play_here">Play with XVP</string>
+
+    <!-- Home -->
+    <string name="open_file">Open file</string>
+    <string name="open_address">Open address</string>
+    <string name="go_on">Go on</string>
+    <string name="downloads">Downloads</string>
+    <string name="try_it">Try it</string>
+    <string name="night_signal" translatable="false">Night Signal</string>
+    <string name="night_signal_about">An animated film by XVP</string>
+    <string name="address_hint" translatable="false">https://</string>
+    <string name="address_about">A film, a song or a stream: MP4, Matroska, HLS, DASH and more.</string>
+    <string name="address_invalid">This is not an address.</string>
+    <string name="address_scheme">An address has to begin with https:// or http://.</string>
+    <string name="address_password">An address with a password is not opened, because it would stay in the list.</string>
+    <string name="open">Open</string>
+    <string name="cancel">Cancel</string>
+    <string name="remove">Remove from the list</string>
+    <string name="no_picker">This device has no app that shows files.</string>
+
+    <!-- Player -->
+    <string name="close">Close</string>
+    <string name="details">Details</string>
+    <string name="add_subtitles">Add subtitles</string>
+    <string name="no_subtitles">No subtitles can be read from “%1$s”.</string>
+    <string name="small_window">Small window</string>
+    <string name="play_on">Sound in the background</string>
+    <string name="playlist">Playlist</string>
+
+    <!-- The button for a download, and what the list at home says about it. -->
+    <string name="download">Download</string>
+    <string name="download_pause">Pause the download (%1$d %%)</string>
+    <string name="download_go_on">Go on with the download</string>
+    <string name="download_waiting">Waiting</string>
+    <string name="download_running">%1$d %% downloaded</string>
+    <string name="download_paused">Paused at %1$d %%</string>
+    <string name="download_done">On this device</string>
+
+    <!-- Statistics, for whoever wants to know. -->
+    <string name="statistics">Statistics</string>
+    <string name="video_decoder">Video decoder</string>
+    <string name="audio_decoder">Audio decoder</string>
+    <string name="pictures">Pictures</string>
+    <string name="pictures_value">Shown: %1$d, dropped: %2$d</string>
+    <string name="start_delay">First picture after</string>
+    <string name="stalls">Stalls</string>
+    <string name="stalls_value">%1$d, %2$s in all</string>
+    <string name="buffered">Loaded ahead</string>
+    <string name="memory">Memory for media</string>
+    <string name="network">Network</string>
+    <string name="network_value">%1$.1f Mbit/s, %2$s so far</string>
+    <string name="none">None</string>
+</resources>

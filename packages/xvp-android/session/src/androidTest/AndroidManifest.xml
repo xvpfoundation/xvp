@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application android:name="com.xvpfoundation.xvp.session.PodcastApp">
+        <activity
+            android:name="com.xvpfoundation.xvp.session.PodcastActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name="com.xvpfoundation.xvp.session.Car"
+            android:authorities="${applicationId}.car"
+            android:exported="false"
+            android:process=":car" />
+    </application>
+
+</manifest>

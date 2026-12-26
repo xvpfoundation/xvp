@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'"
+    />
+    <title>Codec coverage · XVP test lab</title>
+    <style>
+      /* One file that opens anywhere, so it carries the website's colors and no font file. */
+      :root {
+        color-scheme: light dark;
+        --page: light-dark(#fff, #0b0b0e);
+        --wash: light-dark(#f5f4f8, #151519);
+        --text: light-dark(#111114, #faf9fc);
+        --muted: light-dark(#6b6976, #9a99a7);
+        --line: light-dark(#e2e0e9, #2a2a31);
+        --control: light-dark(#8c8a98, #70707c);
+        --accent: light-dark(#08765e, #67f9d1);
+        --fault: light-dark(#b93a08, #ff9a62);
+        font:
+          100%/1.5 'Mona Sans',
+          system-ui,
+          sans-serif;
+        color: var(--text);
+        background: var(--page);
+      }
+      body {
+        margin: auto;
+        max-width: 84rem;
+        padding: clamp(1.25rem, 4.4vw, 4.5rem);
+        padding-top: 1.25rem;
+      }
+      header,
+      form {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem 1.25rem;
+      }
+      header {
+        color: var(--muted);
+        font-size: 0.875rem;
+      }
+      header b {
+        color: var(--text);
+        margin-right: auto;
+      }
+      h1 {
+        font-size: clamp(2.25rem, 1.5rem + 3vw, 4rem);
+        font-weight: 640;
+        line-height: 1.04;
+        margin: clamp(2rem, 5vw, 4rem) 0 1rem;
+        letter-spacing: -0.045em;
+      }
+      p {
+        max-inline-size: 42rem;
+        color: var(--muted);
+        margin: 0 0 2rem;
+      }
+      strong,
+      details {
+        color: var(--fault);
+      }
+      details {
+        margin-bottom: 1rem;
+        overflow-wrap: anywhere;
+      }
+      form {
+        margin-bottom: 1rem;
+        font-size: 0.875rem;
+      }
+      form[hidden],
+      tr[hidden] {
+        display: none;
+      }
+      input,
+      select {
+        background: var(--page);
+        color: inherit;
+        border: 1px solid var(--control);
+        font: inherit;
+        padding: 0.6rem 0.75rem;
+        border-radius: 0.5rem;
+      }
+      input[type='search'] {
+        width: min(100%, 22rem);
+      }
+      input[type='checkbox'] {
+        accent-color: var(--accent);
+        width: 1rem;
+        height: 1rem;
+        vertical-align: middle;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      output {
+        margin-left: auto;
+        color: var(--muted);
+      }
+      section {
+        container-type: inline-size;
+        max-block-size: 65vh;
+        overflow: auto;
+        border-block: 1px solid var(--text);
+      }
+      table {
+        border-spacing: 0;
+        width: 100%;
+        text-align: left;
+        font-size: 0.9375rem;
+      }
+      thead {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 1;
+        background: var(--page);
+        color: var(--muted);
+        font-size: 0.8125rem;
+      }
+      td,
+      th {
+        padding: 0.75rem 1rem 0.75rem 0;
+        white-space: nowrap;
+        border-bottom: 1px solid var(--line);
+      }
+      tbody tr:last-child > * {
+        border-bottom: 0;
+      }
+      tbody th {
+        background: var(--page);
+        position: sticky;
+        inset-inline-start: 0;
+      }
+      tbody tr:hover > * {
+        background: var(--wash);
+      }
+      small {
+        display: block;
+        color: var(--muted);
+        font-size: 0.8125rem;
+        font-weight: 400;
+      }
+      td b {
+        display: none;
+      }
+      @container (width < 800px) {
+        table,
+        tbody,
+        tr,
+        th,
+        td {
+          display: block;
+        }
+        thead {
+          display: none;
+        }
+        tbody th {
+          inset-block-start: 0;
+        }
+        td {
+          white-space: normal;
+          overflow-wrap: anywhere;
+        }
+        small {
+          display: inline;
+          margin-inline-start: 0.6rem;
+        }
+        td b {
+          display: block;
+          font-size: 0.8rem;
+          color: var(--muted);
+        }
+      }
+      @media print {
+        :root {
+          color-scheme: light;
+        }
+        form {
+          display: none;
+        }
+        section {
+          max-block-size: none;
+          overflow: visible;
+        }
+        thead,
+        tbody th {
+          position: static;
+        }
+        tr {
+          break-inside: avoid;
+        }
+        td,
+        th {
+          padding: 0.3rem;
+          font-size: 0.72rem;
+          white-space: normal;
+          overflow-wrap: anywhere;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>XVP test lab</b
+      ><span
+        >Build <code><!-- build --></code></span
+      ><span
+        >Catalogue <code><!-- catalogue --></code></span
+      >
+    </header>
+    <main>
+      <h1 id="title">Codec coverage</h1>
+      <p>
+        Each cell names one file that produced output in that browser. Lab checks use playback and
+        seeking. Reference checks compare output against a sequential FFmpeg decode. A sample covers
+        one encoding, profile and container combination.
+      </p>
+      <!-- failures -->
+      <form hidden>
+        <input type="search" placeholder="Find a codec or file" aria-label="Find a codec or file" />
+        <select aria-label="Entry type">
+          <option value="">All entries</option>
+          <option value="decoders">Decoders</option>
+          <option value="demuxers">Demuxers</option>
+        </select>
+        <label><input type="checkbox" /> Missing coverage only</label>
+        <output></output>
+      </form>
+      <section tabindex="0" role="region" aria-labelledby="title">
+        <table aria-label="Test files by browser">
+          <thead>
+            <tr>
+              <th scope="col">FFmpeg entry</th>
+              <!-- columns -->
+            </tr>
+          </thead>
+          <tbody>
+            <!-- rows -->
+          </tbody>
+        </table>
+      </section>
+    </main>
+    <script>
+      const form = document.querySelector('form')
+      const [query, group, gaps, count] = form.elements
+      const entries = Array.from(document.querySelectorAll('tbody tr'), (row) => ({
+        row,
+        text: row.textContent.toLowerCase(),
+      }))
+      function filter() {
+        const term = query.value.trim().toLowerCase()
+        let visible = 0
+        for (const { row, text } of entries) {
+          row.hidden = Boolean(
+            (group.value && row.dataset.group !== group.value) ||
+            (gaps.checked && row.dataset.missing !== 'true') ||
+            !text.includes(term),
+          )
+          if (!row.hidden) visible++
+        }
+        count.value = visible + ' of ' + entries.length + ' entries'
+        document.querySelector('section').scrollTop = 0
+      }
+      form.addEventListener('submit', (e) => e.preventDefault())
+      form.addEventListener('input', filter)
+      form.hidden = false
+      filter()
+    </script>
+  </body>
+</html>

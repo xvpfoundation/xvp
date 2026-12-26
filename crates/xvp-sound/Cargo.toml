@@ -1,0 +1,25 @@
+[package]
+name = "xvp-sound"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Made-up streams, to compare with other decoders. No release has it.
+lab = []
+
+[[example]]
+name = "invent"
+required-features = ["lab"]
+
+[[example]]
+name = "exact"
+required-features = ["lab"]
+
+[[example]]
+name = "layers"
+required-features = ["lab"]

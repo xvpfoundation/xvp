@@ -1,0 +1,1336 @@
+public final class com/xvpfoundation/xvp/AccessProblem {
+	public static final field Companion Lcom/xvpfoundation/xvp/AccessProblem$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/xvpfoundation/xvp/AccessProblem;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/AccessProblem$Companion {
+	public final fun getClearText-G5rHako ()Ljava/lang/String;
+	public final fun getLocalNetwork-G5rHako ()Ljava/lang/String;
+	public final fun getPermission-G5rHako ()Ljava/lang/String;
+	public final fun getRefusedByApp-G5rHako ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/Ad {
+	public synthetic fun <init> (Ljava/lang/String;IILkotlin/time/Duration;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;IILkotlin/time/Duration;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCanSkip ()Z
+	public final fun getCount ()I
+	public final fun getDuration-FghU774 ()Lkotlin/time/Duration;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getIndex ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/AudioContent : java/lang/Enum {
+	public static final field Movie Lcom/xvpfoundation/xvp/AudioContent;
+	public static final field Music Lcom/xvpfoundation/xvp/AudioContent;
+	public static final field Speech Lcom/xvpfoundation/xvp/AudioContent;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/xvpfoundation/xvp/AudioContent;
+	public static fun values ()[Lcom/xvpfoundation/xvp/AudioContent;
+}
+
+public final class com/xvpfoundation/xvp/AudioEffects {
+	public static final field Companion Lcom/xvpfoundation/xvp/AudioEffects$Companion;
+	public fun <init> ()V
+	public fun <init> (FLjava/util/List;)V
+	public synthetic fun <init> (FLjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (FLjava/util/List;)Lcom/xvpfoundation/xvp/AudioEffects;
+	public static synthetic fun copy$default (Lcom/xvpfoundation/xvp/AudioEffects;FLjava/util/List;ILjava/lang/Object;)Lcom/xvpfoundation/xvp/AudioEffects;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEqualizer ()Ljava/util/List;
+	public final fun getPitch ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/AudioEffects$Companion {
+	public final fun getBands ()Ljava/util/List;
+}
+
+public final class com/xvpfoundation/xvp/AudioOptions {
+	public fun <init> ()V
+	public fun <init> (Lcom/xvpfoundation/xvp/AudioContent;Lcom/xvpfoundation/xvp/OtherAudio;Z)V
+	public synthetic fun <init> (Lcom/xvpfoundation/xvp/AudioContent;Lcom/xvpfoundation/xvp/OtherAudio;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContent ()Lcom/xvpfoundation/xvp/AudioContent;
+	public final fun getOtherAudio ()Lcom/xvpfoundation/xvp/OtherAudio;
+	public final fun getPausesWhenUnplugged ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/xvpfoundation/xvp/ByteSource : java/lang/AutoCloseable {
+	public abstract fun getSize ()Ljava/lang/Long;
+	public abstract fun read (JLjava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/xvpfoundation/xvp/Chapter : android/os/Parcelable {
+	public synthetic fun <init> (Ljava/lang/String;JLkotlin/time/Duration;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;JLkotlin/time/Duration;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun describeContents ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnd-FghU774 ()Lkotlin/time/Duration;
+	public final fun getStart-UwyO8pc ()J
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+	public fun writeToParcel (Landroid/os/Parcel;I)V
+}
+
+public final class com/xvpfoundation/xvp/Cmcd : android/os/Parcelable {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun describeContents ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContentId ()Ljava/lang/String;
+	public final fun getInHeaders ()Z
+	public final fun getSessionId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+	public fun writeToParcel (Landroid/os/Parcel;I)V
+}
+
+public final class com/xvpfoundation/xvp/Cue {
+	public synthetic fun <init> (Ljava/lang/String;JJLjava/util/List;Lcom/xvpfoundation/xvp/CuePlacement;Landroid/graphics/Bitmap;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;JJLjava/util/List;Lcom/xvpfoundation/xvp/CuePlacement;Landroid/graphics/Bitmap;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnd-UwyO8pc ()J
+	public final fun getImage ()Landroid/graphics/Bitmap;
+	public final fun getPlacement ()Lcom/xvpfoundation/xvp/CuePlacement;
+	public final fun getStart-UwyO8pc ()J
+	public final fun getStyles ()Ljava/util/List;
+	public final fun getText ()Ljava/lang/String;
+	public final fun getVisibleImage ()Lkotlin/Pair;
+	public fun hashCode ()I
+	public final fun isSecond ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/CueDirection : java/lang/Enum {
+	public static final field Horizontal Lcom/xvpfoundation/xvp/CueDirection;
+	public static final field VerticalLeft Lcom/xvpfoundation/xvp/CueDirection;
+	public static final field VerticalRight Lcom/xvpfoundation/xvp/CueDirection;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/xvpfoundation/xvp/CueDirection;
+	public static fun values ()[Lcom/xvpfoundation/xvp/CueDirection;
+}
+
+public final class com/xvpfoundation/xvp/CuePlacement {
+	public fun <init> (FFFFLjava/lang/Integer;Ljava/lang/Float;FLcom/xvpfoundation/xvp/CueDirection;)V
+	public synthetic fun <init> (FFFFLjava/lang/Integer;Ljava/lang/Float;FLcom/xvpfoundation/xvp/CueDirection;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAlignment ()F
+	public final fun getAnchorX ()F
+	public final fun getAnchorY ()F
+	public final fun getDirection ()Lcom/xvpfoundation/xvp/CueDirection;
+	public final fun getLine ()Ljava/lang/Integer;
+	public final fun getSize ()Ljava/lang/Float;
+	public final fun getX ()F
+	public final fun getY ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/CueStyle {
+	public fun <init> (IIZZZZ)V
+	public synthetic fun <init> (IIZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnd ()I
+	public final fun getStart ()I
+	public fun hashCode ()I
+	public final fun isBold ()Z
+	public final fun isItalic ()Z
+	public final fun isStruckThrough ()Z
+	public final fun isUnderlined ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface annotation class com/xvpfoundation/xvp/DelicateXvpApi : java/lang/annotation/Annotation {
+}
+
+public abstract interface class com/xvpfoundation/xvp/DownloadCopy : java/lang/AutoCloseable {
+	public abstract fun find (Ljava/lang/String;Lkotlin/ranges/LongRange;)Lcom/xvpfoundation/xvp/StoredFile;
+}
+
+public abstract interface class com/xvpfoundation/xvp/DownloadPlan : java/lang/AutoCloseable {
+	public abstract fun damaged-HG0u8IE (Lcom/xvpfoundation/xvp/DownloadStep$Load;J)V
+	public abstract fun failed-SxA4cEA (Lcom/xvpfoundation/xvp/DownloadStep$Load;Ljava/lang/Exception;J)V
+	public abstract fun found (Ljava/lang/String;J)V
+	public abstract fun next-LRDsOJo (J)Lcom/xvpfoundation/xvp/DownloadStep;
+	public abstract fun progress (JJ)Lcom/xvpfoundation/xvp/DownloadProgress;
+	public abstract fun received (Lcom/xvpfoundation/xvp/DownloadStep$Load;[BLjava/lang/String;Ljava/lang/Long;)V
+	public abstract fun refused-Wn2Vu4Y (Lcom/xvpfoundation/xvp/DownloadStep$Load;ILjava/util/Map;J)V
+	public abstract fun renew (Ljava/lang/String;)V
+	public abstract fun stored (Lcom/xvpfoundation/xvp/DownloadStep$Load;JLjava/lang/Long;)V
+}
+
+public abstract interface class com/xvpfoundation/xvp/DownloadPlanner {
+	public static final field Companion Lcom/xvpfoundation/xvp/DownloadPlanner$Companion;
+	public static final field MOST_IN_MEMORY I
+	public static final field STATE Ljava/lang/String;
+	public abstract fun begin (Lcom/xvpfoundation/xvp/Media;Ljava/lang/Integer;Ljava/util/List;Ljava/util/List;)Lcom/xvpfoundation/xvp/DownloadPlan;
+	public abstract fun finished ([B)Lcom/xvpfoundation/xvp/DownloadCopy;
+	public abstract fun resume ([B)Lcom/xvpfoundation/xvp/DownloadPlan;
+}
+
+public final class com/xvpfoundation/xvp/DownloadPlanner$Companion {
+	public static final field MOST_IN_MEMORY I
+	public static final field STATE Ljava/lang/String;
+	public final fun of (Landroid/content/Context;)Lcom/xvpfoundation/xvp/DownloadPlanner;
+}
+
+public final class com/xvpfoundation/xvp/DownloadProblem {
+	public static final field Companion Lcom/xvpfoundation/xvp/DownloadProblem$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/xvpfoundation/xvp/DownloadProblem;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/DownloadProblem$Companion {
+	public final fun getLength-4d1QImo ()Ljava/lang/String;
+	public final fun getLicence-4d1QImo ()Ljava/lang/String;
+	public final fun getLive-4d1QImo ()Ljava/lang/String;
+	public final fun getSpace-4d1QImo ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/DownloadProgress {
+	public fun <init> (JLjava/lang/Long;FZ)V
+	public final fun component1 ()J
+	public final fun component2 ()Ljava/lang/Long;
+	public final fun component3 ()F
+	public final fun component4 ()Z
+	public final fun copy (JLjava/lang/Long;FZ)Lcom/xvpfoundation/xvp/DownloadProgress;
+	public static synthetic fun copy$default (Lcom/xvpfoundation/xvp/DownloadProgress;JLjava/lang/Long;FZILjava/lang/Object;)Lcom/xvpfoundation/xvp/DownloadProgress;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBytes ()J
+	public final fun getFits ()Z
+	public final fun getFraction ()F
+	public final fun getTotal ()Ljava/lang/Long;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/xvpfoundation/xvp/DownloadStep {
+}
+
+public final class com/xvpfoundation/xvp/DownloadStep$Complete : com/xvpfoundation/xvp/DownloadStep {
+	public static final field INSTANCE Lcom/xvpfoundation/xvp/DownloadStep$Complete;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/DownloadStep$Delete : com/xvpfoundation/xvp/DownloadStep {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/xvpfoundation/xvp/DownloadStep$Delete;
+	public static synthetic fun copy$default (Lcom/xvpfoundation/xvp/DownloadStep$Delete;Ljava/lang/String;ILjava/lang/Object;)Lcom/xvpfoundation/xvp/DownloadStep$Delete;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/DownloadStep$Load : com/xvpfoundation/xvp/DownloadStep {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/ranges/LongRange;Ljava/lang/String;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lkotlin/ranges/LongRange;
+	public final fun component4-f-Izwkg ()Ljava/lang/String;
+	public final fun component5 ()Z
+	public final fun copy-Ge6SZsg (Ljava/lang/String;Ljava/lang/String;Lkotlin/ranges/LongRange;Ljava/lang/String;Z)Lcom/xvpfoundation/xvp/DownloadStep$Load;
+	public static synthetic fun copy-Ge6SZsg$default (Lcom/xvpfoundation/xvp/DownloadStep$Load;Ljava/lang/String;Ljava/lang/String;Lkotlin/ranges/LongRange;Ljava/lang/String;ZILjava/lang/Object;)Lcom/xvpfoundation/xvp/DownloadStep$Load;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPurpose-f-Izwkg ()Ljava/lang/String;
+	public final fun getRange ()Lkotlin/ranges/LongRange;
+	public final fun getUri ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isFile ()Z
+	public final fun request (Lcom/xvpfoundation/xvp/Media;)Lcom/xvpfoundation/xvp/MediaRequest;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/DownloadStep$Stop : com/xvpfoundation/xvp/DownloadStep {
+	public fun <init> (Lcom/xvpfoundation/xvp/XvpException;)V
+	public final fun getError ()Lcom/xvpfoundation/xvp/XvpException;
+}
+
+public final class com/xvpfoundation/xvp/DownloadStep$Wait : com/xvpfoundation/xvp/DownloadStep {
+	public synthetic fun <init> (Lkotlin/time/Duration;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-FghU774 ()Lkotlin/time/Duration;
+	public final fun copy-BwNAW2A (Lkotlin/time/Duration;)Lcom/xvpfoundation/xvp/DownloadStep$Wait;
+	public static synthetic fun copy-BwNAW2A$default (Lcom/xvpfoundation/xvp/DownloadStep$Wait;Lkotlin/time/Duration;ILjava/lang/Object;)Lcom/xvpfoundation/xvp/DownloadStep$Wait;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getUntil-FghU774 ()Lkotlin/time/Duration;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/DownloadStep$Write : com/xvpfoundation/xvp/DownloadStep {
+	public fun <init> (Ljava/lang/String;[B)V
+	public final fun getBody ()[B
+	public final fun getName ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/DynamicRange {
+	public static final field Companion Lcom/xvpfoundation/xvp/DynamicRange$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/xvpfoundation/xvp/DynamicRange;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/DynamicRange$Companion {
+	public final fun getDolbyVision-pU23kMk ()Ljava/lang/String;
+	public final fun getHdr10-pU23kMk ()Ljava/lang/String;
+	public final fun getHlg-pU23kMk ()Ljava/lang/String;
+	public final fun getSdr-pU23kMk ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/FinishReason {
+	public static final field Companion Lcom/xvpfoundation/xvp/FinishReason$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/xvpfoundation/xvp/FinishReason;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/FinishReason$Companion {
+	public final fun getEnded-HmGnE9w ()Ljava/lang/String;
+	public final fun getFailed-HmGnE9w ()Ljava/lang/String;
+	public final fun getLeft-HmGnE9w ()Ljava/lang/String;
+}
+
+public abstract interface annotation class com/xvpfoundation/xvp/InternalXvpApi : java/lang/annotation/Annotation {
+}
+
+public final class com/xvpfoundation/xvp/LogLevel : java/lang/Enum {
+	public static final field Debug Lcom/xvpfoundation/xvp/LogLevel;
+	public static final field Error Lcom/xvpfoundation/xvp/LogLevel;
+	public static final field Warning Lcom/xvpfoundation/xvp/LogLevel;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/xvpfoundation/xvp/LogLevel;
+	public static fun values ()[Lcom/xvpfoundation/xvp/LogLevel;
+}
+
+public final class com/xvpfoundation/xvp/Marker : android/os/Parcelable {
+	public synthetic fun <init> (Ljava/lang/String;JLkotlin/time/Duration;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;JLkotlin/time/Duration;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun describeContents ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnd-FghU774 ()Lkotlin/time/Duration;
+	public final fun getKind-fjdqk0g ()Ljava/lang/String;
+	public final fun getStart-UwyO8pc ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+	public fun writeToParcel (Landroid/os/Parcel;I)V
+}
+
+public final class com/xvpfoundation/xvp/MarkerKind {
+	public static final field Companion Lcom/xvpfoundation/xvp/MarkerKind$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/xvpfoundation/xvp/MarkerKind;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/MarkerKind$Companion {
+	public final fun getCredits-fjdqk0g ()Ljava/lang/String;
+	public final fun getIntro-fjdqk0g ()Ljava/lang/String;
+	public final fun getRecap-fjdqk0g ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/Media : android/os/Parcelable {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/ranges/ClosedRange;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/xvpfoundation/xvp/Cmcd;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/ranges/ClosedRange;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/xvpfoundation/xvp/Cmcd;ZLjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy-BwViEXs (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/ranges/ClosedRange;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/xvpfoundation/xvp/Cmcd;ZLjava/lang/String;)Lcom/xvpfoundation/xvp/Media;
+	public static synthetic fun copy-BwViEXs$default (Lcom/xvpfoundation/xvp/Media;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/ranges/ClosedRange;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/xvpfoundation/xvp/Cmcd;ZLjava/lang/String;ILjava/lang/Object;)Lcom/xvpfoundation/xvp/Media;
+	public fun describeContents ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAlbum ()Ljava/lang/String;
+	public final fun getArtist ()Ljava/lang/String;
+	public final fun getArtwork ()Ljava/lang/String;
+	public final fun getBackups ()Ljava/util/List;
+	public final fun getChapters ()Ljava/util/List;
+	public final fun getClip ()Lkotlin/ranges/ClosedRange;
+	public final fun getCmcd ()Lcom/xvpfoundation/xvp/Cmcd;
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getMarkers ()Ljava/util/List;
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getPlaysAds ()Z
+	public final fun getStart-FghU774 ()Lkotlin/time/Duration;
+	public final fun getSubtitles ()Ljava/util/List;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getUri ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+	public fun writeToParcel (Landroid/os/Parcel;I)V
+}
+
+public final class com/xvpfoundation/xvp/MediaInfo {
+	public fun <init> ()V
+	public synthetic fun <init> (Lkotlin/time/Duration;ZLcom/xvpfoundation/xvp/VideoSize;Lcom/xvpfoundation/xvp/Tracks;Lcom/xvpfoundation/xvp/Metadata;Ljava/util/List;Lcom/xvpfoundation/xvp/XvpException;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lkotlin/time/Duration;ZLcom/xvpfoundation/xvp/VideoSize;Lcom/xvpfoundation/xvp/Tracks;Lcom/xvpfoundation/xvp/Metadata;Ljava/util/List;Lcom/xvpfoundation/xvp/XvpException;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChapters ()Ljava/util/List;
+	public final fun getDuration-FghU774 ()Lkotlin/time/Duration;
+	public final fun getMetadata ()Lcom/xvpfoundation/xvp/Metadata;
+	public final fun getProblem ()Lcom/xvpfoundation/xvp/XvpException;
+	public final fun getTracks ()Lcom/xvpfoundation/xvp/Tracks;
+	public final fun getVideoSize ()Lcom/xvpfoundation/xvp/VideoSize;
+	public fun hashCode ()I
+	public final fun isLive ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/MediaInspector {
+	public fun <init> (Landroid/content/Context;Lcom/xvpfoundation/xvp/MediaLoader;)V
+	public synthetic fun <init> (Landroid/content/Context;Lcom/xvpfoundation/xvp/MediaLoader;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun canPlay (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun inspect (Lcom/xvpfoundation/xvp/Media;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun playlist (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun thumbnail-hhJSO8g (Lcom/xvpfoundation/xvp/Media;Lkotlin/time/Duration;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun thumbnail-hhJSO8g$default (Lcom/xvpfoundation/xvp/MediaInspector;Lcom/xvpfoundation/xvp/Media;Lkotlin/time/Duration;ILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public abstract interface class com/xvpfoundation/xvp/MediaLoader {
+	public static final field Companion Lcom/xvpfoundation/xvp/MediaLoader$Companion;
+	public abstract fun load (Lcom/xvpfoundation/xvp/MediaRequest;Lcom/xvpfoundation/xvp/MediaSink;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/xvpfoundation/xvp/MediaLoader$Companion {
+	public final fun getPrivate ()Lcom/xvpfoundation/xvp/MediaLoader;
+	public final fun getSystem ()Lcom/xvpfoundation/xvp/MediaLoader;
+}
+
+public final class com/xvpfoundation/xvp/MediaLoaderKt {
+	public static final fun ByteSource ([B)Lcom/xvpfoundation/xvp/ByteSource;
+	public static final fun preparing (Lcom/xvpfoundation/xvp/MediaLoader;Lkotlin/jvm/functions/Function2;)Lcom/xvpfoundation/xvp/MediaLoader;
+	public static final fun withBytes (Lcom/xvpfoundation/xvp/MediaLoader;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)Lcom/xvpfoundation/xvp/MediaLoader;
+}
+
+public final class com/xvpfoundation/xvp/MediaRequest {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Lkotlin/ranges/LongRange;[BZZZLkotlin/time/Duration;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Lkotlin/ranges/LongRange;[BZZZLkotlin/time/Duration;Ljava/lang/String;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy-saLuUIk (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Lkotlin/ranges/LongRange;[BZZZLkotlin/time/Duration;Ljava/lang/String;Z)Lcom/xvpfoundation/xvp/MediaRequest;
+	public static synthetic fun copy-saLuUIk$default (Lcom/xvpfoundation/xvp/MediaRequest;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Lkotlin/ranges/LongRange;[BZZZLkotlin/time/Duration;Ljava/lang/String;ZILjava/lang/Object;)Lcom/xvpfoundation/xvp/MediaRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBody ()[B
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getMediaId ()Ljava/lang/String;
+	public final fun getPurpose-f-Izwkg ()Ljava/lang/String;
+	public final fun getRange ()Lkotlin/ranges/LongRange;
+	public final fun getSkipsCache ()Z
+	public final fun getTimeout-FghU774 ()Lkotlin/time/Duration;
+	public final fun getUri ()Ljava/lang/String;
+	public final fun getWasRefused ()Z
+	public fun hashCode ()I
+	public final fun isAnonymous ()Z
+	public final fun isHeadOnly ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/xvpfoundation/xvp/MediaSink {
+	public abstract fun respond (ILjava/util/Map;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun respond$default (Lcom/xvpfoundation/xvp/MediaSink;ILjava/util/Map;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun write (Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/xvpfoundation/xvp/Metadata {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Landroid/graphics/Bitmap;Ljava/util/Map;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Landroid/graphics/Bitmap;Ljava/util/Map;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAlbum ()Ljava/lang/String;
+	public final fun getArtist ()Ljava/lang/String;
+	public final fun getArtwork ()Landroid/graphics/Bitmap;
+	public final fun getSessionData ()Ljava/util/List;
+	public final fun getTags ()Ljava/util/Map;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/OtherAudio : java/lang/Enum {
+	public static final field GetsQuieter Lcom/xvpfoundation/xvp/OtherAudio;
+	public static final field GoesOn Lcom/xvpfoundation/xvp/OtherAudio;
+	public static final field Pauses Lcom/xvpfoundation/xvp/OtherAudio;
+	public static final field Stops Lcom/xvpfoundation/xvp/OtherAudio;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/xvpfoundation/xvp/OtherAudio;
+	public static fun values ()[Lcom/xvpfoundation/xvp/OtherAudio;
+}
+
+public final class com/xvpfoundation/xvp/PauseReason {
+	public static final field Companion Lcom/xvpfoundation/xvp/PauseReason$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/xvpfoundation/xvp/PauseReason;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PauseReason$Companion {
+	public final fun getBackground-k_Tmj-4 ()Ljava/lang/String;
+	public final fun getDisconnected-k_Tmj-4 ()Ljava/lang/String;
+	public final fun getNotAllowed-k_Tmj-4 ()Ljava/lang/String;
+	public final fun getOtherApp-k_Tmj-4 ()Ljava/lang/String;
+	public final fun getRequested-k_Tmj-4 ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlaybackPreferences : android/os/Parcelable {
+	public static final field Companion Lcom/xvpfoundation/xvp/PlaybackPreferences$Companion;
+	public fun <init> ()V
+	public synthetic fun <init> (Ljava/util/List;Lcom/xvpfoundation/xvp/SubtitlePreference;ZLjava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;ZLkotlin/time/Duration;JZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/util/List;Lcom/xvpfoundation/xvp/SubtitlePreference;ZLjava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;ZLkotlin/time/Duration;JZZZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy-d4XdDaU (Ljava/util/List;Lcom/xvpfoundation/xvp/SubtitlePreference;ZLjava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;ZLkotlin/time/Duration;JZZZ)Lcom/xvpfoundation/xvp/PlaybackPreferences;
+	public static synthetic fun copy-d4XdDaU$default (Lcom/xvpfoundation/xvp/PlaybackPreferences;Ljava/util/List;Lcom/xvpfoundation/xvp/SubtitlePreference;ZLjava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;ZLkotlin/time/Duration;JZZZILjava/lang/Object;)Lcom/xvpfoundation/xvp/PlaybackPreferences;
+	public fun describeContents ()I
+	public final fun encode ()Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAllowsHdr ()Z
+	public final fun getAudioLanguages ()Ljava/util/List;
+	public final fun getLiveDistance-FghU774 ()Lkotlin/time/Duration;
+	public final fun getLiveReplay-UwyO8pc ()J
+	public final fun getMatchesFrameRate ()Z
+	public final fun getMaxBitrate ()Ljava/lang/Long;
+	public final fun getMaxHeight ()Ljava/lang/Integer;
+	public final fun getMaxHeightOnMetered ()Ljava/lang/Integer;
+	public final fun getPrefersAudioDescription ()Z
+	public final fun getPrefersSoftware ()Z
+	public final fun getSkipsFailedItems ()Z
+	public final fun getSubtitles ()Lcom/xvpfoundation/xvp/SubtitlePreference;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+	public fun writeToParcel (Landroid/os/Parcel;I)V
+}
+
+public final class com/xvpfoundation/xvp/PlaybackPreferences$Companion {
+	public final fun decode (Ljava/lang/String;)Lcom/xvpfoundation/xvp/PlaybackPreferences;
+}
+
+public final class com/xvpfoundation/xvp/PlaybackQueue {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;ILcom/xvpfoundation/xvp/Repeat;Z)V
+	public synthetic fun <init> (Ljava/util/List;ILcom/xvpfoundation/xvp/Repeat;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCurrent ()Lcom/xvpfoundation/xvp/Media;
+	public final fun getIndex ()I
+	public final fun getItems ()Ljava/util/List;
+	public final fun getNext ()Lcom/xvpfoundation/xvp/Media;
+	public final fun getPrevious ()Lcom/xvpfoundation/xvp/Media;
+	public final fun getRepeat ()Lcom/xvpfoundation/xvp/Repeat;
+	public fun hashCode ()I
+	public final fun isShuffled ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlaybackStatistics {
+	public fun <init> ()V
+	public synthetic fun <init> (Lkotlin/time/Duration;JIJILjava/lang/Long;JJJJJLjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lkotlin/time/Duration;JIJILjava/lang/Long;JJJJJLjava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudioDecoder ()Ljava/lang/String;
+	public final fun getBandwidth ()Ljava/lang/Long;
+	public final fun getBufferedAhead-UwyO8pc ()J
+	public final fun getDroppedPictures ()J
+	public final fun getMemoryBytes ()J
+	public final fun getPlayed-UwyO8pc ()J
+	public final fun getReceivedBytes ()J
+	public final fun getReconnectCount ()I
+	public final fun getShownPictures ()J
+	public final fun getStallCount ()I
+	public final fun getStallTime-UwyO8pc ()J
+	public final fun getStartDelay-FghU774 ()Lkotlin/time/Duration;
+	public final fun getVideoDecoder ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/xvpfoundation/xvp/PlaybackStatus {
+}
+
+public final class com/xvpfoundation/xvp/PlaybackStatus$Buffering : com/xvpfoundation/xvp/PlaybackStatus {
+	public static final field INSTANCE Lcom/xvpfoundation/xvp/PlaybackStatus$Buffering;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlaybackStatus$Ended : com/xvpfoundation/xvp/PlaybackStatus {
+	public static final field INSTANCE Lcom/xvpfoundation/xvp/PlaybackStatus$Ended;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlaybackStatus$Failed : com/xvpfoundation/xvp/PlaybackStatus {
+	public fun <init> (Lcom/xvpfoundation/xvp/XvpException;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Lcom/xvpfoundation/xvp/XvpException;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlaybackStatus$Idle : com/xvpfoundation/xvp/PlaybackStatus {
+	public static final field INSTANCE Lcom/xvpfoundation/xvp/PlaybackStatus$Idle;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlaybackStatus$Interrupted : com/xvpfoundation/xvp/PlaybackStatus {
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason-k_Tmj-4 ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlaybackStatus$Loading : com/xvpfoundation/xvp/PlaybackStatus {
+	public static final field INSTANCE Lcom/xvpfoundation/xvp/PlaybackStatus$Loading;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlaybackStatus$Paused : com/xvpfoundation/xvp/PlaybackStatus {
+	public fun <init> ()V
+	public synthetic fun <init> (Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason-k_Tmj-4 ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlaybackStatus$Playing : com/xvpfoundation/xvp/PlaybackStatus {
+	public static final field INSTANCE Lcom/xvpfoundation/xvp/PlaybackStatus$Playing;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlaybackStatus$Reconnecting : com/xvpfoundation/xvp/PlaybackStatus {
+	public fun <init> ()V
+	public fun <init> (I)V
+	public synthetic fun <init> (IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAttempt ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract class com/xvpfoundation/xvp/PlayerEngine {
+}
+
+public abstract class com/xvpfoundation/xvp/PlayerEvent {
+	public abstract fun getMedia ()Lcom/xvpfoundation/xvp/Media;
+}
+
+public final class com/xvpfoundation/xvp/PlayerEvent$AdFinished : com/xvpfoundation/xvp/PlayerEvent {
+	public fun <init> (Lcom/xvpfoundation/xvp/Media;Lcom/xvpfoundation/xvp/Ad;Z)V
+	public synthetic fun <init> (Lcom/xvpfoundation/xvp/Media;Lcom/xvpfoundation/xvp/Ad;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAd ()Lcom/xvpfoundation/xvp/Ad;
+	public fun getMedia ()Lcom/xvpfoundation/xvp/Media;
+	public final fun getWasSkipped ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlayerEvent$AdStarted : com/xvpfoundation/xvp/PlayerEvent {
+	public fun <init> (Lcom/xvpfoundation/xvp/Media;Lcom/xvpfoundation/xvp/Ad;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAd ()Lcom/xvpfoundation/xvp/Ad;
+	public fun getMedia ()Lcom/xvpfoundation/xvp/Media;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlayerEvent$Finished : com/xvpfoundation/xvp/PlayerEvent {
+	public synthetic fun <init> (Lcom/xvpfoundation/xvp/Media;Ljava/lang/String;Lcom/xvpfoundation/xvp/XvpException;Lcom/xvpfoundation/xvp/PlaybackStatistics;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/xvpfoundation/xvp/Media;Ljava/lang/String;Lcom/xvpfoundation/xvp/XvpException;Lcom/xvpfoundation/xvp/PlaybackStatistics;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Lcom/xvpfoundation/xvp/XvpException;
+	public fun getMedia ()Lcom/xvpfoundation/xvp/Media;
+	public final fun getReason-HmGnE9w ()Ljava/lang/String;
+	public final fun getStatistics ()Lcom/xvpfoundation/xvp/PlaybackStatistics;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlayerEvent$Recovered : com/xvpfoundation/xvp/PlayerEvent {
+	public fun <init> (Lcom/xvpfoundation/xvp/Media;Lcom/xvpfoundation/xvp/XvpException;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Lcom/xvpfoundation/xvp/XvpException;
+	public fun getMedia ()Lcom/xvpfoundation/xvp/Media;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlayerEvent$Started : com/xvpfoundation/xvp/PlayerEvent {
+	public synthetic fun <init> (Lcom/xvpfoundation/xvp/Media;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDelay-UwyO8pc ()J
+	public fun getMedia ()Lcom/xvpfoundation/xvp/Media;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlayerEvent$SubtitlesFailed : com/xvpfoundation/xvp/PlayerEvent {
+	public fun <init> (Lcom/xvpfoundation/xvp/Media;Lcom/xvpfoundation/xvp/SubtitleFile;Lcom/xvpfoundation/xvp/XvpException;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Lcom/xvpfoundation/xvp/XvpException;
+	public final fun getFile ()Lcom/xvpfoundation/xvp/SubtitleFile;
+	public fun getMedia ()Lcom/xvpfoundation/xvp/Media;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlayerEvent$TimedMetadata : com/xvpfoundation/xvp/PlayerEvent {
+	public synthetic fun <init> (Lcom/xvpfoundation/xvp/Media;Ljava/lang/String;Ljava/lang/String;JLkotlin/time/Duration;Ljava/util/Map;[BILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/xvpfoundation/xvp/Media;Ljava/lang/String;Ljava/lang/String;JLkotlin/time/Duration;Ljava/util/Map;[BLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getData ()[B
+	public final fun getDuration-FghU774 ()Lkotlin/time/Duration;
+	public final fun getId ()Ljava/lang/String;
+	public fun getMedia ()Lcom/xvpfoundation/xvp/Media;
+	public final fun getScheme ()Ljava/lang/String;
+	public final fun getStart-UwyO8pc ()J
+	public final fun getValues ()Ljava/util/Map;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/PlayerMoment {
+	public final fun getCues ()Ljava/util/List;
+	public final fun getGiven ()Ljava/util/List;
+	public final fun getHasFollowed ()Z
+	public final fun getJump ()I
+	public final fun getNumber ()J
+	public final fun getPresses ()I
+	public final fun getProgress ()Lcom/xvpfoundation/xvp/Progress;
+	public final fun getState ()Lcom/xvpfoundation/xvp/PlayerState;
+	public final fun getWantsToPlay ()Z
+	public final fun isClosed ()Z
+}
+
+public final class com/xvpfoundation/xvp/PlayerState {
+	public fun <init> ()V
+	public synthetic fun <init> (Lcom/xvpfoundation/xvp/PlaybackStatus;Lcom/xvpfoundation/xvp/PlaybackQueue;Lcom/xvpfoundation/xvp/Metadata;Lkotlin/time/Duration;ZZZLcom/xvpfoundation/xvp/VideoSize;Lcom/xvpfoundation/xvp/Tracks;Ljava/util/List;Lcom/xvpfoundation/xvp/Ad;FFZLkotlin/ranges/ClosedRange;JLandroid/media/AudioDeviceInfo;JLcom/xvpfoundation/xvp/PlaybackPreferences;Lcom/xvpfoundation/xvp/AudioEffects;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/xvpfoundation/xvp/PlaybackStatus;Lcom/xvpfoundation/xvp/PlaybackQueue;Lcom/xvpfoundation/xvp/Metadata;Lkotlin/time/Duration;ZZZLcom/xvpfoundation/xvp/VideoSize;Lcom/xvpfoundation/xvp/Tracks;Ljava/util/List;Lcom/xvpfoundation/xvp/Ad;FFZLkotlin/ranges/ClosedRange;JLandroid/media/AudioDeviceInfo;JLcom/xvpfoundation/xvp/PlaybackPreferences;Lcom/xvpfoundation/xvp/AudioEffects;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAd ()Lcom/xvpfoundation/xvp/Ad;
+	public final fun getAudioDelay-UwyO8pc ()J
+	public final fun getAudioDevice ()Landroid/media/AudioDeviceInfo;
+	public final fun getAudioEffects ()Lcom/xvpfoundation/xvp/AudioEffects;
+	public final fun getCanPause ()Z
+	public final fun getChapters ()Ljava/util/List;
+	public final fun getDuration-FghU774 ()Lkotlin/time/Duration;
+	public final fun getError ()Lcom/xvpfoundation/xvp/XvpException;
+	public final fun getMedia ()Lcom/xvpfoundation/xvp/Media;
+	public final fun getMetadata ()Lcom/xvpfoundation/xvp/Metadata;
+	public final fun getPreferences ()Lcom/xvpfoundation/xvp/PlaybackPreferences;
+	public final fun getQueue ()Lcom/xvpfoundation/xvp/PlaybackQueue;
+	public final fun getRepeatedRange ()Lkotlin/ranges/ClosedRange;
+	public final fun getSpeed ()F
+	public final fun getStatus ()Lcom/xvpfoundation/xvp/PlaybackStatus;
+	public final fun getSubtitleDelay-UwyO8pc ()J
+	public final fun getTracks ()Lcom/xvpfoundation/xvp/Tracks;
+	public final fun getVideoSize ()Lcom/xvpfoundation/xvp/VideoSize;
+	public final fun getVolume ()F
+	public fun hashCode ()I
+	public final fun isLive ()Z
+	public final fun isMuted ()Z
+	public final fun isPlaying ()Z
+	public final fun isReady ()Z
+	public final fun isSeeking ()Z
+	public final fun isWaiting ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/ProblemsKt {
+	public static final field NEARBY Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/Progress {
+	public fun <init> ()V
+	public synthetic fun <init> (Lcom/xvpfoundation/xvp/Media;JLkotlin/ranges/ClosedRange;Ljava/util/List;Lkotlin/time/Duration;Lkotlin/time/Instant;Lkotlin/time/Duration;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/xvpfoundation/xvp/Media;JLkotlin/ranges/ClosedRange;Ljava/util/List;Lkotlin/time/Duration;Lkotlin/time/Instant;Lkotlin/time/Duration;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun dateAt-LRDsOJo (J)Lkotlin/time/Instant;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAdPosition-FghU774 ()Lkotlin/time/Duration;
+	public final fun getBehindLive-FghU774 ()Lkotlin/time/Duration;
+	public final fun getBuffered ()Ljava/util/List;
+	public final fun getBufferedUntil-UwyO8pc ()J
+	public final fun getFraction ()F
+	public final fun getLiveEdge-FghU774 ()Lkotlin/time/Duration;
+	public final fun getMedia ()Lcom/xvpfoundation/xvp/Media;
+	public final fun getPosition-UwyO8pc ()J
+	public final fun getRange ()Lkotlin/ranges/ClosedRange;
+	public final fun getStartDate ()Lkotlin/time/Instant;
+	public fun hashCode ()I
+	public final fun positionAt-5sfh64U (F)J
+	public final fun positionAt-LV8wdWc (Lkotlin/time/Instant;)Lkotlin/time/Duration;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/Repeat : java/lang/Enum {
+	public static final field All Lcom/xvpfoundation/xvp/Repeat;
+	public static final field Off Lcom/xvpfoundation/xvp/Repeat;
+	public static final field One Lcom/xvpfoundation/xvp/Repeat;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/xvpfoundation/xvp/Repeat;
+	public static fun values ()[Lcom/xvpfoundation/xvp/Repeat;
+}
+
+public final class com/xvpfoundation/xvp/RequestPurpose {
+	public static final field Companion Lcom/xvpfoundation/xvp/RequestPurpose$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/xvpfoundation/xvp/RequestPurpose;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/RequestPurpose$Companion {
+	public final fun getArtwork-f-Izwkg ()Ljava/lang/String;
+	public final fun getKey-f-Izwkg ()Ljava/lang/String;
+	public final fun getManifest-f-Izwkg ()Ljava/lang/String;
+	public final fun getMedia-f-Izwkg ()Ljava/lang/String;
+	public final fun getService-f-Izwkg ()Ljava/lang/String;
+	public final fun getSubtitles-f-Izwkg ()Ljava/lang/String;
+	public final fun getThumbnail-f-Izwkg ()Ljava/lang/String;
+}
+
+public abstract interface class com/xvpfoundation/xvp/ResumeStore {
+	public static final field Companion Lcom/xvpfoundation/xvp/ResumeStore$Companion;
+	public abstract fun load-3UGz1UU (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun save-w8mxNcw (Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/time/Duration;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/xvpfoundation/xvp/ResumeStore$Companion {
+	public final fun onDisk (Landroid/content/Context;)Lcom/xvpfoundation/xvp/ResumeStore;
+}
+
+public final class com/xvpfoundation/xvp/SessionData {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getUri ()Ljava/lang/String;
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isJson ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/SharedPosition {
+	public synthetic fun <init> (Ljava/lang/String;JLkotlin/time/Instant;FLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMediaId ()Ljava/lang/String;
+	public final fun getPosition-UwyO8pc ()J
+	public final fun getSpeed ()F
+	public final fun getTime ()Lkotlin/time/Instant;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/SharedPositionKt {
+	public static final fun follow (Lcom/xvpfoundation/xvp/XvpPlayer;Lkotlinx/coroutines/flow/Flow;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun sharedPosition (Lcom/xvpfoundation/xvp/XvpPlayer;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class com/xvpfoundation/xvp/SharedSourcesKt {
+	public static final fun asOneItem (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun sharedByItem (Lcom/xvpfoundation/xvp/MediaLoader;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/xvpfoundation/xvp/SimulatedEngine : com/xvpfoundation/xvp/PlayerEngine {
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlin/time/TimeSource$WithComparableMarks;JLkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlin/time/TimeSource$WithComparableMarks;JLkotlin/jvm/functions/Function1;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun disconnect ()V
+	public final fun endInterruption ()V
+	public final fun fail (Lcom/xvpfoundation/xvp/XvpException;)V
+	public final fun failSubtitles (Lcom/xvpfoundation/xvp/SubtitleFile;Lcom/xvpfoundation/xvp/XvpException;)V
+	public final fun interrupt-GFC9XgY (Ljava/lang/String;)V
+	public final fun loseFocus-GFC9XgY (Ljava/lang/String;)V
+	public final fun newPlayer (Lkotlin/jvm/functions/Function1;)Lcom/xvpfoundation/xvp/XvpPlayer;
+	public static synthetic fun newPlayer$default (Lcom/xvpfoundation/xvp/SimulatedEngine;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/xvpfoundation/xvp/XvpPlayer;
+	public final fun recover ()V
+	public final fun showAd (Lcom/xvpfoundation/xvp/Ad;)V
+	public final fun showCues (Ljava/util/List;)V
+	public final fun stall ()V
+	public final fun unplugHeadphones ()V
+}
+
+public final class com/xvpfoundation/xvp/SimulatedItem {
+	public fun <init> ()V
+	public synthetic fun <init> (Lkotlin/time/Duration;JLcom/xvpfoundation/xvp/Tracks;Lcom/xvpfoundation/xvp/Metadata;Ljava/util/List;Lcom/xvpfoundation/xvp/VideoSize;Lcom/xvpfoundation/xvp/XvpException;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lkotlin/time/Duration;JLcom/xvpfoundation/xvp/Tracks;Lcom/xvpfoundation/xvp/Metadata;Ljava/util/List;Lcom/xvpfoundation/xvp/VideoSize;Lcom/xvpfoundation/xvp/XvpException;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class com/xvpfoundation/xvp/StillEngine : com/xvpfoundation/xvp/PlayerEngine {
+	public fun <init> (Lcom/xvpfoundation/xvp/PlayerState;Lcom/xvpfoundation/xvp/Progress;Ljava/util/List;)V
+}
+
+public final class com/xvpfoundation/xvp/StoredFile {
+	public fun <init> (JLjava/util/List;)V
+	public final fun component1 ()J
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (JLjava/util/List;)Lcom/xvpfoundation/xvp/StoredFile;
+	public static synthetic fun copy$default (Lcom/xvpfoundation/xvp/StoredFile;JLjava/util/List;ILjava/lang/Object;)Lcom/xvpfoundation/xvp/StoredFile;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getParts ()Ljava/util/List;
+	public final fun getTotal ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/StoredFile$Part {
+	public fun <init> (Ljava/lang/String;Lkotlin/ranges/LongRange;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lkotlin/ranges/LongRange;
+	public final fun copy (Ljava/lang/String;Lkotlin/ranges/LongRange;)Lcom/xvpfoundation/xvp/StoredFile$Part;
+	public static synthetic fun copy$default (Lcom/xvpfoundation/xvp/StoredFile$Part;Ljava/lang/String;Lkotlin/ranges/LongRange;ILjava/lang/Object;)Lcom/xvpfoundation/xvp/StoredFile$Part;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getRange ()Lkotlin/ranges/LongRange;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/SubtitleEdge : java/lang/Enum {
+	public static final field Depressed Lcom/xvpfoundation/xvp/SubtitleEdge;
+	public static final field DropShadow Lcom/xvpfoundation/xvp/SubtitleEdge;
+	public static final field None Lcom/xvpfoundation/xvp/SubtitleEdge;
+	public static final field Outline Lcom/xvpfoundation/xvp/SubtitleEdge;
+	public static final field Raised Lcom/xvpfoundation/xvp/SubtitleEdge;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/xvpfoundation/xvp/SubtitleEdge;
+	public static fun values ()[Lcom/xvpfoundation/xvp/SubtitleEdge;
+}
+
+public final class com/xvpfoundation/xvp/SubtitleFile : android/os/Parcelable {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun describeContents ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getUri ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isCaptions ()Z
+	public final fun isForced ()Z
+	public fun toString ()Ljava/lang/String;
+	public fun writeToParcel (Landroid/os/Parcel;I)V
+}
+
+public final class com/xvpfoundation/xvp/SubtitlePainter {
+	public fun <init> ()V
+	public final fun draw (Landroid/graphics/Canvas;F)V
+	public final fun layOut (Ljava/util/List;Lcom/xvpfoundation/xvp/Tracks;Lcom/xvpfoundation/xvp/SubtitleStyle;Landroid/graphics/RectF;FFLjava/util/List;F)Z
+}
+
+public abstract interface class com/xvpfoundation/xvp/SubtitlePreference {
+}
+
+public final class com/xvpfoundation/xvp/SubtitlePreference$Always : com/xvpfoundation/xvp/SubtitlePreference {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Z)V
+	public synthetic fun <init> (Ljava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLanguages ()Ljava/util/List;
+	public final fun getPrefersCaptions ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/SubtitlePreference$ForcedOnly : com/xvpfoundation/xvp/SubtitlePreference {
+	public static final field INSTANCE Lcom/xvpfoundation/xvp/SubtitlePreference$ForcedOnly;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/SubtitlePreference$System : com/xvpfoundation/xvp/SubtitlePreference {
+	public static final field INSTANCE Lcom/xvpfoundation/xvp/SubtitlePreference$System;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/SubtitleStyle {
+	public static final field Companion Lcom/xvpfoundation/xvp/SubtitleStyle$Companion;
+	public fun <init> ()V
+	public fun <init> (FIIILcom/xvpfoundation/xvp/SubtitleEdge;ILandroid/graphics/Typeface;)V
+	public synthetic fun <init> (FIIILcom/xvpfoundation/xvp/SubtitleEdge;ILandroid/graphics/Typeface;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (FIIILcom/xvpfoundation/xvp/SubtitleEdge;ILandroid/graphics/Typeface;)Lcom/xvpfoundation/xvp/SubtitleStyle;
+	public static synthetic fun copy$default (Lcom/xvpfoundation/xvp/SubtitleStyle;FIIILcom/xvpfoundation/xvp/SubtitleEdge;ILandroid/graphics/Typeface;ILjava/lang/Object;)Lcom/xvpfoundation/xvp/SubtitleStyle;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBackgroundColor ()I
+	public final fun getEdge ()Lcom/xvpfoundation/xvp/SubtitleEdge;
+	public final fun getEdgeColor ()I
+	public final fun getScale ()F
+	public final fun getTextColor ()I
+	public final fun getTypeface ()Landroid/graphics/Typeface;
+	public final fun getWindowColor ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/SubtitleStyle$Companion {
+	public final fun system (Landroid/content/Context;)Lcom/xvpfoundation/xvp/SubtitleStyle;
+}
+
+public final class com/xvpfoundation/xvp/SurfaceType : java/lang/Enum {
+	public static final field Surface Lcom/xvpfoundation/xvp/SurfaceType;
+	public static final field Texture Lcom/xvpfoundation/xvp/SurfaceType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/xvpfoundation/xvp/SurfaceType;
+	public static fun values ()[Lcom/xvpfoundation/xvp/SurfaceType;
+}
+
+public abstract class com/xvpfoundation/xvp/Track {
+	public final fun displayName (Landroid/content/Context;)Ljava/lang/String;
+	public abstract fun getId ()Ljava/lang/String;
+	public abstract fun getLabel ()Ljava/lang/String;
+	public abstract fun getMimeType ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/Track$Audio : com/xvpfoundation/xvp/Track {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Long;ZZZ)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Long;ZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitrate ()Ljava/lang/Long;
+	public final fun getChannels ()Ljava/lang/Integer;
+	public fun getId ()Ljava/lang/String;
+	public fun getLabel ()Ljava/lang/String;
+	public final fun getLanguage ()Ljava/lang/String;
+	public fun getMimeType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isDescription ()Z
+	public final fun isMachineGenerated ()Z
+	public final fun isTranslation ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/Track$Subtitles : com/xvpfoundation/xvp/Track {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZ)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getId ()Ljava/lang/String;
+	public fun getLabel ()Ljava/lang/String;
+	public final fun getLanguage ()Ljava/lang/String;
+	public fun getMimeType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isCaptions ()Z
+	public final fun isForced ()Z
+	public final fun isMachineGenerated ()Z
+	public final fun isTranslation ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/Track$Video : com/xvpfoundation/xvp/Track {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/xvpfoundation/xvp/VideoSize;Ljava/lang/Float;Ljava/lang/Long;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/xvpfoundation/xvp/VideoSize;Ljava/lang/Float;Ljava/lang/Long;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitrate ()Ljava/lang/Long;
+	public final fun getDynamicRange-pU23kMk ()Ljava/lang/String;
+	public final fun getFrameRate ()Ljava/lang/Float;
+	public fun getId ()Ljava/lang/String;
+	public fun getLabel ()Ljava/lang/String;
+	public fun getMimeType ()Ljava/lang/String;
+	public final fun getSize ()Lcom/xvpfoundation/xvp/VideoSize;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/Tracks {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/xvpfoundation/xvp/Track$Video;Lcom/xvpfoundation/xvp/Track$Video;Lcom/xvpfoundation/xvp/Track$Audio;Lcom/xvpfoundation/xvp/Track$Subtitles;Lcom/xvpfoundation/xvp/Track$Subtitles;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/xvpfoundation/xvp/Track$Video;Lcom/xvpfoundation/xvp/Track$Video;Lcom/xvpfoundation/xvp/Track$Audio;Lcom/xvpfoundation/xvp/Track$Subtitles;Lcom/xvpfoundation/xvp/Track$Subtitles;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudio ()Ljava/util/List;
+	public final fun getCurrentAudio ()Lcom/xvpfoundation/xvp/Track$Audio;
+	public final fun getCurrentSubtitles ()Lcom/xvpfoundation/xvp/Track$Subtitles;
+	public final fun getCurrentVideo ()Lcom/xvpfoundation/xvp/Track$Video;
+	public final fun getSecondSubtitles ()Lcom/xvpfoundation/xvp/Track$Subtitles;
+	public final fun getSelectedVideo ()Lcom/xvpfoundation/xvp/Track$Video;
+	public final fun getSubtitles ()Ljava/util/List;
+	public final fun getUnsupported ()Ljava/util/List;
+	public final fun getVideo ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/VideoFit : java/lang/Enum {
+	public static final field Crop Lcom/xvpfoundation/xvp/VideoFit;
+	public static final field Fit Lcom/xvpfoundation/xvp/VideoFit;
+	public static final field Stretch Lcom/xvpfoundation/xvp/VideoFit;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/xvpfoundation/xvp/VideoFit;
+	public static fun values ()[Lcom/xvpfoundation/xvp/VideoFit;
+}
+
+public final class com/xvpfoundation/xvp/VideoOutput : java/lang/AutoCloseable {
+	public final fun clearSurface ()V
+	public fun close ()V
+	public final fun getHasPicture ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun setSurface (Landroid/view/Surface;II)V
+}
+
+public final class com/xvpfoundation/xvp/VideoPlace {
+	public fun <init> ()V
+	public final fun getHasPicture ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getPlayer ()Lcom/xvpfoundation/xvp/XvpPlayer;
+	public final fun setPlayer (Lcom/xvpfoundation/xvp/XvpPlayer;)V
+}
+
+public final class com/xvpfoundation/xvp/VideoSize {
+	public fun <init> (II)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAspectRatio ()F
+	public final fun getHeight ()I
+	public final fun getWidth ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/VideoSurfaceView : android/view/SurfaceView, android/view/SurfaceHolder$Callback {
+	public fun <init> (Landroid/content/Context;Lcom/xvpfoundation/xvp/VideoPlace;)V
+	public final fun getPlace ()Lcom/xvpfoundation/xvp/VideoPlace;
+	public fun surfaceChanged (Landroid/view/SurfaceHolder;III)V
+	public fun surfaceCreated (Landroid/view/SurfaceHolder;)V
+	public fun surfaceDestroyed (Landroid/view/SurfaceHolder;)V
+}
+
+public final class com/xvpfoundation/xvp/VideoTextureView : android/view/TextureView, android/view/TextureView$SurfaceTextureListener {
+	public fun <init> (Landroid/content/Context;Lcom/xvpfoundation/xvp/VideoPlace;)V
+	public final fun getPlace ()Lcom/xvpfoundation/xvp/VideoPlace;
+	public fun onSurfaceTextureAvailable (Landroid/graphics/SurfaceTexture;II)V
+	public fun onSurfaceTextureDestroyed (Landroid/graphics/SurfaceTexture;)Z
+	public fun onSurfaceTextureSizeChanged (Landroid/graphics/SurfaceTexture;II)V
+	public fun onSurfaceTextureUpdated (Landroid/graphics/SurfaceTexture;)V
+}
+
+public final class com/xvpfoundation/xvp/Xvp {
+	public static final field INSTANCE Lcom/xvpfoundation/xvp/Xvp;
+	public final fun getHasFfmpeg ()Z
+	public final fun getVersion ()Ljava/lang/String;
+	public final fun log (Lcom/xvpfoundation/xvp/LogLevel;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public final fun setLogger (Lcom/xvpfoundation/xvp/XvpLogger;)V
+	public final fun warmUp (Landroid/content/Context;Lcom/xvpfoundation/xvp/MediaLoader;)V
+	public static synthetic fun warmUp$default (Lcom/xvpfoundation/xvp/Xvp;Landroid/content/Context;Lcom/xvpfoundation/xvp/MediaLoader;ILjava/lang/Object;)V
+}
+
+public abstract class com/xvpfoundation/xvp/XvpException : java/lang/Exception {
+	public fun getAttributes ()Ljava/util/Map;
+	public final fun getCanRetry ()Z
+	public final fun getCode ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+	public final fun userMessage (Landroid/content/Context;)Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/XvpException$Blocked : com/xvpfoundation/xvp/XvpException {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getProblem-G5rHako ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/XvpException$Damaged : com/xvpfoundation/xvp/XvpException {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getAttributes ()Ljava/util/Map;
+	public final fun getDetail ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/XvpException$Download : com/xvpfoundation/xvp/XvpException {
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getProblem-4d1QImo ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/XvpException$Http : com/xvpfoundation/xvp/XvpException {
+	public synthetic fun <init> (ILjava/lang/String;Lkotlin/time/Duration;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ILjava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getAttributes ()Ljava/util/Map;
+	public final fun getPurpose-f-Izwkg ()Ljava/lang/String;
+	public final fun getRetryAfter-FghU774 ()Lkotlin/time/Duration;
+	public final fun getStatus ()I
+}
+
+public final class com/xvpfoundation/xvp/XvpException$Internal : com/xvpfoundation/xvp/XvpException {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getAttributes ()Ljava/util/Map;
+	public final fun getDetail ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/XvpException$NativeLibrary : com/xvpfoundation/xvp/XvpException {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAbis ()Ljava/util/List;
+	public fun getAttributes ()Ljava/util/Map;
+}
+
+public final class com/xvpfoundation/xvp/XvpException$Network : com/xvpfoundation/xvp/XvpException {
+	public fun <init> ()V
+	public fun <init> (ZLjava/lang/Throwable;)V
+	public synthetic fun <init> (ZLjava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun isTimeout ()Z
+}
+
+public final class com/xvpfoundation/xvp/XvpException$Output : com/xvpfoundation/xvp/XvpException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getAttributes ()Ljava/util/Map;
+	public final fun getDetail ()Ljava/lang/String;
+	public final fun getDevice ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/XvpException$Storage : com/xvpfoundation/xvp/XvpException {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class com/xvpfoundation/xvp/XvpException$Unsupported : com/xvpfoundation/xvp/XvpException {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Z)V
+	public synthetic fun <init> (Ljava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getAttributes ()Ljava/util/Map;
+	public final fun getMissing ()Ljava/util/List;
+	public final fun getPlaysWithFfmpeg ()Z
+}
+
+public abstract interface class com/xvpfoundation/xvp/XvpLogger {
+	public abstract fun log (Lcom/xvpfoundation/xvp/LogLevel;Ljava/lang/String;Ljava/lang/Throwable;)V
+}
+
+public final class com/xvpfoundation/xvp/XvpPlayer : java/lang/AutoCloseable {
+	public fun <init> (Landroid/content/Context;Lcom/xvpfoundation/xvp/PlaybackPreferences;Lcom/xvpfoundation/xvp/AudioOptions;Lcom/xvpfoundation/xvp/MediaLoader;Lcom/xvpfoundation/xvp/ResumeStore;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Landroid/content/Context;Lcom/xvpfoundation/xvp/PlaybackPreferences;Lcom/xvpfoundation/xvp/AudioOptions;Lcom/xvpfoundation/xvp/MediaLoader;Lcom/xvpfoundation/xvp/ResumeStore;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/xvpfoundation/xvp/PlayerEngine;)V
+	public final fun addOutput ()Lcom/xvpfoundation/xvp/VideoOutput;
+	public final fun addSubtitles (Lcom/xvpfoundation/xvp/SubtitleFile;Z)V
+	public static synthetic fun addSubtitles$default (Lcom/xvpfoundation/xvp/XvpPlayer;Lcom/xvpfoundation/xvp/SubtitleFile;ZILjava/lang/Object;)V
+	public final fun awaitClosed (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun awaitReady (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun close ()V
+	public final fun empty ()V
+	public final fun getChange ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getCompanions ()Ljava/util/Set;
+	public final fun getCues ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun moment ()Lcom/xvpfoundation/xvp/PlayerMoment;
+	public final fun next ()V
+	public final fun open (Lcom/xvpfoundation/xvp/Media;)V
+	public final fun open (Ljava/util/List;I)V
+	public final fun open (Ljava/util/List;ILjava/util/List;)V
+	public static synthetic fun open$default (Lcom/xvpfoundation/xvp/XvpPlayer;Ljava/util/List;IILjava/lang/Object;)V
+	public final fun pause ()V
+	public final fun play ()V
+	public final fun play (Lcom/xvpfoundation/xvp/Media;)V
+	public final fun play (Ljava/util/List;I)V
+	public static synthetic fun play$default (Lcom/xvpfoundation/xvp/XvpPlayer;Ljava/util/List;IILjava/lang/Object;)V
+	public final fun position-UwyO8pc ()J
+	public final fun previous ()V
+	public final fun progress ()Lcom/xvpfoundation/xvp/Progress;
+	public final fun progress-LRDsOJo (J)Lkotlinx/coroutines/flow/Flow;
+	public final fun report ()Ljava/lang/String;
+	public final fun seekBy-LRDsOJo (J)V
+	public final fun seekTo-LRDsOJo (J)V
+	public final fun seekToLive ()V
+	public final fun selectAudio (Lcom/xvpfoundation/xvp/Track$Audio;)V
+	public final fun selectSecondSubtitles (Lcom/xvpfoundation/xvp/Track$Subtitles;)V
+	public final fun selectSubtitles (Lcom/xvpfoundation/xvp/Track$Subtitles;)V
+	public final fun selectVideo (Lcom/xvpfoundation/xvp/Track$Video;)V
+	public final fun setAudioDelay-LRDsOJo (J)V
+	public final fun setAudioDevice (Landroid/media/AudioDeviceInfo;)V
+	public final fun setMuted (Z)V
+	public final fun setPlaysInBackground (Z)V
+	public final fun setRepeat (Lcom/xvpfoundation/xvp/Repeat;)V
+	public final fun setRepeatedRange (Lkotlin/ranges/ClosedRange;)V
+	public final fun setShuffled (Z)V
+	public final fun setSpeed (F)V
+	public final fun setSubtitleDelay-LRDsOJo (J)V
+	public final fun setVolume (F)V
+	public final fun skipAd ()V
+	public final fun skipTo (I)V
+	public final fun snapshot (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun statistics ()Lcom/xvpfoundation/xvp/PlaybackStatistics;
+	public final fun statistics-LRDsOJo (J)Lkotlinx/coroutines/flow/Flow;
+	public final fun stepBack ()V
+	public final fun stepForward ()V
+	public final fun stop ()V
+	public final fun thumbnail-VtjQ1oo (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun togglePlay ()V
+	public final fun updateAudioEffects (Lkotlin/jvm/functions/Function1;)V
+	public final fun updatePreferences (Lkotlin/jvm/functions/Function1;)V
+	public final fun updateQueue (Lkotlin/jvm/functions/Function1;)V
+	public final fun wish (Z)V
+}
+
+public final class com/xvpfoundation/xvp/XvpVideoView : android/widget/FrameLayout {
+	public fun <init> (Landroid/content/Context;)V
+	public fun <init> (Landroid/content/Context;Landroid/util/AttributeSet;)V
+	public fun <init> (Landroid/content/Context;Landroid/util/AttributeSet;I)V
+	public synthetic fun <init> (Landroid/content/Context;Landroid/util/AttributeSet;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getFit ()Lcom/xvpfoundation/xvp/VideoFit;
+	public final fun getHasPicture ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getPlayer ()Lcom/xvpfoundation/xvp/XvpPlayer;
+	public final fun getSubtitleStyle ()Lcom/xvpfoundation/xvp/SubtitleStyle;
+	public final fun getSurfaceType ()Lcom/xvpfoundation/xvp/SurfaceType;
+	public final fun setFit (Lcom/xvpfoundation/xvp/VideoFit;)V
+	public final fun setPlayer (Lcom/xvpfoundation/xvp/XvpPlayer;)V
+	public final fun setSubtitleStyle (Lcom/xvpfoundation/xvp/SubtitleStyle;)V
+	public final fun setSurfaceType (Lcom/xvpfoundation/xvp/SurfaceType;)V
+}
+

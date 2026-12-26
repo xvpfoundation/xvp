@@ -1,0 +1,66 @@
+// Pair this selection with the 47 SDK reference clips. Keep the list fixed
+// across engines so a missed codec cannot silently change the workload.
+export const matrix = [
+  'mpg-mpeg1video-mp2',
+  'nut-ffv1-pcm_s32le',
+  'pal',
+  'mp4-vp9-aac',
+  'mp4-av1-opus',
+  'mkv-vp8-mp3',
+  'avi-msmpeg4v2-adpcm_ms',
+  'avi-ffvhuff-pcm_f32le',
+  'avi-msvideo1-adpcm_ima_wav',
+  'avi-cinepak-pcm_u8',
+  'avi-rawvideo-pcm_alaw',
+  'wmv-wmv2-wmav2',
+  'wmv-wmv1-wmav1',
+  'flv-flv1-adpcm_swf',
+  'mov-prores-pcm_s24be',
+  'mov-qtrle-adpcm_ima_qt',
+  'mov-rpza-pcm_s16be',
+  'mov-v210-pcm_s24le',
+  'mov-r210-pcm_f32be',
+  'mov-mjpeg-pcm_mulaw',
+  'audio-flac',
+  'audio-wavpack',
+  'audio-tta',
+  'audio-f64be',
+  'sorenson',
+  'qcif-h261',
+  'audio-wave64',
+  'flv-flv1-nellymoser',
+  'asf-msmpeg4v3-wmav2',
+  'y4m-rawvideo-none',
+  'custom-h263p',
+  'mkv-vp8-vorbis',
+  'audio-mp3',
+  'ivf-av1',
+  'audio-adts',
+  'avi-huffyuv-pcm_s16le',
+  'mov-dnxhd-pcm_s16le',
+  'mxf-mpeg2video-pcm_s16le',
+  'audio-caf',
+  'archive',
+  'cineform',
+  'avid',
+  'kona',
+  'graphics',
+  'magic',
+  'utvideo',
+  'dvd-lpcm',
+  'mov-h264-alac',
+  'audio-g722',
+  'audio-f64le',
+  'dvr',
+  'bluray-lpcm',
+  'rv10',
+  'rv20',
+]
+
+export function selectMatrix(options) {
+  if (!options['codec-matrix']) return
+  if (options.case || options.full || options.cadence || options.soak != null)
+    throw Error('Run --codec-matrix separately from --case, --full, --cadence and --soak')
+  options.case = [...matrix]
+  options.software = true
+}

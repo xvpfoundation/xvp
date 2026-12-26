@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The notification of a session needs no permission of the viewer. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+    <application android:name="com.xvpfoundation.xvp.media3.PodcastApp">
+        <activity
+            android:name="com.xvpfoundation.xvp.media3.PodcastActivity"
+            android:exported="false" />
+        <service
+            android:name="com.xvpfoundation.xvp.media3.PodcastService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+        <!-- "Play" on a headset works also while the app is not there. -->
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
+        <activity
+            android:name="com.xvpfoundation.xvp.media3.ScreenActivity"
+            android:exported="false" />
+        <provider
+            android:name="com.xvpfoundation.xvp.media3.OtherApp"
+            android:authorities="${applicationId}.other"
+            android:exported="false"
+            android:process=":other" />
+    </application>
+
+</manifest>

@@ -1,0 +1,4 @@
+module XVPBridge {
+    header "XVPBridge.h"
+    export *
+}

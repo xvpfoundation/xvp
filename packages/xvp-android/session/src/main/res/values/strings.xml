@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- What the settings of Android call the notifications. -->
+    <string name="xvp_session_channel">Playback</string>
+
+    <!-- Buttons. Each says what happens next. -->
+    <string name="xvp_session_play">Play</string>
+    <string name="xvp_session_pause">Pause</string>
+    <string name="xvp_session_previous">Previous</string>
+    <string name="xvp_session_next">Next</string>
+    <plurals name="xvp_session_seek_back">
+        <item quantity="one">Back %1$d second</item>
+        <item quantity="other">Back %1$d seconds</item>
+    </plurals>
+    <plurals name="xvp_session_seek_forward">
+        <item quantity="one">Forward %1$d second</item>
+        <item quantity="other">Forward %1$d seconds</item>
+    </plurals>
+    <string name="xvp_session_shuffle_on">Shuffle</string>
+    <string name="xvp_session_shuffle_off">Play in order</string>
+    <string name="xvp_session_repeat_all">Repeat all</string>
+    <string name="xvp_session_repeat_one">Repeat this one</string>
+    <string name="xvp_session_repeat_off">Do not repeat</string>
+
+</resources>

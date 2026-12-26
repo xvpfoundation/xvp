@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts for viewers. All of them are private, see public.xml. Those of the controls are in the UI artifact. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+
+    <!-- XvpException.userMessage -->
+    <string name="xvp_error_network">The server cannot be reached.</string>
+    <string name="xvp_error_timeout">The server took too long to answer.</string>
+    <!-- The number is the status of HTTP, such as 404. -->
+    <string name="xvp_error_gone">The server does not have this file (%1$s).</string>
+    <string name="xvp_error_refused">The server refused the request (%1$s).</string>
+    <string name="xvp_error_insecure">This connection is not secure, so the app does not allow it.</string>
+    <string name="xvp_error_local_network">This app is not allowed to reach devices on the local network.</string>
+    <string name="xvp_error_permission">This app is not allowed to open this file any more.</string>
+    <string name="xvp_error_app">The app did not allow this.</string>
+    <string name="xvp_error_unsupported">This format cannot be played here.</string>
+    <string name="xvp_error_damaged">The media is damaged or incomplete.</string>
+    <string name="xvp_error_output">This device had a problem with the playback. Please try again.</string>
+    <string name="xvp_error_missing">The file is not there any more.</string>
+    <string name="xvp_error_download">This cannot be downloaded.</string>
+    <string name="xvp_error_download_live">A live stream cannot be downloaded.</string>
+    <string name="xvp_error_download_space">There is not enough space for this download.</string>
+    <string name="xvp_error_device">This app cannot play media on this device.</string>
+    <string name="xvp_error_internal">Something went wrong. Please try again.</string>
+
+    <!-- Track.displayName -->
+    <!-- Two parts of a name, such as "English, 5.1". -->
+    <string name="xvp_track_list">%1$s, %2$s</string>
+    <!-- Names a quality whose size nobody knows. -->
+    <string name="xvp_track_bitrate">%1$.1f Mbit/s</string>
+    <string name="xvp_track_unknown_quality">Unknown quality</string>
+    <string name="xvp_track_unknown_language">Unknown language</string>
+    <string name="xvp_track_mono">Mono</string>
+    <string name="xvp_track_stereo">Stereo</string>
+    <!-- More than two speakers, without a usual number such as 5.1. -->
+    <string name="xvp_track_surround">Surround</string>
+    <!-- Subtitles for everybody, such as the words of an alien. Stands in brackets behind the language. -->
+    <string name="xvp_track_forced">forced</string>
+    <!-- Sound that also says what can be seen, for viewers who cannot see it. Stands in brackets as well. -->
+    <string name="xvp_track_description">audio description</string>
+    <!-- Made by a machine, such as a voice that nobody spoke. Stands in brackets as well. -->
+    <string name="xvp_track_generated">auto-generated</string>
+    <!-- Not in the language of the film. Stands in brackets as well. -->
+    <string name="xvp_track_translation">translation</string>
+
+</resources>

@@ -1,0 +1,169 @@
+package com.xvpfoundation.xvp
+
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Rule
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+
+/** Files with subtitles that a viewer brings from anywhere. Whatever is in them, the film goes on. */
+@RunWith(AndroidJUnit4::class)
+class SubtitleFilesTest {
+
+    private val stage = StageRule()
+
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(StrictRule()).around(stage)
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val events = CopyOnWriteArrayList<PlayerEvent>()
+    private val player = XvpPlayer(instrumentation.targetContext, onEvent = events::add)
+    private val requests = ConcurrentHashMap<String, AtomicInteger>()
+    private val words = "1\n00:00:00,000 --> 00:01:00,000\nHallo\n\n"
+
+    private val server = RawServer {
+        requests.getOrPut(path.drop(1)) { AtomicInteger() }.incrementAndGet()
+        fun answer(body: ByteArray) {
+            begin("200 OK", "Content-Length: ${body.size}")
+            say(body)
+        }
+        when (path) {
+            "/good.srt" -> answer(words.encodeToByteArray())
+            "/slow.srt" -> {
+                Thread.sleep(1500)
+                answer(words.encodeToByteArray())
+            }
+            "/empty.srt" -> answer(ByteArray(0))
+            "/page.srt" -> answer("<!doctype html><title>Please sign in</title>".encodeToByteArray())
+            "/film.srt" -> answer(instrumentation.context.assets.open("Clip.mp4").use { it.readBytes() })
+            "/huge.srt" -> {
+                begin("200 OK")
+                val part = words.repeat(1000).encodeToByteArray()
+                while (true) say(part) // until nobody listens
+            }
+            "/silent.srt" -> Thread.sleep(60_000)
+            "/busy.srt" -> begin("503 Service Unavailable", "Content-Length: 0")
+            else -> begin("404 Not Found", "Content-Length: 0")
+        }
+    }
+
+    @AfterTest
+    fun close(): Unit = runBlocking {
+        player.close()
+        player.awaitClosed()
+        server.close()
+    }
+
+    private fun count(name: String): Int = requests[name]?.get() ?: 0
+
+    private fun file(name: String) = SubtitleFile(server.at(name), label = name)
+
+    private fun failures(name: String): List<XvpException> =
+        events.filterIsInstance<PlayerEvent.SubtitlesFailed>().filter { it.file.label == name }.map { it.error }
+
+    private suspend fun awaitWords(patience: Duration = 5.seconds): Unit = withTimeout(patience) {
+        val _ = player.cues.first { cues -> cues.any { it.text == "Hallo" } }
+    }
+
+    @Test
+    fun aFilmGoesOnWhateverIsInAFile(): Unit = runBlocking {
+        val _ = stage.show(player)
+        player.play(Media("file:///android_asset/stream/master.m3u8"))
+        player.setRepeatedRange(1.seconds..10.seconds) // it does not end meanwhile
+        withTimeout(10.seconds) { val _ = player.state.first { it.isPlaying } }
+        val useless =
+            mapOf(
+                "empty.srt" to XvpException.Damaged::class,
+                "page.srt" to XvpException.Damaged::class,
+                "film.srt" to XvpException.Damaged::class,
+                "huge.srt" to XvpException.Damaged::class,
+                "busy.srt" to XvpException.Http::class,
+                "missing.srt" to XvpException.Http::class,
+            )
+        for ((name, kind) in useless) {
+            player.addSubtitles(file(name))
+            // Trouble passes, so a server with trouble is asked again for 15 s.
+            withTimeout(25.seconds) { while (failures(name).isEmpty()) delay(10.milliseconds) }
+            Log.i("XVPTest", "$name: ${failures(name)}")
+            assertEquals(kind, failures(name).single()::class, name)
+            // The menu does not say that it is on. Those of the stream take its place.
+            withTimeout(2.seconds) { val _ = player.state.first { it.tracks.currentSubtitles?.label != name } }
+        }
+        assertEquals(5 to 1, count("busy.srt") to count("missing.srt"))
+        // Nobody has to wait for a server that says nothing.
+        player.addSubtitles(file("silent.srt"))
+        delay(1.seconds)
+        assertEquals("silent.srt", player.state.value.tracks.currentSubtitles?.label)
+        // Nobody loads what nobody has chosen.
+        player.addSubtitles(file("slow.srt"), select = false)
+        delay(500.milliseconds)
+        assertEquals(1 to 0, count("silent.srt") to count("slow.srt"))
+        player.selectSubtitles(player.state.value.tracks.subtitles.first { it.label == "slow.srt" })
+        awaitWords()
+        // The same one twice is one, and it is on at once.
+        player.selectSubtitles(null)
+        player.addSubtitles(file("slow.srt"))
+        awaitWords()
+        assertEquals(1, player.state.value.tracks.subtitles.count { it.label == "slow.srt" })
+        assertEquals(1, count("slow.srt"))
+        delay(1.seconds)
+        for (name in useless.keys) assertEquals(1, failures(name).size, name)
+        assertEquals(useless.size, events.count { it is PlayerEvent.SubtitlesFailed })
+        assertEquals(1, events.count { it is PlayerEvent.Started })
+        // The decoder of an emulator can fail and give way to another one, which is no concern of this test.
+        assertTrue(events.none { it is PlayerEvent.Finished }, "$events")
+        val recovered = events.filterIsInstance<PlayerEvent.Recovered>()
+        assertTrue(recovered.all { it.error is XvpException.Output }, "$recovered")
+        assertTrue(player.state.value.isPlaying, "${player.state.value}")
+        assertEquals(0, player.statistics().stallCount)
+    }
+
+    @Test
+    fun aFileCanComeAtTheWorstMoment(): Unit = runBlocking {
+        val _ = stage.show(player)
+        val film = Media("file:///android_asset/stream/master.m3u8")
+        // Before anybody knows the film, and the app opens it once more at once.
+        player.play(film)
+        player.addSubtitles(file("good.srt"))
+        player.play(film)
+        player.updateQueue { queue -> queue.items.map { it.copy(title = "The film") } }
+        awaitWords()
+        assertEquals(listOf("good.srt"), player.state.value.media?.subtitles?.map { it.label })
+        // A moment before the end.
+        player.seekTo(11.6.seconds)
+        withTimeout(10.seconds) { while (player.position() < 11.8.seconds) delay(5.milliseconds) }
+        player.addSubtitles(file("slow.srt"))
+        withTimeout(10.seconds) { val _ = player.state.first { it.status == PlaybackStatus.Ended } }
+        // And behind it.
+        player.addSubtitles(file("missing.srt"), select = false)
+        delay(300.milliseconds)
+        assertEquals(PlaybackStatus.Ended, player.state.value.status)
+        player.seekTo(2.seconds)
+        awaitWords()
+        assertEquals("slow.srt", player.state.value.tracks.currentSubtitles?.label)
+        val names = listOf("good.srt", "slow.srt", "missing.srt")
+        assertEquals(names, player.state.value.tracks.subtitles.mapNotNull { it.label }.takeLast(3))
+        assertTrue(events.none { it is PlayerEvent.SubtitlesFailed }, "$events")
+        assertNull(player.state.value.error)
+        // Nothing of it is in the next film.
+        player.play(Media("file:///android_asset/Clip.mp4"))
+        withTimeout(10.seconds) { val _ = player.state.first { it.isPlaying && it.media?.uri?.endsWith("Clip.mp4") == true } }
+        assertEquals(emptyList(), player.state.value.tracks.subtitles)
+        assertEquals(emptyList(), player.cues.value)
+    }
+}

@@ -1,0 +1,6 @@
+{
+    global:
+        xvp_ffmpeg;
+    local:
+        *;
+};

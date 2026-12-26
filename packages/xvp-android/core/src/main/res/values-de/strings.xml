@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="xvp_error_network">Der Server ist nicht erreichbar.</string>
+    <string name="xvp_error_timeout">Der Server hat zu lange nicht geantwortet.</string>
+    <string name="xvp_error_gone">Der Server hat diese Datei nicht (%1$s).</string>
+    <string name="xvp_error_refused">Der Server hat die Anfrage abgelehnt (%1$s).</string>
+    <string name="xvp_error_insecure">Diese Verbindung ist nicht sicher, deshalb lässt die App sie nicht zu.</string>
+    <string name="xvp_error_local_network">Diese App darf nicht auf Geräte im lokalen Netzwerk zugreifen.</string>
+    <string name="xvp_error_permission">Diese App darf diese Datei nicht mehr öffnen.</string>
+    <string name="xvp_error_app">Die App hat das nicht erlaubt.</string>
+    <string name="xvp_error_unsupported">Dieses Format kann hier nicht abgespielt werden.</string>
+    <string name="xvp_error_damaged">Der Inhalt ist beschädigt oder unvollständig.</string>
+    <string name="xvp_error_output">Dieses Gerät hatte ein Problem mit der Wiedergabe. Bitte noch einmal versuchen.</string>
+    <string name="xvp_error_missing">Die Datei ist nicht mehr da.</string>
+    <string name="xvp_error_download">Das lässt sich nicht herunterladen.</string>
+    <string name="xvp_error_download_live">Eine Live-Übertragung lässt sich nicht herunterladen.</string>
+    <string name="xvp_error_download_space">Für diesen Download ist nicht genug Platz.</string>
+    <string name="xvp_error_device">Diese App kann auf diesem Gerät nichts abspielen.</string>
+    <string name="xvp_error_internal">Etwas ist schiefgegangen. Bitte noch einmal versuchen.</string>
+
+    <string name="xvp_track_list">%1$s, %2$s</string>
+    <string name="xvp_track_bitrate">%1$.1f Mbit/s</string>
+    <string name="xvp_track_unknown_quality">Unbekannte Qualität</string>
+    <string name="xvp_track_unknown_language">Unbekannte Sprache</string>
+    <string name="xvp_track_mono">Mono</string>
+    <string name="xvp_track_stereo">Stereo</string>
+    <string name="xvp_track_surround">Surround</string>
+    <string name="xvp_track_forced">erzwungen</string>
+    <string name="xvp_track_description">Audiodeskription</string>
+    <string name="xvp_track_generated">automatisch erstellt</string>
+    <string name="xvp_track_translation">Übersetzung</string>
+
+</resources>

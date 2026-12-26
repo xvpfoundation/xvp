@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" profiles="urn:mpeg:dash:profile:isoff-live:2011" type="static" mediaPresentationDuration="PT12S" minBufferTime="PT2S">
+    <Period>
+      <AdaptationSet contentType="video" segmentAlignment="true" startWithSAP="1">
+        <Representation id="low" mimeType="video/mp4" codecs="avc1.4d400c" bandwidth="40000" width="160" height="90" frameRate="24">
+          <BaseURL>low.mp4</BaseURL>
+          <SegmentList timescale="48000">
+            <Initialization range="0-836" />
+            <SegmentTimeline><S d="96000" /><S d="96000" /><S d="96000" /><S d="96000" /><S d="96000" /><S d="96000" /></SegmentTimeline>
+            <SegmentURL mediaRange="837-9206" />
+            <SegmentURL mediaRange="9207-22147" />
+            <SegmentURL mediaRange="22148-31167" />
+            <SegmentURL mediaRange="31168-44185" />
+            <SegmentURL mediaRange="44186-53758" />
+            <SegmentURL mediaRange="53759-66018" />
+          </SegmentList>
+        </Representation>
+        <Representation id="high" mimeType="video/mp4" codecs="avc1.4d4015" bandwidth="110000" width="320" height="180" frameRate="24">
+          <BaseURL>high.mp4</BaseURL>
+          <SegmentList timescale="48000">
+            <Initialization range="0-835" />
+            <SegmentTimeline><S d="96000" /><S d="96000" /><S d="96000" /><S d="96000" /><S d="96000" /><S d="96000" /></SegmentTimeline>
+            <SegmentURL mediaRange="836-21343" />
+            <SegmentURL mediaRange="21344-58101" />
+            <SegmentURL mediaRange="58102-80244" />
+            <SegmentURL mediaRange="80245-115278" />
+            <SegmentURL mediaRange="115279-138372" />
+            <SegmentURL mediaRange="138373-171995" />
+          </SegmentList>
+        </Representation>
+      </AdaptationSet>
+      <AdaptationSet contentType="audio" lang="en" segmentAlignment="true" startWithSAP="1">
+        <Representation id="english" mimeType="audio/mp4" codecs="mp4a.40.2" bandwidth="24000" audioSamplingRate="48000">
+          <BaseURL>english.mp4</BaseURL>
+          <SegmentList timescale="48000">
+            <Initialization range="0-764" />
+            <SegmentTimeline><S d="92160" /><S d="96256" /><S d="96256" /><S d="96256" /><S d="95232" /><S d="96256" /><S d="3584" /></SegmentTimeline>
+            <SegmentURL mediaRange="765-6893" />
+            <SegmentURL mediaRange="6894-13400" />
+            <SegmentURL mediaRange="13401-19824" />
+            <SegmentURL mediaRange="19825-26298" />
+            <SegmentURL mediaRange="26299-32702" />
+            <SegmentURL mediaRange="32703-39205" />
+            <SegmentURL mediaRange="39206-39651" />
+          </SegmentList>
+        </Representation>
+      </AdaptationSet>
+      <AdaptationSet contentType="audio" lang="de" segmentAlignment="true" startWithSAP="1">
+        <Representation id="german" mimeType="audio/mp4" codecs="mp4a.40.2" bandwidth="24000" audioSamplingRate="48000">
+          <BaseURL>german.mp4</BaseURL>
+          <SegmentList timescale="48000">
+            <Initialization range="0-764" />
+            <SegmentTimeline><S d="92160" /><S d="96256" /><S d="96256" /><S d="96256" /><S d="95232" /><S d="96256" /><S d="3584" /></SegmentTimeline>
+            <SegmentURL mediaRange="765-7565" />
+            <SegmentURL mediaRange="7566-14547" />
+            <SegmentURL mediaRange="14548-21538" />
+            <SegmentURL mediaRange="21539-28521" />
+            <SegmentURL mediaRange="28522-35423" />
+            <SegmentURL mediaRange="35424-42422" />
+            <SegmentURL mediaRange="42423-42897" />
+          </SegmentList>
+        </Representation>
+      </AdaptationSet>
+      <AdaptationSet contentType="text" mimeType="text/vtt" lang="en">
+        <Role schemeIdUri="urn:mpeg:dash:role:2011" value="subtitle" />
+        <Representation id="words" bandwidth="100"><BaseURL>words.vtt</BaseURL></Representation>
+      </AdaptationSet>
+      <AdaptationSet contentType="image" mimeType="image/jpeg">
+        <Representation id="tiles" bandwidth="5000" width="480" height="180">
+          <EssentialProperty schemeIdUri="http://dashif.org/guidelines/thumbnail_tile" value="3x2" />
+          <SegmentTemplate media="tiles.jpg" duration="12" startNumber="1" timescale="1" />
+        </Representation>
+      </AdaptationSet>
+    </Period>
+</MPD>

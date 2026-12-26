@@ -1,0 +1,30 @@
+[package]
+name = "xvp-apple"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["staticlib"]
+
+[lints.rust]
+unsafe_code = "deny"
+unused_crate_dependencies = "warn"
+
+# Every unsafe block states why it is sound, directly above it.
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[dependencies]
+xvp-core = { path = "../xvp-core" }
+xvp-native = { path = "../xvp-native" }
+
+[target.'cfg(any(target_os = "ios", target_os = "macos", target_os = "tvos"))'.dependencies]
+ureq = { version = "=3.5.0", default-features = false, features = ["rustls"] }
+url = "2.5"
+time = { version = "0.3", features = ["parsing"] }
+
+base64 = "0.23"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

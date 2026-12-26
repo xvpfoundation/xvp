@@ -1,0 +1,124 @@
+import Foundation
+import Testing
+
+@testable import XVP
+
+/// Subtitles that a source brings along as files.
+@MainActor @Suite final class SubtitleFileTests {
+  private struct Stalled: Error, CustomStringConvertible { let description: String }
+
+  private let player = Player.undisturbed()
+
+  init() { player.isMuted = true }
+  isolated deinit { player.close() }
+
+  private static let words = Data("1\n00:00:00,000 --> 00:00:09,000\nHello\n\n".utf8)
+
+  private func wait(_ reason: String, until isTrue: () -> Bool) async throws {
+    let deadline = ContinuousClock.now + .seconds(20)
+    while !isTrue() {
+      guard ContinuousClock.now < deadline else { throw Stalled(description: reason) }
+      try await Task.sleep(for: .milliseconds(5))
+    }
+  }
+
+  private func server() async throws -> MediaServer {
+    var files = try await StreamMaker(duration: 3).files()
+    files["en.srt"] = Self.words
+    files["long.srt"] = Data(count: 3 << 20)
+    return try await MediaServer(files)
+  }
+
+  private func source(_ server: MediaServer, _ subtitles: SubtitleFile...) -> MediaSource {
+    var source = MediaSource(
+      server.url.appending(path: "index.m3u8"), headers: ["Authorization": "secret"])
+    source.subtitles = subtitles
+    return source
+  }
+
+  private func options(_ languages: [String]) -> PlaybackOptions {
+    var options = PlaybackOptions()
+    options.subtitleLanguages = languages
+    return options
+  }
+
+  @Test func aFileLoadsOnceSomebodyWantsIt() async throws {
+    let server = try await server()
+    let file = SubtitleFile(server.url.appending(path: "en.srt"), language: "eng")
+    try await player.open(source(server, file), options: options([]))
+    #expect(player.subtitleTracks.map(\.language) == ["en"])
+    #expect(player.selectedSubtitleTrack == nil)
+    #expect(!server.requests.contains { $0.path == "/en.srt" })
+    player.selectedSubtitleTrack = player.subtitleTracks[0]
+    try await wait("the words") { player.cues.map(\.text) == ["Hello"] }
+    player.selectedSubtitleTrack = nil
+    #expect(player.cues.isEmpty)
+    player.selectedSubtitleTrack = player.subtitleTracks[0]
+    #expect(player.cues.map(\.text) == ["Hello"])
+    // It came once, with what signs in to the server.
+    let requests = server.requests.filter { $0.path == "/en.srt" }
+    #expect(requests.map { $0.headers["authorization"] } == ["secret"])
+  }
+
+  @Test func aFileIsOnFromTheStartForWhoeverNeedsIt() async throws {
+    let server = try await server()
+    let folder = URL.temporaryDirectory.appending(path: "subtitles-\(UUID())")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    // On this device, although the stream is on a server.
+    let german = folder.appending(path: "de.srt")
+    try Self.words.write(to: german)
+    try await player.open(
+      source(
+        server, SubtitleFile(server.url.appending(path: "en.srt"), language: "en"),
+        SubtitleFile(german, language: "de", label: "Von mir")),
+      options: options(["de"]))
+    #expect(player.selectedSubtitleTrack?.label == "Von mir")
+    try await wait("the words") { !player.cues.isEmpty }
+    // The next source has its own.
+    try await player.open(source(server), options: options(["de"]))
+    #expect(player.subtitleTracks.isEmpty && player.selectedSubtitleTrack == nil)
+    #expect(player.cues.isEmpty)
+  }
+
+  @Test func aFileThatNobodyCanReadIsNoTroubleForTheFilm() async throws {
+    let server = try await server()
+    let files = [
+      server.url.appending(path: "missing.srt"), server.url.appending(path: "long.srt"),
+      server.url.appending(path: "v0/index.m3u8"), URL(filePath: "/missing/film.srt"),
+    ].map { SubtitleFile($0) }
+    var source = source(server)
+    source.subtitles = files
+    var failures: [PlaybackError.Reason] = []
+    let events = player.events
+    let listening = Task {
+      for await case .subtitlesFailed(_, let error) in events { failures.append(error.reason) }
+    }
+    defer { listening.cancel() }
+    try await player.open(source, options: options([]))
+    // Without a language and a label, the name of the file has to do.
+    #expect(player.subtitleTracks.map(\.name) == ["missing", "long", "index", "film"])
+    for (index, track) in player.subtitleTracks.enumerated() {
+      player.selectedSubtitleTrack = track
+      #expect(player.selectedSubtitleTrack == track)
+      try await wait("failure \(index)") { failures.count == index + 1 }
+      #expect(player.selectedSubtitleTrack == nil && player.status == .paused)
+    }
+    #expect(failures[0] == .refused(status: 404) && failures[3] == .missing)
+    #expect(failures[1] == .unsupported && failures[2] == .unsupported, "\(failures)")
+  }
+
+  @Test func theNextItemOfAQueueHasItsFiles() async throws {
+    let server = try await server()
+    let file = SubtitleFile(server.url.appending(path: "en.srt"), language: "en")
+    let queue = PlaybackQueue(
+      [
+        .init(source(server), options: options(["en"])),
+        .init(source(server, file), options: options(["en"])),
+      ], player: player)
+    #expect(try await queue.next())
+    try await wait("the next item") { queue.currentIndex == 1 }
+    try await wait("the words") { !player.cues.isEmpty }
+    #expect(player.selectedSubtitleTrack?.language == "en")
+  }
+}

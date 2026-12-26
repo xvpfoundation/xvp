@@ -1,0 +1,220 @@
+/* The page around the player: an empty window that waits for a file. */
+@font-face {
+  font-family: 'Mona Sans';
+  src: url('../site/src/fonts/mona-sans.woff2') format('woff2');
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+}
+:root {
+  scrollbar-gutter: auto;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+body {
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+
+#welcome {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 24px;
+  min-height: 100dvh;
+  padding: max(24px, var(--safe-top)) max(var(--gutter), var(--safe-side))
+    max(20px, var(--safe-bottom));
+  transition: opacity 0.2s;
+}
+#wordmark {
+  width: 65px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 14;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#welcome div {
+  align-self: center;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 28px;
+  text-align: center;
+}
+h1 {
+  font-size: clamp(2rem, 1.2rem + 3.6vw, 4rem);
+  font-weight: 700;
+  font-stretch: 115%;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+#choose {
+  --control: 52px;
+  padding-inline: 28px;
+  font-size: 1.0625rem;
+}
+#welcome p {
+  color: var(--secondary);
+  font-size: 1rem;
+  text-wrap: balance;
+}
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+}
+footer a {
+  color: var(--secondary);
+  font-size: var(--label);
+  text-underline-offset: 3px;
+  padding-block: 14px;
+}
+footer a:hover {
+  color: var(--text);
+}
+/* A finger has nothing to drop. */
+.tap {
+  display: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  .drop {
+    display: none;
+  }
+  .tap {
+    display: inline;
+  }
+}
+
+/* The logo's halves stand behind the words, part while a file is over the window, and leave
+   for the picture. */
+#gate {
+  --height: min(88dvh, 100vw);
+  position: fixed;
+  inset: 0;
+  display: grid;
+  /* Its own size, so that a mark wider than the window stays in the middle. */
+  grid-template: 100% / 100%;
+  place-items: center;
+  place-content: center;
+  overflow: clip;
+  pointer-events: none;
+}
+#gate > * {
+  grid-area: 1/1;
+  pointer-events: none;
+}
+/* The only target of a drag, so that the page knows when one leaves. */
+.dragging #gate {
+  pointer-events: auto;
+}
+.dragging xvp-player::part(menu) {
+  opacity: 0;
+}
+#gate svg {
+  width: auto;
+  height: var(--height);
+  aspect-ratio: 120/100;
+  overflow: visible;
+  fill: var(--selected);
+  stroke: none;
+  transition:
+    fill 0.2s,
+    translate 0.5s var(--ease);
+}
+#gate p {
+  font-size: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+  font-weight: 680;
+  font-stretch: 112%;
+  letter-spacing: -0.03em;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.playing #gate svg {
+  translate: calc(-50vw - var(--height));
+}
+.playing #gate svg + svg {
+  translate: calc(50vw + var(--height));
+}
+.playing {
+  overflow: hidden;
+}
+.playing #welcome {
+  visibility: hidden;
+}
+/* On top, so that they pass over the picture. */
+:is(.dragging, .playing) #gate {
+  z-index: 30;
+}
+:is(.dragging, .playing) #gate svg {
+  fill: var(--accent);
+}
+.dragging #gate svg {
+  translate: max(-27vw, var(--height) * -0.45);
+}
+.dragging #gate svg + svg {
+  translate: min(27vw, var(--height) * 0.45);
+}
+.dragging #gate p {
+  opacity: 1;
+}
+.dragging #welcome {
+  opacity: 0;
+}
+/* Over a picture the page is dark, so that the words stay readable. */
+.playing #gate {
+  color: #faf9fc;
+  transition: background 0.2s;
+}
+.playing.dragging #gate {
+  background: #0b0b0ecc;
+}
+
+/* The picture has the whole window. */
+xvp-player {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  width: 100vw;
+  height: 100dvh;
+  aspect-ratio: auto;
+  transition: opacity 0.3s;
+  --xvp-font: var(--font-ui);
+}
+@starting-style {
+  xvp-player {
+    opacity: 0;
+  }
+}
+.small xvp-player::part(full) {
+  display: none;
+}
+#open svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.75;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The halves change their color and fade, but stay where they are. */
+  #gate svg,
+  .dragging #gate svg,
+  .playing #gate svg {
+    transition:
+      fill 0.2s,
+      opacity 0.2s;
+    translate: none !important;
+  }
+  .playing:not(.dragging) #gate svg {
+    opacity: 0;
+  }
+  /* They stay behind the words, which need the contrast. */
+  .dragging #gate svg {
+    fill: var(--selected);
+  }
+  .playing.dragging #gate svg {
+    fill: #122f2a;
+  }
+}

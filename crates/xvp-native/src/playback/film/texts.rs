@@ -1,0 +1,271 @@
+//! The subtitles inside of a film.
+
+use super::{reads::Reads, reel::Reel, unpack::unpack};
+use crate::playback::{
+    Packet,
+    source::{Act, Outbox},
+};
+use std::borrow::Cow;
+use xvp_core::{
+    captions::{self, Cue, pictures::Pictures},
+    file::{File, Packing},
+    time::Time,
+};
+
+/// The most subtitles to remember, and their size in bytes.
+pub const MANY: usize = 2048;
+pub const LARGE: usize = 2 * 1024 * 1024;
+/// Pictures take more. So many bytes of them can wait for their time, and then nothing more
+/// is read in advance.
+const LARGE_PICTURES: usize = 8 * 1024 * 1024;
+const WAITING_PICTURES: usize = 4 * 1024 * 1024;
+/// How many packets with pictures to read before others have their turn.
+const TURN: usize = 8;
+/// How long after its end a subtitle can go. A viewer who steps back sees it again.
+const BEHIND: Time = Time::from_millis(30_000);
+/// Who shows a picture without an end hears this long in advance that it goes on.
+const NOTICE: Time = Time::from_millis(5_000);
+/// How long before a moment to begin. A clock that stands still can be a little before the
+/// place where it was, and nothing would be known there.
+const EARLIER: Time = Time::from_millis(500);
+
+/// Where to begin to read for a moment.
+pub fn beginning(at: Time) -> Time {
+    (at - EARLIER).max(Time::ZERO)
+}
+
+/// The track that the viewer chose.
+pub struct Texts {
+    /// Position in the offer.
+    pub choice: usize,
+    pub reel: Reel,
+    /// Reads the subtitles if they are pictures.
+    pictures: Option<Pictures>,
+    /// From where on every subtitle is here.
+    from: Time,
+    /// Until where the others know what there is.
+    told: Time,
+    cues: Vec<Cue>,
+}
+
+impl Texts {
+    pub fn new(choice: usize, reel: Reel, from: Time, pictures: Option<Pictures>) -> Self {
+        Self {
+            choice,
+            reel,
+            pictures,
+            from,
+            told: from,
+            cues: Vec::new(),
+        }
+    }
+
+    /// Go to another moment. What is here stays, if that is close enough.
+    pub fn seek(&mut self, file: &File, to: Time, length: Time) {
+        let to = to.max(Time::ZERO);
+        if to < self.from || to > self.reel.reached() {
+            let from = beginning(to);
+            self.reel.restart(file, from, length);
+            (self.from, self.told) = (from, from);
+            self.cues.clear();
+            if let Some(pictures) = &mut self.pictures {
+                pictures.restart();
+            }
+        }
+    }
+
+    /// Read the subtitles until a moment, as far as they are here. The whole list, if
+    /// there are new ones.
+    pub fn read(
+        &mut self,
+        file: &File,
+        reads: &mut Reads,
+        until: Time,
+        at: Time,
+        out: &mut Outbox,
+    ) -> Option<Act> {
+        self.reel.look(file, reads, until);
+        let mut news = false;
+        let mut turn = 0;
+        while self.reel.reached() < until && !self.is_full(at) {
+            if self.pictures.is_some() && turn == TURN {
+                self.reel.busy = true;
+                break;
+            }
+            let Some(packet) = self.reel.take(reads, out) else {
+                break;
+            };
+            news |= self.add(&packet).unwrap_or(false);
+            turn += 1;
+        }
+        let known = self.reel.reached().min(until).max(self.from);
+        // It is on the screen for as long as nobody says that it goes.
+        let is_open = |cue: &Cue| cue.end == f64::INFINITY;
+        let goes_on = known > self.told && self.told < at + NOTICE;
+        if !news && !(goes_on && self.cues.iter().any(is_open)) {
+            return None;
+        }
+        let old = (at - BEHIND).as_seconds();
+        self.cues.retain(|cue| cue.end > old);
+        self.from = self.from.max(at - BEHIND);
+        self.reel.release(at - BEHIND);
+        self.trim(at);
+        // A subtitle stays to its end, even if nobody knows yet what comes with it.
+        let ends = self
+            .cues
+            .iter()
+            .filter_map(|cue| Time::from_seconds(cue.end));
+        self.told = ends.fold(known, Time::max);
+        Some(Act::Cues {
+            from: self.from,
+            until: self.told,
+            cues: Some(self.cues.clone()),
+        })
+    }
+
+    /// Read a packet. Tells whether the list is another one now.
+    fn add(&mut self, packet: &Packet) -> Option<bool> {
+        let data = unwrap(packet)?;
+        if let Some(pictures) = &mut self.pictures {
+            let (start, duration) = (packet.present, packet.duration);
+            return Some(pictures.read(&data, start, duration, &mut self.cues));
+        }
+        self.cues.push(read(packet, &data)?);
+        Some(true)
+    }
+
+    /// Whether so many pictures wait for their time that others have to wait as well.
+    fn is_full(&self, at: Time) -> bool {
+        let at = at.as_seconds();
+        let coming = self.cues.iter().rev().take_while(|cue| cue.start > at);
+        self.pictures.is_some() && coming.map(size).sum::<usize>() > WAITING_PICTURES
+    }
+
+    /// Forget the oldest ones if there are too many.
+    fn trim(&mut self, at: Time) {
+        let is_over = |cue: &Cue| cue.end <= at.as_seconds();
+        let mut total = 0;
+        let fits = |cue: &&Cue| {
+            total += size(cue);
+            if self.pictures.is_some() {
+                total <= LARGE_PICTURES || !is_over(cue)
+            } else {
+                total <= LARGE
+            }
+        };
+        let count = self.cues.iter().rev().take(MANY).take_while(fits).count();
+        for cue in self.cues.drain(..self.cues.len() - count) {
+            // Who goes back to there has to read them again.
+            let end = Time::from_seconds(cue.end).unwrap_or_default();
+            self.from = self.from.max(end.min(at));
+        }
+    }
+}
+
+/// Bytes in memory.
+pub fn size(cue: &Cue) -> usize {
+    cue.text.len() + cue.picture.as_ref().map_or(0, |picture| picture.size())
+}
+
+/// What the file has packed. None if it makes no sense.
+pub fn unwrap(packet: &Packet) -> Option<Cow<'_, [u8]>> {
+    let data = packet.data.bytes()?;
+    Some(match &packet.format.track.packing {
+        // The reel has taken off what lies between the pieces of a broadcast.
+        Packing::Plain | Packing::Transport(_) => data.into(),
+        Packing::Prefix(prefix) => [prefix, data].concat().into(),
+        Packing::Lines(lines) => {
+            let mut rest = data;
+            for _ in 0..*lines {
+                let end = rest.iter().position(|byte| *byte == b'\n')?;
+                rest = &rest[end + 1..];
+            }
+            rest.into()
+        }
+        Packing::Zlib => unpack(data, LARGE)?.into(),
+        Packing::Latm => return None,
+    })
+}
+
+/// Read one subtitle that is a text. None for one that says nothing or that makes no sense.
+pub fn cue(packet: &Packet) -> Option<Cue> {
+    read(packet, &unwrap(packet)?)
+}
+
+fn read(packet: &Packet, data: &[u8]) -> Option<Cue> {
+    let (text, styles) = captions::sample(packet.format.track.codec, data)?;
+    let end = packet.present + packet.duration;
+    let shown = packet.duration > Time::ZERO && !text.is_empty();
+    shown.then(|| Cue {
+        start: packet.present.as_seconds(),
+        end: end.as_seconds(),
+        text,
+        styles,
+        placement: None,
+        picture: None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::playback::{Format, Lane, Piece, testing};
+    use std::sync::Arc;
+    use xvp_core::file::Track;
+
+    /// What a viewer reads of a packet that lasts from the second second to the fourth.
+    fn text(codec: &'static str, packing: Packing, data: &[u8]) -> Option<String> {
+        let track = Track {
+            codec,
+            packing,
+            ..testing::format(1, Lane::Sound).track.clone()
+        };
+        let format = Arc::new(Format { number: 1, track });
+        let time = Time::from_millis(2_000);
+        let packet = Packet {
+            data: Piece::all(data.to_vec()),
+            ..testing::packet(&format, time, time, true)
+        };
+        let shown = cue(&packet)?;
+        assert_eq!((shown.start, shown.end), (2., 4.));
+        let still = Packet {
+            duration: Time::ZERO,
+            ..packet
+        };
+        assert_eq!(cue(&still), None);
+        Some(shown.text)
+    }
+
+    #[test]
+    fn a_subtitle_is_read_however_the_file_packs_it() {
+        let hello = Some("Hello, world".to_owned());
+        let prefix = || Packing::Prefix(b"Hel".to_vec());
+        // "0,0,Default,,0,0,0,,{\\i1}Hello,{\\i0} world" in a zlib stream.
+        let packed = b"\x78\xda\x33\xd0\x31\xd0\x71\x49\x4d\x4b\x2c\xcd\x29\xd1\x01\x32\x41\x50\xa7\x3a\x26\xd3\xb0\xd6\x23\x35\x27\x27\x1f\xc4\x34\xa8\x55\x28\xcf\x2f\xca\x49\x01\x00\x07\x47\x0d\x59";
+        let event = b"0,0,Default,,0,0,0,,{\\i1}Hello,{\\i0} world";
+        for (codec, packing, data) in [
+            ("subrip", Packing::Plain, &b"Hello, world"[..]),
+            (
+                "mov_text",
+                Packing::Plain,
+                b"\0\x0cHello, world\0\0\0\x08styl",
+            ),
+            ("subrip", prefix(), b"lo, world"),
+            ("webvtt", Packing::Lines(2), b"\nalign:left\nHello, world"),
+            ("ass", Packing::Plain, event),
+            ("ass", Packing::Zlib, packed),
+        ] {
+            assert_eq!(text(codec, packing, data), hello, "{codec}");
+        }
+        for (codec, packing, data) in [
+            ("subrip", Packing::Plain, &b""[..]),
+            ("subrip", Packing::Plain, b"\xff\xfe"),
+            ("mov_text", Packing::Plain, b"\0\x0dHello, world"),
+            ("webvtt", Packing::Lines(2), b"\nHello, world"),
+            ("ass", Packing::Zlib, event),
+            ("ass", Packing::Zlib, &packed[..packed.len() - 1]),
+        ] {
+            assert_eq!(text(codec, packing, data), None, "{codec}");
+        }
+    }
+}

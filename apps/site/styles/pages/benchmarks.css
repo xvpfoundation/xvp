@@ -1,0 +1,810 @@
+@layer page {
+  .benchmarks {
+    --column: calc((100% - 2 * var(--space-12)) / 3);
+  }
+
+  .benchmarks .page-top {
+    padding-bottom: var(--space-12);
+  }
+  .benchmarks .page-top > div {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .benchmarks .page-top p {
+    font-size: var(--type-lead);
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+  @media (min-width: 60rem) {
+    .benchmarks .page-top {
+      grid-template-columns: 7fr 5fr;
+      align-items: end;
+      gap: var(--space-12);
+    }
+  }
+
+  /* Everything at once: three columns, and a pair of lines for each result. */
+  .columns {
+    display: grid;
+    gap: var(--space-12);
+  }
+  .columns > div {
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--text-primary);
+  }
+  .columns h3 {
+    font-size: var(--type-stat);
+    font-stretch: var(--stretch-display);
+    letter-spacing: var(--tracking-display);
+    line-height: 1.05;
+  }
+  .columns h3 strong {
+    font-weight: inherit;
+  }
+  .columns .open {
+    margin-top: var(--space-10);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--border-subtle);
+    font-size: var(--type-title);
+    letter-spacing: -0.02em;
+    color: var(--text-secondary);
+  }
+  .columns h4 {
+    margin-top: var(--space-6);
+    padding-block: 0.25rem;
+    font-size: var(--type-control);
+    font-weight: var(--weight-strong);
+    letter-spacing: var(--tracking-label);
+  }
+  .columns h4 a {
+    display: inline-block;
+    margin-block: -0.25rem;
+    padding-block: 0.25rem;
+  }
+  .columns h4 a:hover {
+    color: var(--accent);
+  }
+  .columns ul {
+    margin: var(--space-1) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .columns li a {
+    display: grid;
+    grid-template-columns: 8.25rem minmax(0, 1fr) 4.25rem 4.25rem;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 2.25rem;
+    border-top: 1px solid var(--border-subtle);
+    font-size: var(--type-label);
+    line-height: 1.25;
+    color: var(--text-secondary);
+  }
+  .columns li a:hover {
+    color: var(--text-primary);
+  }
+  /* Words for a screen reader stay inside their row. */
+  .columns li a {
+    position: relative;
+  }
+  .columns .visually-hidden {
+    inset-inline-end: 0;
+  }
+  .columns li :is(b, .other) {
+    text-align: end;
+    white-space: nowrap;
+  }
+  .columns li b {
+    color: var(--text-primary);
+  }
+  .pair {
+    display: grid;
+    gap: 3px;
+  }
+  .pair i {
+    width: calc(var(--at) * 100%);
+    min-width: 1px;
+    height: 4px;
+    border-radius: 0 2px 2px 0;
+    background: var(--chart-others);
+  }
+  .pair i:first-child {
+    background: var(--chart-ours);
+  }
+  .glance .legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-6);
+    margin-top: var(--space-8);
+  }
+  .glance .legend > span {
+    display: flex;
+    align-items: center;
+  }
+  .glance .legend i {
+    flex: none;
+    width: 1.25rem;
+    height: 4px;
+    margin-inline-end: 0.5rem;
+    border-radius: 0 2px 2px 0;
+    background: var(--chart-others);
+  }
+  .glance .legend .ours {
+    background: var(--chart-ours);
+  }
+  .glance .trouble {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-6);
+    margin-top: var(--space-8);
+    padding-block: var(--space-4);
+    border-block: 1px solid var(--border-subtle);
+  }
+  .glance .trouble a {
+    font-weight: var(--weight-strong);
+  }
+  @media (min-width: 75rem) {
+    .columns {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  /* One result: a large phrase, and the chart that it comes from. */
+  .finding {
+    display: grid;
+    gap: var(--space-8) var(--space-12);
+    align-items: start;
+    scroll-margin-top: 10rem;
+  }
+  .outcome {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .outcome strong {
+    display: block;
+    margin-bottom: var(--space-3);
+    font-size: clamp(3.5rem, 2.4rem + 4.2vw, 6rem);
+    font-weight: var(--weight-display);
+    font-stretch: var(--stretch-display);
+    letter-spacing: -0.055em;
+    line-height: 0.95;
+  }
+  .outcome span {
+    display: block;
+    max-width: 24rem;
+    font-size: var(--type-subtitle);
+    line-height: 1.4;
+  }
+  /* Two results in one section, such as those of the network. */
+  .finding + .finding:not([data-setup]) {
+    margin-top: var(--section-gap);
+  }
+  .preview {
+    margin-bottom: var(--space-6);
+  }
+  .outcome .rule,
+  .legend {
+    font-size: var(--type-label);
+    color: var(--text-muted);
+  }
+  .outcome .rule {
+    max-width: 24rem;
+  }
+  .finding figure {
+    min-width: 0;
+  }
+  .finding figcaption {
+    margin-bottom: var(--space-6);
+    font-size: var(--type-control);
+    color: var(--text-secondary);
+  }
+  .finding figcaption strong {
+    color: var(--text-primary);
+  }
+  .finding .legend {
+    max-width: 44rem;
+    margin-top: var(--space-5);
+  }
+  @media (min-width: 75rem) {
+    .finding {
+      grid-template-columns: var(--column) minmax(0, 1fr);
+    }
+  }
+
+  .plot {
+    --name: 8.5rem;
+    --room: 7.75rem;
+    position: relative;
+    padding-bottom: 1.75rem;
+  }
+  .plot .grid {
+    position: absolute;
+    inset: 0 0 0 var(--name);
+  }
+  .plot .grid span {
+    position: absolute;
+    inset-block: 0;
+    left: calc(var(--at) * (100% - var(--room)));
+    display: flex;
+    align-items: flex-end;
+    padding-inline-start: 0.375rem;
+    border-inline-start: 1px solid var(--chart-grid);
+    font-size: var(--type-caption);
+    line-height: 1;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .plot .grid span:first-child {
+    border-color: var(--border-control);
+  }
+  .plot ol {
+    position: relative;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .plot li {
+    display: grid;
+    grid-template-columns: var(--name) minmax(0, 1fr);
+    align-items: center;
+    min-height: 3.75rem;
+    color: var(--text-secondary);
+  }
+  .plot .name {
+    padding-inline-end: var(--space-3);
+    font-weight: var(--weight-medium);
+    line-height: 1.25;
+  }
+  .plot small {
+    display: block;
+    font-size: var(--type-caption);
+    font-weight: var(--weight-body);
+    color: var(--text-muted);
+  }
+  .plot .track {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 2.5rem;
+  }
+  .plot .track i {
+    position: absolute;
+    left: 0;
+    width: calc(var(--at) * (100% - var(--room)));
+    height: 0.75rem;
+    border-radius: 0 0.25rem 0.25rem 0;
+    background: var(--chart-others);
+  }
+  .plot .track b {
+    position: absolute;
+    left: calc(var(--at) * (100% - var(--room)));
+    width: 1.5px;
+    height: 1.375rem;
+    margin-inline-start: -0.75px;
+    background: var(--text-primary);
+    opacity: 0.62;
+  }
+  .plot .value {
+    position: absolute;
+    left: calc(var(--end) * (100% - var(--room)) + 0.625rem);
+    line-height: 1.25;
+    white-space: nowrap;
+    background: var(--surface-page);
+    color: var(--text-primary);
+  }
+  .plot .ours :is(.name, .value) {
+    color: var(--text-primary);
+    font-weight: var(--weight-strong);
+  }
+  .plot .ours i {
+    background: var(--chart-ours);
+  }
+  @media (max-width: 40rem) {
+    .plot {
+      --name: 0px;
+      --room: 7.5rem;
+    }
+    .plot li {
+      grid-template-columns: 1fr;
+      padding-top: var(--space-3);
+    }
+    /* A name starts where the values and the scale start, and covers the lines. */
+    .plot .name {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-2);
+      justify-self: start;
+      margin-inline-start: 1px;
+      padding: 0.125rem 0.5rem 0.125rem 0.4375rem;
+      background: var(--surface-page);
+    }
+  }
+
+  /* Which setup the four sections below show. The choice needs no script. */
+  .setup {
+    position: sticky;
+    top: var(--header-height);
+    z-index: 5;
+    margin-top: var(--chapter);
+    background: var(--surface-page);
+    border-block: 1px solid var(--border-subtle);
+  }
+  .setup .wrap {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    padding-block: var(--space-2);
+  }
+  .setup p {
+    font-size: var(--type-label);
+    font-weight: var(--weight-label);
+  }
+  .setup .segments {
+    flex-wrap: nowrap;
+  }
+  .setup .narrow {
+    display: none;
+  }
+  .setups {
+    overflow-anchor: none;
+  }
+  /* The bar is always in view. Focus on a choice must not scroll the page. */
+  .setup input {
+    scroll-margin-top: -3rem;
+  }
+  /* A link stops below the bar with the setups. */
+  .setups [id] {
+    scroll-margin-top: 4rem;
+  }
+  .setups > .chapter {
+    padding-top: calc(0.75 * var(--chapter));
+  }
+  .setup + .chapter.chapter {
+    padding-top: var(--section-gap);
+  }
+  /* `:where` keeps this weaker than the rule for paper and for no script below. */
+  :where(.setups:has([value='web']:checked)) .finding[data-setup]:not([data-setup='web']),
+  :where(.setups:has([value='web-hls']:checked)) .finding[data-setup]:not([data-setup='web-hls']),
+  :where(.setups:has([value='web-dash']:checked)) .finding[data-setup]:not([data-setup='web-dash']),
+  :where(.setups:has([value='apple']:checked)) .finding[data-setup]:not([data-setup='apple']),
+  :where(.setups:has([value='apple-hls']:checked))
+    .finding[data-setup]:not([data-setup='apple-hls']),
+  :where(.setups:has([value='android']:checked)) .finding[data-setup]:not([data-setup='android']) {
+    display: none;
+  }
+  @media (max-width: 47.99rem) {
+    .setup p,
+    .setup .wide {
+      display: none;
+    }
+    .setup .narrow {
+      display: inline;
+    }
+    /* Six setups fit in a row on most phones. On the narrowest ones, or with more room
+       between letters, they take two. */
+    .setup .segments {
+      flex-wrap: wrap;
+      width: 100%;
+    }
+    .setup label {
+      flex: auto;
+      justify-content: center;
+      padding-inline: 0.25rem;
+    }
+  }
+  @media (max-height: 30rem) {
+    .setup {
+      position: static;
+    }
+  }
+  /* On paper and without a script, all setups stand one below the other. */
+  @media print, (scripting: none) {
+    .setup {
+      display: none;
+    }
+    .setups .finding[data-setup] {
+      display: grid;
+      margin-bottom: var(--section-gap);
+    }
+  }
+
+  .details {
+    margin-top: var(--section-gap);
+  }
+
+  /* Formats: a column is a file, and the same one for every player. */
+  .matrix {
+    --gap: var(--space-3);
+    position: relative;
+    display: grid;
+    grid-template-columns: 8.5rem 7rem minmax(0, 1fr) 1.5rem;
+    gap: 0 var(--gap);
+  }
+  .matrix > .place,
+  .matrix ul,
+  .matrix li {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .matrix > .place {
+    padding-block: var(--space-3);
+    border-top: 1px solid var(--border-subtle);
+  }
+  .matrix h3 {
+    font-size: var(--type-control);
+    font-weight: var(--weight-strong);
+    font-stretch: 100%;
+    letter-spacing: 0;
+    line-height: 1.75rem;
+  }
+  .matrix ul {
+    grid-column: 2 / -1;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .matrix li {
+    align-items: center;
+    min-height: 1.75rem;
+    font-size: var(--type-label);
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+  .matrix li strong {
+    text-align: end;
+  }
+  .matrix .ours {
+    color: var(--text-primary);
+    font-weight: var(--weight-strong);
+  }
+  .cells,
+  .containers {
+    display: grid;
+    grid-template-columns: repeat(var(--files), 1fr);
+  }
+  .cells i,
+  .files td i {
+    --lit: var(--chart-others);
+    --unlit: color-mix(in srgb, var(--chart-others) 28%, var(--surface-page));
+    height: 1.125rem;
+    margin-inline: 1px;
+    border-radius: 2px;
+    background: var(--unlit);
+  }
+  .ours :is(.cells i, i) {
+    --lit: var(--chart-ours);
+  }
+  :is(.cells, .files) .both {
+    background: var(--lit);
+  }
+  :is(.cells, .files) .picture {
+    background: linear-gradient(var(--lit) 50%, var(--unlit) 50%);
+  }
+  :is(.cells, .files) .sound {
+    background: linear-gradient(var(--unlit) 50%, var(--lit) 50%);
+  }
+  .containers {
+    grid-column: 3;
+    padding-bottom: var(--space-2);
+    font-size: 0.75rem;
+    line-height: 1;
+    color: var(--text-muted);
+  }
+  .containers span {
+    grid-column: span var(--size);
+    margin-inline: 1px;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border-control);
+    text-align: center;
+  }
+  /* Absolute, so that it does not push the rows out of its column. */
+  .matrix .cursor {
+    position: absolute;
+    inset-block: calc(2 * var(--space-2) + 0.75rem + 1px) 0;
+    grid-column: 3 / 4;
+    width: calc(100% / var(--files));
+    margin-inline-start: calc(100% / var(--files) * var(--file));
+    border: 1.5px solid var(--text-primary);
+    border-radius: 5px;
+    pointer-events: none;
+  }
+  .scrub {
+    margin-inline: calc(15.5rem + 2 * var(--space-3)) calc(1.5rem + var(--space-3));
+    container-type: inline-size;
+  }
+  .scrub input {
+    display: block;
+    appearance: none;
+    width: 100%;
+    height: 2.75rem;
+    margin: 0;
+    background: linear-gradient(var(--border-control), var(--border-control)) center / 100% 2px
+      no-repeat;
+    cursor: pointer;
+  }
+  .scrub input::-webkit-slider-thumb {
+    appearance: none;
+    width: calc(100cqi / 24);
+    height: 1.25rem;
+    border-radius: 5px;
+    background: var(--text-primary);
+  }
+  .scrub input::-moz-range-thumb {
+    width: calc(100cqi / 24);
+    height: 1.25rem;
+    border: 0;
+    border-radius: 5px;
+    background: var(--text-primary);
+  }
+  /* What the chosen file did, at the foot of the chart. */
+  .file {
+    align-self: end;
+    max-width: 24rem;
+    min-height: 7.5rem;
+    font-size: var(--type-control);
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+  .file strong {
+    display: block;
+    margin-bottom: var(--space-1);
+    font-size: var(--type-subtitle);
+    color: var(--text-primary);
+  }
+  @media (min-width: 75rem) {
+    .finding:has(> .file) {
+      grid-template-rows: auto 1fr;
+    }
+    .finding:has(> .file) > figure {
+      grid-area: 1 / 2 / span 2;
+    }
+  }
+  /* The names of the containers need room. The words beside the slider name the file. */
+  @media (max-width: 59.99rem) {
+    .containers {
+      display: none;
+    }
+    .matrix .cursor {
+      inset-block-start: 0;
+    }
+  }
+  @media (max-width: 40rem) {
+    .matrix {
+      /* With enlarged text the names wrap, so that the marks keep their room. */
+      --names: min(6.75rem, 45%);
+      --gap: var(--space-2);
+      grid-template-columns: var(--names) minmax(0, 1fr) 1.25rem;
+    }
+    .matrix ul,
+    .matrix h3 {
+      grid-column: 1 / -1;
+    }
+    .containers {
+      display: none;
+    }
+    .matrix .cursor {
+      inset-block-start: 0;
+      grid-column: 2 / 3;
+    }
+    .matrix h3 {
+      position: relative;
+      z-index: 1;
+      justify-self: start;
+      padding-inline-end: var(--space-1);
+      background: var(--surface-page);
+    }
+    .cells i {
+      margin-inline: 0.5px;
+      border-radius: 1px;
+    }
+    .scrub {
+      margin-inline: calc(min(6.75rem, 45%) + var(--space-2)) calc(1.25rem + var(--space-2));
+      container-type: normal;
+    }
+  }
+
+  /* Tables of numbers. */
+  .numbers {
+    /* Hidden text in a cell stays inside, and does not widen the page. */
+    position: relative;
+    overflow-x: auto;
+  }
+  .figures {
+    font-size: var(--type-label);
+    color: var(--text-secondary);
+  }
+  .figures :is(th, td) {
+    padding: 0.5rem 1.25rem 0.5rem 0;
+    border-bottom: 1px solid var(--border-subtle);
+    white-space: nowrap;
+    vertical-align: baseline;
+  }
+  .figures thead th {
+    font-weight: var(--weight-label);
+    color: var(--text-muted);
+    vertical-align: bottom;
+  }
+  .figures tbody th {
+    font-weight: var(--weight-medium);
+    color: var(--text-primary);
+  }
+  .figures .group th {
+    padding-top: var(--space-6);
+    font-weight: var(--weight-strong);
+  }
+  .figures .ours,
+  .figures .ours th {
+    color: var(--text-primary);
+    font-weight: var(--weight-strong);
+  }
+  .figures tfoot :is(th, td) {
+    border-bottom: 0;
+    font-weight: var(--weight-strong);
+    color: var(--text-primary);
+  }
+  .figures :is(th, td):first-child {
+    position: sticky;
+    left: 0;
+    background: var(--surface-page);
+  }
+  .figures.files :is(td, thead tr:last-child th) {
+    padding-inline: 0.25rem 0.5rem;
+  }
+  .figures.files thead tr:last-child th {
+    position: static;
+  }
+  .figures.files td i {
+    display: block;
+    width: 2rem;
+    height: 1rem;
+  }
+  .sdks :is(th, td) {
+    white-space: normal;
+    min-width: 7.5rem;
+  }
+  .sdks .absent {
+    color: var(--text-muted);
+  }
+
+  .downloads {
+    margin-top: var(--chapter);
+  }
+  @media (min-width: 40.01rem) {
+    .downloads .plot {
+      --name: 13.5rem;
+    }
+  }
+  .downloads h3,
+  .method h3 {
+    margin-bottom: var(--space-10);
+    font-size: var(--type-section);
+    letter-spacing: var(--tracking-title);
+  }
+  .downloads .more {
+    margin-top: var(--section-gap);
+  }
+  .needs {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .needs li {
+    display: grid;
+    gap: var(--space-1) var(--space-12);
+    padding-block: var(--space-4);
+    border-top: 1px solid var(--border-subtle);
+  }
+  .needs strong {
+    color: var(--text-primary);
+  }
+  .needs .parts {
+    margin-top: var(--space-1);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 60rem) {
+    .needs li {
+      grid-template-columns: var(--column) minmax(0, 1fr);
+    }
+  }
+
+  /* The method, as a list of what and how. */
+  .terms {
+    border-top: 1px solid var(--border-subtle);
+  }
+  .terms > div {
+    display: grid;
+    gap: var(--space-1) var(--space-12);
+    padding-block: var(--space-5);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .terms dt {
+    font-weight: var(--weight-strong);
+  }
+  .terms dd {
+    max-width: 46rem;
+    color: var(--text-secondary);
+  }
+  @media (min-width: 60rem) {
+    .terms > div {
+      grid-template-columns: var(--column) minmax(0, 1fr);
+    }
+  }
+  .method h3 {
+    margin-top: var(--section-gap);
+  }
+  .method .code + .go {
+    margin-top: var(--space-6);
+  }
+  .data a {
+    display: grid;
+    gap: 0 var(--space-12);
+    padding-block: var(--space-4);
+    color: var(--text-secondary);
+  }
+  .data strong {
+    color: var(--text-primary);
+  }
+  .data a:hover strong {
+    color: var(--accent);
+  }
+  @media (min-width: 60rem) {
+    .data a {
+      grid-template-columns: var(--column) minmax(0, 1fr) auto;
+    }
+  }
+
+  /* The test lab. */
+  .proofs {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .proofs > li {
+    display: grid;
+    gap: var(--space-4) var(--space-12);
+    padding-block: var(--space-8);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .proofs > li > strong {
+    font-size: var(--type-stat);
+    font-weight: var(--weight-display);
+    font-stretch: var(--stretch-title);
+    letter-spacing: var(--tracking-display);
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .proofs p {
+    max-width: 42rem;
+    margin-top: var(--space-2);
+    color: var(--text-secondary);
+  }
+  @media (min-width: 60rem) {
+    .proofs > li {
+      grid-template-columns: var(--column) minmax(0, 1fr);
+    }
+  }
+  .stamps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+  }
+  .stamps svg {
+    width: 100%;
+    border-radius: var(--radius-detail);
+  }
+  .stamps figcaption {
+    margin-top: var(--space-2);
+    font-size: var(--type-caption);
+    color: var(--text-muted);
+  }
+
+  /* The first column stays in place, so a focused cell must stop beside it. */
+  .numbers:has(.sdks) {
+    scroll-padding-inline-start: 9rem;
+  }
+}

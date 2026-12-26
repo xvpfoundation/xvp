@@ -1,0 +1,22 @@
+{
+  "name": "xvp-foundation-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:cloudflare": "npm run build && node prepare-deploy.mjs",
+    "deploy": "npm run build:cloudflare && npx --yes cf@1.2.0 deploy --prebuilt",
+    "dev": "npm run build && wrangler dev --local --ip 127.0.0.1 --port 8787",
+    "check": "node check.mjs",
+    "test": "node --test reference.test.mjs results.test.mjs verify.test.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.11.1",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.3",
+    "lucide": "1.91.0",
+    "shiki": "4.8.2",
+    "wrangler": "4.176.0"
+  }
+}

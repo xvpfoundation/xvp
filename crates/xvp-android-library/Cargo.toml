@@ -1,0 +1,19 @@
+[package]
+name = "xvp-android-library"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# Kotlin loads it by this name.
+[lib]
+name = "xvp_android"
+crate-type = ["cdylib"]
+# It has nothing to read, and its name would clash with the crate of that name.
+doc = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xvp-android = { path = "../xvp-android" }

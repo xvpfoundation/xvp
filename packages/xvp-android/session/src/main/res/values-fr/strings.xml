@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="xvp_session_channel">Lecture</string>
+
+    <string name="xvp_session_play">Lire</string>
+    <string name="xvp_session_pause">Pause</string>
+    <string name="xvp_session_previous">Précédent</string>
+    <string name="xvp_session_next">Suivant</string>
+    <plurals name="xvp_session_seek_back">
+        <item quantity="one">Reculer de %1$d seconde</item>
+        <item quantity="many">Reculer de %1$d de secondes</item>
+        <item quantity="other">Reculer de %1$d secondes</item>
+    </plurals>
+    <plurals name="xvp_session_seek_forward">
+        <item quantity="one">Avancer de %1$d seconde</item>
+        <item quantity="many">Avancer de %1$d de secondes</item>
+        <item quantity="other">Avancer de %1$d secondes</item>
+    </plurals>
+    <string name="xvp_session_shuffle_on">Mélanger</string>
+    <string name="xvp_session_shuffle_off">Dans l’ordre</string>
+    <string name="xvp_session_repeat_all">Tout répéter</string>
+    <string name="xvp_session_repeat_one">Répéter ce titre</string>
+    <string name="xvp_session_repeat_off">Ne pas répéter</string>
+
+</resources>

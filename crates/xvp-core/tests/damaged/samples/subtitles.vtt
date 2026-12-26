@@ -1,0 +1,12 @@
+WEBVTT
+
+REGION
+id:a
+width:40%
+lines:3
+scroll:up
+
+NOTE x
+
+00:01.000 --> 00:02.000 line:-1 position:50%,center align:start region:a vertical:rl
+<v Bob>Hello &amp; <c.red>you</c>

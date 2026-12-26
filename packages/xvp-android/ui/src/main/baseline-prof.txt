@@ -1,0 +1,4 @@
+# Android compiles this when an app is installed. Otherwise the first time that the controls
+# appear takes ten times as long, and the picture behind them stutters.
+HSPLcom/xvpfoundation/xvp/ui/**->**(**)**
+Lcom/xvpfoundation/xvp/ui/**;

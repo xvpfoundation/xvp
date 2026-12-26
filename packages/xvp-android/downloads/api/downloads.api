@@ -1,0 +1,82 @@
+public final class com/xvpfoundation/xvp/downloads/Download {
+	public fun <init> (Lcom/xvpfoundation/xvp/Media;Lcom/xvpfoundation/xvp/downloads/DownloadStatus;JLjava/lang/Long;)V
+	public synthetic fun <init> (Lcom/xvpfoundation/xvp/Media;Lcom/xvpfoundation/xvp/downloads/DownloadStatus;JLjava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFraction ()Ljava/lang/Float;
+	public final fun getMedia ()Lcom/xvpfoundation/xvp/Media;
+	public final fun getReceivedBytes ()J
+	public final fun getStatus ()Lcom/xvpfoundation/xvp/downloads/DownloadStatus;
+	public final fun getTotalBytes ()Ljava/lang/Long;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/downloads/DownloadOptions {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/Integer;Ljava/util/List;Ljava/util/List;Z)V
+	public synthetic fun <init> (Ljava/lang/Integer;Ljava/util/List;Ljava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudioLanguages ()Ljava/util/List;
+	public final fun getMaxHeight ()Ljava/lang/Integer;
+	public final fun getNeedsUnmetered ()Z
+	public final fun getSubtitleLanguages ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/xvpfoundation/xvp/downloads/DownloadStatus {
+}
+
+public final class com/xvpfoundation/xvp/downloads/DownloadStatus$Done : com/xvpfoundation/xvp/downloads/DownloadStatus {
+	public static final field INSTANCE Lcom/xvpfoundation/xvp/downloads/DownloadStatus$Done;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/downloads/DownloadStatus$Failed : com/xvpfoundation/xvp/downloads/DownloadStatus {
+	public fun <init> (Lcom/xvpfoundation/xvp/XvpException;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Lcom/xvpfoundation/xvp/XvpException;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/downloads/DownloadStatus$Paused : com/xvpfoundation/xvp/downloads/DownloadStatus {
+	public static final field INSTANCE Lcom/xvpfoundation/xvp/downloads/DownloadStatus$Paused;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/downloads/DownloadStatus$Running : com/xvpfoundation/xvp/downloads/DownloadStatus {
+	public static final field INSTANCE Lcom/xvpfoundation/xvp/downloads/DownloadStatus$Running;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/downloads/DownloadStatus$Waiting : com/xvpfoundation/xvp/downloads/DownloadStatus {
+	public static final field INSTANCE Lcom/xvpfoundation/xvp/downloads/DownloadStatus$Waiting;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/downloads/Downloads {
+	public fun <init> (Landroid/content/Context;Lcom/xvpfoundation/xvp/MediaLoader;Ljava/io/File;)V
+	public synthetic fun <init> (Landroid/content/Context;Lcom/xvpfoundation/xvp/MediaLoader;Ljava/io/File;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun add (Lcom/xvpfoundation/xvp/Media;Lcom/xvpfoundation/xvp/downloads/DownloadOptions;)V
+	public static synthetic fun add$default (Lcom/xvpfoundation/xvp/downloads/Downloads;Lcom/xvpfoundation/xvp/Media;Lcom/xvpfoundation/xvp/downloads/DownloadOptions;ILjava/lang/Object;)V
+	public final fun getItems ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getLoader ()Lcom/xvpfoundation/xvp/MediaLoader;
+	public final fun pause (Ljava/lang/String;)V
+	public final fun remove (Ljava/lang/String;)V
+	public final fun resume (Ljava/lang/String;)V
+	public final fun run (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/xvpfoundation/xvp/downloads/DownloadsHost {
+	public abstract fun getDownloads ()Lcom/xvpfoundation/xvp/downloads/Downloads;
+}
+

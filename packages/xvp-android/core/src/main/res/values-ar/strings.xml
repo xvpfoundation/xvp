@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="xvp_error_network">تعذر الوصول إلى الخادم.</string>
+    <string name="xvp_error_timeout">استغرق الخادم وقتًا طويلًا للرد.</string>
+    <string name="xvp_error_gone">الملف غير موجود على الخادم (%1$s).</string>
+    <string name="xvp_error_refused">رفض الخادم الطلب (%1$s).</string>
+    <string name="xvp_error_insecure">هذا الاتصال غير آمن، لذلك لا يسمح به التطبيق.</string>
+    <string name="xvp_error_local_network">لا يُسمح لهذا التطبيق بالوصول إلى الأجهزة على الشبكة المحلية.</string>
+    <string name="xvp_error_permission">لم يعد يُسمح لهذا التطبيق بفتح هذا الملف.</string>
+    <string name="xvp_error_app">لم يسمح التطبيق بذلك.</string>
+    <string name="xvp_error_unsupported">لا يمكن تشغيل هذا التنسيق هنا.</string>
+    <string name="xvp_error_damaged">الوسائط تالفة أو غير مكتملة.</string>
+    <string name="xvp_error_output">واجه هذا الجهاز مشكلة في التشغيل. يُرجى المحاولة مرة أخرى.</string>
+    <string name="xvp_error_missing">لم يعد الملف موجودًا.</string>
+    <string name="xvp_error_download">لا يمكن تنزيل هذا المحتوى.</string>
+    <string name="xvp_error_download_live">لا يمكن تنزيل بث مباشر.</string>
+    <string name="xvp_error_download_space">لا توجد مساحة كافية لهذا التنزيل.</string>
+    <string name="xvp_error_device">لا يمكن لهذا التطبيق تشغيل الوسائط على هذا الجهاز.</string>
+    <string name="xvp_error_internal">حدث خطأ ما. يُرجى المحاولة مرة أخرى.</string>
+
+    <string name="xvp_track_list">%1$s، %2$s</string>
+    <string name="xvp_track_bitrate">%1$.1f ميغابت/ث</string>
+    <string name="xvp_track_unknown_quality">جودة غير معروفة</string>
+    <string name="xvp_track_unknown_language">لغة غير معروفة</string>
+    <string name="xvp_track_mono">أحادي</string>
+    <string name="xvp_track_stereo">ستيريو</string>
+    <string name="xvp_track_surround">صوت محيطي</string>
+    <string name="xvp_track_forced">إجبارية</string>
+    <string name="xvp_track_description">وصف صوتي</string>
+    <string name="xvp_track_generated">مُولّد آليًا</string>
+    <string name="xvp_track_translation">مترجم</string>
+
+</resources>

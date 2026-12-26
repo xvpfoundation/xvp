@@ -1,0 +1,154 @@
+/* Motion. It explains or it is not here. Nothing fades up just because it scrolls in.
+     depth      near screens pass faster than far ones, and all show the same picture (visuals.css)
+     session    a recorded session plays back while you scroll past it (visuals.css)
+     streams    what comes in is uneven, what goes out keeps time (visuals.css)
+     race       a bar that shows a time fills in exactly that time
+     lights     the page goes dark while the player on the home page plays
+     pages      the header stays and its marker glides when you change pages
+   Everything is complete without motion: with reduced motion, without scripts, on paper. */
+
+/* ---- Race and marks ---- `moves` is set by site.js, when motion is welcome. */
+@layer components {
+  .race-key {
+    margin-top: var(--space-8);
+  }
+  .race-key button {
+    padding-block: var(--space-2);
+    color: var(--accent);
+    font-weight: var(--weight-label);
+    cursor: pointer;
+  }
+  .race-key button:hover {
+    color: var(--accent-hover);
+  }
+  .moves .bars .bar i {
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+  }
+  .moves .bars .value {
+    opacity: 0;
+  }
+  .moves .running .bars .bar i {
+    transform: none;
+    animation: fill var(--time, calc(var(--share) * 900ms)) linear backwards;
+  }
+  .moves .running .bars .value {
+    opacity: 1;
+    animation: appear 120ms calc(var(--time, var(--share) * 900ms)) ease-out backwards;
+  }
+  .moves .dots .on {
+    opacity: 0;
+  }
+  .moves .running .dots .on {
+    opacity: 1;
+    animation: appear 90ms ease-out backwards;
+    animation-delay: calc(sibling-index() * 38ms);
+  }
+  @keyframes fill {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@media print {
+  .moves .bars .bar i,
+  .moves .bars .value,
+  .moves .dots .on {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  /* What only works on a screen. */
+  .skip,
+  .menu-button,
+  .site-header .button,
+  .site-menu[popover],
+  .copy,
+  .race-key,
+  .sweep {
+    display: none !important;
+  }
+  .site-header {
+    position: static;
+  }
+  h2,
+  h3,
+  .chapter-head {
+    break-after: avoid;
+  }
+  /* Bars and marks are colors, so they have to print. */
+  body *,
+  body ::before,
+  body ::after {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    animation: none !important;
+    transition: none !important;
+  }
+  .more::details-content {
+    height: auto;
+    content-visibility: visible;
+  }
+}
+
+/* ---- House lights ---- while the video plays and is in view */
+@layer page {
+  body {
+    transition: background-color 900ms var(--ease);
+  }
+  .watching body:has(.theater.running) {
+    color-scheme: dark;
+    background-color: #050507;
+    color: var(--text-primary);
+  }
+  .watching body:has(.theater.running) .site-header {
+    background-color: #050507;
+  }
+}
+
+/* ---- From page to page ---- */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+.site-header {
+  view-transition-name: header;
+}
+.site-nav .here {
+  view-transition-name: here;
+}
+::view-transition-group(header) {
+  z-index: 1;
+}
+::view-transition-group(here) {
+  z-index: 2;
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+}
+::view-transition-old(root) {
+  animation: page-out 110ms ease-in both;
+}
+::view-transition-new(root) {
+  animation: page-in 260ms 60ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+::view-transition-group(title) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}

@@ -1,0 +1,30 @@
+name: MacPeerCheck
+options:
+  bundleIdPrefix: com.xvpfoundation.xvp.peer
+  deploymentTarget:
+    macOS: '15.0'
+packages:
+  XVP:
+    path: ../../../packages/xvp-apple
+settings:
+  SWIFT_VERSION: '6.0'
+  GENERATE_INFOPLIST_FILE: YES
+targets:
+  MacPeerCheck:
+    type: application
+    platform: macOS
+    sources:
+      - PeerCheck.swift
+    settings:
+      INFOPLIST_KEY_LSUIElement: YES
+    scheme:
+      testTargets:
+        - MacPeerTests
+  MacPeerTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - PeerTests.swift
+    dependencies:
+      - target: MacPeerCheck
+      - package: XVP

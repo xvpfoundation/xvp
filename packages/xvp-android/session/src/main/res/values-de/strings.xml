@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="xvp_session_channel">Wiedergabe</string>
+
+    <string name="xvp_session_play">Abspielen</string>
+    <string name="xvp_session_pause">Pause</string>
+    <string name="xvp_session_previous">Vorheriges</string>
+    <string name="xvp_session_next">Nächstes</string>
+    <plurals name="xvp_session_seek_back">
+        <item quantity="one">%1$d Sekunde zurück</item>
+        <item quantity="other">%1$d Sekunden zurück</item>
+    </plurals>
+    <plurals name="xvp_session_seek_forward">
+        <item quantity="one">%1$d Sekunde vor</item>
+        <item quantity="other">%1$d Sekunden vor</item>
+    </plurals>
+    <string name="xvp_session_shuffle_on">Mischen</string>
+    <string name="xvp_session_shuffle_off">Der Reihe nach</string>
+    <string name="xvp_session_repeat_all">Alle wiederholen</string>
+    <string name="xvp_session_repeat_one">Diesen wiederholen</string>
+    <string name="xvp_session_repeat_off">Nicht wiederholen</string>
+
+</resources>

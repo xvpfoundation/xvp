@@ -1,0 +1,103 @@
+@layer page {
+  /* The latest post. All of it is one link. */
+  .latest {
+    position: relative;
+    padding-block: var(--section-gap);
+    border-top: 1px solid var(--border-subtle);
+  }
+  .latest + .chapter {
+    margin-top: 0;
+    padding-top: 0;
+  }
+  .latest > div {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .latest h2 {
+    font-size: var(--type-feature);
+    font-stretch: var(--stretch-display);
+    letter-spacing: -0.038em;
+    line-height: var(--leading-title);
+  }
+  .latest h2 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .latest:hover h2 a,
+  .posts a:hover strong {
+    color: var(--accent);
+  }
+  .latest time,
+  .posts time {
+    font-size: var(--type-label);
+    font-weight: var(--weight-label);
+    color: var(--text-muted);
+  }
+
+  /* A title on the left. What it is about and its day on the right. */
+  .posts > li > a {
+    display: grid;
+    gap: var(--space-2) var(--space-12);
+    padding-block: var(--space-6);
+  }
+  .posts time {
+    display: block;
+    margin-top: var(--space-2);
+  }
+  .posts strong {
+    text-wrap: balance;
+  }
+  @media (min-width: 60rem) {
+    .posts > li > a {
+      grid-template-columns: 7fr 5fr;
+    }
+  }
+  h2 + .posts {
+    margin-top: var(--space-8);
+  }
+  .follow {
+    margin-top: var(--space-8);
+    font-size: var(--type-control);
+    color: var(--text-secondary);
+  }
+
+  /* What stands between the paragraphs. */
+  .prose > :is(.result, .tally, .stats, .table-frame, .code) {
+    margin-block: var(--space-10);
+  }
+  .prose .result {
+    padding-block: var(--space-8);
+    border-block: 1px solid var(--border-subtle);
+  }
+  .prose .bars {
+    padding: 0;
+  }
+  .tally {
+    display: grid;
+    gap: var(--space-5);
+    padding-block: var(--space-8);
+    border-block: 1px solid var(--border-subtle);
+  }
+  .tally .marks {
+    grid-template-columns: 1fr auto;
+    gap: var(--space-2) var(--space-4);
+    font-size: var(--type-control);
+  }
+  .tally .dots {
+    grid-area: 2 / 1 / auto / span 2;
+  }
+  .prose .stats {
+    padding-block: var(--space-8);
+    border-block: 1px solid var(--border-subtle);
+  }
+  .prose .stats dd {
+    font-size: var(--type-section);
+  }
+  .table .end {
+    text-align: end;
+  }
+  .table .end:last-child {
+    padding-inline-end: 0;
+  }
+}

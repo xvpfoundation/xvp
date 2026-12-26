@@ -1,0 +1,498 @@
+/* Shared parts. Keep this list short: a page composes these before it adds its own. */
+@layer components {
+  .icon {
+    width: var(--icon-md);
+    height: var(--icon-md);
+    flex: none;
+  }
+
+  /* Buttons. One strong, one quiet. No icons unless the icon is the label. */
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: var(--control-height);
+    padding: 0.5rem 1.125rem;
+    border-radius: var(--radius-control);
+    border: 1px solid transparent;
+    background: var(--button-face);
+    color: var(--button-text);
+    font-size: var(--type-control);
+    font-weight: var(--weight-label);
+    letter-spacing: var(--tracking-label);
+    line-height: 1.2;
+    white-space: nowrap;
+    transition:
+      background-color var(--transition-ui),
+      border-color var(--transition-ui),
+      color var(--transition-ui);
+  }
+  .button:hover {
+    background: var(--button-face-hover);
+  }
+  .button.quiet {
+    background: transparent;
+    border-color: var(--border-control);
+    color: var(--text-primary);
+  }
+  .button.quiet:hover {
+    background: var(--surface-card);
+    border-color: var(--border-hover);
+  }
+  .button.small {
+    min-height: 2.25rem;
+    padding: 0.25rem 0.875rem;
+    font-size: var(--type-label);
+  }
+
+  /* A link that leads on. The arrow is drawn, so it inherits everything. */
+  .go {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    font-weight: var(--weight-label);
+    color: var(--accent);
+    letter-spacing: var(--tracking-label);
+  }
+  .go::after {
+    content: '';
+    width: 0.5em;
+    height: 0.5em;
+    border: solid currentColor;
+    border-width: 0.125em 0.125em 0 0;
+    rotate: 45deg;
+    transition: translate 200ms var(--ease);
+  }
+  .go:hover {
+    color: var(--accent-hover);
+  }
+  .go:hover::after {
+    translate: 0.15em 0;
+  }
+  .go.out::after {
+    rotate: 0deg;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4) var(--space-6);
+  }
+
+  /* The top of every page but the home page. */
+  .page-top {
+    padding-block: var(--page-start) var(--section-gap);
+    display: grid;
+    gap: var(--space-6);
+  }
+  .page-top h1 {
+    max-width: 16ch;
+  }
+  .page-top > p {
+    max-width: var(--text-width);
+    font-size: var(--type-lead);
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+  .trail {
+    font-size: var(--type-label);
+    font-weight: var(--weight-label);
+    color: var(--text-muted);
+  }
+  .trail a:hover {
+    color: var(--text-primary);
+  }
+
+  /* A chapter: one idea, its headline, and what proves it. */
+  .chapter {
+    padding-block: var(--chapter) 0;
+  }
+  .chapter-head {
+    display: grid;
+    gap: var(--space-5);
+    margin-bottom: var(--section-gap);
+  }
+  .chapter-head h2 {
+    font-size: var(--type-feature);
+    font-stretch: var(--stretch-display);
+    letter-spacing: -0.038em;
+    max-width: 18ch;
+  }
+  .chapter-head > p {
+    max-width: 38rem;
+    font-size: var(--type-lead);
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+  @media (min-width: 60rem) {
+    .chapter-head.split {
+      grid-template-columns: 7fr 5fr;
+      align-items: end;
+      gap: var(--space-12);
+    }
+  }
+
+  /* Fine print behind an i. */
+  .note-mark {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 1.25em;
+    height: 1.25em;
+    margin-inline-start: 0.4em;
+    vertical-align: 0.08em;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    font-size: max(0.875rem, 0.62em);
+    font-weight: var(--weight-strong);
+    font-stretch: 100%;
+    line-height: 1;
+    letter-spacing: 0;
+    color: var(--text-muted);
+    transition: color var(--transition-ui);
+  }
+  .note-mark::before {
+    content: 'i';
+  }
+  .note-mark::after {
+    content: '';
+    position: absolute;
+    inset: -0.75rem;
+  }
+  .note-mark:hover,
+  .note-mark:has(+ .note-card:popover-open) {
+    color: var(--text-primary);
+  }
+  .note-card {
+    position: fixed;
+    inset: auto;
+    margin: var(--space-2) var(--space-4);
+    position-area: block-end;
+    position-try-fallbacks: flip-block;
+    justify-self: anchor-center;
+    width: min(24rem, 100vw - 2 * var(--space-4));
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--border-overlay);
+    border-radius: var(--radius-panel);
+    background: var(--surface-overlay);
+    color: var(--text-secondary);
+    box-shadow: var(--shadow-menu);
+    font-size: var(--type-label);
+    font-weight: var(--weight-body);
+    font-stretch: 100%;
+    letter-spacing: 0;
+    line-height: 1.5;
+    text-align: start;
+    text-wrap: pretty;
+    opacity: 0;
+    transition:
+      opacity 140ms ease,
+      display 140ms,
+      overlay 140ms;
+    transition-behavior: allow-discrete;
+  }
+  .note-card:popover-open {
+    opacity: 1;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  @supports not (position-area: block-end) {
+    .note-card {
+      inset: auto auto var(--space-6) 50%;
+      translate: -50% 0;
+    }
+  }
+  .note-card b {
+    color: var(--text-primary);
+  }
+
+  /* See more. The detail stays in the page, so search and find-in-page reach it. */
+  .more {
+    border-block: 1px solid var(--border-subtle);
+  }
+  .more + .more {
+    border-top: 0;
+  }
+  .more > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    min-height: 4rem;
+    padding-block: var(--space-3);
+    font-weight: var(--weight-label);
+    font-size: var(--type-subtitle);
+    letter-spacing: -0.012em;
+    cursor: pointer;
+    list-style: none;
+  }
+  .more > summary::-webkit-details-marker {
+    display: none;
+  }
+  .more > summary::after {
+    content: '';
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    background:
+      linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat,
+      linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat;
+    color: var(--text-secondary);
+    transition: rotate 240ms var(--ease);
+  }
+  .more[open] > summary::after {
+    background-size:
+      100% 1.5px,
+      1.5px 0;
+    rotate: 180deg;
+  }
+  .more > summary:hover::after {
+    color: var(--text-primary);
+  }
+  .more-body {
+    padding-block: var(--space-2) var(--space-8);
+    color: var(--text-secondary);
+    max-width: var(--text-width);
+  }
+  .more-body.wide {
+    max-width: none;
+  }
+  .more-body > * + * {
+    margin-top: var(--space-4);
+  }
+  .more::details-content {
+    transition:
+      height 320ms var(--ease),
+      content-visibility 320ms allow-discrete;
+    height: 0;
+    overflow: clip;
+  }
+  /* A link to something inside has to find it at its final place. */
+  .more:has(:target)::details-content {
+    transition: none;
+  }
+  .more[open]::details-content {
+    height: auto;
+  }
+  @supports (interpolate-size: allow-keywords) {
+    .more {
+      interpolate-size: allow-keywords;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .more::details-content,
+    .more > summary::after {
+      transition: none;
+    }
+  }
+
+  /* One choice out of a few, as plain words on a line. */
+  .segments {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0;
+    padding: 0.1875rem;
+    border-radius: calc(var(--radius-control) + 0.1875rem);
+    background: var(--surface-card);
+  }
+  .segments :is(button, label) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.375rem;
+    padding-inline: 1rem;
+    border-radius: var(--radius-control);
+    font-size: var(--type-label);
+    font-weight: var(--weight-label);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: color var(--transition-ui);
+  }
+  .segments :is(button, label):hover {
+    color: var(--text-primary);
+  }
+  .segments :is([aria-pressed='true'], [aria-selected='true'], label:has(:checked)) {
+    background: light-dark(var(--surface-page), var(--surface-overlay));
+    color: var(--text-primary);
+    box-shadow: 0 1px 2px #1111141f;
+  }
+  .segments input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .segments label:has(:focus-visible) {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+  }
+
+  /* Bars that compare one number between players. XVP wears the accent. */
+  .bars {
+    display: grid;
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .bars li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-2) var(--space-4);
+    align-items: baseline;
+  }
+  .bars .name {
+    font-weight: var(--weight-medium);
+    color: var(--text-secondary);
+  }
+  .bars .value {
+    color: var(--text-secondary);
+  }
+  .bars .bar {
+    grid-column: 1 / -1;
+    position: relative;
+    height: 0.75rem;
+  }
+  .bars .bar i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(var(--share) * 100%);
+    border-radius: 0 0.25rem 0.25rem 0;
+    background: var(--chart-others);
+  }
+  .bars .ours .name,
+  .bars .ours .value {
+    color: var(--text-primary);
+    font-weight: var(--weight-strong);
+  }
+  .bars .ours .bar i {
+    background: var(--chart-ours);
+  }
+
+  /* A code sample. */
+  .code {
+    border-radius: var(--radius-panel);
+    background: var(--surface-code);
+    border: 1px solid var(--border-subtle);
+    overflow: hidden;
+    min-width: 0;
+  }
+  .code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-height: 2.75rem;
+    padding-inline: var(--space-5) var(--space-2);
+    font-size: var(--type-caption);
+    font-weight: var(--weight-label);
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .code pre {
+    padding: var(--space-5);
+    overflow-x: auto;
+    font-size: 0.875rem;
+    line-height: 1.7;
+    tab-size: 2;
+  }
+  /* The ring runs around the whole sample. */
+  .code pre:focus-visible {
+    outline: none;
+  }
+  .code:has(pre:focus-visible) {
+    border-color: transparent;
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -1px;
+  }
+  .code code {
+    font-size: inherit;
+  }
+  :is(.code, .signature, .signature-line) .k {
+    color: light-dark(#8b2f8f, #e3a4ee);
+  }
+  :is(.code, .signature, .signature-line) .s {
+    color: light-dark(#0b6b54, #7ee7c6);
+  }
+  :is(.code, .signature, .signature-line) .c {
+    color: var(--text-muted);
+  }
+  :is(.code, .signature, .signature-line) .t {
+    color: light-dark(#1f5fa8, #93c1ff);
+  }
+  :is(.code, .signature, .signature-line) .f {
+    color: light-dark(#85500b, #f0c98b);
+  }
+  :is(.code, .signature, .signature-line) .n {
+    color: light-dark(#a8324a, #ffa9b8);
+  }
+  .code-head span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .copy {
+    flex: none;
+    min-height: 2rem;
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-item);
+    font-size: var(--type-caption);
+    font-weight: var(--weight-label);
+    color: var(--text-secondary);
+  }
+  .copy:hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+  }
+
+  /* Long text: news, articles, policies. */
+  .prose {
+    max-width: var(--text-width);
+    font-size: 1.125rem;
+    line-height: 1.65;
+  }
+  .prose > * + * {
+    margin-top: 1.25em;
+  }
+  .prose > :is(h2, h3) {
+    margin-top: 2em;
+  }
+  .prose > :is(h2, h3) + * {
+    margin-top: 0.75em;
+  }
+  .prose :is(ul, ol) {
+    padding-inline-start: 1.25em;
+  }
+  .prose li + li {
+    margin-top: 0.4em;
+  }
+  .prose :not(pre) > code {
+    padding: 0.1em 0.35em;
+    border-radius: var(--radius-detail);
+    background: var(--surface-card);
+  }
+
+  /* Hairline rows: the site's answer to a grid of cards. */
+  .rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .rows > li {
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .lead {
+    font-size: var(--type-lead);
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+  .muted {
+    color: var(--text-muted);
+  }
+  .small {
+    font-size: var(--type-label);
+  }
+}

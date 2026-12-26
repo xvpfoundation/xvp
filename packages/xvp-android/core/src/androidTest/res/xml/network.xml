@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+
+    <!-- The tests talk to a server on the device itself. -->
+    <base-config cleartextTrafficPermitted="true" />
+
+    <!-- The build makes its certificate, see WriteTestKey. -->
+    <domain-config>
+        <domain>localhost</domain>
+        <trust-anchors>
+            <certificates src="@raw/localhost" />
+        </trust-anchors>
+    </domain-config>
+
+    <!-- And this is how most apps treat all servers. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain>encrypted.example</domain>
+    </domain-config>
+
+</network-security-config>

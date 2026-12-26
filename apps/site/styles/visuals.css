@@ -1,0 +1,659 @@
+/* The site's own pictures. lib/visuals.mjs draws them. Flat color, the logo's shape,
+   real data. No film scenes, no glow, no gradient. */
+@layer components {
+  .art {
+    display: block;
+    max-width: none;
+    fill: #67f9d1;
+  }
+
+  /* ---- A window of the Mac app ---- appWindow(). The corners of the picture are clear,
+     so the shadow is the one of the window. */
+  .app-window img {
+    width: 100%;
+    filter: drop-shadow(0 1rem 2rem light-dark(#11111433, #00000080));
+  }
+
+  /* ---- Screens ---- One unit is a hundredth of the scene's width. */
+  .screens-scene,
+  .one-screen {
+    --u: 1cqw;
+    container-type: inline-size;
+    position: relative;
+    aspect-ratio: 100 / var(--tall, 52);
+    view-timeline: --scene block;
+  }
+  .device {
+    position: absolute;
+    left: calc(var(--x) * var(--u));
+    top: calc(var(--y) * var(--u));
+    width: calc(var(--dw) * var(--u));
+    height: calc(var(--dh) * var(--u));
+    border-radius: calc(var(--round) * var(--u));
+    background: light-dark(#111114, #2b2b32);
+    box-shadow: 0 0 0 max(1px, calc(0.1 * var(--u))) light-dark(#3a3a42, #4a4a54);
+  }
+  .device .glass {
+    position: absolute;
+    inset: calc(var(--bezel) * var(--u));
+    overflow: hidden;
+    border-radius: calc((var(--round) - var(--bezel)) * var(--u));
+    background: #0b0b0e;
+  }
+  /* Every screen holds the same whole picture, above the line of the controls. */
+  .device .glass {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .device .picture {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    container-type: size;
+    background: #102e2a;
+  }
+  .device .art {
+    height: 64cqh;
+  }
+  .device .line {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--pad) * 0.6 * var(--u));
+    padding: calc(var(--pad) * 0.72 * var(--u)) calc(var(--pad) * var(--u));
+    background: #0b0b0e;
+    color: #fff;
+  }
+  .device .line b {
+    width: calc(var(--pad) * 0.62 * var(--u));
+    aspect-ratio: 0.88;
+    background: currentColor;
+    clip-path: polygon(
+      0 0,
+      34% 0,
+      34% 100%,
+      0 100%,
+      0 0,
+      66% 0,
+      100% 0,
+      100% 100%,
+      66% 100%,
+      66% 0
+    );
+  }
+  .device .line span {
+    flex: 1;
+    height: max(2px, calc(var(--pad) * 0.16 * var(--u)));
+    background: #ffffff59;
+    overflow: hidden;
+  }
+  .device .line i {
+    display: block;
+    height: 100%;
+    background: #fff;
+    transform-origin: 0 50%;
+    transform: scaleX(0.5);
+  }
+  .device .foot,
+  .device .base {
+    position: absolute;
+    background: light-dark(#111114, #2b2b32);
+  }
+  .device .foot {
+    inset: 100% 36% auto;
+    height: calc(1.1 * var(--u));
+    clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%);
+    background: light-dark(#3a3a42, #4a4a54);
+  }
+  .device .base {
+    inset: calc(100% - 0.2 * var(--u)) -6% auto;
+    height: calc(1.3 * var(--u));
+    border-radius: calc(0.2 * var(--u)) calc(0.2 * var(--u)) calc(1 * var(--u)) calc(1 * var(--u));
+    background: light-dark(#3a3a42, #4a4a54);
+  }
+
+  .device.tv {
+    --x: 16;
+    --y: 1;
+    --dw: 60;
+    --dh: 34;
+    --bezel: 0.45;
+    --round: 0.8;
+    --pad: 1.9;
+    --depth: 3.4;
+  }
+  .device.laptop {
+    --x: 60;
+    --y: 22;
+    --dw: 36;
+    --dh: 23.4;
+    --bezel: 0.7;
+    --round: 1.2;
+    --pad: 1.4;
+    --depth: 0.6;
+  }
+  .device.tablet {
+    --x: 3;
+    --y: 22;
+    --dw: 29;
+    --dh: 21;
+    --bezel: 1;
+    --round: 1.9;
+    --pad: 1.4;
+    --depth: -1.6;
+  }
+  .device.phone {
+    --x: 23.5;
+    --y: 22.5;
+    --dw: 12.4;
+    --dh: 26.4;
+    --bezel: 0.45;
+    --round: 2;
+    --pad: 1.1;
+    --depth: -4.6;
+  }
+  .device.pocket {
+    --x: 40;
+    --y: 38;
+    --dw: 23;
+    --dh: 10.8;
+    --bezel: 0.45;
+    --round: 1.6;
+    --pad: 1.1;
+    --depth: -3.2;
+  }
+  /* Upright, the picture keeps its shape and the controls sit right below it. */
+  .device.phone .glass {
+    grid-template-rows: auto auto;
+    align-content: center;
+  }
+  .device.phone .picture {
+    aspect-ratio: 16 / 9;
+  }
+  @media (max-width: 47.99rem) {
+    .screens-scene {
+      --tall: 112;
+    }
+    .screens-scene .tv {
+      --x: 0;
+      --y: 0;
+      --dw: 100;
+      --dh: 56.6;
+      --round: 1.4;
+      --bezel: 0.8;
+      --pad: 3.4;
+    }
+    .screens-scene .laptop {
+      --x: 36;
+      --y: 47;
+      --dw: 58;
+      --dh: 36.6;
+      --bezel: 1.1;
+      --round: 2;
+      --pad: 2.6;
+    }
+    .screens-scene .tablet {
+      display: none;
+    }
+    .screens-scene .phone {
+      --x: 5;
+      --y: 43;
+      --dw: 27;
+      --dh: 57;
+      --bezel: 1;
+      --round: 4.4;
+      --pad: 2.6;
+    }
+    .screens-scene .pocket {
+      --x: 44;
+      --y: 78;
+      --dw: 48;
+      --dh: 22.6;
+      --bezel: 1;
+      --round: 3.4;
+      --pad: 2.4;
+    }
+  }
+
+  /* One device fills the width that it gets. */
+  .one-screen .device {
+    --x: 0;
+    --y: 0;
+    --dw: 100;
+    --depth: 0;
+  }
+  .one-screen.tv {
+    --tall: 59.4;
+  }
+  .one-screen.tv .device {
+    --dh: 57;
+    --bezel: 0.5;
+    --round: 1;
+    --pad: 2;
+  }
+  .one-screen.laptop {
+    --tall: 62.6;
+    margin-inline: 5%;
+  }
+  .one-screen.laptop .device {
+    --dh: 61;
+    --bezel: 1.2;
+    --round: 2;
+    --pad: 2.2;
+  }
+  .one-screen.pocket {
+    --tall: 47;
+  }
+  .one-screen.pocket .device {
+    --dh: 47;
+    --bezel: 1.5;
+    --round: 6.5;
+    --pad: 3;
+  }
+  .one-screen:is(.phone, .corner) {
+    --tall: 205;
+  }
+  .one-screen:is(.phone, .corner) .device {
+    --dh: 205;
+    --bezel: 3;
+    --round: 15;
+    --pad: 7;
+  }
+  .corner .picture {
+    transform-origin: 0 0;
+    transform: translate(46%, 122%) scale(0.48);
+  }
+  .talk {
+    position: absolute;
+    inset: 12% 7% auto;
+    display: grid;
+    gap: calc(4 * var(--u));
+  }
+  .talk i {
+    height: calc(17 * var(--u));
+    width: 68%;
+    border-radius: calc(7 * var(--u));
+    background: #26262d;
+  }
+  .talk i:nth-child(even) {
+    justify-self: end;
+    width: 56%;
+    background: #3b3b45;
+  }
+
+  /* ---- Pictures in a row ---- */
+  .frames {
+    display: grid;
+    grid-template-columns: repeat(var(--across, 4), minmax(0, 1fr));
+    gap: var(--space-5) var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--type-caption);
+    color: var(--text-muted);
+    view-timeline: --scene block;
+  }
+  @media (min-width: 75rem) {
+    .frames {
+      --across: 8;
+    }
+  }
+  .frames div {
+    position: relative;
+    aspect-ratio: 4 / 5;
+    margin-bottom: var(--space-2);
+    overflow: hidden;
+    background: #102e2a;
+  }
+  .frames .art {
+    position: absolute;
+    width: 190%;
+    left: calc(-20% - var(--n) * 7%);
+    top: 14%;
+  }
+  .frames b {
+    position: absolute;
+    inset: auto auto 0 0;
+    padding: 0.25rem 0.5rem;
+    background: #0b0b0e;
+    color: #fff;
+    font-size: var(--type-label);
+  }
+
+  /* ---- Past the end ---- */
+  .past p {
+    font-size: clamp(3rem, 18.5vw, 18rem);
+    font-weight: var(--weight-display);
+    font-stretch: var(--stretch-display);
+    letter-spacing: -0.055em;
+    line-height: 0.95;
+    white-space: nowrap;
+    color: var(--border-control);
+  }
+  .past b {
+    font-weight: inherit;
+    color: var(--text-primary);
+  }
+  .past span {
+    display: block;
+    position: relative;
+    height: 0.375rem;
+    margin-top: var(--space-6);
+    background: var(--chart-ours);
+  }
+  .past span::after {
+    content: '';
+    position: absolute;
+    inset: 50% 0 auto auto;
+    width: 1.5rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--chart-ours);
+    translate: 0 -50%;
+  }
+
+  /* ---- The logo's shape behind words ---- */
+  .backdrop {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    background: #102e2a;
+    view-timeline: --scene block;
+  }
+  .backdrop .art {
+    position: absolute;
+    right: -12%;
+    top: 50%;
+    width: max(62%, 40rem);
+    translate: 0 -50%;
+    fill: #1d4a43;
+    mask-image: linear-gradient(to right, transparent, #000 55%);
+  }
+
+  /* ---- A recorded session ---- */
+  .session {
+    position: relative;
+    display: grid;
+    gap: var(--space-5);
+    margin: 0;
+    overflow-x: clip;
+    view-timeline: --scene block;
+  }
+  .lane {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .lane p {
+    font-size: var(--type-label);
+    font-weight: var(--weight-label);
+    color: var(--text-secondary);
+  }
+  .lane > div {
+    position: relative;
+    height: clamp(3.5rem, 8vw, 6.5rem);
+    border-bottom: 1px solid var(--border-control);
+  }
+  .lane svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .lane .offered {
+    fill: var(--chart-others);
+  }
+  .lane .stored {
+    fill: color-mix(in oklab, var(--chart-ours) 55%, var(--surface-page));
+  }
+  .lane .mark {
+    position: absolute;
+    bottom: 0;
+    height: 100%;
+    display: flex;
+    align-items: end;
+    padding: 0 0 0.375rem 0.5rem;
+    border-inline-start: 1px solid var(--border-control);
+    font-size: var(--type-caption);
+    font-weight: var(--weight-label);
+    white-space: nowrap;
+  }
+  @media (max-width: 40rem) {
+    .lane .fault {
+      align-items: start;
+      padding: 0 0 0 0.25rem;
+      line-height: 1;
+    }
+  }
+  .lane .fault {
+    border-color: var(--chart-fault);
+    color: var(--chart-fault);
+    background: repeating-linear-gradient(
+      -55deg,
+      transparent 0 5px,
+      color-mix(in oklab, var(--chart-fault) 45%, transparent) 5px 6px
+    );
+  }
+  .lane.shown > div {
+    height: 2.75rem;
+    border: 0;
+  }
+  .lane.shown span {
+    position: absolute;
+    inset-block: 0;
+    background: var(--chart-ours);
+    color: #0b0b0e;
+    overflow: hidden;
+    container-type: inline-size;
+  }
+  /* A part too short for its words goes without them. */
+  @container (max-width: 2.75rem) {
+    .lane.shown b {
+      display: none;
+    }
+  }
+  .lane.shown span + span {
+    box-shadow: inset 1px 0 #0b0b0e59;
+  }
+  .lane.shown b {
+    display: block;
+    padding: 0.7rem 0.625rem;
+    font-size: var(--type-label);
+    line-height: 1.35;
+  }
+  .sweep {
+    position: absolute;
+    inset: 1.75rem 0 0;
+    border-inline-start: 2px solid var(--text-primary);
+    opacity: 0;
+  }
+  @media (max-width: 47.99rem) {
+    .lane.shown b {
+      padding-inline: 0.25rem;
+      font-size: 0.6875rem;
+      letter-spacing: -0.02em;
+      padding-block: 0.875rem;
+    }
+  }
+
+  /* ---- In, through, out ---- */
+  .streams {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: clamp(0.75rem, 2vw, 1.75rem);
+    font-size: clamp(0.9375rem, 1.6vw, 1.375rem);
+    font-weight: var(--weight-label);
+    letter-spacing: -0.012em;
+    view-timeline: --scene block;
+  }
+  .streams ul {
+    display: grid;
+    grid-auto-rows: 1fr;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-height: clamp(20rem, 38vw, 32rem);
+  }
+  .streams ul:first-child {
+    text-align: end;
+  }
+  .paths {
+    position: relative;
+  }
+  .paths > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .paths > svg path {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+    stroke-width: clamp(3px, 0.7vw, 9px);
+    stroke: var(--chart-ours);
+  }
+  /* What comes in is uneven. What goes out keeps time. */
+  .paths .in {
+    stroke: var(--chart-others);
+    stroke-dasharray: 34 7 12 9 58 14 21 6 9 17;
+    stroke-dashoffset: calc(var(--n) * 23px);
+  }
+  .paths .out {
+    stroke-dasharray: 16 5;
+  }
+  .paths .next {
+    stroke: var(--border-control);
+    stroke-dasharray: 2 6;
+  }
+  .paths p {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    translate: -50% -50%;
+    display: grid;
+    place-items: center;
+    width: clamp(4rem, 9vw, 7.5rem);
+    aspect-ratio: 1;
+    background: #102e2a;
+  }
+  .paths .art {
+    width: 62%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @layer components {
+      /* Near screens pass faster than far ones. On all of them the camera pulls back at the
+         same moment, from inside the logo until the whole of it is there. */
+      .screens-scene .device {
+        animation: pass linear both;
+        animation-timeline: --scene;
+      }
+      .screens-scene .art {
+        animation: pull-back cubic-bezier(0.3, 0, 0.2, 1) both;
+        animation-timeline: --scene;
+        animation-range: entry 35% cover 46%;
+      }
+      .screens-scene .line i {
+        animation: progress linear both;
+        animation-timeline: --scene;
+      }
+      .backdrop .art {
+        animation: far linear both;
+        animation-timeline: --scene;
+      }
+      .session .lane > div {
+        animation: reveal linear both;
+        animation-timeline: --scene;
+        animation-range: entry 70% cover 58%;
+      }
+      .session .sweep {
+        animation:
+          sweep-by linear both,
+          sweep-show linear both;
+        animation-timeline: --scene;
+        animation-range: entry 70% cover 58%;
+      }
+      .paths .in,
+      .paths .out {
+        animation: travel linear both;
+        animation-timeline: --scene;
+      }
+      /* These lines are drawn from the screen to the engine. */
+      .paths .out {
+        animation-direction: reverse;
+      }
+    }
+    @layer components {
+      .corner .picture {
+        animation: to-corner linear both;
+        animation-timeline: --scene;
+        animation-range: cover 32% cover 58%;
+      }
+    }
+    @keyframes to-corner {
+      from {
+        transform: none;
+      }
+    }
+    @keyframes pass {
+      from {
+        transform: translateY(calc(var(--depth) * -1 * var(--u)));
+      }
+      to {
+        transform: translateY(calc(var(--depth) * var(--u)));
+      }
+    }
+    @keyframes pull-back {
+      from {
+        transform: scale(3.4);
+      }
+    }
+    @keyframes progress {
+      from {
+        transform: scaleX(0.08);
+      }
+      to {
+        transform: scaleX(0.92);
+      }
+    }
+    @keyframes far {
+      from {
+        transform: translateY(-9%);
+      }
+      to {
+        transform: translateY(9%);
+      }
+    }
+    @keyframes reveal {
+      from {
+        clip-path: inset(0 100% 0 0);
+      }
+      to {
+        clip-path: inset(0);
+      }
+    }
+    @keyframes sweep-by {
+      to {
+        transform: translateX(100%);
+      }
+    }
+    @keyframes sweep-show {
+      0%,
+      96% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+      }
+    }
+    @keyframes travel {
+      from {
+        stroke-dashoffset: calc(var(--n) * 23px + 620px);
+      }
+      to {
+        stroke-dashoffset: calc(var(--n) * 23px);
+      }
+    }
+  }
+}

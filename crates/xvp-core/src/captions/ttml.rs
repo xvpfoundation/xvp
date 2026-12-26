@@ -1,0 +1,490 @@
+//! Text-only TTML sidecars with parallel media timing. XML characters reach
+//! the renderer as plain text, never as another caption or markup language.
+use super::{Cue, MAX_BYTES, MAX_CUE_BYTES, MAX_CUES, markup::decorate};
+use crate::order::{rank, sort_by_key};
+use roxmltree::{Document, Node, ParsingOptions};
+
+const TT: &str = "http://www.w3.org/ns/ttml";
+const STYLE: &str = "http://www.w3.org/ns/ttml#styling";
+const SECOND: u64 = 1_000_000_000;
+const LIMIT: u64 = 1_000 * 3_600 * SECOND;
+
+mod clock;
+mod layout;
+mod styles;
+use clock::Clock;
+use styles::Styles;
+
+#[derive(Clone, Copy)]
+struct Context {
+    clock: Clock,
+    start: u128,
+    end: Option<u128>,
+    flags: u8,
+    block: layout::Block,
+}
+
+impl Context {
+    fn child(self, node: Node<'_, '_>, styles: &Styles) -> Option<Self> {
+        let mut next = self;
+        styles.apply(node, &mut next)?;
+        let mut stop = None;
+        let mut duration = None;
+        for a in node.attributes() {
+            match (a.namespace(), a.name(), a.value()) {
+                (None, "begin", value) => {
+                    next.start = self.start.checked_add(self.clock.time(value)?)?
+                }
+                (None, "end", value) => {
+                    stop = Some(self.start.checked_add(self.clock.time(value)?)?)
+                }
+                (None, "dur", value) => duration = Some(self.clock.time(value)?),
+                (None, "timeContainer", "par") | (_, "timeBase", "media") => {}
+                (
+                    _,
+                    "begin" | "end" | "dur" | "timeContainer" | "timeBase" | "repeatCount"
+                    | "repeatDur" | "condition",
+                    _,
+                ) => return None,
+                _ => {}
+            }
+        }
+        if stop.is_some_and(|end| end < next.start) {
+            return None;
+        }
+        let duration_end = duration.map(|d| next.start + d);
+        next.end = [self.end, stop, duration_end].into_iter().flatten().min();
+        let limit = self.clock.scale(LIMIT);
+        (next.start < limit && next.end.is_none_or(|end| end <= limit)).then_some(next)
+    }
+}
+
+struct Part<'a> {
+    timing: Context,
+    text: Option<&'a str>, // None denotes an explicit line break.
+}
+
+fn inline<'a>(
+    parent: Node<'a, '_>,
+    timing: Context,
+    styles: &Styles,
+    depth: usize,
+    parts: &mut Vec<Part<'a>>,
+) -> Option<()> {
+    if depth > 32 {
+        return None;
+    }
+    for child in parent.children() {
+        if child.is_text() {
+            parts.push(Part {
+                timing,
+                text: child.text(),
+            });
+        } else if child.is_element() {
+            let scope = timing.child(child, styles)?;
+            match child.tag_name().name() {
+                "span" => inline(child, scope, styles, depth + 1, parts)?,
+                "br" if !child.has_children() => parts.push(Part {
+                    timing: scope,
+                    text: None,
+                }),
+                _ => return None,
+            }
+        }
+    }
+    Some(())
+}
+
+fn render(parts: &[Part<'_>], clock: Clock, start: u128, end: u128) -> Cue {
+    let mut text = String::new();
+    let mut styles = Vec::new();
+    let mut units = 0;
+    let mut space = false;
+    for part in parts {
+        if part.timing.start > start || part.timing.end.is_some_and(|stop| stop <= start) {
+            continue;
+        }
+        let Some(value) = part.text else {
+            text.push('\n');
+            units += 1;
+            space = false;
+            continue;
+        };
+        let offset = text.len();
+        let leading = space;
+        for c in value.chars() {
+            if matches!(c, ' ' | '\t' | '\r' | '\n') {
+                space = !text.is_empty() && !text.ends_with('\n');
+            } else if !c.is_control() {
+                if space {
+                    text.push(' ');
+                    space = false;
+                }
+                text.push(c);
+            }
+        }
+        let next = units + text[offset..].encode_utf16().count() as u16;
+        if next > units {
+            decorate(
+                &mut styles,
+                units + u16::from(leading),
+                next,
+                part.timing.flags,
+            );
+        }
+        units = next;
+    }
+    Cue {
+        start: clock.seconds(start),
+        end: clock.seconds(end),
+        text,
+        styles,
+        placement: None,
+        picture: None,
+    }
+}
+
+#[derive(Default)]
+struct Script {
+    styles: Styles,
+    cues: Vec<Cue>,
+    bytes: usize,
+    work: usize,
+}
+
+impl Script {
+    fn paragraph(&mut self, node: Node<'_, '_>, scope: Context) -> Option<()> {
+        let mut parts = Vec::new();
+        inline(node, scope, &self.styles, 0, &mut parts)?;
+        let bytes = parts
+            .iter()
+            .map(|p| p.text.map_or(1, str::len))
+            .sum::<usize>();
+        if bytes > MAX_CUE_BYTES {
+            return None;
+        }
+        let mut times = Vec::new();
+        for part in &parts {
+            let timing = part.timing;
+            if let Some(end) = timing.end {
+                if end > timing.start {
+                    for time in [timing.start, end] {
+                        if let Err(at) = times.binary_search(&time) {
+                            times.insert(at, time);
+                        }
+                    }
+                }
+            } else if part.text.is_some_and(|s| !s.trim().is_empty()) {
+                return None;
+            }
+            // Timed spans can replicate a long paragraph at every timestamp.
+            // Cap both the output and the amount scanned to produce it.
+            if times.len() > 65 {
+                return None;
+            }
+        }
+        self.work += (parts.len() + bytes) * times.len().saturating_sub(1);
+        if self.work > 4 * MAX_BYTES {
+            return None;
+        }
+        for &[start, end] in times.array_windows() {
+            let mut cue = render(&parts, scope.clock, start, end);
+            cue.placement = self.styles.placement(scope.block);
+            if cue.text.trim().is_empty() {
+                continue;
+            }
+            self.bytes += cue.text.len();
+            if self.bytes > MAX_BYTES || self.cues.len() >= MAX_CUES {
+                return None;
+            }
+            self.cues.push(cue);
+        }
+        Some(())
+    }
+
+    fn blocks(&mut self, parent: Node<'_, '_>, timing: Context, depth: usize) -> Option<()> {
+        if depth > 32 {
+            return None;
+        }
+        for node in parent.children().filter(Node::is_element) {
+            let scope = timing.child(node, &self.styles)?;
+            match node.tag_name().name() {
+                "div" => self.blocks(node, scope, depth + 1)?,
+                "p" => self.paragraph(node, scope)?,
+                _ => return None,
+            }
+        }
+        Some(())
+    }
+}
+
+pub(super) fn parse(input: &str) -> Option<Vec<Cue>> {
+    document(input, None).filter(|cues| !cues.is_empty())
+}
+
+/// A segmented TTML sample can be silent. Its presentation end also
+/// bounds otherwise open-ended text on the media timeline.
+pub(super) fn sample(input: &str, end: f64) -> Option<Vec<Cue>> {
+    let limit = ((end * SECOND as f64).ceil() as u64).min(LIMIT);
+    document(input, Some(limit))
+}
+
+fn document(input: &str, end: Option<u64>) -> Option<Vec<Cue>> {
+    let doc = Document::parse_with_options(
+        input,
+        ParsingOptions {
+            allow_dtd: false,
+            nodes_limit: 80_000,
+            ..Default::default()
+        },
+    )
+    .ok()?;
+    let root = doc.root_element();
+    let ns = root.tag_name().namespace();
+    if root.tag_name().name() != "tt" || !matches!(ns, None | Some(TT)) {
+        return None;
+    }
+    // Image-based IMSC can contain no text. Do not treat those samples
+    // as intentional silent intervals in a fragmented text track.
+    if end.is_some()
+        && root.descendants().filter(Node::is_element).any(|n| {
+            matches!(n.tag_name().name(), "image" | "audio" | "data")
+                || n.attributes()
+                    .any(|a| matches!(a.name(), "backgroundImage" | "src"))
+        })
+    {
+        return None;
+    }
+    let mut children = root.children().filter(Node::is_element);
+    let first = children.next()?;
+    let body = if first.has_tag_name("head") {
+        children.next()?
+    } else {
+        first
+    };
+    if !body.has_tag_name("body") || children.next().is_some() {
+        return None;
+    }
+    if body
+        .descendants()
+        .filter(Node::is_element)
+        .any(|n| n.tag_name().namespace() != ns)
+    {
+        return None;
+    }
+    let mut script = Script {
+        styles: Styles::read(root)?,
+        ..Script::default()
+    };
+    let clock = Clock::read(root)?;
+    let timing = Context {
+        clock,
+        start: 0,
+        flags: 0,
+        block: layout::Block::default(),
+        end: end.map(|n| clock.scale(n)),
+    }
+    .child(root, &script.styles)?
+    .child(body, &script.styles)?;
+    script.blocks(body, timing, 0)?;
+    sort_by_key(&mut script.cues, |cue| rank(cue.start));
+    Some(script.cues)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::captions::{MAX_CUE_BYTES, MAX_CUES, parse};
+
+    #[test]
+    fn parallel_intervals_are_relative_and_clipped() {
+        let cues = parse(r#"<?xml version="1.0"?>
+          <tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttp="http://www.w3.org/ns/ttml#parameter" ttp:timeBase="media">
+            <head><metadata>Ignore this</metadata></head>
+            <body begin="0.5h" dur="1m"><div begin="00:00:20" dur="3s">
+              <p begin="00:00:02.500" end="4s">Clipped</p>
+              <p begin="500ms" dur="1s" end="2s">Duration wins</p>
+              <div begin="1s" dur="1.5s"><p begin="0.3s">Inherited</p></div>
+              <p begin="4s" dur="1s">Outside</p>
+            </div></body>
+          </tt>"#).unwrap();
+        assert_eq!(
+            cues.iter()
+                .map(|c| (c.start, c.end, c.text.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                (1820.5, 1821.5, "Duration wins"),
+                (1821.3, 1822.5, "Inherited"),
+                (1822.5, 1823., "Clipped"),
+            ]
+        );
+    }
+
+    #[test]
+    fn inline_spans_and_rtl_stay_plain_with_utf16_styles() {
+        let cues = parse(r##"<tt:tt xmlns:tt="http://www.w3.org/ns/ttml" xmlns:s="http://www.w3.org/ns/ttml#styling">
+        <tt:body><tt:div><tt:p dur="1s">
+          🌅 <tt:span s:fontWeight="bold">海<tt:span s:fontStyle="italic">ن</tt:span></tt:span>
+          <tt:br/> مرحبا &amp; &lt;b&gt; &amp;lt;
+        </tt:p></tt:div></tt:body></tt:tt>"##).unwrap();
+        assert_eq!(cues[0].text, "🌅 海ن\nمرحبا & <b> &lt;");
+        assert_eq!(
+            cues[0]
+                .styles
+                .iter()
+                .map(|r| (r.start, r.end, r.flags))
+                .collect::<Vec<_>>(),
+            [(3, 4, 1), (4, 5, 3)]
+        );
+    }
+
+    #[test]
+    fn timed_spans_use_exact_boundaries_and_keep_gaps() {
+        let cues = parse(
+            r#"<tt><body><p begin="100ms">
+          <span dur="200ms">A<span begin="0.1s">B</span></span>
+          <span begin="0.2s" end="0.5s">C</span>
+          <span begin="1s" dur="0.2s">D</span>
+        </p></body></tt>"#,
+        )
+        .unwrap();
+        assert_eq!(
+            cues.iter()
+                .map(|c| (c.start, c.end, c.text.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                (0.1, 0.2, "A"),
+                (0.2, 0.3, "AB"),
+                (0.3, 0.6, "C"),
+                (1.1, 1.3, "D"),
+            ]
+        );
+    }
+
+    #[test]
+    fn rational_frames_and_ticks_share_boundaries() {
+        let xml = r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttp="http://www.w3.org/ns/ttml#parameter"
+            ttp:frameRate="30" ttp:frameRateMultiplier="1000 1001" ttp:subFrameRate="2">
+          <body begin="1s"><div><p begin="1f" dur="29f"><span dur="1f">A</span><span begin="2t">B</span></p>
+          <p begin="1.001s" dur="00:00:00:14.1">C</p></div></body></tt>"#;
+        let cues = parse(xml).unwrap();
+        assert_eq!(cues.len(), 3);
+        assert_eq!(cues[0].end, cues[1].start);
+        assert_eq!(cues[1].end, cues[2].start);
+        assert_eq!(cues[2].start, 2.001);
+        assert!((cues[2].end - (2.001 + 14.5 * 1.001 / 30.)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn explicit_ticks_and_media_time_defaults() {
+        let xml = r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttp="http://www.w3.org/ns/ttml#parameter"
+            ttp:frameRate="25" ttp:tickRate="90000">
+            <body><p begin="45000t" dur="12.5f">A</p></body></tt>"#;
+        let cues = parse(xml).unwrap();
+        assert_eq!((cues[0].start, cues[0].end), (0.5, 1.));
+        let clipped = super::sample(xml, 0.75).unwrap();
+        assert_eq!((clipped[0].start, clipped[0].end), (0.5, 0.75));
+        let cues = parse(r#"<tt xmlns="http://www.w3.org/ns/ttml"><body><p begin="1t" dur="15f">X</p></body></tt>"#).unwrap();
+        assert_eq!((cues[0].start, cues[0].end), (1., 1.5));
+    }
+
+    #[test]
+    fn large_tick_counts_retain_fractional_precision() {
+        let xml = r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttp="http://www.w3.org/ns/ttml#parameter" ttp:tickRate="27000000">
+          <body><p begin="97200000000.5t" dur="27000000t">After an hour</p></body></tt>"#;
+        let cues = parse(xml).unwrap();
+        assert!((cues[0].start - (3600. + 0.5 / 27_000_000.)).abs() < 1e-12);
+        assert!((cues[0].end - cues[0].start - 1.).abs() < 1e-12);
+        assert!(parse(&xml.replace("97200000000.5t", "18446744073709551615.9t")).is_none());
+    }
+
+    #[test]
+    fn reject_invalid_frame_clocks_rates_and_overflow() {
+        let make = |params, time| {
+            format!(
+                r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttp="http://www.w3.org/ns/ttml#parameter" {params}>
+          <body><p dur="{time}">X</p></body></tt>"#
+            )
+        };
+        for params in [
+            r#"ttp:tickRate="0""#,
+            r#"ttp:frameRate="0""#,
+            r#"ttp:frameRateMultiplier="1 0""#,
+            r#"ttp:frameRateMultiplier="2 3 4""#,
+            r#"ttp:subFrameRate="0""#,
+            r#"ttp:dropMode="dropNTSC""#,
+            r#"ttp:frameRate="4294967295" ttp:tickRate="4294967295" ttp:subFrameRate="2""#,
+        ] {
+            assert!(parse(&make(params, "1f")).is_none(), "{params}");
+        }
+        for time in [
+            "00:00:00:25",
+            "00:00:00:03.2",
+            "00:00:00:1",
+            "00:00:00.1:12",
+            "00:00:00:02.",
+            "9999999999999999t",
+            "0.1💥",
+            "",
+        ] {
+            assert!(
+                parse(&make(r#"ttp:frameRate="25" ttp:subFrameRate="2""#, time)).is_none(),
+                "{time}"
+            );
+        }
+    }
+
+    #[test]
+    fn unsupported_timing_and_markup_fail_without_fallback() {
+        for value in [
+            "NaNs",
+            "1e10s",
+            "-1s",
+            "1.s",
+            ".5s",
+            "0.0000001ms",
+            "1:03:00",
+            "00:60:00",
+            "00:00:60",
+            "00:00:02:12",
+            "1t",
+            "1f",
+            "99999999999999999999h",
+        ] {
+            assert!(
+                parse(&format!(
+                    r#"<tt><body><p dur="1s">OK</p><p dur="{value}">Wrong</p></body></tt>"#
+                ))
+                .is_none(),
+                "{value}"
+            );
+        }
+        for invalid in [
+            r#"<!DOCTYPE tt><tt><body><p dur="1s">A</p></body></tt>"#,
+            r#"<tt xmlns="other"><body><p dur="1s">A</p></body></tt>"#,
+            r#"<tt><body><p begin="2s" end="1s">A</p></body></tt>"#,
+            r#"<tt><body><p begin="2s">A</p></body></tt>"#,
+            r#"<tt><body timeContainer="seq"><p dur="1s">A</p></body></tt>"#,
+            r#"<tt xmlns:ttp="http://www.w3.org/ns/ttml#parameter" ttp:timeBase="smpte"><body><p dur="1s">A</p></body></tt>"#,
+            r#"<tt><body><p dur="1s"><script>text</script></p></body></tt>"#,
+            r#"<tt><body><p dur="1s"><span xmlns="other">A</span></p></body></tt>"#,
+            r#"<tt><body><p dur="1s">A</p></body>"#,
+            "<tt>\n00:00.000 --> 00:01.000\nx\n</tt>",
+        ] {
+            assert!(parse(invalid).is_none(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn bound_depth_cue_count_size_and_expansion() {
+        let script = |inner: String| format!(r#"<tt><body><p dur="60s">{inner}</p></body></tt>"#);
+        assert!(parse(&script("a".repeat(MAX_CUE_BYTES))).is_some());
+        assert!(parse(&script("a".repeat(MAX_CUE_BYTES + 1))).is_none());
+        assert!(parse(&script("<span>".repeat(40) + "A" + &"</span>".repeat(40))).is_none());
+        let cues = r#"<p dur="1s">X</p>"#.repeat(MAX_CUES + 1);
+        assert!(parse(&format!("<tt><body>{cues}</body></tt>")).is_none());
+        let spans = (1..=70)
+            .map(|i| format!(r#"<span begin="{i}ms">a</span>"#))
+            .collect::<String>();
+        assert!(parse(&script(spans)).is_none());
+    }
+}

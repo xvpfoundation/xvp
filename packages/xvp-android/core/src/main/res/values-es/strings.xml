@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="xvp_error_network">No se puede acceder al servidor.</string>
+    <string name="xvp_error_timeout">El servidor tardó demasiado en responder.</string>
+    <string name="xvp_error_gone">El servidor no tiene este archivo (%1$s).</string>
+    <string name="xvp_error_refused">El servidor rechazó la solicitud (%1$s).</string>
+    <string name="xvp_error_insecure">Esta conexión no es segura, por eso la aplicación no la permite.</string>
+    <string name="xvp_error_local_network">Esta aplicación no tiene permiso para acceder a los dispositivos de la red local.</string>
+    <string name="xvp_error_permission">Esta aplicación ya no tiene permiso para abrir este archivo.</string>
+    <string name="xvp_error_app">La aplicación no lo permitió.</string>
+    <string name="xvp_error_unsupported">Este formato no se puede reproducir aquí.</string>
+    <string name="xvp_error_damaged">El contenido está dañado o incompleto.</string>
+    <string name="xvp_error_output">Este dispositivo tuvo un problema con la reproducción. Inténtalo de nuevo.</string>
+    <string name="xvp_error_missing">El archivo ya no está.</string>
+    <string name="xvp_error_download">Este contenido no se puede descargar.</string>
+    <string name="xvp_error_download_live">Una emisión en directo no se puede descargar.</string>
+    <string name="xvp_error_download_space">No hay espacio suficiente para esta descarga.</string>
+    <string name="xvp_error_device">Esta aplicación no puede reproducir contenido en este dispositivo.</string>
+    <string name="xvp_error_internal">Algo salió mal. Inténtalo de nuevo.</string>
+
+    <string name="xvp_track_list">%1$s, %2$s</string>
+    <string name="xvp_track_bitrate">%1$.1f Mbit/s</string>
+    <string name="xvp_track_unknown_quality">Calidad desconocida</string>
+    <string name="xvp_track_unknown_language">Idioma desconocido</string>
+    <string name="xvp_track_mono">Mono</string>
+    <string name="xvp_track_stereo">Estéreo</string>
+    <string name="xvp_track_surround">Sonido envolvente</string>
+    <string name="xvp_track_forced">forzados</string>
+    <string name="xvp_track_description">audiodescripción</string>
+    <string name="xvp_track_generated">generado automáticamente</string>
+    <string name="xvp_track_translation">traducción</string>
+
+</resources>

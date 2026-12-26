@@ -1,0 +1,34 @@
+name: StartupCheck
+options:
+  bundleIdPrefix: com.xvpfoundation.xvp.startup
+  deploymentTarget:
+    iOS: '18.0'
+packages:
+  XVP:
+    path: ../../../packages/xvp-apple
+settings:
+  SWIFT_VERSION: '6.0'
+  GENERATE_INFOPLIST_FILE: YES
+targets:
+  StartupCheck:
+    type: application
+    platform: iOS
+    sources:
+      - Startup.swift
+      - marker.mp4
+    settings:
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+      TARGETED_DEVICE_FAMILY: '1'
+    dependencies:
+      - package: XVP
+    scheme:
+      testTargets:
+        - StartupTests
+  StartupTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - StartupTests.swift
+    dependencies:
+      - target: StartupCheck

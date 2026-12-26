@@ -1,0 +1,29 @@
+{
+  "name": "xvp-web",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Browser playback for XVP with a Rust WebAssembly engine",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xvpfoundation/xvp.git",
+    "directory": "packages/xvp-web"
+  },
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    },
+    "./player": {
+      "types": "./player.d.ts",
+      "import": "./player.js"
+    },
+    "./react": {
+      "types": "./react.d.ts"
+    },
+    "./package.json": "./package.json"
+  }
+}

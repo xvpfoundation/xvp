@@ -1,0 +1,50 @@
+.DS_Store
+/.tools
+/target
+/artifacts/
+/.lab
+
+# Browser dependencies, generated assets and test output
+node_modules/
+/dist/
+/dist-web/
+/apps/xvp-app/dist/
+/test-results/
+/playwright-report/
+/packages/xvp-web/generated/
+/packages/xvp-web/public/codecs/
+/packages/xvp-web/public/night-signal.mp4
+/packages/xvp-web/public/THIRD-PARTY-NOTICES.txt
+
+# SwiftPM, Xcode and the generated Apple bridge
+.build/
+.swiftpm/
+/packages/xvp-apple/XVPBridge.xcframework/
+xcuserdata/
+DerivedData/
+
+# Android Studio and Gradle
+/packages/xvp-android/**/.gradle/
+/packages/xvp-android/**/.kotlin/
+/packages/xvp-android/.idea/
+/packages/xvp-android/local.properties
+/packages/xvp-android/**/build/
+/apps/android/build/
+/lab/android/compare/app/build/
+/apps/android/.idea/
+/apps/android/local.properties
+
+# Local configuration and signing material
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+!.env.example
+*.p12
+*.p8
+*.jks
+*.keystore
+*.mobileprovision
+__pycache__/

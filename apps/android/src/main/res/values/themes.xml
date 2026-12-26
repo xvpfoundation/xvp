@@ -1,0 +1,6 @@
+<resources>
+    <!-- Only what Android shows before the first frame. The rest is in Theme.kt. -->
+    <style name="App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/canvas</item>
+    </style>
+</resources>

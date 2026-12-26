@@ -1,0 +1,324 @@
+/* The website's typeface. Pages without this file use the system font. */
+@font-face {
+  font-family: 'Mona Sans';
+  src: url('../site/src/fonts/mona-sans.woff2') format('woff2');
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: block;
+}
+.info,
+.tools,
+footer {
+  display: flex;
+  align-items: center;
+}
+header svg,
+.tools svg {
+  width: 18px;
+  height: 18px;
+}
+/* The script draws the icons. Until then they keep their place. */
+i[data-lucide] {
+  width: 18px;
+  height: 18px;
+}
+/* The player has its place before the script defines it. */
+.place {
+  position: relative;
+  border-radius: var(--panel-radius);
+  overflow: clip;
+}
+xvp-player {
+  display: block;
+  margin-inline: auto;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  scroll-margin-top: 12px;
+  --xvp-font: var(--font-ui);
+}
+body:not(.embedded) xvp-player {
+  max-height: max(170px, 100svh - var(--bar) - var(--gap) - 12px);
+}
+#drop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 2px dashed currentColor;
+  border-radius: inherit;
+  background: rgb(11 11 14 / 0.86);
+  color: #67f9d1;
+  font-size: 1.25rem;
+  pointer-events: none;
+}
+.info,
+footer {
+  justify-content: space-between;
+}
+.info {
+  margin: 18px 0;
+  gap: 10px;
+}
+.info > div:first-child {
+  min-width: 0;
+}
+h1 {
+  font-size: 1.5rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#audio-warning {
+  color: var(--accent);
+  font-size: var(--label);
+}
+#format {
+  color: var(--muted);
+  font-size: var(--label);
+  margin-top: 3px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: 20px;
+}
+.tools {
+  gap: 8px;
+  flex: none;
+}
+.tools button {
+  border: 1px solid var(--control-border);
+}
+.tools button:enabled:hover {
+  background: var(--panel);
+  border-color: var(--control-border-hover);
+}
+footer {
+  padding-top: 17px;
+  margin-top: 26px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--small);
+}
+#engine {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#engine::before {
+  content: '';
+  background: var(--control-border);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+#engine.ready::before {
+  background: var(--accent);
+}
+#counters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 12px 24px;
+  padding: 16px 0;
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+}
+#counters dt {
+  color: var(--muted);
+  font-size: var(--small);
+}
+#counters dd {
+  font-size: var(--label);
+  line-height: 1.9;
+}
+@media (max-width: 680px) {
+  h1 {
+    font-size: 1.25rem;
+  }
+}
+#url-dialog {
+  width: min(460px, 94%);
+}
+#url-dialog form {
+  display: block;
+  margin: 0;
+}
+#url-dialog .row {
+  justify-content: space-between;
+  margin: 0 -8px 18px 0;
+}
+#url-dialog label {
+  font-size: var(--label);
+  font-weight: 550;
+}
+#url-dialog input {
+  display: block;
+  width: 100%;
+  margin: 7px 0;
+}
+#url-dialog input:user-invalid {
+  border-color: var(--fault);
+}
+#url-dialog :is(input, select, [type='submit']) {
+  min-height: 48px;
+  font-size: 1rem;
+}
+#stream-preferences {
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--panel-radius);
+}
+#stream-preferences legend {
+  padding-inline: 5px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+#stream-preferences small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+#stream-preferences small + label {
+  display: block;
+  margin-top: 14px;
+}
+#stream-preferences input:user-invalid + small {
+  color: var(--fault);
+  font-weight: 600;
+}
+#hint {
+  color: var(--muted);
+  font-size: var(--small);
+  margin: 10px 0 20px;
+}
+#url-dialog [type='submit'] {
+  width: 100%;
+}
+#protocol {
+  width: 100%;
+  margin: 7px 0 20px;
+}
+
+footer a {
+  color: inherit;
+  white-space: nowrap;
+}
+#playlist:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+  color: var(--muted);
+  font-size: var(--label);
+}
+#entry {
+  flex: 1;
+}
+.inspector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding: 16px 0;
+  margin-bottom: 16px;
+}
+.inspector label {
+  flex: 1 1 142px;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--small);
+}
+.inspector button:not(select > button) {
+  border: 1px solid var(--control-border);
+  min-width: 0;
+}
+.inspector button:not(select > button):hover {
+  background: var(--panel);
+  border-color: var(--control-border-hover);
+}
+#track-error:empty {
+  display: none;
+}
+#track-error {
+  margin: 4px 0 12px;
+  color: var(--fault);
+}
+
+dialog form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+dialog form button {
+  padding: 0;
+}
+#url-dialog .row {
+  display: flex;
+  align-items: center;
+}
+#about {
+  width: min(440px, 94%);
+}
+#about form {
+  margin: 0 -8px 14px 0;
+}
+#about > p {
+  color: var(--muted);
+  margin: 6px 0 14px;
+}
+#about dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+#about dt {
+  color: var(--muted);
+  flex: none;
+}
+#about dd {
+  text-align: end;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+#about #about-privacy {
+  display: flex;
+  gap: 10px;
+  margin: 4px 0 18px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--selected);
+  color: var(--text);
+  font-size: var(--label);
+}
+#about-privacy svg {
+  color: var(--accent);
+  margin-top: 1px;
+}
+.about-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.about-actions > * {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+/* Only the standalone player owns the viewport. */
+body {
+  padding-top: var(--safe-top);
+  padding-bottom: calc(32px + var(--safe-bottom));
+  width: min(var(--page), 100% - 2 * max(var(--gutter), var(--safe-side) + 8px));
+}
+@media (orientation: portrait) and (max-width: 650px) {
+  body:not(.embedded) .place {
+    width: calc(100% + 2 * var(--gutter));
+    margin-inline: calc(-1 * var(--gutter));
+    border-radius: 0;
+  }
+}

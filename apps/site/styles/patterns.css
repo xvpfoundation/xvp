@@ -1,0 +1,481 @@
+/* Patterns: larger parts that give every page the same voice. DESIGN.md shows the
+   markup of each. A page styles only what no pattern here covers. */
+@layer components {
+  /* ---- A band in the logo's green ---- section.band.lights-down > .wrap
+     At most one on a page, for the part that has to stay in mind. */
+  .band {
+    --surface-page: #102e2a;
+    --text-secondary: #bcd3cd;
+    --text-muted: #9dbab3;
+    --border-control: #5d8078;
+    --border-subtle: #2a4c46;
+    --chart-ours: #67f9d1;
+    --chart-others: #54776f;
+    position: relative;
+    isolation: isolate;
+    margin-top: var(--chapter);
+    padding-block: clamp(3.5rem, 8vw, 7.5rem);
+    background: var(--surface-page);
+    color: var(--text-primary);
+  }
+  .band + .site-footer,
+  main:has(> .band:last-child) + .site-footer {
+    margin-top: 0;
+  }
+  .band > .backdrop {
+    z-index: -1;
+  }
+  .band .chapter-head h2 {
+    font-size: var(--type-page);
+    letter-spacing: var(--tracking-display);
+    line-height: 0.98;
+  }
+  .band .stats {
+    margin-top: var(--section-gap);
+  }
+
+  /* ---- Picture beside words ---- .duo > (.one-screen + div) */
+  .duo {
+    display: grid;
+    gap: clamp(2rem, 5vw, 5rem);
+    align-items: center;
+  }
+  .duo > div {
+    display: grid;
+    gap: var(--space-6);
+    justify-items: start;
+  }
+  .duo h2 {
+    font-size: var(--type-feature);
+    font-stretch: var(--stretch-display);
+    letter-spacing: -0.038em;
+  }
+  .duo > picture img {
+    border-radius: var(--radius-panel);
+    aspect-ratio: 4 / 3;
+  }
+  @media (min-width: 60rem) {
+    .duo {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  /* ---- Big numbers in a line ---- dl.stats > div > (dt + dd) */
+  .stats {
+    display: grid;
+    gap: var(--space-6) var(--space-8);
+  }
+  /* Two in a row, then all of them. Never a row with one left over. */
+  @media (min-width: 26rem) {
+    .stats {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (min-width: 60rem) {
+    .stats {
+      grid-auto-flow: column;
+      grid-template-columns: none;
+      grid-auto-columns: 1fr;
+    }
+  }
+  .stats > div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+  .stats dd {
+    font-size: clamp(2.25rem, 1.6rem + 2.2vw, 3.5rem);
+    font-weight: var(--weight-display);
+    font-stretch: var(--stretch-title);
+    letter-spacing: var(--tracking-display);
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .stats dt {
+    max-width: 17rem;
+    font-size: var(--type-control);
+    line-height: 1.4;
+    color: var(--text-secondary);
+  }
+
+  /* ---- One result and its chart ----
+     .results > figure.result > (figcaption > (span + strong + span)) + bars() */
+  .results {
+    display: grid;
+    gap: var(--space-12);
+  }
+  @media (min-width: 60rem) {
+    .results {
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+    }
+  }
+  .result figcaption {
+    display: grid;
+    gap: var(--space-1);
+    margin-bottom: var(--space-8);
+    color: var(--text-secondary);
+  }
+  .result figcaption > span:first-child {
+    font-weight: var(--weight-label);
+    color: var(--text-primary);
+  }
+  .result figcaption > strong {
+    font-size: var(--type-stat);
+    font-weight: var(--weight-display);
+    font-stretch: var(--stretch-display);
+    letter-spacing: var(--tracking-display);
+    line-height: 1.05;
+    color: var(--text-primary);
+  }
+
+  /* ---- One mark for each thing tested ---- .marks[.ours] > (span + .dots > i[.on] + b) */
+  .marks {
+    display: grid;
+    grid-template-columns: 6.5rem 1fr 1.75rem;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--type-label);
+    color: var(--text-secondary);
+  }
+  .marks b {
+    text-align: end;
+  }
+  .marks.ours {
+    color: var(--text-primary);
+    font-weight: var(--weight-strong);
+  }
+  .dots {
+    display: flex;
+    gap: 2px;
+  }
+  .dots i {
+    flex: 1;
+    height: 1.125rem;
+    border-radius: 2px;
+    background: var(--border-subtle);
+  }
+  .dots .on {
+    background: var(--chart-others);
+  }
+  .ours .dots .on {
+    background: var(--chart-ours);
+  }
+  .key {
+    max-width: 26rem;
+    font-size: var(--type-label);
+    color: var(--text-muted);
+  }
+
+  /* ---- Rows that lead somewhere, or a name with its explanation ----
+     ul.rows > li > a > (strong + span)      a link with a detail at the end
+     ol.rows.pairs > li > (h3 + p)           a name on the left, words on the right */
+  .rows > li > a {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--space-6);
+    padding-block: var(--space-5);
+    color: var(--text-secondary);
+  }
+  .rows > li > a > strong {
+    font-size: var(--type-title);
+    font-weight: var(--weight-display);
+    font-stretch: var(--stretch-title);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--text-primary);
+    transition: color var(--transition-ui);
+  }
+  .rows > li > a:hover > strong {
+    color: var(--accent);
+  }
+  /* A row that starts with a face or a logo keeps the name next to it. */
+  .rows > li > a:has(> img) {
+    flex-flow: row nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-5);
+  }
+  .rows.pairs > li {
+    display: grid;
+    gap: var(--space-1) var(--space-12);
+    padding-block: var(--space-5);
+  }
+  .rows.pairs p {
+    color: var(--text-secondary);
+  }
+  @media (min-width: 48rem) {
+    .rows.pairs > li {
+      grid-template-columns: 7fr 5fr;
+      align-items: baseline;
+    }
+  }
+  @media (max-width: 47.99rem) {
+    .rows > li > a {
+      flex-direction: column;
+    }
+  }
+
+  /* ---- Short facts: requirements, versions, machines ---- dl.facts > div > (dt + dd) */
+  .facts {
+    border-top: 1px solid var(--border-subtle);
+  }
+  .facts > div {
+    display: grid;
+    gap: 0 var(--space-8);
+    padding-block: var(--space-3);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .facts dt {
+    font-weight: var(--weight-label);
+  }
+  .facts dd {
+    color: var(--text-secondary);
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  @media (min-width: 40rem) {
+    .facts > div {
+      grid-template-columns: minmax(8rem, 1fr) 3fr;
+    }
+  }
+
+  /* ---- Tables ---- .table-frame[tabindex=0][role=region][aria-label] > table.table */
+  .table-frame {
+    position: relative;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .table {
+    font-size: var(--type-control);
+  }
+  .table :is(th, td) {
+    padding: 0.6875rem var(--space-4) 0.6875rem 0;
+    border-bottom: 1px solid var(--border-subtle);
+    text-align: start;
+    vertical-align: baseline;
+  }
+  .table thead th {
+    font-size: var(--type-label);
+    font-weight: var(--weight-label);
+    color: var(--text-secondary);
+    border-bottom-color: var(--border-control);
+    white-space: nowrap;
+  }
+  .table tbody th {
+    font-weight: var(--weight-medium);
+    color: var(--text-primary);
+  }
+  .table td {
+    color: var(--text-secondary);
+  }
+  .table .ours {
+    color: var(--text-primary);
+    font-weight: var(--weight-strong);
+  }
+
+  /* ---- A long page with an index ----
+     .indexed > (nav.index > ol > li > a) + (details.index-small > summary + ol) + article */
+  .indexed {
+    display: grid;
+    gap: var(--space-8) clamp(2.5rem, 6vw, 6rem);
+  }
+  .indexed > :is(article, .indexed-body) {
+    min-width: 0;
+  }
+  .index {
+    display: none;
+  }
+  .index :is(ol, ul),
+  .index-small :is(ol, ul) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .index a,
+  .index-small a {
+    display: block;
+    padding-block: 0.3125rem;
+    font-size: var(--type-label);
+    line-height: 1.35;
+    color: var(--text-secondary);
+    transition: color var(--transition-ui);
+  }
+  .index a:hover {
+    color: var(--text-primary);
+  }
+  .index [aria-current] {
+    color: var(--text-primary);
+    font-weight: var(--weight-strong);
+  }
+  .index-small {
+    border-block: 1px solid var(--border-subtle);
+  }
+  .index-small > summary {
+    min-height: var(--control-height);
+    display: flex;
+    align-items: center;
+    font-weight: var(--weight-label);
+    cursor: pointer;
+  }
+  .index-small :is(ol, ul) {
+    padding-bottom: var(--space-4);
+  }
+  .index-small a {
+    padding-block: var(--space-3);
+    font-size: var(--type-control);
+  }
+  @media (min-width: 64rem) {
+    .indexed {
+      grid-template-columns: 13rem minmax(0, 1fr);
+    }
+    .index {
+      display: block;
+      position: sticky;
+      top: calc(var(--header-height) + var(--space-8));
+      align-self: start;
+      max-height: calc(100svh - var(--header-height) - var(--space-16));
+      overflow-y: auto;
+    }
+    .index-small {
+      display: none;
+    }
+  }
+
+  /* An article or a post: its parts on the left, text at a width that reads well.
+     Charts, tables and code use the whole column.
+     .indexed.long-read > (nav.index + details.index-small + .prose) */
+  .long-read > .prose {
+    grid-column: -2 / -1;
+    min-width: 0;
+    max-width: none;
+  }
+  .long-read > .prose > :is(p, ul, ol, h2, h3, blockquote) {
+    max-width: 35.5rem;
+  }
+  .byline {
+    font-size: var(--type-label);
+    color: var(--text-muted);
+  }
+
+  /* ---- How much works ---- .share > (i + i.some), with p.share-key > span > (i | i.some) */
+  .share {
+    display: flex;
+    gap: 2px;
+    height: 0.375rem;
+    background: var(--border-subtle);
+    border-radius: 0 0.1875rem 0.1875rem 0;
+    overflow: hidden;
+  }
+  .share i {
+    width: calc(var(--share) * 100%);
+    background: var(--chart-ours);
+  }
+  .share-key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-6);
+    font-size: var(--type-label);
+    color: var(--text-muted);
+  }
+  .share-key > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .share-key i {
+    flex: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 2px;
+    background: var(--chart-ours);
+  }
+  :is(.share, .share-key) .some {
+    background: color-mix(in srgb, var(--chart-ours) 45%, var(--surface-page));
+  }
+
+  /* ---- Search and filters ---- form.filters > (input.field + .segments | select.field) */
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+  }
+  .field {
+    min-height: var(--control-height);
+    padding: 0.5rem 0.875rem;
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-control);
+    background: var(--surface-page);
+    color: var(--text-primary);
+    font-size: max(1rem, var(--type-control));
+  }
+  .field::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
+  }
+  .field:hover {
+    border-color: var(--border-hover);
+  }
+  /* The ring takes the place of a border. Two lines around one control look like a mistake. */
+  :is(.field, .button.quiet, .note-mark, .ui-button, .pick, .xm-node):focus-visible {
+    border-color: transparent;
+    outline-offset: -1px;
+  }
+  :is([type='checkbox'], [type='radio']):focus-visible {
+    border-radius: 0.1875rem;
+    outline-offset: -1px;
+  }
+  [type='radio']:focus-visible {
+    border-radius: 50%;
+  }
+  /* A filled control has no border, and a ring on the fill is hard to see. It stands off a little. */
+  :is(.ui-button.primary, [type='checkbox']:checked, [type='radio']:checked):focus-visible {
+    outline-offset: 2px;
+  }
+  .field.large {
+    width: 100%;
+    min-height: 3.75rem;
+    padding-inline: var(--space-5);
+    font-size: var(--type-lead);
+  }
+
+  /* ---- States of a feature: a shape and a word, never color alone ---- */
+  .state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+  }
+  .state::before {
+    content: '';
+    flex: none;
+    width: 0.6875rem;
+    height: 0.6875rem;
+    border: 1.5px solid var(--text-muted);
+    border-radius: 50%;
+  }
+  .state.works::before {
+    border-color: var(--chart-ours);
+    background: var(--chart-ours);
+  }
+  .state.limited::before {
+    border-color: var(--chart-ours);
+    background: linear-gradient(90deg, var(--chart-ours) 50%, transparent 50%);
+  }
+  .state.planned::before {
+    border-style: dotted;
+  }
+  @media (forced-colors: active) {
+    .state.works::before {
+      background: CanvasText;
+    }
+    .state.limited::before {
+      background: linear-gradient(90deg, CanvasText 50%, Canvas 50%);
+      forced-color-adjust: none;
+    }
+  }
+}

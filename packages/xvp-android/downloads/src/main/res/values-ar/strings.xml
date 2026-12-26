@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="xvp_download_channel">التنزيلات</string>
+    <string name="xvp_download_waiting">في انتظار الشبكة</string>
+    <string name="xvp_download_size">%1$s من %2$s</string>
+    <string name="xvp_download_pause">إيقاف مؤقت</string>
+
+</resources>

@@ -1,0 +1,473 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		F10F10F10F10F10F10F10F10 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F10F10F10F10F10F10F10F11 /* Brand.xcassets */; };
+		292CB6A25437D0399085AC02 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = ED686D46CA624FC430B7B406 /* Localizable.xcstrings */; };
+		1742F718AB17D97BAA448736 /* night-signal.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = C6616C80474BBEE9C7484191 /* night-signal.mp4 */; };
+		A25F2A173A67A24E6BB50006 /* XVP in Frameworks */ = {isa = PBXBuildFile; productRef = E2C75BA50C73CDEFA263D6FC /* XVP */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		E342761BA1D3E93E2BC72C71 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8C98E54E3DD1911DE2C0F7DA /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8142EAFF5702F607AD6BC2B0;
+			remoteInfo = XVPTV;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		F10F10F10F10F10F10F10F11 /* Brand.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Brand.xcassets; sourceTree = "<group>"; };
+		ED686D46CA624FC430B7B406 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		00A79B2A563E36E3507743E5 /* XVPTVUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = XVPTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BDD556E386777C4DB08C55DB /* XVPTV.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = XVPTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C6616C80474BBEE9C7484191 /* night-signal.mp4 */ = {isa = PBXFileReference; path = "night-signal.mp4"; sourceTree = "<group>"; };
+		D0CF796F6876273D049F3481 /* xvp-apple */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "xvp-apple"; path = "../../packages/xvp-apple"; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		9C7D9B1EA15ED5B26DB5763D /* Sources */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		9F99484C36806BB37D2D336F /* UITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = UITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D8DC9A69038D2808D2BDFC32 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A25F2A173A67A24E6BB50006 /* XVP in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		465F2ED79B968B2A779F0083 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BDD556E386777C4DB08C55DB /* XVPTV.app */,
+				00A79B2A563E36E3507743E5 /* XVPTVUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		46CAE217C526B348CFA779E6 /* Samples */ = {
+			isa = PBXGroup;
+			children = (
+				C6616C80474BBEE9C7484191 /* night-signal.mp4 */,
+			);
+			name = Samples;
+			path = ../../samples;
+			sourceTree = "<group>";
+		};
+		8D40445A9D80470CF03A564F = {
+			isa = PBXGroup;
+			children = (
+				CCF7E1E5918C96588E05587E /* Packages */,
+				46CAE217C526B348CFA779E6 /* Samples */,
+				9C7D9B1EA15ED5B26DB5763D /* Sources */,
+				F10F10F10F10F10F10F10F11 /* Brand.xcassets */,
+				ED686D46CA624FC430B7B406 /* Localizable.xcstrings */,
+				9F99484C36806BB37D2D336F /* UITests */,
+				465F2ED79B968B2A779F0083 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		CCF7E1E5918C96588E05587E /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				D0CF796F6876273D049F3481 /* xvp-apple */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		003FC3393EBA1970C04CD73D /* XVPTVUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 63B6A95E3CF07D6448B8ADF5 /* Build configuration list for PBXNativeTarget "XVPTVUITests" */;
+			buildPhases = (
+				B34E14B3B394558605A611FB /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4D8471C417F05A90A9B7C12D /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				9F99484C36806BB37D2D336F /* UITests */,
+			);
+			name = XVPTVUITests;
+			packageProductDependencies = (
+			);
+			productName = XVPTVUITests;
+			productReference = 00A79B2A563E36E3507743E5 /* XVPTVUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		8142EAFF5702F607AD6BC2B0 /* XVPTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 73E7477C24BB8F84B80913DB /* Build configuration list for PBXNativeTarget "XVPTV" */;
+			buildPhases = (
+				84D20F8CF089DEF8C3B2FE94 /* Sources */,
+				6679CB2478B1E8AD9FF42DBD /* Resources */,
+				D8DC9A69038D2808D2BDFC32 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				9C7D9B1EA15ED5B26DB5763D /* Sources */,
+			);
+			name = XVPTV;
+			packageProductDependencies = (
+				E2C75BA50C73CDEFA263D6FC /* XVP */,
+			);
+			productName = XVPTV;
+			productReference = BDD556E386777C4DB08C55DB /* XVPTV.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		8C98E54E3DD1911DE2C0F7DA /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					003FC3393EBA1970C04CD73D = {
+						TestTargetID = 8142EAFF5702F607AD6BC2B0;
+					};
+				};
+			};
+			buildConfigurationList = 4CD9309C3C33C643E7701A64 /* Build configuration list for PBXProject "XVPTV" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+				ar,
+				es,
+				fr,
+			);
+			mainGroup = 8D40445A9D80470CF03A564F;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				7C76B65037FC30473636F168 /* XCLocalSwiftPackageReference "../../packages/xvp-apple" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 465F2ED79B968B2A779F0083 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				8142EAFF5702F607AD6BC2B0 /* XVPTV */,
+				003FC3393EBA1970C04CD73D /* XVPTVUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		6679CB2478B1E8AD9FF42DBD /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1742F718AB17D97BAA448736 /* night-signal.mp4 in Resources */,
+				F10F10F10F10F10F10F10F10 /* Brand.xcassets in Resources */,
+				292CB6A25437D0399085AC02 /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		84D20F8CF089DEF8C3B2FE94 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B34E14B3B394558605A611FB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		4D8471C417F05A90A9B7C12D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8142EAFF5702F607AD6BC2B0 /* XVPTV */;
+			targetProxy = E342761BA1D3E93E2BC72C71 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0403C0D23750F8864F54BF45 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.xvpfoundation.xvp.tvos.tests";
+				SDKROOT = appletvos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = XVPTV;
+			};
+			name = Debug;
+		};
+		13F85CD4A40CA83E929FF913 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.xvpfoundation.xvp.tvos.tests";
+				SDKROOT = appletvos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = XVPTV;
+			};
+			name = Release;
+		};
+		9F6CA95BFC0FD271092C4BFA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				"EXCLUDED_ARCHS[sdk=appletvsimulator*]" = x86_64;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Release;
+		};
+		A89BCEB03FE7096BDB7EFDA5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				GENERATE_INFOPLIST_FILE = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = XVP;
+				MARKETING_VERSION = 0.1.0;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.xvpfoundation.xvp.tvos";
+				SDKROOT = appletvos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+		A8D016E438CA70C00DABE362 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				"EXCLUDED_ARCHS[sdk=appletvsimulator*]" = x86_64;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Debug;
+		};
+		BA452A9299C9C344BBDE38CC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				GENERATE_INFOPLIST_FILE = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = XVP;
+				MARKETING_VERSION = 0.1.0;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.xvpfoundation.xvp.tvos";
+				SDKROOT = appletvos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4CD9309C3C33C643E7701A64 /* Build configuration list for PBXProject "XVPTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A8D016E438CA70C00DABE362 /* Debug */,
+				9F6CA95BFC0FD271092C4BFA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		63B6A95E3CF07D6448B8ADF5 /* Build configuration list for PBXNativeTarget "XVPTVUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0403C0D23750F8864F54BF45 /* Debug */,
+				13F85CD4A40CA83E929FF913 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		73E7477C24BB8F84B80913DB /* Build configuration list for PBXNativeTarget "XVPTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BA452A9299C9C344BBDE38CC /* Debug */,
+				A89BCEB03FE7096BDB7EFDA5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		7C76B65037FC30473636F168 /* XCLocalSwiftPackageReference "../../packages/xvp-apple" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../../packages/xvp-apple";
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		E2C75BA50C73CDEFA263D6FC /* XVP */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = XVP;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 8C98E54E3DD1911DE2C0F7DA /* Project object */;
+}

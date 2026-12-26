@@ -1,0 +1,245 @@
+XVPByteSource    final class XVPByteSource
+XVPByteSource.init(data:)    convenience init(data: Data)
+XVPByteSource.init(length:read:)    init(length: UInt64, read: @escaping @Sendable (UInt64, Int) throws -> Data)
+XVPByteSource.isReadCancelled    static var isReadCancelled: Bool { get }
+XVPByteSource.length    let length: UInt64
+XVPChapter    struct XVPChapter
+XVPChapter.end    let end: Double
+XVPChapter.init(from:)    init(from decoder: any Decoder) throws
+XVPChapter.start    let start: Double
+XVPChapter.title    let title: String
+XVPCue    struct XVPCue
+XVPCue.Placement    struct Placement
+XVPCue.Placement.anchorX    let anchorX: Double
+XVPCue.Placement.anchorY    let anchorY: Double
+XVPCue.Placement.init(from:)    init(from decoder: any Decoder) throws
+XVPCue.Placement.x    let x: Double
+XVPCue.Placement.y    let y: Double
+XVPCue.end    let end: Double
+XVPCue.init(from:)    init(from decoder: any Decoder) throws
+XVPCue.parse(_:)    @concurrent static func parse(_ data: Data) async throws -> [XVPCue]
+XVPCue.placement    let placement: XVPCue.Placement?
+XVPCue.start    let start: Double
+XVPCue.text    let text: String
+XVPDASH    struct XVPDASH
+XVPDASH.Level    struct Level
+XVPDASH.Level.bitrate    let bitrate: UInt64
+XVPDASH.Level.init(from:)    init(from decoder: any Decoder) throws
+XVPDASH.Level.label    let label: String
+XVPDASH.audioLanguage    let audioLanguage: String
+XVPDASH.audioLanguages    let audioLanguages: [String]
+XVPDASH.init(from:)    init(from decoder: any Decoder) throws
+XVPDASH.levels    let levels: [XVPDASH.Level]
+XVPDASH.recoveries    let recoveries: Int
+XVPDASH.seekableRange    var seekableRange: ClosedRange<Double>? { get }
+XVPDASH.videoBitrate    let videoBitrate: UInt64
+XVPEqualizer    struct XVPEqualizer
+XVPEqualizer.bass    static let bass: XVPEqualizer
+XVPEqualizer.dialogue    static let dialogue: XVPEqualizer
+XVPEqualizer.encode(to:)    func encode(to encoder: any Encoder) throws
+XVPEqualizer.flat    static let flat: XVPEqualizer
+XVPEqualizer.frequencies    static let frequencies: [Double]
+XVPEqualizer.gains    let gains: [Int8]
+XVPEqualizer.init(gains:)    init?(gains: [Int8])
+XVPError    enum XVPError
+XVPError.audioDelayUnavailable    case audioDelayUnavailable
+XVPError.errorDescription    var errorDescription: String? { get }
+XVPError.invalidSource    case invalidSource
+XVPError.playbackFailed(code:)    case playbackFailed(code: Int)
+XVPError.retryLimitReached    case retryLimitReached
+XVPError.seekUnavailable    case seekUnavailable
+XVPError.timedOut    case timedOut
+XVPMedia    struct XVPMedia
+XVPMedia.chapters    let chapters: [XVPChapter]
+XVPMedia.dash    var dash: XVPDASH? { get }
+XVPMedia.duration    let duration: Double?
+XVPMedia.init(from:)    init(from decoder: any Decoder) throws
+XVPMedia.inspect(_:options:)    @concurrent static func inspect(_ url: URL, options: XVPOptions = .init()) async throws -> XVPMedia
+XVPMedia.live    let live: Bool
+XVPMedia.thumbnail(_:at:maximumSize:options:)    @concurrent static func thumbnail(_ url: URL, at seconds: Double, maximumSize: Int = 512, options: XVPOptions = .init()) async throws -> CGImage
+XVPMedia.tracks    let tracks: [XVPTrack]
+XVPOptions    struct XVPOptions
+XVPOptions.Mode    enum Mode
+XVPOptions.Mode.automatic    case automatic
+XVPOptions.Mode.finite    case finite
+XVPOptions.Mode.init(rawValue:)    init?(rawValue: String)
+XVPOptions.Mode.live    case live
+XVPOptions.Mode.progressive    case progressive
+XVPOptions.audioDelay    var audioDelay: TimeInterval
+XVPOptions.audioLanguage    var audioLanguage: String
+XVPOptions.audioTrack    var audioTrack: Int32?
+XVPOptions.equalizer    var equalizer: XVPEqualizer?
+XVPOptions.hardware    var hardware: Bool
+XVPOptions.headers    var headers: [String : String]
+XVPOptions.init()    init()
+XVPOptions.maximumBitrate    var maximumBitrate: UInt64
+XVPOptions.mode    var mode: XVPOptions.Mode
+XVPOptions.picture    var picture: XVPPicture?
+XVPOptions.requestTimeoutMs    var requestTimeoutMs: UInt32?
+XVPOptions.subtitleTrack    var subtitleTrack: Int32?
+XVPOptions.surround    var surround: Bool
+XVPOptions.videoBitrate    var videoBitrate: UInt64
+XVPPicture    struct XVPPicture
+XVPPicture.brightness    let brightness: Int
+XVPPicture.contrast    let contrast: Int
+XVPPicture.init(brightness:contrast:saturation:)    init?(brightness: Int = 0, contrast: Int = 100, saturation: Int = 100)
+XVPPicture.saturation    let saturation: Int
+XVPPlaybackEvent    struct XVPPlaybackEvent
+XVPPlaybackEvent.Kind    enum Kind
+XVPPlaybackEvent.Kind.displayReady    case displayReady
+XVPPlaybackEvent.Kind.fallback    case fallback
+XVPPlaybackEvent.Kind.finished(_:)    case finished(XVPPlaybackEvent.Outcome)
+XVPPlaybackEvent.Kind.outputReset    case outputReset
+XVPPlaybackEvent.Kind.seeked(requested:landed:)    case seeked(requested: Double, landed: Double)
+XVPPlaybackEvent.Kind.state(_:)    case state(XVPPlayer.State)
+XVPPlaybackEvent.Outcome    enum Outcome
+XVPPlaybackEvent.Outcome.closed    case closed
+XVPPlaybackEvent.Outcome.ended    case ended
+XVPPlaybackEvent.Outcome.failed(_:)    case failed(XVPError)
+XVPPlaybackEvent.generation    let generation: UUID
+XVPPlaybackEvent.kind    let kind: XVPPlaybackEvent.Kind
+XVPPlaybackEvent.position    let position: Double
+XVPPlaybackEvent.reconnectAttempts    let reconnectAttempts: Int
+XVPPlayer    @MainActor final class XVPPlayer
+XVPPlayer.Decoding    enum Decoding
+XVPPlayer.Decoding.automatic    case automatic
+XVPPlayer.Decoding.native    case native
+XVPPlayer.Decoding.software    case software
+XVPPlayer.State    enum State
+XVPPlayer.State.buffering    case buffering
+XVPPlayer.State.ended    case ended
+XVPPlayer.State.failed    case failed
+XVPPlayer.State.idle    case idle
+XVPPlayer.State.init(rawValue:)    init?(rawValue: UInt32)
+XVPPlayer.State.loading    case loading
+XVPPlayer.State.paused    case paused
+XVPPlayer.State.playing    case playing
+XVPPlayer.State.reconnecting    case reconnecting
+XVPPlayer.activeCues    @MainActor var activeCues: [XVPCue] { get set }
+XVPPlayer.bufferedRanges    @MainActor var bufferedRanges: [Range<Double>] { get }
+XVPPlayer.canStepForward    @MainActor var canStepForward: Bool { get }
+XVPPlayer.caption    @MainActor var caption: String? { get set }
+XVPPlayer.clearLoop()    @MainActor func clearLoop()
+XVPPlayer.close()    @MainActor func close()
+XVPPlayer.currentTime    @MainActor var currentTime: TimeInterval { get set }
+XVPPlayer.duration    @MainActor var duration: TimeInterval? { get set }
+XVPPlayer.error    @MainActor var error: XVPError? { get set }
+XVPPlayer.events()    @MainActor func events() -> AsyncStream<XVPPlaybackEvent>
+XVPPlayer.goLive()    @MainActor func goLive() async throws
+XVPPlayer.init(handleAudioInterruptions:)    @MainActor init(handleAudioInterruptions: Bool = false)
+XVPPlayer.isLive    @MainActor var isLive: Bool { get set }
+XVPPlayer.isMuted    @MainActor var isMuted: Bool { get set }
+XVPPlayer.loopRange    @MainActor var loopRange: Range<TimeInterval>? { get set }
+XVPPlayer.media    @MainActor var media: XVPMedia? { get set }
+XVPPlayer.open(_:autoplay:decoding:options:)    @MainActor func open(_ url: URL, autoplay: Bool = false, decoding: XVPPlayer.Decoding = .automatic, options: XVPOptions = .init()) async throws
+XVPPlayer.open(_:autoplay:options:)    @MainActor func open(_ source: XVPByteSource, autoplay: Bool = false, options: XVPOptions = .init()) async throws
+XVPPlayer.options    @MainActor var options: XVPOptions { get set }
+XVPPlayer.pause()    @MainActor func pause()
+XVPPlayer.pictureInPictureController    @MainActor var pictureInPictureController: AVPictureInPictureController? { get }
+XVPPlayer.play()    @MainActor func play()
+XVPPlayer.playbackRate    @MainActor var playbackRate: Float { get }
+XVPPlayer.preferredRate    @MainActor var preferredRate: Float { get }
+XVPPlayer.progress    @MainActor var progress: XVPProgress { get set }
+XVPPlayer.reconnectAttempts    @MainActor var reconnectAttempts: Int { get set }
+XVPPlayer.repeatSection(_:)    @MainActor func repeatSection(_ range: Range<TimeInterval>) async throws
+XVPPlayer.requestedPosition    @MainActor var requestedPosition: Double? { get set }
+XVPPlayer.seek(to:)    @MainActor func seek(to seconds: TimeInterval) async throws
+XVPPlayer.seek(toChapter:)    @MainActor func seek(toChapter index: Int) async throws
+XVPPlayer.seek(toFraction:)    @MainActor func seek(toFraction fraction: Double) async throws
+XVPPlayer.seekableRange    @MainActor var seekableRange: ClosedRange<Double>? { get }
+XVPPlayer.select(_:id:)    @MainActor func select(_ kind: XVPTrack.Kind, id: Int32?) async throws
+XVPPlayer.selectDASH(videoBitrate:audioLanguage:)    @MainActor func selectDASH(videoBitrate: UInt64, audioLanguage: String) async throws
+XVPPlayer.setAudioDelay(_:)    @MainActor func setAudioDelay(_ seconds: TimeInterval) async throws
+XVPPlayer.setEqualizer(_:)    @discardableResult @MainActor func setEqualizer(_ equalizer: XVPEqualizer?) -> Bool
+XVPPlayer.setRate(_:)    @discardableResult @MainActor func setRate(_ rate: Float) -> Bool
+XVPPlayer.setSubtitles(_:)    @MainActor func setSubtitles(_ data: Data?) async throws
+XVPPlayer.shutdown()    @MainActor func shutdown() async throws
+XVPPlayer.shutdown(timeout:)    @MainActor func shutdown(timeout: Duration) async throws
+XVPPlayer.skip(_:)    @MainActor func skip(_ seconds: TimeInterval) async throws
+XVPPlayer.snapshot(maximumSize:)    @MainActor func snapshot(maximumSize: Int = 1920) async -> CGImage?
+XVPPlayer.state    @MainActor var state: XVPPlayer.State { get set }
+XVPPlayer.statistics()    @MainActor func statistics() async -> XVPStatistics?
+XVPPlayer.stepForward()    @discardableResult @MainActor func stepForward() async throws -> TimeInterval?
+XVPPlayer.subtitleDelay    @MainActor var subtitleDelay: Double { get set }
+XVPPlayer.usesSoftwareDecoding    @MainActor var usesSoftwareDecoding: Bool { get }
+XVPPlayer.videoSizing    @MainActor var videoSizing: XVPVideoSizing { get set }
+XVPPlayer.volume    @MainActor var volume: Float { get set }
+XVPPlayer.wantsPlayback    @MainActor var wantsPlayback: Bool { get set }
+XVPPlayerView    @MainActor struct XVPPlayerView
+XVPPlayerView.body    @MainActor var body: some View { get }
+XVPPlayerView.init(_:showsControls:allowsPictureInPicture:)    @MainActor init(_ player: XVPPlayer, showsControls: Bool = true, allowsPictureInPicture: Bool = true)
+XVPProgress    struct XVPProgress
+XVPProgress.audioBuffers    var audioBuffers: Int { get }
+XVPProgress.audioPresentationTime    var audioPresentationTime: Double? { get }
+XVPProgress.audioTimestamp    var audioTimestamp: Double? { get }
+XVPProgress.compositedFrames    var compositedFrames: Int { get }
+XVPProgress.displayReady    var displayReady: Bool { get }
+XVPProgress.firstVideoTime    var firstVideoTime: Double? { get }
+XVPProgress.outputChannels    var outputChannels: Int { get }
+XVPProgress.pixelFormat    var pixelFormat: UInt32? { get }
+XVPProgress.usesVideoToolbox    var usesVideoToolbox: Bool { get }
+XVPProgress.videoFrames    var videoFrames: Int { get }
+XVPProgress.videoTimestamp    var videoTimestamp: Double? { get }
+XVPQueue    @MainActor final class XVPQueue
+XVPQueue.Item    struct Item
+XVPQueue.Item.id    let id: UUID
+XVPQueue.Item.init(_:options:)    init(_ url: URL, options: XVPOptions = .init())
+XVPQueue.Item.init(_:title:options:)    init(_ url: URL, title: String, options: XVPOptions = .init())
+XVPQueue.Item.options    let options: XVPOptions
+XVPQueue.Item.title    let title: String
+XVPQueue.Item.url    let url: URL
+XVPQueue.RepeatMode    enum RepeatMode
+XVPQueue.RepeatMode.all    case all
+XVPQueue.RepeatMode.off    case off
+XVPQueue.RepeatMode.one    case one
+XVPQueue.append(_:)    @MainActor func append(_ item: XVPQueue.Item)
+XVPQueue.index    @MainActor var index: Int? { get set }
+XVPQueue.init(_:)    @MainActor init(_ items: [XVPQueue.Item] = [])
+XVPQueue.items    @MainActor var items: [XVPQueue.Item] { get set }
+XVPQueue.move(from:to:)    @MainActor func move(from source: Int, to destination: Int) throws
+XVPQueue.next()    @discardableResult @MainActor func next() async throws -> Bool
+XVPQueue.play(at:)    @MainActor func play(at index: Int) async throws
+XVPQueue.player    @MainActor let player: XVPPlayer
+XVPQueue.playlist(_:options:)    @concurrent static func playlist(_ url: URL, options: XVPOptions = .init()) async throws -> [XVPQueue.Item]
+XVPQueue.previous()    @discardableResult @MainActor func previous() async throws -> Bool
+XVPQueue.remove(at:)    @discardableResult @MainActor func remove(at position: Int) throws -> XVPQueue.Item
+XVPQueue.removeAll()    @MainActor func removeAll()
+XVPQueue.repeatMode    @MainActor var repeatMode: XVPQueue.RepeatMode { get set }
+XVPQueue.repeats    @MainActor var repeats: Bool { get set }
+XVPStatistics    struct XVPStatistics
+XVPStatistics.Output    enum Output
+XVPStatistics.Output.native    case native
+XVPStatistics.Output.sampleBuffers    case sampleBuffers
+XVPStatistics.accumulatedFrameDelay    let accumulatedFrameDelay: TimeInterval?
+XVPStatistics.bytesTransferred    let bytesTransferred: Int64?
+XVPStatistics.corruptedFrames    let corruptedFrames: Int?
+XVPStatistics.droppedFrames    let droppedFrames: Int?
+XVPStatistics.output    let output: XVPStatistics.Output
+XVPStatistics.reconnectAttempts    let reconnectAttempts: Int
+XVPStatistics.stalls    let stalls: Int?
+XVPStatistics.videoFrames    let videoFrames: Int?
+XVPTrack    struct XVPTrack
+XVPTrack.Kind    enum Kind
+XVPTrack.Kind.audio    case audio
+XVPTrack.Kind.init(rawValue:)    init?(rawValue: String)
+XVPTrack.Kind.subtitle    case subtitle
+XVPTrack.Kind.video    case video
+XVPTrack.channels    let channels: Int
+XVPTrack.codec    let codec: String
+XVPTrack.forced    let forced: Bool
+XVPTrack.height    let height: Int
+XVPTrack.id    let id: Int32
+XVPTrack.init(from:)    init(from decoder: any Decoder) throws
+XVPTrack.isDefault    let isDefault: Bool
+XVPTrack.kind    let kind: XVPTrack.Kind
+XVPTrack.language    let language: String
+XVPTrack.sampleRate    let sampleRate: Int
+XVPTrack.selected    let selected: Bool
+XVPTrack.title    let title: String
+XVPTrack.width    let width: Int
+XVPVideoSizing    enum XVPVideoSizing
+XVPVideoSizing.fill    case fill
+XVPVideoSizing.fit    case fit
+XVPVideoSizing.fourByThree    case fourByThree
+XVPVideoSizing.sixteenByNine    case sixteenByNine
+XVPVideoSizing.stretch    case stretch

@@ -1,0 +1,296 @@
+@layer page {
+  .hero {
+    display: grid;
+    gap: var(--space-5) var(--space-12);
+    padding-top: clamp(2rem, 4vw, 4rem);
+  }
+  .hero h1 {
+    font-size: var(--type-page);
+    line-height: var(--leading-title);
+  }
+  .hero-words {
+    max-width: 27rem;
+    color: var(--text-secondary);
+  }
+  .hero-words > p:first-child {
+    font-size: var(--type-lead);
+    line-height: 1.4;
+    text-wrap: balance;
+  }
+  #first-picture {
+    margin-top: var(--space-3);
+    font-size: var(--type-control);
+  }
+  /* What it says during playback takes two lines there. The player must not move for it. */
+  @media (max-width: 30rem) {
+    #first-picture {
+      min-height: 2lh;
+    }
+  }
+  .hero > .theater {
+    grid-column: 1 / -1;
+    min-width: 0;
+    margin-top: var(--space-5);
+  }
+  @media (min-width: 60rem) {
+    .hero {
+      grid-template-columns: 7fr 5fr;
+      align-items: end;
+    }
+  }
+  /* The player is <xvp-player> of the SDK. Here is how it sits in the page. */
+  #player {
+    position: relative;
+    isolation: isolate;
+  }
+  xvp-player {
+    display: block;
+    position: relative;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--surface-media);
+    border-radius: var(--radius-card);
+    --xvp-font: var(--font-ui);
+  }
+  xvp-player picture:not([hidden]),
+  xvp-player img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  /* A video of the visitor has its own shape, and still fits on the screen. */
+  .local xvp-player {
+    aspect-ratio: var(--ratio, 16 / 9);
+    width: min(100%, max(20rem, 76svh * var(--ratio, 1.7778)));
+    min-height: 9.5rem;
+    margin-inline: auto;
+  }
+  .drop-target {
+    display: none;
+    position: absolute;
+    inset: var(--space-2);
+    place-content: center;
+    justify-items: center;
+    gap: var(--space-2);
+    background: color-mix(in srgb, var(--surface-selected) 92%, transparent);
+    border: 2px dashed var(--accent);
+    border-radius: var(--radius-panel);
+    color: var(--text-primary);
+    font-weight: var(--weight-strong);
+    text-align: center;
+    pointer-events: none;
+  }
+  .dragging .drop-target {
+    display: grid;
+  }
+  .drop-target small {
+    font-weight: var(--weight-medium);
+    color: var(--text-secondary);
+  }
+  .file-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2) var(--space-3);
+    margin-top: var(--space-5);
+    font-size: var(--type-label);
+    color: var(--text-muted);
+  }
+  /* The row keeps its place until the player is ready. */
+  .file-tools[inert] {
+    visibility: hidden;
+  }
+  @media (scripting: none) {
+    .file-tools {
+      display: none;
+    }
+  }
+  #open-mp4:not([hidden]) {
+    margin-inline-end: auto;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+  /* A phone shows the picture from edge to edge. */
+  @media (orientation: portrait) {
+    #player {
+      margin-inline: calc(-1 * var(--gutter));
+      scroll-margin-top: 0;
+    }
+    xvp-player {
+      border-radius: 0;
+    }
+  }
+  @media (orientation: portrait) and (max-width: 650px) {
+    .local xvp-player {
+      width: 100%;
+      max-height: calc(100svh - var(--header-offset) - var(--safe-bottom) - 12px);
+    }
+  }
+  /* On its side it has room for the whole picture below the header, and for the buttons only
+     beside it. */
+  @media (orientation: landscape) and (max-height: 35rem) {
+    #player {
+      --room: calc(100dvh - var(--header-offset) - var(--safe-bottom) - 16px);
+      scroll-margin-top: 8px;
+    }
+    xvp-player {
+      max-width: calc(var(--room) * 16 / 9);
+    }
+    .local xvp-player {
+      max-height: var(--room);
+    }
+  }
+  @media (orientation: landscape) and (min-width: 540px) and (max-width: 1000px) and (max-height: 520px) {
+    .theater {
+      display: grid;
+      grid-template-columns: 35% minmax(0, 1fr);
+      align-items: center;
+      column-gap: var(--gutter);
+      padding-block: 1rem;
+    }
+    #player {
+      order: 1;
+      min-width: 0;
+    }
+    .file-tools {
+      justify-content: flex-start;
+      margin-top: 0;
+    }
+    #file-privacy {
+      order: 1;
+      flex-basis: 100%;
+    }
+  }
+  #first-picture strong {
+    color: var(--text-primary);
+  }
+
+  .screens {
+    margin: clamp(2.5rem, 6vw, 5rem) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .screens li {
+    border-top: 1px solid var(--border-subtle);
+  }
+  .screens a {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 0 var(--space-6);
+    padding-block: var(--space-3);
+    font-size: var(--type-control);
+    color: var(--text-secondary);
+  }
+  .screens strong {
+    font-size: var(--type-title);
+    font-weight: var(--weight-display);
+    font-stretch: var(--stretch-title);
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+  }
+  .screens a:hover strong {
+    color: var(--accent);
+  }
+  .screens span:nth-of-type(2) {
+    grid-column: 1;
+  }
+  .screens span:nth-of-type(3) {
+    text-align: end;
+  }
+  @media (min-width: 48rem) {
+    .screens a {
+      grid-template-columns: 3fr 2fr 4fr 3fr;
+    }
+    .screens span:nth-of-type(2) {
+      grid-column: auto;
+    }
+    .screens strong {
+      white-space: nowrap;
+    }
+  }
+
+  .formats {
+    display: grid;
+    gap: var(--space-8) var(--space-12);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  }
+  .formats > div {
+    display: grid;
+    gap: var(--space-2);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border-subtle);
+    align-content: start;
+  }
+  .formats h3 {
+    margin-bottom: var(--space-2);
+  }
+  .codecs {
+    margin-block: var(--section-gap) var(--space-8);
+    font-size: clamp(1.375rem, 1rem + 1.9vw, 2.5rem);
+    font-weight: var(--weight-display);
+    font-stretch: var(--stretch-title);
+    letter-spacing: -0.03em;
+    line-height: 1.3;
+    text-wrap: wrap;
+  }
+  .codecs span:not(.visually-hidden) {
+    display: inline-block;
+    margin-inline-end: 0.7em;
+  }
+
+  .details {
+    margin-block: var(--section-gap) var(--space-8);
+  }
+
+  .sdk {
+    display: grid;
+    gap: var(--space-6);
+    justify-items: start;
+  }
+  .sdk [role='tabpanel'] {
+    display: grid;
+    gap: var(--space-6);
+    width: 100%;
+    justify-items: start;
+  }
+  .sdk .code {
+    width: 100%;
+  }
+  .sdk .code pre {
+    padding: clamp(1.25rem, 3vw, 2.5rem);
+    font-size: clamp(0.875rem, 0.7rem + 0.6vw, 1.125rem);
+  }
+  @media (max-width: 47.99rem) {
+    .screens span:nth-of-type(1) {
+      text-align: end;
+    }
+  }
+  .home .rows,
+  .home .actions {
+    margin-bottom: var(--space-8);
+  }
+  .formats .key {
+    align-self: end;
+  }
+
+  /* On a small phone the whole player fits on the first screen. */
+  @media (max-width: 30rem) and (max-height: 42rem) {
+    .hero {
+      gap: var(--space-3);
+      padding-top: var(--space-4);
+    }
+    .hero > .theater {
+      margin-top: var(--space-2);
+    }
+    .hero-words > p:first-child {
+      font-size: 1rem;
+    }
+    #first-picture {
+      display: none;
+    }
+  }
+}

@@ -1,0 +1,4228 @@
+{
+  "checked": "2026-12-23",
+  "groups": [
+    {
+      "id": "video-everyday",
+      "title": "Everyday video",
+      "kind": "video",
+      "items": [
+        {
+          "name": "H.264 / AVC",
+          "short": "H.264",
+          "also": ["AVC", "MPEG-4 Part 10", "x264", "avc1"],
+          "ends": ["h264", "264", "avc"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["browser", "system", "system"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "H.265 / HEVC",
+          "short": "H.265",
+          "also": ["HEVC", "MPEG-H Part 2", "x265", "hvc1", "hev1"],
+          "ends": ["hevc", "h265", "265"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["browser", "system", "system"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "AV1",
+          "also": ["AOMedia Video 1", "av01"],
+          "tier": "core",
+          "support": "ffffl",
+          "by": ["browser", "dav1d", "system"],
+          "then": "dav1d",
+          "tested": true,
+          "note": "On Android, the system decodes it from Android 10 on. Older versions need the FFmpeg add-on."
+        },
+        {
+          "name": "VP9",
+          "also": ["vp09"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["browser", "ffmpeg", "system"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "VP8",
+          "tier": "core",
+          "support": "fffff",
+          "by": ["browser", "ffmpeg", "system"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "MPEG-4 Part 2",
+          "short": "MPEG-4",
+          "also": ["MPEG-4 ASP", "MPEG-4 Visual", "Xvid", "DivX 4, 5 and 6", "3ivx"],
+          "ends": ["m4v"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["xvp-rust", "ffmpeg", "xvp-rust"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "MPEG-2 Video",
+          "short": "MPEG-2",
+          "also": ["H.262", "DVD video", "XDCAM", "HDV"],
+          "ends": ["m2v", "mpv"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["ffmpeg", "ffmpeg", "either"],
+          "tested": true
+        },
+        {
+          "name": "MPEG-1 Video",
+          "short": "MPEG-1",
+          "also": ["Video CD"],
+          "ends": ["m1v"],
+          "tier": "common",
+          "support": "fffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
+          "tested": true
+        },
+        {
+          "name": "H.263",
+          "also": ["H.263+", "H.263-1998", "Intel H.263"],
+          "ends": ["h263"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "system"],
+          "then": "ffmpeg",
+          "note": "On Android, if the device has a decoder for it. Otherwise it needs the FFmpeg add-on."
+        }
+      ]
+    },
+    {
+      "id": "video-next",
+      "title": "New and emerging video",
+      "kind": "video",
+      "items": [
+        {
+          "name": "H.266 / VVC",
+          "short": "H.266",
+          "also": ["VVC", "Versatile Video Coding", "vvc1"],
+          "tier": "common",
+          "support": "lfffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"],
+          "note": "On the web, plays from MP4 files."
+        },
+        {
+          "name": "AV2",
+          "also": ["AOMedia Video 2", "av02"],
+          "tier": "common",
+          "support": "lpppp",
+          "by": ["avm", null, null],
+          "note": "Decodes in software at standard-definition sizes. Expect 720p to drop frames."
+        },
+        {
+          "name": "AVS3",
+          "also": ["AVS3-P2", "IEEE 1857.10"],
+          "ends": ["avs3"],
+          "tier": "rare",
+          "support": "lpppp",
+          "by": ["uavs3d", null, null],
+          "note": "Files only. Not yet tested with a sample file."
+        },
+        {
+          "name": "AVS1",
+          "also": ["Chinese AVS", "AVS1-P2", "CAVS", "Jizhun profile"],
+          "ends": ["avs"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Advanced Professional Video",
+          "short": "APV",
+          "also": ["Samsung APV"],
+          "ends": ["apv"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "video-editing",
+      "title": "Cameras and editing",
+      "kind": "video",
+      "items": [
+        {
+          "name": "Apple ProRes",
+          "short": "ProRes",
+          "also": ["ProRes 422", "ProRes 4444", "ProRes 4444 XQ", "ProRes LT", "ProRes Proxy"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"],
+          "except": {
+            "macOS": "system"
+          },
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "Avid DNxHD / DNxHR",
+          "short": "DNx",
+          "also": ["DNxHD", "DNxHR", "SMPTE VC-3"],
+          "ends": ["dnxhd", "dnxhr"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "GoPro CineForm",
+          "short": "CineForm",
+          "also": ["CineForm HD", "CFHD", "SMPTE VC-5"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "DV",
+          "also": ["Digital Video", "MiniDV", "DVCAM", "DVCPRO", "DVCPRO HD"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Motion JPEG",
+          "short": "MJPEG",
+          "also": ["M-JPEG", "Motion JPEG B", "Avid JPEG"],
+          "tier": "common",
+          "support": "fffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
+          "tested": true,
+          "note": "On Android, Motion JPEG B and Avid JPEG need the FFmpeg add-on."
+        },
+        {
+          "name": "FFV1",
+          "also": ["FFmpeg Video Codec 1", "RFC 9043"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "HuffYUV",
+          "also": ["HFYU", "FFVHuff"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Ut Video",
+          "also": ["UTVideo"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Uncompressed video",
+          "short": "Raw",
+          "also": ["Raw YUV", "raw RGB", "I420", "YUY2", "UYVY", "NV12"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Uncompressed 10-bit 4:2:2",
+          "short": "v210",
+          "also": ["v210x"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "JPEG 2000",
+          "short": "JPEG2000",
+          "also": ["Motion JPEG 2000", "J2K", "Digital Cinema", "IMF"],
+          "tier": "common",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Apple ProRes RAW",
+          "short": "PR RAW",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "MagicYUV",
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Uncompressed 10-bit RGB",
+          "short": "r210",
+          "also": ["AJA Kona R10k", "Avid 1:1x (AVrp)"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Dirac / VC-2",
+          "short": "Dirac",
+          "also": ["SMPTE VC-2", "Dirac Pro", "Schroedinger"],
+          "ends": ["drc", "vc2"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "HAP",
+          "also": ["HAP Alpha", "HAP Q", "Vidvox Hap"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Resolume DXV",
+          "short": "DXV",
+          "also": ["DXV3"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "NotchLC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "NewTek SpeedHQ",
+          "short": "SpeedHQ",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "vMix Video",
+          "short": "vMix",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Canopus HQ / HQA / HQX",
+          "short": "Canopus",
+          "also": ["Grass Valley HQ", "HQX"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Canopus Lossless",
+          "short": "CLLC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Apple Intermediate Codec",
+          "short": "AIC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Apple Pixlet",
+          "short": "Pixlet",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "SheerVideo",
+          "short": "Sheer",
+          "also": ["BitJazz SheerVideo"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Lagarith",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "HuffYUV MT",
+          "short": "HYMT",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "YUY2 Lossless",
+          "short": "YLC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "VBLE Lossless",
+          "short": "VBLE",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "LOCO",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "LCL (MSZH and ZLIB)",
+          "short": "LCL",
+          "also": ["LossLess Codec Library", "MSZH", "ZLIB"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "ZeroCodec Lossless",
+          "short": "ZeroCodec",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "JPEG-LS",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Snow",
+          "also": ["FFmpeg Snow"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Avid Meridien",
+          "short": "Meridien",
+          "also": ["AVUI", "Avid AVI Codec", "AVRn"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Media 100",
+          "short": "Media100",
+          "also": ["Media 100i"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Matrox Uncompressed SD",
+          "short": "M101",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "CineWave Y216",
+          "short": "Y216",
+          "also": ["Pinnacle TARGA CineWave YUV16"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Uncompressed 4:1:1, 4:2:0 and 4:2:2 variants",
+          "short": "Raw YUV",
+          "also": ["Y41P", "yuv4", "012v", "Bitpacked (SMPTE ST 2110-20)"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Forward Uncompressed",
+          "short": "FRWU",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "MidiVid",
+          "also": ["MidiVid VQ", "MidiVid 3.0", "MidiVid Archive"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "video-web-era",
+      "title": "Windows Media, Flash, RealVideo and early web",
+      "kind": "video",
+      "items": [
+        {
+          "name": "Windows Media Video 9",
+          "short": "WMV 9",
+          "also": ["WMV3"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Windows Media Video 8",
+          "short": "WMV 8",
+          "also": ["WMV2"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"],
+          "tested": true
+        },
+        {
+          "name": "Windows Media Video 7",
+          "short": "WMV 7",
+          "also": ["WMV1"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "VC-1",
+          "also": ["SMPTE 421M", "WVC1", "WMV 9 Advanced Profile"],
+          "tier": "common",
+          "support": "lfffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Microsoft MPEG-4",
+          "short": "MS-MPEG4",
+          "also": ["DivX 3", "MP41", "MP42", "MP43", "MS-MPEG-4 v1, v2 and v3"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Theora",
+          "also": ["Xiph Theora"],
+          "tier": "common",
+          "support": "lfffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "On2 VP6",
+          "short": "VP6",
+          "also": ["VP6F", "VP6A", "Flash Video 8"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Sorenson Spark",
+          "short": "Spark",
+          "also": ["Sorenson H.263", "Flash Video 1", "FLV1"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Sorenson Video 1 and 3",
+          "short": "Sorenson",
+          "also": ["SVQ1", "SVQ3"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Windows Media Video 9 Image",
+          "short": "WMVP",
+          "also": ["Photo Story", "WVP2"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "H.261",
+          "ends": ["h261"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "On2 VP7",
+          "short": "VP7",
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "On2 VP5",
+          "short": "VP5",
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "On2 VP4",
+          "short": "VP4",
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "On2 VP3",
+          "short": "VP3",
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "RealVideo 1",
+          "short": "RV10",
+          "also": ["RealVideo G2"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "RealVideo 2",
+          "short": "RV20",
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "RealVideo 3",
+          "short": "RV30",
+          "also": ["RealVideo 8"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "RealVideo 4",
+          "short": "RV40",
+          "also": ["RealVideo 9 and 10"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "RealVideo 6",
+          "short": "RV60",
+          "also": ["RealMedia HD", "RealVideo 11"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Iterated ClearVideo",
+          "short": "ClearVid",
+          "also": ["ClearVideo"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Mimic",
+          "also": ["MSN Messenger webcam"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "video-early",
+      "title": "QuickTime, Indeo and early desktop video",
+      "kind": "video",
+      "items": [
+        {
+          "name": "Cinepak",
+          "also": ["CVID"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "QuickTime Animation",
+          "short": "QT RLE",
+          "also": ["QuickTime RLE", "qtrle"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "QuickTime Video",
+          "short": "RPZA",
+          "also": ["Apple Video", "Road Pizza"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "QuickTime Graphics",
+          "short": "SMC",
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Planar RGB",
+          "short": "8BPS",
+          "also": ["QuickTime 8BPS"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Microsoft Video 1",
+          "short": "MSVC",
+          "also": ["MS Video 1", "CRAM"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Microsoft RLE",
+          "short": "MS RLE",
+          "also": ["MRLE"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Intel Indeo 2",
+          "short": "Indeo 2",
+          "also": ["RT21"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Intel Indeo 3",
+          "short": "Indeo 3",
+          "also": ["IV31", "IV32"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Intel Indeo 4",
+          "short": "Indeo 4",
+          "also": ["IV41"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Intel Indeo 5",
+          "short": "Indeo 5",
+          "also": ["IV50"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "ASUS V1 and V2",
+          "short": "ASUS",
+          "also": ["ASV1", "ASV2"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "ATI VCR1",
+          "short": "VCR1",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Auravision Aura",
+          "short": "Aura",
+          "also": ["Aura 2"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Autodesk RLE",
+          "short": "AASC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Brooktree ProSumer",
+          "short": "BT20",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Cirrus Logic AccuPak",
+          "short": "CLJR",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "CPiA",
+          "also": ["Webcam"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Creative YUV",
+          "short": "CYUV",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "IBM UltiMotion",
+          "short": "ULTI",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "LEAD MCMP",
+          "short": "MCMP",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Miro VideoXL",
+          "short": "VIXL",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Q-team QPEG",
+          "short": "QPEG",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Silicon Graphics movie codecs",
+          "short": "SGI",
+          "also": ["MVC1", "MVC2", "SGI RLE 8-bit"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "ViewQuest VQC",
+          "short": "VQC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Winnov WNV1",
+          "short": "WNV1",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "NuppelVideo",
+          "short": "NUV",
+          "also": ["RTJPEG", "MythTV"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Escape 124 and 130",
+          "short": "Escape",
+          "also": ["Eidos Escape"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "CDToons",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Gryphon's Anim Compressor",
+          "short": "ARBC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "CD+Graphics",
+          "short": "CD+G",
+          "also": ["CDG", "karaoke discs"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "video-screen",
+      "title": "Screen recording",
+      "kind": "video",
+      "items": [
+        {
+          "name": "ZMBV",
+          "also": ["Zip Motion Blocks Video", "DOSBox"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "TechSmith Screen Capture",
+          "short": "TSCC",
+          "also": ["Camtasia", "TSC2"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "GoToMeeting",
+          "short": "G2M",
+          "also": ["Go2Meeting", "Citrix"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Microsoft Screen",
+          "short": "MSS",
+          "also": [
+            "MSS1",
+            "MSS2",
+            "MTS2",
+            "MSA1",
+            "Expression Encoder Screen",
+            "Windows Media Video 9 Screen"
+          ],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Flash Screen Video",
+          "short": "FlashSV",
+          "also": ["Flash Screen Video 1 and 2"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "CamStudio",
+          "short": "CSCD",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Fraps",
+          "also": ["FPS1"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Dxtory",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Mirillis FIC",
+          "short": "FIC",
+          "also": ["Action! screen recorder"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "FM Screen Capture",
+          "short": "FMVC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "ScreenPressor",
+          "short": "SCPR",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Screenpresso",
+          "short": "SPV1",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Screen Recorder Gold",
+          "short": "SRGC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Mandsoft Screen Capture",
+          "short": "MSCC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "MatchWare Screen Capture",
+          "short": "MWSC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "LEAD Screen Capture",
+          "short": "LSCR",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "RemotelyAnywhere Screen Capture",
+          "short": "RASC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Rsupport Screen Capture",
+          "short": "RSCC",
+          "also": ["innoHeim", "ISCC"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "TDSC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "VMware Screen",
+          "short": "VMnc",
+          "also": ["VMware Video"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "WinCAM Motion Video",
+          "short": "WCMV",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "RivaTuner Video",
+          "short": "RTV1",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "video-cctv",
+      "title": "Security cameras",
+      "kind": "video",
+      "items": [
+        {
+          "name": "Mobotix MxPEG",
+          "short": "MxPEG",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Infinity IMM4 and IMM5",
+          "short": "IMM",
+          "also": ["IMM4", "IMM5"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "AMV",
+          "also": ["MP4 player video"],
+          "ends": ["amv"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Sunplus JPEG",
+          "short": "SP5X",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "SMV JPEG",
+          "short": "SMV",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "video-games",
+      "title": "Game video",
+      "kind": "video",
+      "items": [
+        {
+          "name": "Bink Video",
+          "short": "Bink",
+          "also": ["RAD Game Tools", "Bink 1"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null],
+          "note": "Bink 2 files do not play."
+        },
+        {
+          "name": "Smacker Video",
+          "short": "Smacker",
+          "also": ["RAD Game Tools", "SMK2", "SMK4"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "id RoQ",
+          "short": "RoQ",
+          "also": ["Quake III"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "id Cinematic",
+          "short": "idCIN",
+          "also": ["Quake II"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Duck TrueMotion",
+          "short": "TM",
+          "also": ["TrueMotion 1", "TrueMotion 2", "TrueMotion 2.0 Real Time"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Electronic Arts video",
+          "short": "EA",
+          "also": ["CMV", "MAD", "TGQ", "TGV", "TQI"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Interplay MVE Video",
+          "short": "MVE",
+          "also": ["Baldur’s Gate"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "LucasArts SMUSH",
+          "short": "SMUSH",
+          "also": ["SANM"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Westwood VQA",
+          "short": "VQA",
+          "also": ["Command & Conquer"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Sierra VMD Video",
+          "short": "VMD",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Wing Commander Video",
+          "short": "Xan",
+          "also": ["Xxan", "Wing Commander III and IV"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "PlayStation MDEC",
+          "short": "MDEC",
+          "also": ["PlayStation STR"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "PlayStation 2 IPU",
+          "short": "IPU",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Nintendo THP Video",
+          "short": "THP",
+          "also": ["GameCube", "Wii"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "MobiClip",
+          "also": ["Nintendo DS", "Nintendo 3DS"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "4X Movie Video",
+          "short": "4XM",
+          "also": ["4X Technologies"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "American Laser Games MM",
+          "short": "MM",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Amuse Graphics Movie",
+          "short": "AGM",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Argonaut Games Video",
+          "short": "Argonaut",
+          "also": ["Creature Shock"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Beam Software VB",
+          "short": "VB",
+          "also": ["SIFF"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Bethesda VID",
+          "short": "VID",
+          "also": ["Daggerfall"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Bitmap Brothers JV",
+          "short": "JV",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Brute Force & Ignorance",
+          "short": "BFI",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Chronomaster DFA",
+          "short": "DFA",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Cryo HNM",
+          "short": "HNM 4",
+          "also": ["HNM4"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Delphine CIN Video",
+          "short": "CIN",
+          "also": ["Delphine Software International"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Digital Pictures SGA",
+          "short": "SGA",
+          "also": ["Sega CD"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Discworld II BMV",
+          "short": "BMV",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Feeble Files DXA",
+          "short": "DXA",
+          "also": ["ScummVM DXA"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Gremlin Digital Video",
+          "short": "GDV",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Interplay C93",
+          "short": "C93",
+          "also": ["Cyberia"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Karl Morton’s Video Codec",
+          "short": "KMVC",
+          "also": ["Worms"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Kega Game Video",
+          "short": "KGV1",
+          "also": ["Kega Fusion"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Motion Pixels",
+          "short": "MVI",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Packed Animation File Video",
+          "short": "PAF",
+          "also": ["Amazing Studio", "Heart of Darkness"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Playdate Video",
+          "short": "PDV",
+          "also": ["Panic Playdate"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Psygnosis YOP",
+          "short": "YOP",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "RL2",
+          "also": ["Voyeur"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Simbiosis IMX",
+          "short": "IMX",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Tiertex SEQ",
+          "short": "SEQ",
+          "also": ["Flashback"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "8088flex TMV",
+          "short": "TMV",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "video-animation",
+      "title": "Animation from the Amiga and DOS",
+      "kind": "video",
+      "items": [
+        {
+          "name": "Autodesk FLIC",
+          "short": "FLIC",
+          "also": ["Animator", "FLI", "FLC", "FLX"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Deluxe Paint Animation",
+          "short": "ANM",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Commodore CDXL",
+          "short": "CDXL",
+          "also": ["Amiga CDTV"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "IFF animation",
+          "short": "IFF",
+          "also": ["IFF ILBM", "ANIM", "Amiga"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "audio-everyday",
+      "title": "Everyday sound",
+      "kind": "audio",
+      "items": [
+        {
+          "name": "AAC",
+          "also": [
+            "Advanced Audio Coding",
+            "AAC-LC",
+            "HE-AAC",
+            "HE-AAC v2",
+            "AAC Main",
+            "LATM",
+            "mp4a"
+          ],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["browser", "system", "system"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "MP3",
+          "also": ["MPEG-1 Audio Layer III", "MPEG Layer 3"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["browser", "system", "system"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "Opus",
+          "tier": "core",
+          "support": "fffff",
+          "by": ["browser", "ffmpeg", "system"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "Vorbis",
+          "also": ["Ogg Vorbis"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["browser", "ffmpeg", "system"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "PCM",
+          "also": ["Uncompressed audio", "LPCM", "8, 16, 24 and 32-bit", "32 and 64-bit float"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["browser", "system", "xvp-rust"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "MP2",
+          "also": ["MPEG Audio Layer II", "Musicam"],
+          "tier": "common",
+          "support": "fffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
+          "tested": true
+        },
+        {
+          "name": "MP1",
+          "also": ["MPEG Audio Layer I"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"]
+        }
+      ]
+    },
+    {
+      "id": "audio-surround",
+      "title": "Surround sound",
+      "kind": "audio",
+      "items": [
+        {
+          "name": "Dolby Digital (AC-3)",
+          "short": "AC-3",
+          "also": ["ATSC A/52"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["xvp-rust", "system", "either"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "Dolby Digital Plus (E-AC-3)",
+          "short": "E-AC-3",
+          "also": ["EC-3", "DD+", "Dolby Atmos in Dolby Digital Plus"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["xvp-rust", "system", "either"],
+          "then": "ffmpeg",
+          "note": "Atmos tracks play as surround channels, without objects.",
+          "tested": true
+        },
+        {
+          "name": "Dolby TrueHD",
+          "short": "TrueHD",
+          "also": ["Dolby Atmos in TrueHD"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"],
+          "note": "Atmos tracks play as surround channels, without objects.",
+          "tested": true
+        },
+        {
+          "name": "DTS",
+          "also": [
+            "DTS Coherent Acoustics",
+            "DCA",
+            "DTS-ES",
+            "DTS 96/24",
+            "DTS-HD High Resolution",
+            "DTS-HD Master Audio",
+            "DTS Express"
+          ],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"],
+          "tested": true
+        },
+        {
+          "name": "Dolby AC-4",
+          "short": "AC-4",
+          "tier": "common",
+          "support": "lpppp",
+          "by": ["browser", null, null],
+          "note": "Plays in streams, only where the browser decodes it."
+        },
+        {
+          "name": "MPEG-H 3D Audio",
+          "short": "MPEG-H",
+          "also": ["MPEG-H Audio", "mhm1", "360 Reality Audio"],
+          "tier": "common",
+          "support": "lpppp",
+          "by": ["browser", null, null],
+          "note": "Plays in streams, only where the browser decodes it."
+        },
+        {
+          "name": "Meridian Lossless Packing",
+          "short": "MLP",
+          "also": ["DVD-Audio"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Dolby E",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "audio-lossless",
+      "title": "Lossless and high resolution",
+      "kind": "audio",
+      "items": [
+        {
+          "name": "FLAC",
+          "also": ["Free Lossless Audio Codec"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["browser", "system", "xvp-rust"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "Apple Lossless",
+          "short": "ALAC",
+          "tier": "core",
+          "support": "fffff",
+          "by": ["ffmpeg", "system", "xvp-rust"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "WavPack",
+          "also": ["WavPack DSD"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "True Audio",
+          "short": "TTA",
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Monkey’s Audio",
+          "short": "APE",
+          "tier": "common",
+          "support": "lfffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Windows Media Audio Lossless",
+          "short": "WMA LL",
+          "also": ["WMA 9 Lossless"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "DSD",
+          "also": ["Direct Stream Digital", "DSD64", "DSD128", "Super Audio CD"],
+          "tier": "common",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null],
+          "note": "Converted to PCM."
+        },
+        {
+          "name": "DST",
+          "also": ["Direct Stream Transfer", "Super Audio CD"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "TAK",
+          "also": ["Tom’s Lossless Audio Kompressor"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Shorten",
+          "also": ["SHN"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "MPEG-4 ALS",
+          "short": "ALS",
+          "also": ["Audio Lossless Coding"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "RealAudio Lossless",
+          "short": "RALF",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "OSQ",
+          "also": ["Original Sound Quality", "WaveLab"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "RK Audio",
+          "short": "RKA",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Bonk",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Waveform Archiver",
+          "short": "WavArc",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Marian A-pac",
+          "short": "A-pac",
+          "also": ["APAC"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "audio-platform",
+      "title": "Windows Media, RealAudio, QuickTime and Sony",
+      "kind": "audio",
+      "items": [
+        {
+          "name": "Windows Media Audio",
+          "short": "WMA",
+          "also": ["WMA 1", "WMA 2", "WMA 7, 8 and 9 Standard"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"],
+          "tested": true
+        },
+        {
+          "name": "Windows Media Audio Pro",
+          "short": "WMA Pro",
+          "also": ["WMA 9 Professional", "WMA 10 Pro"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "RealAudio Cook",
+          "short": "Cook",
+          "also": ["RealAudio G2", "Cooker", "Gecko"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Musepack",
+          "also": ["MPC", "MP+", "SV7", "SV8"],
+          "tier": "common",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Nellymoser Asao",
+          "short": "Asao",
+          "also": ["Flash Player microphone"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Windows Media Audio Voice",
+          "short": "WMA Voice",
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Xbox Media Audio",
+          "short": "XMA",
+          "also": ["XMA1", "XMA2", "Xbox 360"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "RealAudio 1",
+          "short": "RA 14.4",
+          "also": ["RealAudio 14.4", "ra_144"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "RealAudio 2",
+          "short": "RA 28.8",
+          "also": ["RealAudio 28.8", "ra_288"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "RealAudio SIPR",
+          "short": "SIPR",
+          "also": ["ACELP.net", "Sipro"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "ATRAC3",
+          "also": ["MiniDisc LP", "Sony"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "ATRAC3plus",
+          "short": "ATRAC3+",
+          "also": ["Sony"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "ATRAC1",
+          "also": ["MiniDisc SP", "Sony"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "ATRAC Advanced Lossless",
+          "short": "ATRAC AL",
+          "also": ["ATRAC3 AL", "ATRAC3plus AL"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "ATRAC9",
+          "also": ["PlayStation 4", "PlayStation Vita"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "QDesign Music",
+          "short": "QDesign",
+          "also": ["QDM2", "QDMC"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "MACE",
+          "also": ["Macintosh Audio Compression", "MACE 3:1", "MACE 6:1"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "TwinVQ",
+          "also": ["VQF", "NTT TwinVQ"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Voxware MetaSound",
+          "short": "MetaSnd",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "On2 AVC Audio",
+          "short": "On2 AVC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Intel Music Coder",
+          "short": "IMC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Indeo Audio Coder",
+          "short": "IAC",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Ulead DV Audio",
+          "short": "DV Audio",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Quite OK Audio",
+          "short": "QOA",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "audio-voice",
+      "title": "Voice, telephony and Bluetooth",
+      "kind": "audio",
+      "items": [
+        {
+          "name": "AMR Narrowband",
+          "short": "AMR-NB",
+          "also": ["AMR", "3GPP"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "system"],
+          "then": "ffmpeg",
+          "note": "On Android, if the device has a decoder for it. Otherwise it needs the FFmpeg add-on."
+        },
+        {
+          "name": "AMR Wideband",
+          "short": "AMR-WB",
+          "also": ["G.722.2"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "system"],
+          "then": "ffmpeg",
+          "note": "On Android, if the device has a decoder for it. Otherwise it needs the FFmpeg add-on."
+        },
+        {
+          "name": "Speex",
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "G.711 A-law",
+          "short": "A-law",
+          "also": ["PCMA"],
+          "tier": "common",
+          "support": "fffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"]
+        },
+        {
+          "name": "G.711 μ-law",
+          "short": "μ-law",
+          "also": ["PCMU", "mu-law", "u-law"],
+          "tier": "common",
+          "support": "fffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"]
+        },
+        {
+          "name": "G.722",
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "GSM Full Rate",
+          "short": "GSM",
+          "also": ["GSM 06.10"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "GSM, Microsoft variant",
+          "short": "GSM MS",
+          "also": ["MS-GSM", "WAV49"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "G.723.1",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "G.726",
+          "also": ["G.726 LE"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "G.728",
+          "also": ["LD-CELP"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "G.729",
+          "also": ["G.729A", "ACELP Kelvin"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "iLBC",
+          "also": ["Internet Low Bitrate Codec"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "EVRC",
+          "also": ["Enhanced Variable Rate Codec"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "QCELP",
+          "also": ["PureVoice", "Qualcomm"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Codec 2",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Siren",
+          "also": ["MSN Siren", "Siren 7", "G.722.1"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "DSP Group TrueSpeech",
+          "short": "TrueSp.",
+          "also": ["TrueSpeech"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Digital Speech Standard",
+          "short": "DSS SP",
+          "also": ["DSS", "Olympus dictation", "Standard Play"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Micronas SC-4",
+          "short": "SC-4",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "FTR Voice",
+          "short": "FTR",
+          "also": ["For The Record"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "SBC",
+          "also": ["Low-complexity subband codec", "mSBC", "Bluetooth A2DP"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "aptX",
+          "also": ["Bluetooth"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "aptX HD",
+          "also": ["Bluetooth"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "audio-pcm-kinds",
+      "title": "PCM on discs, tape and in studios",
+      "kind": "audio",
+      "items": [
+        {
+          "name": "DVD PCM",
+          "also": ["LPCM on DVD"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
+          "note": "On Android, XVP plays 16-bit stereo. The rest needs the FFmpeg add-on."
+        },
+        {
+          "name": "Blu-ray PCM",
+          "short": "BD PCM",
+          "also": ["LPCM on Blu-ray", "HDMV PCM"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
+          "note": "On Android, XVP plays stereo. The rest needs the FFmpeg add-on."
+        },
+        {
+          "name": "IMA ADPCM",
+          "short": "IMA",
+          "also": ["DVI ADPCM", "QuickTime IMA 4:1"],
+          "tier": "common",
+          "support": "fffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"]
+        },
+        {
+          "name": "Microsoft ADPCM",
+          "short": "MS ADPCM",
+          "tier": "common",
+          "support": "fffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"]
+        },
+        {
+          "name": "SMPTE 302M",
+          "short": "302M",
+          "also": ["AES3 in MPEG-TS"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "D-Cinema PCM",
+          "short": "D-Cinema",
+          "also": ["SMPTE 428-2", "daud"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "PCM, uncommon layouts",
+          "short": "PCM +",
+          "also": [
+            "Unsigned 16, 24 and 32-bit",
+            "signed 64-bit",
+            "planar",
+            "16 and 24-bit float",
+            "LXF",
+            "Acorn VIDC",
+            "SGA"
+          ],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Flash ADPCM",
+          "short": "SWF",
+          "also": ["Shockwave Flash ADPCM"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Yamaha ADPCM",
+          "short": "Yamaha",
+          "also": ["AICA", "Dreamcast", "SMAF"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Dialogic ADPCM",
+          "short": "VOX",
+          "also": ["OKI ADPCM"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Creative ADPCM",
+          "short": "Creative",
+          "also": ["Sound Blaster Pro 2-bit, 2.6-bit and 4-bit"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Sanyo ADPCM",
+          "short": "Sanyo",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "8SVX",
+          "also": ["Amiga", "Exponential and Fibonacci delta"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "HCOM",
+          "also": ["Classic Macintosh"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "DFPWM",
+          "also": ["DFPWM1a", "ComputerCraft"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "audio-games",
+      "title": "Game sound",
+      "kind": "audio",
+      "items": [
+        {
+          "name": "Bink Audio",
+          "short": "Bink",
+          "also": ["RDFT", "DCT"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Smacker Audio",
+          "short": "Smacker",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "CRI ADX",
+          "short": "ADX",
+          "also": ["SEGA", "ADX ADPCM"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "CRI HCA",
+          "short": "HCA",
+          "also": ["High Compression Audio"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "PlayStation ADPCM",
+          "short": "PSX",
+          "also": ["SPU ADPCM", "VAG"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "CD-ROM XA ADPCM",
+          "short": "CD XA",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Nintendo ADPCM",
+          "short": "Nintendo",
+          "also": ["DSP ADPCM", "THP", "AFC", "DTK", "GameCube", "Wii"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Electronic Arts ADPCM",
+          "short": "EA",
+          "also": ["Maxis XA", "EA-XA R1, R2 and R3", "XAS", "EACS", "SEAD"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Xbox ADPCM",
+          "short": "Xbox",
+          "also": ["Xbox IMA"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "IMA ADPCM, game variants",
+          "short": "IMA +",
+          "also": [
+            "Acorn Replay",
+            "High Voltage ALP",
+            "AMV",
+            "Cryo APC",
+            "Ubisoft APM",
+            "Cunning",
+            "Eurocom DAT4",
+            "Duck DK3 and DK4",
+            "Funcom ISS",
+            "MOFLEX",
+            "Capcom MT Framework",
+            "Radical",
+            "Loki",
+            "Simon & Schuster",
+            "Westwood"
+          ],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "ADPCM, other game variants",
+          "short": "ADPCM +",
+          "also": [
+            "4X Movie",
+            "Amuse Graphics",
+            "Argonaut",
+            "Konami MTAF and XMD",
+            "LucasArts VIMA",
+            "Zork"
+          ],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Game DPCM",
+          "short": "DPCM",
+          "also": [
+            "id RoQ",
+            "Interplay",
+            "Sierra SOL",
+            "Xan",
+            "Gremlin",
+            "Xilam DERF",
+            "Marble WADY",
+            "SDX2",
+            "CBD2"
+          ],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Interplay ACM",
+          "short": "ACM",
+          "also": ["Fallout", "Baldur’s Gate"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "MobiClip FastAudio",
+          "short": "FastAud",
+          "also": ["Nintendo 3DS"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Westwood SND1",
+          "short": "SND1",
+          "also": ["Command & Conquer"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Sound in Sierra VMD",
+          "short": "VMD",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Sound in Delphine CIN",
+          "short": "CIN",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Sound in Discworld II BMV",
+          "short": "BMV",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Sound in Packed Animation File",
+          "short": "PAF",
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "audio-modules",
+      "title": "Music without a recording: MIDI, trackers and chips",
+      "kind": "audio",
+      "items": [
+        {
+          "name": "Standard MIDI File",
+          "short": "MIDI",
+          "also": ["General MIDI", "SMF", "SoundFont playback"],
+          "ends": ["mid", "midi", "kar", "rmi"],
+          "tier": "common",
+          "support": "fpppp",
+          "by": ["tinysoundfont", null, null],
+          "note": "Built-in instruments, or your own SoundFont up to 96 MB."
+        },
+        {
+          "name": "ProTracker and NoiseTracker modules",
+          "short": "MOD",
+          "also": ["Amiga modules", "Soundtracker", "ChipTracker"],
+          "ends": ["mod", "m15", "stk", "nst", "st26", "pt36", "ice", "wow"],
+          "tier": "common",
+          "support": "fpppp",
+          "by": ["libopenmpt", null, null]
+        },
+        {
+          "name": "FastTracker 2 modules",
+          "short": "XM",
+          "ends": ["xm"],
+          "tier": "common",
+          "support": "fpppp",
+          "by": ["libopenmpt", null, null]
+        },
+        {
+          "name": "Scream Tracker modules",
+          "short": "S3M",
+          "also": ["Scream Tracker 2 and 3"],
+          "ends": ["s3m", "stm"],
+          "tier": "common",
+          "support": "fpppp",
+          "by": ["libopenmpt", null, null]
+        },
+        {
+          "name": "Impulse Tracker modules",
+          "short": "IT",
+          "ends": ["it"],
+          "tier": "common",
+          "support": "fpppp",
+          "by": ["libopenmpt", null, null]
+        },
+        {
+          "name": "OpenMPT modules",
+          "short": "MPTM",
+          "also": ["ModPlug Tracker"],
+          "ends": ["mptm"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["libopenmpt", null, null]
+        },
+        {
+          "name": "Other tracker modules",
+          "short": "Trackers",
+          "also": [
+            "OctaMED",
+            "Oktalyzer",
+            "MultiTracker",
+            "UltraTracker",
+            "Composer 669",
+            "DigiBooster",
+            "Farandole",
+            "MadTracker 2",
+            "Digitrakker",
+            "Unreal Music",
+            "MO3"
+          ],
+          "ends": [
+            "669",
+            "amf",
+            "ams",
+            "dbm",
+            "digi",
+            "dmf",
+            "dsm",
+            "dtm",
+            "far",
+            "gdm",
+            "imf",
+            "j2b",
+            "mdl",
+            "med",
+            "mmcmp",
+            "mms",
+            "mo3",
+            "mt2",
+            "mtm",
+            "okt",
+            "plm",
+            "ppm",
+            "psm",
+            "ptm",
+            "sfx",
+            "sfx2",
+            "stp",
+            "ult",
+            "umx",
+            "xpk"
+          ],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["libopenmpt", null, null]
+        },
+        {
+          "name": "Nintendo NES music",
+          "short": "NSF",
+          "also": ["NES", "Famicom"],
+          "ends": ["nsf", "nsfe"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["libgme", null, null]
+        },
+        {
+          "name": "Super Nintendo music",
+          "short": "SPC",
+          "also": ["SNES", "SPC700"],
+          "ends": ["spc"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["libgme", null, null]
+        },
+        {
+          "name": "Game Boy music",
+          "short": "GBS",
+          "ends": ["gbs"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["libgme", null, null]
+        },
+        {
+          "name": "Video Game Music",
+          "short": "VGM",
+          "also": ["Sega Master System", "Mega Drive", "Genesis", "VGZ"],
+          "ends": ["vgm", "vgz"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["libgme", null, null]
+        },
+        {
+          "name": "Genesis music",
+          "short": "GYM",
+          "also": ["Mega Drive"],
+          "ends": ["gym"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["libgme", null, null]
+        },
+        {
+          "name": "PC Engine music",
+          "short": "HES",
+          "also": ["TurboGrafx-16"],
+          "ends": ["hes"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["libgme", null, null]
+        },
+        {
+          "name": "MSX music",
+          "short": "KSS",
+          "ends": ["kss"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["libgme", null, null]
+        },
+        {
+          "name": "ZX Spectrum music",
+          "short": "AY",
+          "also": ["Amstrad CPC", "AY-3-8910"],
+          "ends": ["ay"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["libgme", null, null]
+        },
+        {
+          "name": "Atari music",
+          "short": "SAP",
+          "also": ["Atari 8-bit", "POKEY"],
+          "ends": ["sap"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["libgme", null, null]
+        }
+      ]
+    },
+    {
+      "id": "containers-everyday",
+      "title": "Everyday files",
+      "kind": "container",
+      "items": [
+        {
+          "name": "MP4",
+          "also": ["MPEG-4 Part 14", "fMP4", "CMAF", "M4V", "F4V"],
+          "ends": ["mp4", "m4v", "f4v", "ismv", "ism"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["xvp-rust", "system", "xvp-rust"],
+          "then": "ffmpeg",
+          "note": "Includes fragmented MP4.",
+          "tested": true
+        },
+        {
+          "name": "QuickTime",
+          "short": "MOV",
+          "ends": ["mov", "qt"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["xvp-rust", "system", "xvp-rust"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "Matroska",
+          "short": "MKV",
+          "also": ["MKA", "MK3D", "Matroska audio"],
+          "ends": ["mkv", "mka", "mk3d", "mks"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["xvp-rust", "ffmpeg", "xvp-rust"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "WebM",
+          "ends": ["webm"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["xvp-rust", "ffmpeg", "xvp-rust"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "AVI",
+          "also": ["Audio Video Interleave", "OpenDML", "DivX files"],
+          "ends": ["avi", "divx"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["xvp-rust", "ffmpeg", "xvp-rust"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "MPEG transport stream",
+          "short": "MPEG-TS",
+          "also": ["M2TS", "AVCHD", "Blu-ray streams", "DVB and ATSC recordings"],
+          "ends": ["ts", "m2ts", "mts", "m2t"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
+          "then": "ffmpeg",
+          "tested": true
+        },
+        {
+          "name": "MPEG program stream",
+          "short": "MPEG-PS",
+          "also": ["MPG", "VOB", "DVD video", "MOD camcorder"],
+          "ends": ["mpg", "mpeg", "vob"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
+          "tested": true
+        },
+        {
+          "name": "Windows Media (ASF)",
+          "short": "WMV",
+          "also": ["ASF", "WMA", "Advanced Systems Format"],
+          "ends": ["wmv", "asf", "wma"],
+          "tier": "core",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"],
+          "tested": true
+        },
+        {
+          "name": "Flash Video",
+          "short": "FLV",
+          "ends": ["flv"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
+          "tested": true
+        },
+        {
+          "name": "3GP and 3G2",
+          "short": "3GP",
+          "also": ["3GPP", "3GPP2"],
+          "ends": ["3gp", "3g2"],
+          "tier": "common",
+          "support": "fffff",
+          "by": ["xvp-rust", "ffmpeg", "xvp-rust"],
+          "then": "ffmpeg"
+        },
+        {
+          "name": "Ogg",
+          "also": ["OGV", "OGA", "OGX", "Ogg Opus"],
+          "ends": ["ogg", "ogv", "oga", "opus", "spx", "ogx"],
+          "tier": "common",
+          "support": "fffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"]
+        }
+      ]
+    },
+    {
+      "id": "containers-pro",
+      "title": "Broadcast, editing and recordings",
+      "kind": "container",
+      "items": [
+        {
+          "name": "MXF",
+          "also": ["Material Exchange Format", "OP1a", "OP-Atom", "XDCAM", "P2"],
+          "ends": ["mxf"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"],
+          "tested": true
+        },
+        {
+          "name": "DV files",
+          "short": "DV",
+          "also": ["DIF"],
+          "ends": ["dv", "dif"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "RealMedia",
+          "short": "RM",
+          "also": ["RMVB", "RealAudio files", "Internet Video Recording"],
+          "ends": ["rm", "rmvb", "ra", "ivr"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "GXF",
+          "also": ["General Exchange Format", "SMPTE 360M"],
+          "ends": ["gxf"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Windows Recorded TV",
+          "short": "WTV",
+          "also": ["Windows Media Center"],
+          "ends": ["wtv"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "YUV4MPEG2",
+          "short": "Y4M",
+          "ends": ["y4m"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "NUT",
+          "ends": ["nut"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "IVF",
+          "also": ["AV1, VP8 and VP9 test files", "AV2 on the web"],
+          "ends": ["ivf"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Nullsoft Streaming Video",
+          "short": "NSV",
+          "also": ["SHOUTcast TV"],
+          "ends": ["nsv"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "TiVo recordings",
+          "short": "TY",
+          "also": ["TyStream"],
+          "ends": ["ty"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null],
+          "note": "Unencrypted recordings."
+        },
+        {
+          "name": "TechnoTrend PVA",
+          "short": "PVA",
+          "ends": ["pva"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "NuppelVideo",
+          "short": "NUV",
+          "also": ["MythTV"],
+          "ends": ["nuv"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "LXF",
+          "also": ["Leitch", "VR native stream"],
+          "ends": ["lxf"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Shockwave Flash",
+          "short": "SWF",
+          "also": ["Embedded video and sound only"],
+          "ends": ["swf"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null],
+          "note": "Plays the embedded video or sound, not the animation."
+        },
+        {
+          "name": "Animated JPEG over HTTP",
+          "short": "MJPEG",
+          "also": ["MIME multipart JPEG", "raw MJPEG"],
+          "ends": ["mjpg", "mjpeg"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "REDCODE RAW",
+          "short": "R3D",
+          "also": ["RED", "first-generation cameras"],
+          "ends": ["r3d"],
+          "tier": "rare",
+          "support": "lpppp",
+          "by": ["ffmpeg", null, null],
+          "note": "Early R3D files only."
+        },
+        {
+          "name": "Magic Lantern Video",
+          "short": "MLV",
+          "also": ["Canon raw video"],
+          "ends": ["mlv"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Phantom Cine",
+          "short": "CINE",
+          "also": ["Vision Research high-speed cameras"],
+          "ends": ["cine"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "SER",
+          "also": ["Astronomy captures"],
+          "ends": ["ser"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Adobe Filmstrip",
+          "short": "FLM",
+          "also": ["Premiere filmstrip"],
+          "ends": ["flm"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Security camera recordings",
+          "short": "CCTV",
+          "also": [
+            "Dahua DAV",
+            "IFV",
+            "Luodat",
+            "LVF",
+            "IndigoVision IV8",
+            "NC",
+            "HXVS",
+            "IMM4",
+            "SDR2",
+            "MxPEG"
+          ],
+          "ends": ["dav", "ifv", "dat", "lvf", "v", "sdr2", "mxg"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Karaoke CD+G",
+          "short": "CDG",
+          "also": ["CD+Graphics"],
+          "ends": ["cdg"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Vividas and Vivo",
+          "short": "VIV",
+          "also": ["VivoActive"],
+          "ends": ["viv"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Portable player video",
+          "short": "AMV",
+          "also": ["MTV", "PSP PMP"],
+          "ends": ["mtv", "pmp"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "containers-audio",
+      "title": "Audio files",
+      "kind": "container",
+      "items": [
+        {
+          "name": "MP3",
+          "also": ["MP2", "MPEG audio"],
+          "ends": ["mp3", "mp2", "mpa", "m2a"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["ffmpeg", "system", "xvp-rust"],
+          "then": "ffmpeg"
+        },
+        {
+          "name": "M4A",
+          "also": ["M4B", "audio in MP4"],
+          "ends": ["m4a", "m4b"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["xvp-rust", "system", "xvp-rust"],
+          "then": "ffmpeg"
+        },
+        {
+          "name": "AAC (ADTS)",
+          "short": "AAC",
+          "also": ["ADTS"],
+          "ends": ["aac"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["ffmpeg", "system", "xvp-rust"],
+          "then": "ffmpeg"
+        },
+        {
+          "name": "WAV",
+          "also": ["RIFF WAVE", "Broadcast Wave", "RF64"],
+          "ends": ["wav", "bwf"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["ffmpeg", "system", "xvp-rust"],
+          "then": "ffmpeg"
+        },
+        {
+          "name": "FLAC",
+          "ends": ["flac"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["ffmpeg", "system", "xvp-rust"],
+          "then": "ffmpeg"
+        },
+        {
+          "name": "AIFF",
+          "also": ["AIFF-C"],
+          "ends": ["aiff", "aif", "aifc"],
+          "tier": "common",
+          "support": "fffff",
+          "by": ["ffmpeg", "system", "xvp-rust"],
+          "then": "ffmpeg"
+        },
+        {
+          "name": "Core Audio Format",
+          "short": "CAF",
+          "ends": ["caf"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"],
+          "then": "ffmpeg"
+        },
+        {
+          "name": "WavPack",
+          "short": "WV",
+          "ends": ["wv"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "True Audio",
+          "short": "TTA",
+          "ends": ["tta"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Monkey’s Audio",
+          "short": "APE",
+          "ends": ["ape", "apl"],
+          "tier": "common",
+          "support": "lfffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Dolby Digital",
+          "short": "AC-3",
+          "ends": ["ac3"],
+          "tier": "common",
+          "support": "fffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"]
+        },
+        {
+          "name": "Dolby Digital Plus",
+          "short": "E-AC-3",
+          "ends": ["eac3", "ec3"],
+          "tier": "common",
+          "support": "fffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"]
+        },
+        {
+          "name": "DTS",
+          "ends": ["dts"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "AMR",
+          "ends": ["amr", "awb"],
+          "tier": "common",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
+          "then": "ffmpeg",
+          "note": "On Android, if the device has a decoder for it. Otherwise it needs the FFmpeg add-on."
+        },
+        {
+          "name": "Musepack",
+          "short": "MPC",
+          "ends": ["mpc", "mp+"],
+          "tier": "common",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "DSD files",
+          "short": "DSF",
+          "also": ["DSDIFF (DFF)", "Wideband Single-bit Data"],
+          "ends": ["dsf", "dff", "wsd"],
+          "tier": "common",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "AAC (LOAS)",
+          "short": "LOAS",
+          "also": ["LATM"],
+          "ends": ["loas", "latm"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Wave64",
+          "short": "W64",
+          "also": ["Sony Wave64"],
+          "ends": ["w64"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Sun Audio",
+          "short": "AU",
+          "also": ["SND"],
+          "ends": ["au", "snd"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Dolby TrueHD",
+          "short": "TrueHD",
+          "ends": ["thd"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Sony OpenMG",
+          "short": "OMA",
+          "also": ["ATRAC files", "SonicStage"],
+          "ends": ["oma", "omg", "aa3"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "DTS-HD",
+          "ends": ["dtshd"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "MLP",
+          "ends": ["mlp"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "TAK",
+          "ends": ["tak"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Shorten",
+          "short": "SHN",
+          "ends": ["shn"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "TwinVQ",
+          "short": "VQF",
+          "ends": ["vqf", "vql", "vqe"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Microsoft xWMA",
+          "short": "xWMA",
+          "ends": ["xwma"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Creative Voice",
+          "short": "VOC",
+          "also": ["Sound Blaster"],
+          "ends": ["voc"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "8SVX and IFF",
+          "short": "IFF",
+          "also": ["Amiga"],
+          "ends": ["iff", "8svx", "svx"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Codec 2",
+          "short": "C2",
+          "ends": ["c2"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Quite OK Audio",
+          "short": "QOA",
+          "ends": ["qoa"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "OSQ, Bonk, RKA, A-pac and WavArc",
+          "short": "Lossless",
+          "also": ["Lossless formats of the 1990s and 2000s"],
+          "ends": ["osq", "bonk", "rka", "apc", "wa"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Audible",
+          "short": "AA",
+          "also": ["Audible AA"],
+          "ends": ["aa"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null],
+          "note": "The older AA format. AAX and AAXC do not play."
+        },
+        {
+          "name": "ATRAC1 and MiniDisc",
+          "short": "AEA",
+          "also": ["MD Studio"],
+          "ends": ["aea"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "SMAF",
+          "short": "MMF",
+          "also": ["Yamaha ringtones"],
+          "ends": ["mmf"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Voice recorder files",
+          "short": "DSS",
+          "also": ["ACT", "QCP", "iLBC", "G.729 BIT"],
+          "ends": ["dss", "act", "qcp", "lbc", "bit"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Telephony files",
+          "short": "G.7xx",
+          "also": ["G.722", "G.723.1", "G.726", "G.728", "G.729", "GSM", "Asterisk SLN"],
+          "ends": ["g722", "722", "tco", "rco", "g723_1", "g728", "g729", "gsm", "sln"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Bluetooth captures",
+          "short": "SBC",
+          "also": ["mSBC", "aptX", "aptX HD"],
+          "ends": ["sbc", "msbc", "aptx", "aptxhd"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Research and studio audio",
+          "short": "NIST",
+          "also": [
+            "NIST SPHERE",
+            "IRCAM",
+            "Ensoniq PARIS",
+            "AVR",
+            "Portable Voice Format",
+            "CSL NSP",
+            "SoX",
+            "Psion",
+            "Macintosh HCOM",
+            "Sample Dump",
+            "D-Cinema"
+          ],
+          "ends": [
+            "nist",
+            "sph",
+            "sf",
+            "ircam",
+            "paf",
+            "fap",
+            "avr",
+            "pvf",
+            "nsp",
+            "sox",
+            "hcom",
+            "sds",
+            "sdx",
+            "302",
+            "daud"
+          ],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Digital audio captures",
+          "short": "S/PDIF",
+          "also": ["IEC 61937", "SMPTE 337M", "Dolby E"],
+          "ends": ["spdif"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Immersive Audio (IAMF)",
+          "short": "IAMF",
+          "also": ["Eclipsa Audio"],
+          "ends": ["iamf"],
+          "tier": "rare",
+          "support": "lpppp",
+          "by": ["ffmpeg", null, null],
+          "note": "Opens, but the immersive mix is not rendered."
+        },
+        {
+          "name": "Limitless Audio Format",
+          "short": "LAF",
+          "ends": ["laf"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "DFPWM",
+          "also": ["ComputerCraft"],
+          "ends": ["dfpwm"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Headerless PCM",
+          "short": "PCM",
+          "also": ["Raw samples", "A-law", "μ-law"],
+          "ends": ["sw", "sb", "uw", "ub", "al", "ul"],
+          "tier": "rare",
+          "support": "lpppp",
+          "by": ["ffmpeg", null, null],
+          "note": "Recognized by file ending. Assumes 44.1 kHz mono."
+        }
+      ]
+    },
+    {
+      "id": "containers-raw",
+      "title": "Raw video streams",
+      "kind": "container",
+      "items": [
+        {
+          "name": "Raw H.264",
+          "short": "H.264",
+          "also": ["Annex B"],
+          "ends": ["h264", "264", "avc", "h26l"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Raw H.265",
+          "short": "H.265",
+          "also": ["Annex B"],
+          "ends": ["hevc", "h265", "265"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Raw MPEG-1 and MPEG-2 video",
+          "short": "M2V",
+          "ends": ["m2v", "m1v", "mpv"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Raw MPEG-4 video",
+          "short": "M4V",
+          "ends": ["m4v"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Raw VC-1",
+          "short": "VC-1",
+          "also": ["RCV"],
+          "ends": ["vc1", "rcv"],
+          "tier": "rare",
+          "support": "ffffl",
+          "by": ["ffmpeg", "ffmpeg", "addon"]
+        },
+        {
+          "name": "Raw H.261 and H.263",
+          "short": "H.26x",
+          "ends": ["h261", "h263"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Raw DNxHD",
+          "short": "DNxHD",
+          "ends": ["dnxhd", "dnxhr"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Raw Dirac",
+          "short": "Dirac",
+          "also": ["VC-2"],
+          "ends": ["drc", "vc2"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Raw JPEG 2000",
+          "short": "J2K",
+          "ends": ["j2k"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Raw AVS1 and AVS3",
+          "short": "AVS",
+          "ends": ["avs", "avs3"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Raw APV",
+          "short": "APV",
+          "ends": ["apv"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "containers-games",
+      "title": "Game files",
+      "kind": "container",
+      "items": [
+        {
+          "name": "Bink",
+          "short": "BIK",
+          "ends": ["bik"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null],
+          "note": "Bink 2 (.bk2) does not play."
+        },
+        {
+          "name": "Smacker",
+          "short": "SMK",
+          "ends": ["smk"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "CRI Middleware",
+          "short": "USM",
+          "also": ["ADX", "HCA", "AIX"],
+          "ends": ["usm", "adx", "hca", "aix"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "PlayStation movies",
+          "short": "STR",
+          "also": ["PlayStation STR", "IPU", "PSXSTR"],
+          "ends": ["str", "ipu"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "PlayStation audio",
+          "short": "VAG",
+          "also": ["VPK", "ADS", "XVAG", "MSF", "SVAG", "SVS", "MTAF", "Wady"],
+          "ends": ["vag", "vpk", "ads", "ss2", "xvag", "msf", "svag", "svs", "mtaf", "way"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Nintendo audio and video",
+          "short": "THP",
+          "also": [
+            "BRSTM",
+            "BFSTM",
+            "BCSTM",
+            "AST",
+            "AFC",
+            "ADP",
+            "RSD",
+            "MODS",
+            "MOFLEX",
+            "MCA",
+            "MGSTS"
+          ],
+          "ends": [
+            "thp",
+            "brstm",
+            "bfstm",
+            "bcstm",
+            "ast",
+            "afc",
+            "adp",
+            "dtk",
+            "rsd",
+            "mods",
+            "moflex",
+            "mca"
+          ],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Xbox movies and audio",
+          "short": "XMV",
+          "also": ["SDNS", "XMD"],
+          "ends": ["xmv", "sdns", "xmd"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Sega audio and video",
+          "short": "FILM",
+          "also": ["Sega FILM (CPK)", "DC STR", "SGA"],
+          "ends": ["cpk", "str", "sga"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Electronic Arts",
+          "short": "EA",
+          "also": ["WVE", "TGQ", "TGV", "MAD", "CMV", "XA", "CDATA"],
+          "ends": ["wve", "uv", "uv2", "tgq", "tgv", "mad", "cmv", "dct", "xa", "cdata"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "LucasArts SMUSH",
+          "short": "SAN",
+          "also": ["SNM"],
+          "ends": ["san", "snm"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Westwood Studios",
+          "short": "VQA",
+          "also": ["AUD"],
+          "ends": ["vqa", "aud"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Sierra",
+          "short": "VMD",
+          "also": ["SOL"],
+          "ends": ["vmd", "sol"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Interplay",
+          "short": "MVE",
+          "also": ["C93", "ACM"],
+          "ends": ["mve", "c93", "acm"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "id Software",
+          "short": "RoQ",
+          "also": ["CIN"],
+          "ends": ["roq", "cin"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Wing Commander III",
+          "short": "MVE",
+          "ends": ["mve"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Square and Capcom audio",
+          "short": "SCD",
+          "also": ["FWSE", "Eurocom MUSX"],
+          "ends": ["scd", "fwse", "musx"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Argonaut Games",
+          "short": "ASF",
+          "also": ["BRP", "CVG", "Creature Shock"],
+          "ends": ["cvg", "brp"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "FMOD and Bink soundbanks",
+          "short": "FSB",
+          "also": ["BINKA"],
+          "ends": ["fsb", "binka"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Other game movies",
+          "short": "Movies",
+          "also": [
+            "4XM",
+            "Bethesda VID",
+            "BFI",
+            "BMV",
+            "Chronomaster DFA",
+            "Cryo HNM",
+            "Delphine CIN",
+            "DXA",
+            "Gremlin GDV",
+            "JV",
+            "American Laser Games MM",
+            "Motion Pixels MVI",
+            "Packed Animation File",
+            "Playdate PDV",
+            "RL2",
+            "ARMovie",
+            "SIFF",
+            "Simbiosis IMX",
+            "Tiertex SEQ",
+            "TMV",
+            "YOP"
+          ],
+          "ends": [
+            "4xm",
+            "vid",
+            "bfi",
+            "bmv",
+            "dfa",
+            "hnm",
+            "cin",
+            "dxa",
+            "gdv",
+            "jv",
+            "mm",
+            "mvi",
+            "paf",
+            "pdv",
+            "rl2",
+            "rpl",
+            "vb",
+            "son",
+            "imx",
+            "seq",
+            "tmv",
+            "yop"
+          ],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Other game audio",
+          "short": "Sounds",
+          "also": [
+            "tri-Ace ACE",
+            "Black Ops",
+            "Cryo APC",
+            "Ubisoft APM",
+            "LEGO ALP and RSO",
+            "Funcom ISS",
+            "KVAG",
+            "Pro Pinball",
+            "GENH",
+            "Xilam DERF",
+            "3DO STR"
+          ],
+          "ends": ["ace", "apc", "apm", "tun", "rso", "iss", "kvag", "genh", "str"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "FLI and FLC",
+          "short": "FLC",
+          "also": ["Autodesk Animator"],
+          "ends": ["fli", "flc", "flx"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Deluxe Paint Animation",
+          "short": "ANM",
+          "ends": ["anm"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Commodore CDXL",
+          "short": "CDXL",
+          "also": ["Amiga"],
+          "ends": ["cdxl", "xl"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        },
+        {
+          "name": "Silicon Graphics Movie",
+          "short": "MV",
+          "also": ["SGI"],
+          "ends": ["mv", "movie", "sgi"],
+          "tier": "rare",
+          "support": "fpppp",
+          "by": ["ffmpeg", null, null]
+        }
+      ]
+    },
+    {
+      "id": "streams",
+      "title": "Protocols and playlists",
+      "kind": "stream",
+      "items": [
+        {
+          "name": "HLS",
+          "also": ["HTTP Live Streaming", "M3U8", "Apple HLS", "CMAF"],
+          "ends": ["m3u8"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["xvp-rust", "system", "xvp-rust"]
+        },
+        {
+          "name": "Low-Latency HLS",
+          "short": "LL-HLS",
+          "also": ["partial segments"],
+          "ends": ["m3u8"],
+          "tier": "core",
+          "support": "lfffl",
+          "by": ["xvp-rust", "system", "xvp-rust"],
+          "note": "On Apple devices, the system player handles it."
+        },
+        {
+          "name": "MPEG-DASH",
+          "short": "DASH",
+          "also": ["MPD", "CMAF"],
+          "ends": ["mpd"],
+          "tier": "core",
+          "support": "ffffl",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "On Android, not with segments in WebM."
+        },
+        {
+          "name": "Files over HTTP",
+          "short": "HTTP",
+          "also": ["Progressive download", "HTTPS", "byte ranges"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "Low-latency DASH",
+          "short": "LL-DASH",
+          "also": ["CMAF chunks"],
+          "ends": ["mpd"],
+          "tier": "common",
+          "support": "lllll",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "Smooth Streaming",
+          "short": "MSS",
+          "also": ["Microsoft Smooth Streaming", "ISM"],
+          "ends": ["ism", "isml"],
+          "tier": "common",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "Live MPEG-TS over HTTP",
+          "short": "HTTP-TS",
+          "also": ["IPTV", "TS over HTTP"],
+          "ends": ["ts"],
+          "tier": "common",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "Internet radio",
+          "short": "Radio",
+          "also": ["SHOUTcast", "Icecast", "ICY", "MP3 radio"],
+          "tier": "common",
+          "support": "lllll",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "MP3 stations, and on Android also AAC. Station titles need the server’s permission on the web."
+        },
+        {
+          "name": "WebRTC",
+          "tier": "common",
+          "support": "ffflp",
+          "by": ["browser", "webrtc", null],
+          "except": {
+            "tvOS": "gateway"
+          },
+          "note": "Your app brings its own signaling."
+        },
+        {
+          "name": "SRT",
+          "also": ["Secure Reliable Transport"],
+          "tier": "common",
+          "support": "lllll",
+          "by": ["gateway", "gateway", "gateway"],
+          "note": "Through a gateway that your service runs."
+        },
+        {
+          "name": "RTSP",
+          "also": ["IP cameras", "RTP"],
+          "tier": "common",
+          "support": "lllll",
+          "by": ["gateway", "gateway", "gateway"],
+          "note": "Through a gateway that your service runs."
+        },
+        {
+          "name": "RIST",
+          "also": ["Reliable Internet Stream Transport"],
+          "tier": "rare",
+          "support": "lllll",
+          "by": ["gateway", "gateway", "gateway"],
+          "note": "Through a gateway that your service runs."
+        },
+        {
+          "name": "RTP",
+          "tier": "rare",
+          "support": "lllll",
+          "by": ["gateway", "gateway", "gateway"],
+          "note": "Through a gateway that your service runs."
+        },
+        {
+          "name": "UDP multicast",
+          "short": "UDP",
+          "also": ["IPTV", "multicast"],
+          "tier": "rare",
+          "support": "lllll",
+          "by": ["gateway", "gateway", "gateway"],
+          "note": "Through a gateway that your service runs."
+        }
+      ]
+    },
+    {
+      "id": "playlists",
+      "title": "Playlists",
+      "kind": "stream",
+      "items": [
+        {
+          "name": "M3U",
+          "also": ["channel lists", "extended M3U"],
+          "ends": ["m3u"],
+          "tier": "common",
+          "support": "lffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "From a web address on the web."
+        },
+        {
+          "name": "PLS",
+          "also": ["SHOUTcast lists"],
+          "ends": ["pls"],
+          "tier": "common",
+          "support": "lffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "From a web address on the web."
+        },
+        {
+          "name": "XSPF",
+          "also": ["XML Shareable Playlist"],
+          "ends": ["xspf"],
+          "tier": "rare",
+          "support": "llllf",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "On Android also from a file. Elsewhere from a web address."
+        },
+        {
+          "name": "Windows Media playlists",
+          "short": "ASX",
+          "also": ["WAX", "WVX", "WMX"],
+          "ends": ["asx", "wax", "wvx", "wmx"],
+          "tier": "rare",
+          "support": "llllf",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "On Android also from a file. Elsewhere from a web address."
+        },
+        {
+          "name": "WPL and ZPL",
+          "short": "WPL",
+          "also": ["Windows Media Player", "Zune"],
+          "ends": ["wpl", "zpl"],
+          "tier": "rare",
+          "support": "llllf",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "On Android also from a file. Elsewhere from a web address."
+        },
+        {
+          "name": "Podcast feeds",
+          "short": "RSS",
+          "also": ["Atom"],
+          "ends": ["rss"],
+          "tier": "rare",
+          "support": "llllf",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "On Android also from a file. Elsewhere from a web address."
+        },
+        {
+          "name": "Winamp B4S",
+          "short": "B4S",
+          "ends": ["b4s"],
+          "tier": "rare",
+          "support": "llllf",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "On Android also from a file. Elsewhere from a web address."
+        },
+        {
+          "name": "QuickTime and RealMedia links",
+          "short": "QTL",
+          "also": ["RAM"],
+          "ends": ["qtl", "ram"],
+          "tier": "rare",
+          "support": "llllf",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "On Android also from a file. Elsewhere from a web address."
+        }
+      ]
+    },
+    {
+      "id": "subtitles-text",
+      "title": "Text subtitles",
+      "kind": "subtitle",
+      "items": [
+        {
+          "name": "SubRip",
+          "short": "SRT",
+          "ends": ["srt"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "In files and as a separate file."
+        },
+        {
+          "name": "WebVTT",
+          "also": ["VTT", "Web Video Text Tracks", "HLS subtitles"],
+          "ends": ["vtt"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "In files, in streams and as a separate file."
+        },
+        {
+          "name": "ASS / SSA",
+          "short": "ASS",
+          "also": ["Advanced SubStation Alpha", "SubStation Alpha", "anime subtitles"],
+          "ends": ["ass", "ssa"],
+          "tier": "core",
+          "support": "lfffl",
+          "by": ["xvp-rust", "libass", "xvp-rust"],
+          "note": "Text everywhere. Full styling needs a file that XVP reads itself, on the web or on an Apple device."
+        },
+        {
+          "name": "MP4 timed text",
+          "short": "tx3g",
+          "also": ["3GPP Timed Text", "QuickTime text"],
+          "tier": "core",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "TTML",
+          "also": ["Timed Text Markup Language", "DFXP"],
+          "ends": ["ttml", "dfxp", "xml"],
+          "tier": "common",
+          "support": "lllll",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "Text, timing and basic styles."
+        },
+        {
+          "name": "IMSC 1 text",
+          "short": "IMSC",
+          "also": ["IMSC 1.1", "stpp"],
+          "tier": "common",
+          "support": "lllll",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "Text profile only."
+        }
+      ]
+    },
+    {
+      "id": "subtitles-broadcast",
+      "title": "Broadcast captions and picture subtitles",
+      "kind": "subtitle",
+      "items": [
+        {
+          "name": "CEA-608",
+          "also": ["EIA-608", "Line 21", "closed captions", "CC1 to CC4"],
+          "tier": "common",
+          "support": "lllll",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "Plain text in HLS streams that announce it."
+        },
+        {
+          "name": "CEA-708",
+          "also": ["ATSC captions", "DTVCC"],
+          "tier": "common",
+          "support": "lllll",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "Plain text in HLS streams that announce it."
+        },
+        {
+          "name": "Blu-ray subtitles",
+          "short": "PGS",
+          "also": ["HDMV PGS", "SUP"],
+          "tier": "common",
+          "support": "lffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
+          "note": "Tracks inside a file."
+        },
+        {
+          "name": "DVD subtitles",
+          "short": "VobSub",
+          "also": ["SPU"],
+          "tier": "common",
+          "support": "lffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
+          "note": "Tracks inside a file."
+        },
+        {
+          "name": "DVB subtitles",
+          "short": "DVB",
+          "also": ["DVB-SUB", "European broadcast"],
+          "tier": "common",
+          "support": "lffff",
+          "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
+          "note": "Tracks inside a file."
+        }
+      ]
+    },
+    {
+      "id": "subtitles-legacy",
+      "title": "Older subtitle files",
+      "kind": "subtitle",
+      "items": [
+        {
+          "name": "MicroDVD",
+          "ends": ["sub"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "SubViewer 1 and 2",
+          "short": "SubViewer",
+          "ends": ["sub"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "YouTube SBV",
+          "short": "SBV",
+          "also": ["YouTube captions"],
+          "ends": ["sbv"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "SAMI",
+          "also": ["Synchronized Accessible Media Interchange"],
+          "ends": ["smi", "sami"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "Scenarist Closed Captions",
+          "short": "SCC",
+          "ends": ["scc"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "MPL2",
+          "ends": ["mpl", "txt"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "VPlayer",
+          "ends": ["txt"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "JACOsub",
+          "ends": ["jss", "js"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "MPSub",
+          "also": ["MPlayer subtitles"],
+          "ends": ["sub"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "AQTitle",
+          "ends": ["aqt"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "PowerDivX",
+          "ends": ["psb"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "Phoenix Japanimation Society",
+          "short": "PJS",
+          "ends": ["pjs"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "DVDSubtitle",
+          "short": "DVDSub",
+          "ends": ["sub"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "DKS",
+          "ends": ["dks"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        },
+        {
+          "name": "RealText",
+          "ends": ["rt"],
+          "tier": "rare",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"]
+        }
+      ]
+    }
+  ]
+}

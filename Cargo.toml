@@ -1,0 +1,81 @@
+[workspace]
+members = ["crates/xvp-core", "crates/xvp-sound", "crates/xvp-picture", "crates/xvp-cipher", "crates/xvp-web", "crates/xvp-web-decoders", "crates/xvp-web-downloads", "crates/xvp-apple", "crates/xvp-native", "crates/xvp-android", "crates/xvp-android-library", "crates/xvp-lab", "xtask"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_crate_dependencies = "warn"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "s"
+
+# It works through every sample of a picture. For speed it needs a few hundred bytes more.
+[profile.release.package.xvp-picture]
+opt-level = 3
+
+[profile.web.package.xvp-picture]
+opt-level = 3
+
+# It opens every byte of a locked segment. This makes it twice as fast.
+[profile.release.package.xvp-cipher]
+opt-level = 3
+
+# A page loads these decoders only for a file that its browser cannot play. The level of
+# `xvp-web-decoders` also decides how much of them is inlined when everything is put together.
+[profile.web.package.xvp-web-decoders]
+opt-level = 3
+
+[profile.web.package.xvp-sound]
+opt-level = 3
+
+# The library of the Android SDK. Every app that has it gets larger by it, so most of it is
+# built for size. Lines in it say where a crash was, and Gradle takes them out of what an app
+# gets.
+[profile.android]
+inherits = "release"
+debug = "line-tables-only"
+
+# It is the last crate, and has no code. Its level decides for all others whether loops work on
+# several samples at once. With "s", the decoders for pictures take half as long again.
+[profile.android.package.xvp-android-library]
+opt-level = 3
+
+# These decide what to do next, a few hundred times a second.
+[profile.android.package.xvp-core]
+opt-level = "z"
+
+[profile.android.package.xvp-native]
+opt-level = "z"
+
+[profile.android.package.xvp-sound]
+opt-level = 3
+
+# Long random tests need speed, and every check that a test build has.
+[profile.prove]
+inherits = "release"
+lto = false
+codegen-units = 16
+opt-level = 2
+debug-assertions = true
+overflow-checks = true
+
+# Its tests make up whole streams of sound. The checks of a test build stay on.
+[profile.dev.package.xvp-sound]
+opt-level = 2
+
+[profile.dev.package.xvp-picture]
+opt-level = 2
+
+# The browser engine is downloaded before the first frame. Favor size for it
+# alone and leave the native libraries on the release profile.
+[profile.web]
+inherits = "release"
+opt-level = "z"

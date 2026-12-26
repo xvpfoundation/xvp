@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 332 100">
+  <title>XVP</title>
+  <path id="flow" fill="#08765e" d="M6 4C29 4 50 17 60 39C70 17 91 4 114 4V36Q87 36 77 50Q87 64 114 64V96C91 96 70 83 60 61C50 83 29 96 6 96V64Q33 64 43 50Q33 36 6 36Z"/>
+  <path id="letters" transform="translate(146 22.4) scale(.92)" fill="none" stroke="#111114" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" d="M7 6 48 54 M48 6 7 54 M71 6 92 52Q94 56 96 52L117 6 M142 54V6H174A15 15 0 0 1 174 36H142"/>
+</svg>

@@ -1,0 +1,52 @@
+public final class com/xvpfoundation/xvp/session/LibraryItem {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArtwork ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getSubtitle ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isFolder ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/xvpfoundation/xvp/session/PlaybackLibrary {
+	public fun allows (Ljava/lang/String;I)Z
+	public abstract fun children (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getSession ()Lcom/xvpfoundation/xvp/session/PlaybackSession;
+	public fun lastPlayed (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun queue (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun search (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/xvpfoundation/xvp/session/PlaybackLibraryHost {
+	public abstract fun getLibrary ()Lcom/xvpfoundation/xvp/session/PlaybackLibrary;
+}
+
+public final class com/xvpfoundation/xvp/session/PlaybackSession : java/lang/AutoCloseable {
+	public fun <init> (Landroid/content/Context;Lcom/xvpfoundation/xvp/XvpPlayer;ZLandroid/app/PendingIntent;ILjava/util/List;)V
+	public synthetic fun <init> (Landroid/content/Context;Lcom/xvpfoundation/xvp/XvpPlayer;ZLandroid/app/PendingIntent;ILjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun close ()V
+	public final fun getButtons ()Ljava/util/List;
+	public final fun getPlaysInBackground ()Z
+	public final fun setButtons (Ljava/util/List;)V
+	public final fun setPlaysInBackground (Z)V
+}
+
+public final class com/xvpfoundation/xvp/session/SessionButton {
+	public static final field Companion Lcom/xvpfoundation/xvp/session/SessionButton$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/functions/Function0;)V
+	public final fun getId ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xvpfoundation/xvp/session/SessionButton$Companion {
+	public final fun repeat ()Lcom/xvpfoundation/xvp/session/SessionButton;
+	public final fun seekBack-LRDsOJo (J)Lcom/xvpfoundation/xvp/session/SessionButton;
+	public static synthetic fun seekBack-LRDsOJo$default (Lcom/xvpfoundation/xvp/session/SessionButton$Companion;JILjava/lang/Object;)Lcom/xvpfoundation/xvp/session/SessionButton;
+	public final fun seekForward-LRDsOJo (J)Lcom/xvpfoundation/xvp/session/SessionButton;
+	public static synthetic fun seekForward-LRDsOJo$default (Lcom/xvpfoundation/xvp/session/SessionButton$Companion;JILjava/lang/Object;)Lcom/xvpfoundation/xvp/session/SessionButton;
+	public final fun shuffle ()Lcom/xvpfoundation/xvp/session/SessionButton;
+}
+

@@ -1,0 +1,440 @@
+.test-options,
+.test-options label,
+.library-head,
+.library-search,
+.library-search label,
+#library-tabs,
+.library-bottom,
+.fixture {
+  display: flex;
+  align-items: center;
+}
+.test-options svg,
+#library svg {
+  width: 17px;
+  height: 17px;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.workspace {
+  min-width: 0;
+}
+main:has(#library[hidden]) .workspace {
+  width: min(100%, 1080px);
+  margin: auto;
+}
+footer {
+  grid-column: 1/-1;
+}
+/* Each part of the workspace starts with a line. None of them is a box. */
+.inspector,
+.monitor,
+#counters {
+  border-top: 1px solid var(--border);
+}
+/* The film brings a row of tracks. Keep its place until they are known. */
+@media (min-width: 681px) {
+  .opening #track-fields {
+    display: grid !important;
+    min-height: 98px;
+  }
+}
+.inspector select {
+  width: 100%;
+  text-align: left;
+}
+#tool-panel {
+  align-items: end;
+}
+#frame-steps {
+  display: flex;
+  flex: 1 1 220px;
+  gap: 6px;
+}
+#frame-steps button {
+  flex: 1;
+}
+.tools button[aria-expanded='true'] {
+  background: var(--panel);
+  border-color: var(--text);
+}
+.monitor {
+  display: grid;
+  grid-template-columns: 1.55fr repeat(3, 1fr);
+  gap: 24px;
+  padding: 18px 0;
+}
+.monitor div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.monitor span {
+  color: var(--secondary);
+  font-size: var(--label);
+}
+.monitor strong {
+  font-size: 1.375rem;
+  font-weight: 640;
+  font-stretch: 106%;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.test-options {
+  gap: 6px;
+  margin-top: 12px;
+}
+.test-options label {
+  margin-right: auto;
+  gap: 10px;
+}
+.test-options button,
+.test-options label {
+  color: var(--secondary);
+  font-size: var(--label);
+}
+.test-options select {
+  width: 134px;
+}
+.test-options button {
+  padding: 0 10px;
+}
+#library {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+  border-top: 1px solid var(--text);
+}
+.library-head {
+  padding-block: 10px;
+  gap: 2px;
+}
+.library-head h2 {
+  margin-right: auto;
+  font-size: 19px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#case-count {
+  color: var(--muted);
+  font-size: var(--label);
+  font-weight: 420;
+  font-stretch: 100%;
+  letter-spacing: 0;
+}
+.library-head button,
+.library-search button,
+.fixture button:last-child {
+  width: var(--control);
+  flex: none;
+  color: var(--secondary);
+  padding: 0;
+}
+.library-head button:disabled {
+  opacity: 0.4;
+}
+.library-search {
+  gap: 8px;
+  padding: 0 2px;
+}
+.library-search button {
+  border: 1px solid var(--control-border);
+  height: var(--control);
+  width: var(--control);
+}
+.library-search label {
+  flex: 1;
+}
+.library-search button.filtered,
+.library-search button[aria-expanded='true'] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+#library-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 2px 0;
+}
+#library-tabs {
+  margin: 10px 2px 12px;
+}
+#library-tabs button {
+  flex: auto;
+  padding-inline: 5px;
+}
+#library-tabs svg {
+  width: 14px;
+}
+#library-rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--control-border) transparent;
+  border-top: 1px solid var(--border);
+}
+.fixture {
+  gap: 2px;
+  position: relative;
+  border-bottom: 1px solid var(--border);
+}
+.fixture:hover {
+  background: var(--panel);
+}
+.fixture:has([aria-current='true']) {
+  background: var(--selected);
+}
+.fixture button.source {
+  flex: 1;
+  height: 64px;
+  min-width: 0;
+  justify-content: start;
+  padding: 0 8px;
+  text-align: left;
+  gap: 12px;
+  background: none;
+}
+.source span:first-child {
+  flex: none;
+  display: grid;
+  color: var(--muted);
+}
+.source span:nth-child(2) {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.source strong,
+.source small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.source strong {
+  font-size: var(--label);
+  font-weight: 560;
+}
+.source small {
+  font-size: var(--small);
+  color: var(--muted);
+  font-weight: 420;
+}
+.source b {
+  font-size: var(--small);
+  font-weight: 560;
+  color: var(--accent);
+}
+#library .source svg {
+  width: 20px;
+  height: 20px;
+}
+.fixture button:last-child {
+  color: var(--muted);
+}
+.fixture button:last-child:hover {
+  color: var(--text);
+}
+.fixture button[aria-pressed='true'] svg {
+  color: var(--text);
+  fill: currentColor;
+}
+.library-bottom {
+  border-top: 1px solid var(--border);
+  justify-content: space-between;
+  padding-block: 3px;
+  color: var(--muted);
+  font-size: var(--small);
+}
+.library-bottom button {
+  font-size: var(--small);
+  color: var(--secondary);
+  padding: 0 9px;
+}
+#library-message {
+  margin: auto;
+  padding: 20px;
+  color: var(--muted);
+  font-size: var(--label);
+  text-align: center;
+  text-wrap: balance;
+}
+#library-rows:empty {
+  display: none;
+}
+#library-message[hidden] + .library-bottom {
+  margin-top: auto;
+}
+#library-rows:focus-visible {
+  outline-offset: -3px;
+}
+@media (min-width: 1000px) {
+  main:has(#library:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) clamp(340px, 27vw, 400px);
+    column-gap: var(--gap);
+  }
+  #library {
+    contain: size;
+    align-self: start;
+    height: max(460px, 100svh - var(--bar) - var(--gap) - 12px);
+    position: sticky;
+    top: 12px;
+  }
+}
+@media (max-width: 999px) {
+  #library {
+    margin-top: var(--gap);
+    height: clamp(480px, 85svh, 640px);
+  }
+}
+@media (pointer: coarse) {
+  #library-filters select {
+    padding-inline: 8px 26px;
+    background-position: right 5px center;
+  }
+}
+@media (max-width: 1120px) {
+  .tools {
+    gap: 5px;
+  }
+  .tools button {
+    font-size: var(--small);
+    padding: 0 9px;
+    gap: 5px;
+  }
+}
+@media (max-width: 680px) {
+  .info {
+    align-items: stretch;
+    flex-direction: column;
+    margin: 15px 0;
+    gap: 12px;
+  }
+  .tools:has(#sample:not([hidden])) button {
+    padding-inline: 4px;
+    gap: 4px;
+  }
+  .tools {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 6px;
+  }
+
+  .monitor {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 24px;
+    padding: 14px 0;
+  }
+  .monitor strong {
+    font-size: 1.125rem;
+  }
+  .test-options button {
+    font-size: var(--small);
+  }
+  .test-options {
+    flex-wrap: wrap;
+  }
+  .test-options label {
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+  .test-options button {
+    flex: 1;
+    border: 1px solid var(--control-border);
+  }
+  .inspector button:not(select > button) {
+    padding: 0 5px;
+    font-size: var(--small);
+  }
+
+  .test-options button {
+    padding: 0 3px;
+    gap: 4px;
+  }
+  .test-options label {
+    margin-right: auto;
+  }
+  .test-options {
+    gap: 9px;
+    margin: 7px 0 0;
+  }
+  #library {
+    margin-top: 12px;
+  }
+  footer span:nth-child(2) {
+    display: none;
+  }
+}
+@media (max-width: 460px) {
+  .tools:has(#sample:not([hidden])) svg {
+    display: none;
+  }
+  .tools button {
+    font-size: var(--small);
+    padding: 0 6px;
+  }
+
+  #library-tabs button {
+    font-size: var(--small);
+  }
+}
+
+.embedded header,
+.embedded footer,
+.embedded #sample {
+  display: none;
+}
+.embedded {
+  width: min(100%, max(520px, (100svh - 260px) * 16/9));
+}
+.embedded .info {
+  margin: 14px 0;
+}
+#section-repeat {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex: 3 1 320px;
+  flex-wrap: wrap;
+}
+#section-repeat label {
+  flex: 1 1 88px;
+}
+#section-repeat input {
+  width: 100%;
+}
+.inspector button[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--panel);
+}
+@media (max-width: 385px) {
+  #section-repeat button {
+    width: 100%;
+  }
+}
+#track-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 12px;
+}
+@media (pointer: coarse), (max-width: 680px) {
+  .inspector :is(select, input, button:not(select > button)),
+  .tools button {
+    min-height: var(--touch-target);
+  }
+  .inspector :is(input, select) {
+    font-size: 1rem;
+    min-width: 0;
+  }
+  #track-fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  }
+}

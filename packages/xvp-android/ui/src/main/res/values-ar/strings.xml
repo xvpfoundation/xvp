@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="xvp_play">تشغيل</string>
+    <string name="xvp_pause">إيقاف مؤقت</string>
+    <string name="xvp_replay">إعادة التشغيل</string>
+    <string name="xvp_try_again">إعادة المحاولة</string>
+    <string name="xvp_previous">السابق</string>
+    <string name="xvp_next">التالي</string>
+    <string name="xvp_unmute">إلغاء كتم الصوت</string>
+    <string name="xvp_enter_fullscreen">ملء الشاشة</string>
+    <string name="xvp_exit_fullscreen">الخروج من ملء الشاشة</string>
+    <string name="xvp_skip_ad">تخطي الإعلان</string>
+    <string name="xvp_skip_intro">تخطي المقدمة</string>
+    <string name="xvp_skip_recap">تخطي الملخص</string>
+    <string name="xvp_skip_credits">تخطي شارة النهاية</string>
+    <plurals name="xvp_seek_back">
+        <item quantity="zero">رجوع %1$d ثانية</item>
+        <item quantity="one">رجوع ثانية واحدة (%1$d)</item>
+        <item quantity="two">رجوع ثانيتين (%1$d)</item>
+        <item quantity="few">رجوع %1$d ثوانٍ</item>
+        <item quantity="many">رجوع %1$d ثانية</item>
+        <item quantity="other">رجوع %1$d ثانية</item>
+    </plurals>
+    <plurals name="xvp_seek_forward">
+        <item quantity="zero">تقديم %1$d ثانية</item>
+        <item quantity="one">تقديم ثانية واحدة (%1$d)</item>
+        <item quantity="two">تقديم ثانيتين (%1$d)</item>
+        <item quantity="few">تقديم %1$d ثوانٍ</item>
+        <item quantity="many">تقديم %1$d ثانية</item>
+        <item quantity="other">تقديم %1$d ثانية</item>
+    </plurals>
+
+    <string name="xvp_live">مباشر</string>
+    <string name="xvp_go_live">الانتقال إلى البث المباشر</string>
+
+    <string name="xvp_show_controls">إظهار عناصر التحكم في التشغيل</string>
+    <string name="xvp_hide_controls">إخفاء عناصر التحكم في التشغيل</string>
+    <string name="xvp_position">موضع التشغيل</string>
+    <string name="xvp_position_of">%1$s من %2$s</string>
+    <string name="xvp_loading">جارٍ التحميل</string>
+    <string name="xvp_volume">مستوى الصوت</string>
+    <string name="xvp_brightness">السطوع</string>
+
+    <string name="xvp_ad">إعلان</string>
+    <string name="xvp_ad_of">إعلان %1$d من %2$d</string>
+    <string name="xvp_connecting">جارٍ إعادة الاتصال…</string>
+    <string name="xvp_no_sound">لا يمكن تشغيل الصوت هنا.</string>
+
+    <string name="xvp_settings">الإعدادات</string>
+    <string name="xvp_subtitles">الترجمة</string>
+    <string name="xvp_audio">الصوت</string>
+    <string name="xvp_quality">الجودة</string>
+    <string name="xvp_speed">سرعة التشغيل</string>
+    <string name="xvp_chapters">الفصول</string>
+    <string name="xvp_playlist">قائمة التشغيل</string>
+    <string name="xvp_repeat">تكرار</string>
+    <string name="xvp_repeat_one">هذا المقطع</string>
+    <string name="xvp_repeat_all">الكل</string>
+    <string name="xvp_off">إيقاف</string>
+    <string name="xvp_automatic">تلقائي</string>
+    <string name="xvp_automatic_now">تلقائي (%1$s)</string>
+    <string name="xvp_usual_speed">عادية</string>
+    <string name="xvp_subtitle_settings">الحجم والنمط</string>
+    <string name="xvp_back">رجوع</string>
+
+</resources>

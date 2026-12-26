@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="xvp_play">Abspielen</string>
+    <string name="xvp_pause">Pause</string>
+    <string name="xvp_replay">Noch einmal abspielen</string>
+    <string name="xvp_try_again">Noch einmal versuchen</string>
+    <string name="xvp_previous">Vorheriges</string>
+    <string name="xvp_next">Nächstes</string>
+    <string name="xvp_unmute">Ton einschalten</string>
+    <string name="xvp_enter_fullscreen">Vollbild</string>
+    <string name="xvp_exit_fullscreen">Vollbild beenden</string>
+    <string name="xvp_skip_ad">Werbung überspringen</string>
+    <string name="xvp_skip_intro">Intro überspringen</string>
+    <string name="xvp_skip_recap">Rückblick überspringen</string>
+    <string name="xvp_skip_credits">Abspann überspringen</string>
+    <plurals name="xvp_seek_back">
+        <item quantity="one">%1$d Sekunde zurück</item>
+        <item quantity="other">%1$d Sekunden zurück</item>
+    </plurals>
+    <plurals name="xvp_seek_forward">
+        <item quantity="one">%1$d Sekunde vor</item>
+        <item quantity="other">%1$d Sekunden vor</item>
+    </plurals>
+
+    <string name="xvp_live">LIVE</string>
+    <string name="xvp_go_live">Zur Live-Übertragung</string>
+
+    <string name="xvp_show_controls">Steuerung anzeigen</string>
+    <string name="xvp_hide_controls">Steuerung ausblenden</string>
+    <string name="xvp_position">Wiedergabeposition</string>
+    <string name="xvp_position_of">%1$s von %2$s</string>
+    <string name="xvp_loading">Wird geladen</string>
+    <string name="xvp_volume">Lautstärke</string>
+    <string name="xvp_brightness">Helligkeit</string>
+
+    <string name="xvp_ad">Werbung</string>
+    <string name="xvp_ad_of">Werbung %1$d von %2$d</string>
+    <string name="xvp_connecting">Verbinde neu …</string>
+    <string name="xvp_no_sound">Der Ton kann hier nicht abgespielt werden.</string>
+
+    <string name="xvp_settings">Einstellungen</string>
+    <string name="xvp_subtitles">Untertitel</string>
+    <string name="xvp_audio">Ton</string>
+    <string name="xvp_quality">Qualität</string>
+    <string name="xvp_speed">Geschwindigkeit</string>
+    <string name="xvp_chapters">Kapitel</string>
+    <string name="xvp_playlist">Wiedergabeliste</string>
+    <string name="xvp_repeat">Wiederholen</string>
+    <string name="xvp_repeat_one">Diesen Titel</string>
+    <string name="xvp_repeat_all">Alle</string>
+    <string name="xvp_off">Aus</string>
+    <string name="xvp_automatic">Automatisch</string>
+    <string name="xvp_automatic_now">Automatisch (%1$s)</string>
+    <string name="xvp_usual_speed">Normal</string>
+    <string name="xvp_subtitle_settings">Größe und Stil</string>
+    <string name="xvp_back">Zurück</string>
+
+</resources>

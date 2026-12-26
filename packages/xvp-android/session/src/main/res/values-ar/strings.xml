@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="xvp_session_channel">التشغيل</string>
+
+    <string name="xvp_session_play">تشغيل</string>
+    <string name="xvp_session_pause">إيقاف مؤقت</string>
+    <string name="xvp_session_previous">السابق</string>
+    <string name="xvp_session_next">التالي</string>
+    <plurals name="xvp_session_seek_back">
+        <item quantity="zero">رجوع %1$d ثانية</item>
+        <item quantity="one">رجوع ثانية واحدة (%1$d)</item>
+        <item quantity="two">رجوع ثانيتين (%1$d)</item>
+        <item quantity="few">رجوع %1$d ثوانٍ</item>
+        <item quantity="many">رجوع %1$d ثانية</item>
+        <item quantity="other">رجوع %1$d ثانية</item>
+    </plurals>
+    <plurals name="xvp_session_seek_forward">
+        <item quantity="zero">تقديم %1$d ثانية</item>
+        <item quantity="one">تقديم ثانية واحدة (%1$d)</item>
+        <item quantity="two">تقديم ثانيتين (%1$d)</item>
+        <item quantity="few">تقديم %1$d ثوانٍ</item>
+        <item quantity="many">تقديم %1$d ثانية</item>
+        <item quantity="other">تقديم %1$d ثانية</item>
+    </plurals>
+    <string name="xvp_session_shuffle_on">ترتيب عشوائي</string>
+    <string name="xvp_session_shuffle_off">بالترتيب</string>
+    <string name="xvp_session_repeat_all">تكرار الكل</string>
+    <string name="xvp_session_repeat_one">تكرار هذا المقطع</string>
+    <string name="xvp_session_repeat_off">بلا تكرار</string>
+
+</resources>

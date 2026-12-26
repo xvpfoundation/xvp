@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>XVP · Flow brand assets</title>
+    <link rel="icon" href="svg/favicon.svg" />
+    <link rel="stylesheet" href="flow.css" />
+    <script src="gallery.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <img src="master.svg" width="93" height="28" alt="XVP" />
+      <h1>Brand guide</h1>
+    </header>
+    <main>
+      <nav class="guide-index" aria-label="Brand guide">
+        <a href="#artwork">Artwork</a>
+        <a href="#usage"><span>Logo </span>usage</a>
+        <a href="#platforms">Platforms</a>
+        <a href="#palette">Color<span> &amp; type</span></a>
+      </nav>
+      <section id="artwork" aria-label="Logo preview" tabindex="-1">
+        <div class="preview">
+          <div id="stage">
+            <img id="art" alt="XVP horizontal logo on dark" src="svg/lockup-on-dark.svg" />
+          </div>
+          <div class="scale" role="group" aria-label="Preview width" hidden>
+            <button type="button" aria-pressed="true" aria-label="Fit artwork to preview">
+              Fit
+            </button>
+            <button type="button" aria-pressed="false"></button>
+            <button type="button" aria-pressed="false"></button>
+          </div>
+        </div>
+        <div class="tools" role="group" aria-label="Artwork options and downloads">
+          <label
+            >Artwork
+            <select id="asset">
+              <option value="lockup">Horizontal logo</option>
+              <option value="mono">One-color logo</option>
+              <option value="stacked">Stacked logo</option>
+              <option value="mark">Symbol</option>
+              <option value="single">One-color symbol</option>
+              <option value="wordmark">Wordmark</option>
+              <option value="app">App icon</option>
+              <option value="darkIcon">Dark app icon</option>
+              <option value="tinted">Tinted icon</option>
+              <option value="favicon">Favicon</option>
+            </select></label
+          >
+          <label
+            ><span id="surface-label">Background</span>
+            <select id="surface">
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+            </select></label
+          >
+
+          <div class="asset-info">
+            <p id="advice">Use in headers at 80 px or wider.</p>
+            <p id="colors" role="status" aria-atomic="true">Mint and soft white · Transparent</p>
+            <code id="dimensions">PNG · 1328 × 400 px</code>
+          </div>
+          <a id="svg" download href="svg/lockup-on-dark.svg">SVG ↓</a>
+          <a id="png" download href="png/lockup-on-dark.png">PNG ↓</a>
+        </div>
+        <div class="formats">
+          <p>SVG scales. PNG has a fixed size. Previewing leaves files unchanged.</p>
+          <a href="master.svg" download="xvp-master.svg"
+            >Master SVG · horizontal on dark <span aria-hidden="true">↓</span></a
+          >
+        </div>
+      </section>
+      <section id="usage" aria-labelledby="usage-title" tabindex="-1">
+        <h2 id="usage-title">Logo usage</h2>
+        <p>Check the logo at its final size and on its intended background.</p>
+        <nav class="topics" aria-label="Usage topics">
+          <a href="#layout">Size &amp; layout</a>
+          <a href="#surfaces">Color &amp; imagery</a>
+          <a href="#context">In the product</a>
+          <a href="#naming">Name &amp; partners</a>
+        </nav>
+        <div class="rule" id="layout" tabindex="-1">
+          <div>
+            <h3><span aria-hidden="true">01</span>Clear space</h3>
+            <p>Leave at least a quarter of the symbol’s height clear on each side.</p>
+            <a class="example-link" href="?art=lockup&amp;surface=dark#artwork"
+              >View horizontal logo <span aria-hidden="true">↑</span></a
+            >
+          </div>
+          <figure class="do">
+            <div class="sample clearance" aria-hidden="true">
+              <div><img src="svg/lockup-on-dark.svg" alt="" /></div>
+              <span>Library</span>
+            </div>
+            <figcaption><strong>Do</strong> Leave 10 px around a 40 px symbol.</figcaption>
+          </figure>
+          <figure class="avoid">
+            <div class="sample clearance" aria-hidden="true">
+              <div><img src="svg/lockup-on-dark.svg" alt="" /></div>
+              <span>Library</span>
+            </div>
+            <figcaption><strong>Avoid</strong> Text inside the clear space.</figcaption>
+          </figure>
+        </div>
+        <div class="rule">
+          <div>
+            <h3><span aria-hidden="true">02</span>Minimum size</h3>
+            <p>Below 80 px, use the symbol. Below 16 px, omit it.</p>
+            <a class="example-link" href="?art=lockup&amp;surface=dark#artwork"
+              >View horizontal logo <span aria-hidden="true">↑</span></a
+            >
+            <a class="example-link" href="?art=mark&amp;surface=dark#artwork"
+              >View symbol <span aria-hidden="true">↑</span></a
+            >
+          </div>
+          <figure class="do">
+            <div class="sample sizes" aria-hidden="true">
+              <span><img class="wide" src="svg/lockup-on-dark.svg" alt="" />80 px</span
+              ><span><img src="svg/mark.svg" alt="" />16 px</span>
+            </div>
+            <figcaption><strong>Do</strong> Use an 80 px logo or 16 px symbol.</figcaption>
+          </figure>
+          <figure class="avoid">
+            <div class="sample sizes" aria-hidden="true">
+              <span><img class="wide" src="svg/lockup-on-dark.svg" alt="" />56 px</span
+              ><span><img src="svg/mark.svg" alt="" />12 px</span>
+            </div>
+            <figcaption><strong>Avoid</strong> A 56 px logo or 12 px symbol.</figcaption>
+          </figure>
+        </div>
+        <div class="rule">
+          <div>
+            <h3><span aria-hidden="true">03</span>Proportions</h3>
+            <p>Scale width and height together.</p>
+            <a class="example-link" href="?art=stacked&amp;surface=light#artwork"
+              >View stacked logo <span aria-hidden="true">↑</span></a
+            >
+          </div>
+          <figure class="do">
+            <div class="sample paper shape" aria-hidden="true">
+              <img src="svg/stacked-on-light.svg" alt="" />
+            </div>
+            <figcaption><strong>Do</strong> Use the stacked logo in a square.</figcaption>
+          </figure>
+          <figure class="avoid">
+            <div class="sample paper shape" aria-hidden="true">
+              <img src="svg/lockup-on-light.svg" alt="" />
+            </div>
+            <figcaption><strong>Avoid</strong> Stretching the horizontal logo.</figcaption>
+          </figure>
+        </div>
+        <div class="rule">
+          <div>
+            <h3><span aria-hidden="true">04</span>Logo spacing</h3>
+            <p>Keep the original gap, about a third of the symbol’s height.</p>
+            <a class="example-link" href="?art=mono&amp;surface=light#artwork"
+              >View one-color logo <span aria-hidden="true">↑</span></a
+            >
+          </div>
+          <figure class="do">
+            <div class="sample paper spacing" aria-hidden="true">
+              <img src="svg/lockup-ink.svg" alt="" />
+            </div>
+            <figcaption><strong>Do</strong> Scale the whole logo.</figcaption>
+          </figure>
+          <figure class="avoid">
+            <div class="sample paper spacing" aria-hidden="true">
+              <div>
+                <img src="svg/mark-ink.svg" alt="" /><img src="svg/wordmark-ink.svg" alt="" />
+              </div>
+            </div>
+            <figcaption><strong>Avoid</strong> Moving the letters closer.</figcaption>
+          </figure>
+        </div>
+        <div class="rule" id="surfaces" tabindex="-1">
+          <div>
+            <h3><span aria-hidden="true">05</span>Brand colors</h3>
+            <p>Pair teal with ink on light backgrounds and mint with soft white on dark.</p>
+            <a class="example-link" href="?art=lockup&amp;surface=light#artwork"
+              >View horizontal logo <span aria-hidden="true">↑</span></a
+            >
+          </div>
+          <figure class="do">
+            <div class="sample paper color" aria-hidden="true">
+              <img src="svg/lockup-on-light.svg" alt="" />
+            </div>
+            <figcaption><strong>Do</strong> Keep the original colors.</figcaption>
+          </figure>
+          <figure class="avoid">
+            <div class="sample paper color" aria-hidden="true">
+              <img src="svg/lockup-on-light.svg" alt="" />
+            </div>
+            <figcaption><strong>Avoid</strong> Recoloring the X.</figcaption>
+          </figure>
+        </div>
+        <div class="rule">
+          <div>
+            <h3><span aria-hidden="true">06</span>Contrast</h3>
+            <p>Check both the X and the letters against the background.</p>
+            <a class="example-link" href="?art=mono&amp;surface=light#artwork"
+              >View one-color logo <span aria-hidden="true">↑</span></a
+            >
+          </div>
+          <figure class="do">
+            <div class="sample mint-field" aria-hidden="true">
+              <img src="svg/lockup-ink.svg" alt="" />
+            </div>
+            <figcaption><strong>Do</strong> Use ink on mint.</figcaption>
+          </figure>
+          <figure class="avoid">
+            <div class="sample mint-field" aria-hidden="true">
+              <img src="svg/lockup-on-dark.svg" alt="" />
+            </div>
+            <figcaption><strong>Avoid</strong> Mint on mint. The X disappears.</figcaption>
+          </figure>
+        </div>
+        <div class="rule">
+          <div>
+            <h3><span aria-hidden="true">07</span>Single color</h3>
+            <p>For one-ink printing, use ink on light paper or white on dark.</p>
+            <a class="example-link" href="?art=mono&amp;surface=dark#artwork"
+              >View one-color logo <span aria-hidden="true">↑</span></a
+            >
+          </div>
+          <figure class="do">
+            <div class="sample print" aria-hidden="true">
+              <img src="svg/lockup-white.svg" alt="" />
+            </div>
+            <figcaption><strong>Do</strong> Use solid white.</figcaption>
+          </figure>
+          <figure class="avoid">
+            <div class="sample print" aria-hidden="true">
+              <img src="svg/lockup-on-dark.svg" alt="" />
+            </div>
+            <figcaption><strong>Avoid</strong> Converting the logo to gray.</figcaption>
+          </figure>
+        </div>
+        <div class="rule">
+          <div>
+            <h3><span aria-hidden="true">08</span>Photography</h3>
+            <p>Keep the logo clear of the subject.</p>
+            <a class="example-link" href="?art=lockup&amp;surface=dark#artwork"
+              >View horizontal logo <span aria-hidden="true">↑</span></a
+            >
+          </div>
+          <figure class="do">
+            <div class="sample still" aria-hidden="true">
+              <div><img src="svg/lockup-on-dark.svg" alt="" /></div>
+            </div>
+            <figcaption><strong>Do</strong> Use a solid band.</figcaption>
+          </figure>
+          <figure class="avoid">
+            <div class="sample still" aria-hidden="true">
+              <img src="svg/lockup-on-dark.svg" alt="" />
+            </div>
+            <figcaption><strong>Avoid</strong> Letters over bright detail.</figcaption>
+          </figure>
+        </div>
+        <div class="rule">
+          <div>
+            <h3><span aria-hidden="true">09</span>Effects</h3>
+            <p>Improve contrast by changing the background.</p>
+            <a class="example-link" href="?art=mark&amp;surface=dark#artwork"
+              >View symbol <span aria-hidden="true">↑</span></a
+            >
+          </div>
+          <figure class="do">
+            <div class="sample effects" aria-hidden="true"><img src="svg/mark.svg" alt="" /></div>
+            <figcaption><strong>Do</strong> Keep edges crisp.</figcaption>
+          </figure>
+          <figure class="avoid">
+            <div class="sample effects" aria-hidden="true"><img src="svg/mark.svg" alt="" /></div>
+            <figcaption><strong>Avoid</strong> Glows, shadows and outlines.</figcaption>
+          </figure>
+        </div>
+        <div class="rule" id="context" tabindex="-1">
+          <div>
+            <h3><span aria-hidden="true">10</span>Icon masks</h3>
+            <p>Start with a square iOS icon.</p>
+            <a class="example-link" href="?art=app&amp;surface=dark#artwork"
+              >View app icon <span aria-hidden="true">↑</span></a
+            >
+          </div>
+          <figure class="do">
+            <div class="sample masks" aria-hidden="true">
+              <img src="svg/app.svg" alt="" /><span>→</span
+              ><img class="masked" src="svg/app.svg" alt="" />
+            </div>
+            <figcaption><strong>Do</strong> Let iOS round the corners.</figcaption>
+          </figure>
+          <figure class="avoid">
+            <div class="sample masks" aria-hidden="true">
+              <img class="cut" src="svg/app.svg" alt="" /><span>→</span>
+              <div><img class="cut" src="svg/app.svg" alt="" /></div>
+            </div>
+            <figcaption><strong>Avoid</strong> Cropping the source to a circle.</figcaption>
+          </figure>
+        </div>
+        <div class="rule">
+          <div>
+            <h3><span aria-hidden="true">11</span>Play controls</h3>
+            <p>Flow identifies the app.</p>
+          </div>
+          <figure class="do">
+            <div class="sample action" aria-hidden="true">
+              <span><i></i></span>
+            </div>
+            <figcaption><strong>Do</strong> Use a triangle for Play.</figcaption>
+          </figure>
+          <figure class="avoid">
+            <div class="sample action" aria-hidden="true">
+              <span><img src="svg/mark-ink.svg" alt="" /></span>
+            </div>
+            <figcaption><strong>Avoid</strong> Using Flow as a button.</figcaption>
+          </figure>
+        </div>
+        <div class="rule">
+          <div>
+            <h3><span aria-hidden="true">12</span>Playback</h3>
+            <p>Keep video and subtitles clear.</p>
+            <a class="example-link" href="?art=lockup&amp;surface=dark#artwork"
+              >View horizontal logo <span aria-hidden="true">↑</span></a
+            >
+            <a class="example-link" href="?art=mark&amp;surface=dark#artwork"
+              >View symbol <span aria-hidden="true">↑</span></a
+            >
+          </div>
+          <figure class="do">
+            <div class="sample playback" aria-hidden="true">
+              <div>
+                <img src="svg/lockup-on-dark.svg" alt="" /><img src="svg/mark.svg" alt="" />
+              </div>
+              <span></span>
+            </div>
+            <figcaption><strong>Do</strong> Place XVP in the header.</figcaption>
+          </figure>
+          <figure class="avoid">
+            <div class="sample playback" aria-hidden="true">
+              <div></div>
+              <span
+                ><img src="svg/lockup-on-dark.svg" alt="" /><img src="svg/mark.svg" alt=""
+              /></span>
+            </div>
+            <figcaption><strong>Avoid</strong> Watermarks over video.</figcaption>
+          </figure>
+        </div>
+        <div class="rule" id="naming" tabindex="-1">
+          <div>
+            <h3><span aria-hidden="true">13</span>Wordmark</h3>
+            <p>Use the wordmark when the symbol already appears nearby.</p>
+            <a class="example-link" href="?art=wordmark&amp;surface=light#artwork"
+              >View wordmark <span aria-hidden="true">↑</span></a
+            >
+          </div>
+          <figure class="do">
+            <div class="sample word paper" aria-hidden="true">
+              <img src="svg/wordmark-ink.svg" alt="" />
+            </div>
+            <figcaption><strong>Do</strong> Use the supplied lettering.</figcaption>
+          </figure>
+          <figure class="avoid">
+            <div class="sample word paper" aria-hidden="true"><b>XVP</b></div>
+            <figcaption><strong>Avoid</strong> Retyping the wordmark.</figcaption>
+          </figure>
+        </div>
+        <div class="rule">
+          <div>
+            <h3><span aria-hidden="true">14</span>Product name</h3>
+            <p>Write XVP in capitals, including in accessible names.</p>
+          </div>
+          <figure class="do">
+            <div class="sample name" aria-hidden="true"><span>Open in XVP</span></div>
+            <figcaption><strong>Do</strong> Use the surrounding type.</figcaption>
+          </figure>
+          <figure class="avoid">
+            <div class="sample name" aria-hidden="true">
+              <span>Open in <img src="svg/wordmark-white.svg" alt="" /></span>
+            </div>
+            <figcaption><strong>Avoid</strong> Logos inside sentences.</figcaption>
+          </figure>
+        </div>
+        <div class="rule">
+          <div>
+            <h3><span aria-hidden="true">15</span>Partners</h3>
+            <p>Use the larger clear space required by either brand.</p>
+            <a class="example-link" href="?art=mark&amp;surface=light#artwork"
+              >View symbol <span aria-hidden="true">↑</span></a
+            >
+          </div>
+          <figure class="do">
+            <div class="sample partner paper" aria-hidden="true">
+              <img src="svg/mark-teal.svg" alt="" /><i></i><b>Studio</b>
+            </div>
+            <figcaption><strong>Do</strong> Separate the identities.</figcaption>
+          </figure>
+          <figure class="avoid">
+            <div class="sample partner paper" aria-hidden="true">
+              <img src="svg/mark-teal.svg" alt="" /><b>Studio</b>
+            </div>
+            <figcaption><strong>Avoid</strong> Joining Flow to another name.</figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="platforms" aria-labelledby="platforms-title" tabindex="-1">
+        <h2 id="platforms-title">Platforms</h2>
+        <p>Download artwork for each platform. Windows and Linux are design previews.</p>
+        <nav class="platform-jumps" aria-label="Platform artwork">
+          <a href="#web">Web</a><a href="#ios">iOS</a><a href="#macos">macOS</a
+          ><a href="#tvos">tvOS</a><a href="#android">Android</a><a href="#windows">Windows</a
+          ><a href="#linux">Linux</a>
+        </nav>
+        <div class="platforms">
+          <figure aria-labelledby="web-title" id="web" tabindex="-1">
+            <div class="proof web-proof" aria-hidden="true">
+              <div>
+                <span class="tab"
+                  ><img src="svg/favicon.svg" width="16" height="16" alt="" />XVP</span
+                >Browser tab
+              </div>
+              <div>
+                <span><img src="svg/lockup-on-dark.svg" width="96" alt="" /></span>Header
+              </div>
+              <div>
+                <span><img src="examples/touch.png" width="54" height="54" alt="" /></span>Saved
+                page
+              </div>
+            </div>
+            <figcaption>
+              <h3 id="web-title">Web</h3>
+              <p>Use the favicon for tabs and the 180 px icon for saved pages.</p>
+              <p>Match the logo to the header. Below 80 px, switch to the symbol.</p>
+              <a class="pack" href="kits/xvp-web.zip" download>Web icons and logos · ZIP</a>
+            </figcaption>
+          </figure>
+          <figure aria-labelledby="ios-title" id="ios" tabindex="-1">
+            <div class="proof ios-proof" aria-hidden="true">
+              <div><img src="svg/app.svg" alt="" />Default</div>
+              <div><img src="svg/app-dark.svg" alt="" />Dark</div>
+              <div><img src="svg/app-tinted.svg" alt="" />Tint source</div>
+            </div>
+            <figcaption>
+              <h3 id="ios-title">iOS</h3>
+              <p>
+                Align all three 1024 px icons. Let iOS round the corners and tint the grayscale
+                version.
+              </p>
+              <p>Includes default, dark and tinted icons and a vector header logo.</p>
+              <a class="pack" href="kits/xvp-ios.zip" download>iOS asset catalog · ZIP</a>
+            </figcaption>
+          </figure>
+          <figure aria-labelledby="macos-title" id="macos" tabindex="-1">
+            <div class="proof mac-proof" aria-hidden="true">
+              <div><img src="examples/mac.png" width="128" height="128" alt="" />Dock</div>
+              <div><img src="examples/mac-64.png" width="64" height="64" alt="" />Finder</div>
+              <div><img src="examples/mac-16.png" width="16" height="16" alt="" />List</div>
+            </div>
+            <figcaption>
+              <h3 id="macos-title">macOS</h3>
+              <p>Keep the transparent margins in XVP.icns.</p>
+              <p>Check the X at 16 px in Finder and at full size in the Dock.</p>
+              <a class="pack" href="kits/XVP.icns" download>Mac app icon · ICNS</a>
+            </figcaption>
+          </figure>
+          <figure aria-labelledby="tvos-title" id="tvos" tabindex="-1">
+            <div class="proof tv-proof" aria-hidden="true">
+              <div>
+                <span class="tile"><img src="examples/tv-symbol.png" alt="" /></span>Home Screen
+              </div>
+              <div><img class="shelf" src="examples/tv-shelf.png" alt="" />Top Shelf</div>
+            </div>
+            <figcaption>
+              <h3 id="tvos-title">tvOS</h3>
+              <p>
+                Separate the symbol and field for focus movement. Center the Top Shelf logo on deep
+                green.
+              </p>
+              <p>
+                Includes layered icons and 1920 × 720 and 2320 × 720 banners in SVG and 1× and 2×
+                PNG.
+              </p>
+              <a class="pack" href="kits/xvp-tvos.zip" download>tvOS icons and Top Shelf · ZIP</a>
+            </figcaption>
+          </figure>
+          <figure aria-labelledby="android-title" id="android" tabindex="-1">
+            <div class="proof android-proof" aria-hidden="true">
+              <div>
+                <span><img src="svg/mark.svg" alt="" /></span>Round
+              </div>
+              <div>
+                <span><img src="svg/mark.svg" alt="" /></span>Rounded
+              </div>
+              <div>
+                <span><img src="svg/mark-ink.svg" alt="" /></span>Themed
+              </div>
+            </div>
+            <figcaption>
+              <h3 id="android-title">Android</h3>
+              <p>
+                Keep the symbol inside the central 66 dp of each 108 dp layer. Let Android mask and
+                tint it.
+              </p>
+              <p>Adaptive and monochrome icons, header vectors and color for API 26+.</p>
+              <a class="pack" href="kits/xvp-android.zip" download>Android resources · ZIP</a>
+            </figcaption>
+          </figure>
+          <figure aria-labelledby="windows-title" id="windows" tabindex="-1">
+            <div class="proof windows-proof" aria-hidden="true">
+              <div>
+                <img
+                  src="platforms/windows/Assets/AppList.targetsize-48.png"
+                  width="48"
+                  height="48"
+                  alt=""
+                />Start
+              </div>
+              <div>
+                <img
+                  src="platforms/windows/Assets/AppList.targetsize-24_altform-lightunplated.png"
+                  width="24"
+                  height="24"
+                  alt=""
+                />Light taskbar
+              </div>
+              <div>
+                <img
+                  src="platforms/windows/Assets/AppList.targetsize-24_altform-unplated.png"
+                  width="24"
+                  height="24"
+                  alt=""
+                />Dark taskbar
+              </div>
+            </div>
+            <figcaption>
+              <h3 id="windows-title">Windows <small>Planned</small></h3>
+              <p>
+                Use the ICO for Win32. For packaged apps, use teal on light taskbars and mint on
+                dark.
+              </p>
+              <p>
+                Check all 14 sizes at 100%, 125% and 150%. Let Windows add labels and indicators.
+              </p>
+              <a class="pack" href="kits/xvp-windows.zip" download>Windows ICO and PNGs · ZIP</a>
+            </figcaption>
+          </figure>
+          <figure aria-labelledby="linux-title" id="linux" tabindex="-1">
+            <div class="proof linux-proof" aria-hidden="true">
+              <div>
+                <img
+                  src="platforms/linux/hicolor/scalable/apps/com.xvpfoundation.xvp.svg"
+                  width="80"
+                  height="80"
+                  alt=""
+                />Launcher
+              </div>
+              <div>
+                <img
+                  src="platforms/linux/hicolor/symbolic/apps/com.xvpfoundation.xvp-symbolic.svg"
+                  width="16"
+                  height="16"
+                  alt=""
+                />Light panel
+              </div>
+              <div>
+                <img
+                  src="platforms/linux/hicolor/symbolic/apps/com.xvpfoundation.xvp-symbolic.svg"
+                  width="16"
+                  height="16"
+                  alt=""
+                />Dark panel
+              </div>
+            </div>
+            <figcaption>
+              <h3 id="linux-title">Linux <small>Planned</small></h3>
+              <p>
+                Use the full-color launcher and a theme-colored 16 px panel icon. Check GNOME and
+                KDE Plasma.
+              </p>
+              <p>
+                Match the desktop entry to the hicolor icon name. Includes two SVGs and six PNGs.
+              </p>
+              <a class="pack" href="kits/xvp-linux.zip" download>Linux hicolor icons · ZIP</a>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="palette" aria-labelledby="palette-title" tabindex="-1">
+        <h2 id="palette-title">Color &amp; type</h2>
+        <p>
+          <span class="copy-tip">Select a color to copy its hex value. </span>Use sRGB on screen.
+        </p>
+        <div class="palette">
+          <button type="button" disabled style="--swatch: #67f9d1" aria-label="Copy Mint #67F9D1">
+            <span>Mint</span><code>#67F9D1</code></button
+          ><button type="button" disabled style="--swatch: #08765e" aria-label="Copy Teal #08765E">
+            <span>Teal</span><code>#08765E</code></button
+          ><button
+            type="button"
+            disabled
+            style="--swatch: #102e2a"
+            aria-label="Copy Deep green #102E2A"
+          >
+            <span>Deep green</span><code>#102E2A</code></button
+          ><button type="button" disabled style="--swatch: #111114" aria-label="Copy Ink #111114">
+            <span>Ink</span><code>#111114</code></button
+          ><button
+            type="button"
+            disabled
+            style="--swatch: #faf9fc"
+            aria-label="Copy Soft white #FAF9FC"
+          >
+            <span>Soft white</span><code>#FAF9FC</code>
+          </button>
+        </div>
+        <p class="copy-status" role="status"></p>
+        <div class="notes">
+          <div>
+            <h3>Dark interface</h3>
+            <div class="specimen" aria-hidden="true">
+              <div><b>Night Signal</b><span>00:24 / 01:00</span></div>
+              <i></i>
+              <div><span>Audio &amp; subtitles</span><strong>Resume</strong></div>
+            </div>
+            <p>Use soft white on ink. For buttons, use deep green on mint (11.1∶1).</p>
+          </div>
+          <div>
+            <h3>Light interface</h3>
+            <div class="specimen daylight" aria-hidden="true">
+              <div><b>Night Signal</b><span>00:24 / 01:00</span></div>
+              <i></i>
+              <div><span>Audio &amp; subtitles</span><strong>Resume</strong></div>
+            </div>
+            <p>Use ink on soft white. For buttons, use soft white on teal (5.3∶1).</p>
+          </div>
+        </div>
+        <h3>Type and accessibility</h3>
+        <ul class="access">
+          <li>Use system fonts, semibold labels and tabular digits for timecodes.</li>
+          <li>
+            Label linked logos by destination, such as “XVP home”. Hide duplicate images from screen
+            readers.
+          </li>
+          <li>Keep keyboard focus visible. Pair color with text or an icon.</li>
+          <li>Support larger text and reduced motion.</li>
+        </ul>
+      </section>
+      <a class="back" href="#artwork">Back to artwork <span aria-hidden="true">↑</span></a>
+    </main>
+  </body>
+</html>

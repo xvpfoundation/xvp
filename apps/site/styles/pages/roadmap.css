@@ -1,0 +1,308 @@
+@layer page {
+  /* ---- The goals ---- */
+  .goals {
+    counter-reset: goal;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .goal {
+    counter-increment: goal;
+    display: grid;
+    gap: var(--space-8) var(--space-12);
+    padding-block: clamp(2.5rem, 5vw, 4.5rem);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .goal h3 {
+    display: grid;
+    grid-template-columns: 0.9em 1fr;
+    font-size: clamp(1.875rem, 1.4rem + 1.9vw, 3rem);
+    font-stretch: var(--stretch-display);
+    letter-spacing: -0.035em;
+    line-height: 1.03;
+  }
+  .goal h3::before {
+    content: counter(goal) / '';
+    color: var(--text-muted);
+  }
+  .goal > div {
+    display: grid;
+    gap: var(--space-5);
+    align-content: start;
+  }
+  .goal > div > p {
+    max-width: 30rem;
+    font-size: var(--type-lead);
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+  .goal dl {
+    display: grid;
+    gap: var(--space-6);
+    align-content: start;
+    min-width: 0;
+  }
+  .goal dl > div {
+    display: grid;
+    gap: var(--space-2) var(--space-8);
+  }
+  .goal dt {
+    font-weight: var(--weight-label);
+  }
+  .goal dd {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+    color: var(--text-secondary);
+  }
+  @media (min-width: 60rem) {
+    .goal {
+      grid-template-columns: 1fr 1fr;
+    }
+    .goal dl > div {
+      grid-template-columns: 6rem 1fr;
+    }
+  }
+  /* The top half is the picture, as in the benchmarks. */
+  .dots .half {
+    align-self: start;
+    height: 0.5625rem;
+  }
+  .roadmap .marks {
+    grid-template-columns: 4rem 1fr auto;
+  }
+  .roadmap .marks + .marks {
+    margin-top: calc(-1 * var(--space-2));
+  }
+  .level {
+    display: grid;
+    grid-template-columns: 4rem 1fr 2rem;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--type-label);
+  }
+  .level b {
+    text-align: end;
+    color: var(--text-primary);
+  }
+  .level + .level {
+    margin-top: calc(-1 * var(--space-2));
+  }
+  .goal dd > .actions {
+    margin-top: 0;
+  }
+
+  /* ---- What is missing: one line for each area, with the same five columns ---- */
+  .gaps {
+    --line: minmax(0, 1fr) repeat(4, var(--col)) calc(var(--col) + 0.1875rem);
+  }
+  .gaps .found {
+    margin: 0;
+    text-align: end;
+  }
+  .gaps .areas {
+    display: block;
+    margin-top: 0;
+  }
+  .columns {
+    display: none;
+  }
+  @media (scripting: none) {
+    .columns {
+      display: grid;
+      grid-template-columns: var(--line);
+      font-size: var(--type-label);
+      font-weight: var(--weight-label);
+      text-align: center;
+      padding-bottom: var(--space-3);
+    }
+  }
+  .area > summary,
+  .area li,
+  .sum {
+    display: grid;
+    grid-template-columns: var(--line);
+    align-items: center;
+  }
+  .area > summary {
+    min-height: 4rem;
+    border-top: 1px solid var(--border-subtle);
+    cursor: pointer;
+    list-style: none;
+  }
+  .area > summary::-webkit-details-marker {
+    display: none;
+  }
+  .area .name {
+    font-size: var(--type-title);
+    font-weight: var(--weight-display);
+    font-stretch: var(--stretch-title);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+  .area .name::after {
+    content: '';
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-inline-start: 0.6em;
+    background:
+      linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat,
+      linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat;
+    color: var(--text-muted);
+  }
+  .area[open] .name::after {
+    background-size:
+      100% 1.5px,
+      1.5px 0;
+  }
+  .area > summary:hover .name::after {
+    color: var(--accent);
+  }
+  .size {
+    font-size: var(--type-subtitle);
+    font-weight: var(--weight-label);
+    text-align: center;
+  }
+  .size.zero {
+    color: var(--border-control);
+    font-weight: var(--weight-body);
+  }
+  .area ul {
+    margin: 0;
+    padding: 0 0 var(--space-6);
+    list-style: none;
+  }
+  .area li {
+    min-height: 2.25rem;
+    padding-block: var(--space-1);
+    font-size: var(--type-control);
+    line-height: 1.4;
+  }
+  .area li + li {
+    border-top: 1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent);
+  }
+  .area li .name {
+    padding-inline-end: var(--space-6);
+  }
+  .area li > [data-on] {
+    display: grid;
+    place-items: center;
+  }
+  .gaps :is([data-on], [data-size]):is([data-on='web'], [data-size='web']) {
+    grid-column: 2;
+  }
+  .gaps :is([data-on='ios'], [data-size='ios']) {
+    grid-column: 3;
+  }
+  .gaps :is([data-on='macos'], [data-size='macos']) {
+    grid-column: 4;
+  }
+  .gaps :is([data-on='tvos'], [data-size='tvos']) {
+    grid-column: 5;
+  }
+  .gaps :is([data-on='android'], [data-size='android']) {
+    grid-column: 6;
+  }
+  .gaps :is([data-on], [data-size]) {
+    grid-row: 1;
+  }
+  .gaps .state {
+    gap: 0;
+  }
+  .gaps .state::before {
+    border-color: var(--text-secondary);
+  }
+  /* One platform chosen: every mark would be the same, so only the names stay. */
+  .gaps[data-only] li > [data-on] {
+    display: none;
+  }
+  .gaps[data-only] li {
+    display: block;
+  }
+  .gaps[data-only] ul {
+    columns: 20rem;
+    column-gap: var(--space-8);
+  }
+  .gaps[data-only] li {
+    break-inside: avoid;
+    border-top: 1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent);
+  }
+  .sum {
+    min-height: 4rem;
+    border-block: 1px solid var(--border-control);
+    font-weight: var(--weight-label);
+  }
+  .sum .size {
+    font-size: var(--type-title);
+    font-weight: var(--weight-display);
+    letter-spacing: -0.02em;
+  }
+  .gaps[data-only='web'] :is([data-on], [data-size]):not([data-on='web'], [data-size='web']),
+  .gaps[data-only='ios'] :is([data-on], [data-size]):not([data-on='ios'], [data-size='ios']),
+  .gaps[data-only='macos'] :is([data-on], [data-size]):not([data-on='macos'], [data-size='macos']),
+  .gaps[data-only='tvos'] :is([data-on], [data-size]):not([data-on='tvos'], [data-size='tvos']),
+  .gaps[data-only='android']
+    :is([data-on], [data-size]):not([data-on='android'], [data-size='android']) {
+    display: none;
+  }
+
+  @media (min-width: 64rem) {
+    .where {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+  @media (max-width: 63.99rem) {
+    .area li {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 0.75em;
+      padding-block: var(--space-3);
+    }
+    .area li .name {
+      flex: 1 0 100%;
+    }
+    .where {
+      font-size: var(--type-label);
+      color: var(--text-secondary);
+    }
+    .area li .state::before {
+      content: none;
+    }
+    .gaps[data-only] .area > summary,
+    .gaps[data-only] .sum {
+      grid-template-columns: 1fr auto;
+    }
+    .gaps[data-only] :is(.area > summary, .sum) > * {
+      grid-column: auto;
+      grid-row: 1;
+    }
+    .gaps {
+      --line: var(--marks);
+    }
+    .gaps .found {
+      text-align: start;
+    }
+    .areas > .area:first-child > summary {
+      border-top: 0;
+    }
+    .area > summary,
+    .area li,
+    .sum {
+      padding-block: var(--space-3);
+      row-gap: var(--space-2);
+    }
+    .area .name,
+    .area li .name,
+    .sum > span:first-child {
+      grid-column: 1 / -1;
+      grid-row: 1;
+    }
+    .gaps :is(.area, .sum) :is([data-on], [data-size]),
+    .gaps .sum > [data-size] {
+      grid-row: 2;
+    }
+  }
+}

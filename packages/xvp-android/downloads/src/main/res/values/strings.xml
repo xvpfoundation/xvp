@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts of the notification. All of them are private, see public.xml. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+
+    <!-- The name of the channel, in the settings of Android. -->
+    <string name="xvp_download_channel">Downloads</string>
+    <!-- For any, or for one that costs nothing. -->
+    <string name="xvp_download_waiting">Waiting for a network</string>
+    <!-- Two sizes, such as "120 MB of 800 MB". -->
+    <string name="xvp_download_size">%1$s of %2$s</string>
+    <string name="xvp_download_pause">Pause</string>
+
+</resources>

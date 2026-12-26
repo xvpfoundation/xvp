@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2024", "ESNext.Disposable", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "paths": {
+      "xvp-web": ["./packages/xvp-web/src/sdk.ts"],
+      "xvp-web/player": ["./packages/xvp-web/src/ui/player.ts"]
+    },
+    "strict": true,
+    "noEmit": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": [
+    "packages/xvp-web/src/*.ts",
+    "packages/xvp-web/src/ui/*.ts",
+    "apps/web/*.ts",
+    "apps/xvp-app/*.ts"
+  ]
+}

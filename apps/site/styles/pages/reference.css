@@ -1,0 +1,161 @@
+@layer page {
+  .docs-reference .page-top h1 {
+    overflow-wrap: anywhere;
+  }
+  .docs-reference .contents-fold:not([open]) {
+    margin-bottom: var(--space-6);
+  }
+  .entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-12);
+    align-content: start;
+    min-width: 0;
+    /* A long name breaks before it widens the page. */
+    overflow-wrap: anywhere;
+  }
+  .entry :not(pre) > code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .entry > *,
+  .entry section > * {
+    min-width: 0;
+  }
+  .entry section:not(.symbol) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  .entry h3 {
+    font-size: var(--type-body);
+  }
+  .entry h2 code {
+    font-size: 0.8em;
+  }
+
+  /* One name of the API. */
+  .symbol {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    scroll-margin-top: 6rem;
+  }
+  section section.symbol {
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--border-subtle);
+  }
+  .symbol h3 a {
+    font-family: var(--font-code);
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+  .symbol .prose {
+    max-width: var(--text-width);
+    font-size: var(--type-body);
+    color: var(--text-secondary);
+  }
+  .symbol:target h3 a {
+    color: var(--accent);
+  }
+
+  /* A declaration breaks into more lines, so nobody has to scroll sideways. */
+  .signature {
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-control);
+    background: var(--surface-code);
+    font-size: 0.84375rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .signature code {
+    font-size: inherit;
+  }
+  .signature a {
+    text-decoration: underline;
+    text-decoration-color: var(--border-overlay);
+    text-underline-offset: 0.2em;
+  }
+  .signature a:hover {
+    text-decoration-color: currentColor;
+  }
+  .signature-line {
+    font-size: 0.84375rem;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+  .only {
+    font-size: var(--type-label);
+    color: var(--text-secondary);
+  }
+  .fields {
+    max-width: calc(var(--text-width) + 9rem);
+  }
+  .fields dt {
+    overflow-wrap: anywhere;
+  }
+
+  /* Names with their first sentence, in a list and in the search. */
+  .symbols {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .symbols li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 var(--space-6);
+    padding-block: var(--space-3);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .symbols a {
+    overflow-wrap: anywhere;
+  }
+  .symbols p {
+    color: var(--text-secondary);
+  }
+  @media (min-width: 64rem) {
+    .symbols li {
+      grid-template-columns: 17rem 1fr;
+    }
+  }
+  .find .field {
+    width: 100%;
+  }
+  .found {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .found[hidden],
+  .find[hidden] {
+    display: none;
+  }
+  .found .count {
+    color: var(--text-muted);
+    font-size: var(--type-label);
+  }
+
+  .docs-reference .contents {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .docs-reference .contents ul a {
+    overflow-wrap: anywhere;
+  }
+
+  .version {
+    font-size: var(--type-label);
+    color: var(--text-secondary);
+  }
+  p.version {
+    padding-block: var(--space-2) 0;
+  }
+  .version summary {
+    display: flex;
+    align-items: center;
+    min-height: 2.25rem;
+    cursor: pointer;
+  }
+}

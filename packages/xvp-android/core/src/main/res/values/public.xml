@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What apps may use. Everything that is not named here is private. -->
+<resources>
+    <public name="xvp_fit" type="attr" />
+    <public name="xvp_surfaceType" type="attr" />
+</resources>

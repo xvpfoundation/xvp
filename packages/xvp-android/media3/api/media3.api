@@ -1,0 +1,6 @@
+public final class com/xvpfoundation/xvp/media3/Media3Kt {
+	public static final fun asMedia3Player (Lcom/xvpfoundation/xvp/XvpPlayer;Landroid/os/Looper;)Landroidx/media3/common/Player;
+	public static synthetic fun asMedia3Player$default (Lcom/xvpfoundation/xvp/XvpPlayer;Landroid/os/Looper;ILjava/lang/Object;)Landroidx/media3/common/Player;
+	public static final fun toMedia (Landroidx/media3/common/MediaItem;)Lcom/xvpfoundation/xvp/Media;
+}
+

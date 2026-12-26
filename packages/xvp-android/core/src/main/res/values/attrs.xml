@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- How the video fills the view. The numbers are those of VideoFit. -->
+    <attr name="xvp_fit" format="enum">
+        <!-- All of the video, with bars. -->
+        <enum name="fit" value="0" />
+        <!-- All of the view. The edges of the video are cut off. -->
+        <enum name="crop" value="1" />
+        <!-- All of both. The video gets another shape. -->
+        <enum name="stretch" value="2" />
+    </attr>
+
+    <declare-styleable name="XvpVideoView">
+        <attr name="xvp_fit" />
+        <!-- What the pictures are drawn on. The numbers are those of SurfaceType. -->
+        <attr name="xvp_surfaceType" format="enum">
+            <!-- Exact, sharp and cheap, and shows HDR. -->
+            <enum name="surface" value="0" />
+            <!-- A part of the UI that can fade and turn. It costs more battery, and shows no HDR. -->
+            <enum name="texture" value="1" />
+        </attr>
+    </declare-styleable>
+</resources>

@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0b0e" media="(prefers-color-scheme: dark)" />
+    <title>XVP · Web player</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 112 112'%3E%3Crect width='112' height='112' rx='26' fill='%23102e2a'/%3E%3Cg transform='translate(14 21) scale(0.7)'%3E%3Cpath fill='%2367f9d1' d='M6 4C29 4 50 17 60 39C70 17 91 4 114 4V36Q87 36 77 50Q87 64 114 64V96C91 96 70 83 60 61C50 83 29 96 6 96V64Q33 64 43 50Q33 36 6 36Z'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <link rel="apple-touch-icon" href="/assets/xvp-touch.png" />
+    <link
+      rel="preload"
+      href="../site/src/fonts/mona-sans.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/assets/xvp-ui.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/workspace.css" />
+    <script type="module" src="/main.ts"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="#player"><img src="/xvp.svg" alt="XVP" width="96" height="29" /></a>
+      <nav aria-label="Workspace">
+        <a href="#player" aria-current="page">Player</a>
+        <a id="lab-link" hidden>Test lab</a>
+      </nav>
+      <div class="actions">
+        <button class="icon" id="about-open" aria-label="About XVP" title="About XVP">
+          <i data-lucide="info"></i>
+        </button>
+        <button class="secondary compact" id="url-open" aria-label="Open URL" title="Open URL (U)">
+          <i data-lucide="link-2"></i><span>Open URL</span>
+        </button>
+        <button class="primary" id="open" title="Open file (O)">
+          <i data-lucide="folder-open"></i>Open file
+        </button>
+      </div>
+      <input
+        id="file"
+        type="file"
+        accept="video/*,audio/*,.ivf,.m4a,.flac,.wav,.opus,.aiff,.ape,.wv,.tta,.caf,.au,.w64,.mkv,.webm,.mov,.ts,.m4v,.avi,.wmv,.asf,.flv,.mpg,.mpeg,.vob,.mxf,.ogv,.rm,.rmvb,.dv,.nut,.gxf,.wtv,.y4m,.m2ts,.3gp,.aac,.ac3,.eac3,.dts,.thd,.mka,.mpc,.shn,.tak,.ofr,.dsf,.dff,.amr,.spx,.oga,.ogg,.wma,.ra,.ram,.mid,.midi,.rmi,.kar,.sf2,.mod,.xm,.s3m,.it,.mptm,.nsf,.nsfe,.spc,.vgm,.vgz,.gbs,.hes,.ay,.sap,.kss,.gym,.c2,.h264,.264,.h265,.hevc,.obu,.avs3,.vc1,.apv,.m2v,.mts,.trp,.tp,.divx,.f4v,.mj2,.mve,.bik,.bk2,.smk,.roq,.vqa,.cin,.fli,.flc,.pva,.r3d,.dnxhr,.dnxhd,.gif,.apng,.webp,.nuv,.ism,.rec,.dvr-ms,.str,.thp,.usm,.wve"
+        hidden
+      />
+    </header>
+    <main>
+      <div class="workspace opening">
+        <div class="place">
+          <xvp-player id="player" keys="page" remember></xvp-player>
+          <div id="drop" hidden>Drop media to play</div>
+        </div>
+        <section class="info" aria-label="Media information">
+          <div>
+            <h1 id="name"></h1>
+            <p id="format"></p>
+            <p id="audio-warning" role="status"></p>
+          </div>
+          <div class="tools" role="group" aria-label="Test tools">
+            <button id="sample" hidden><i data-lucide="rotate-ccw"></i>Sample</button>
+            <button id="tools" aria-expanded="false" aria-controls="tool-panel" disabled>
+              <i data-lucide="wrench"></i>Tools
+            </button>
+            <button
+              id="stats"
+              aria-expanded="false"
+              aria-controls="counters"
+              autocomplete="off"
+              disabled
+            >
+              <i data-lucide="activity"></i>Stats
+            </button>
+          </div>
+        </section>
+        <section class="inspector" id="track-fields" aria-label="Tracks and chapters" hidden>
+          <label hidden
+            >Audio<select id="audio-track">
+              <button type="button"><selectedcontent></selectedcontent></button></select
+          ></label>
+          <label hidden
+            >Subtitles<select id="text-track">
+              <button type="button"><selectedcontent></selectedcontent></button></select
+          ></label>
+          <label hidden
+            ><span id="video-label">Video quality</span
+            ><select id="video-track">
+              <button type="button"><selectedcontent></selectedcontent></button></select
+          ></label>
+          <label hidden
+            >Chapter<select id="chapter">
+              <button type="button"><selectedcontent></selectedcontent></button></select
+          ></label>
+        </section>
+        <section class="inspector" id="tool-panel" aria-label="Playback tools" hidden>
+          <div id="frame-steps" hidden>
+            <button id="step-back" aria-label="Previous frame" title="Previous frame">
+              −1 frame
+            </button>
+            <button id="step-next" aria-label="Next frame" title="Next frame">+1 frame</button>
+          </div>
+          <div id="section-repeat" hidden>
+            <label
+              >Start (s)<input type="number" step="0.01" min="0" value="0" id="repeat-start"
+            /></label>
+            <label
+              >End (s)<input
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="End of video"
+                id="repeat-end"
+            /></label>
+            <button type="button" aria-pressed="false" id="repeat-section">Loop section</button>
+          </div>
+        </section>
+        <p id="track-error" role="status"></p>
+        <label id="playlist" hidden>
+          Playlist
+          <select id="entry">
+            <button type="button"><selectedcontent></selectedcontent></button>
+          </select>
+        </label>
+        <dl id="counters" hidden>
+          <div>
+            <dt>Transport</dt>
+            <dd id="transport"></dd>
+          </div>
+          <div>
+            <dt>Demuxer</dt>
+            <dd id="demuxer"></dd>
+          </div>
+          <div>
+            <dt>Decoder</dt>
+            <dd id="decoder"></dd>
+          </div>
+          <div>
+            <dt>State</dt>
+            <dd id="state"></dd>
+          </div>
+          <div>
+            <dt>Presented</dt>
+            <dd id="frames"></dd>
+          </div>
+          <div>
+            <dt>Late drops</dt>
+            <dd id="drops"></dd>
+          </div>
+          <div>
+            <dt>Reconnects</dt>
+            <dd id="retries">0</dd>
+          </div>
+        </dl>
+        <section class="monitor" aria-label="Playback monitor">
+          <div><span>Decoder</span><strong id="decoder-summary">—</strong></div>
+          <div><span>Frames</span><strong id="frame-summary">0</strong></div>
+          <div><span>Dropped</span><strong id="drop-summary">0</strong></div>
+          <div><span>Ready in</span><strong id="load-time">—</strong></div>
+        </section>
+        <div class="test-options">
+          <label
+            ><span>File decoder</span>
+            <select id="decode-mode" aria-label="File decoder">
+              <button type="button"><selectedcontent></selectedcontent></button>
+              <option value="auto">Automatic</option>
+              <option value="software">WASM only</option>
+              <option value="browser" disabled>Browser MP4</option>
+            </select>
+          </label>
+          <button id="instant-replay" hidden>Replay 5s</button>
+          <button id="reload"><i data-lucide="refresh-cw"></i>Reload</button>
+          <button id="copy-stats" autocomplete="off" disabled>
+            <i data-lucide="copy"></i><span id="copy-label" role="status">Copy stats</span>
+          </button>
+        </div>
+      </div>
+      <aside id="library" hidden aria-label="Test library">
+        <div class="library-head">
+          <h2>Test library <span id="case-count"></span></h2>
+          <button id="prev-case" title="Previous test" aria-label="Previous test">
+            <i data-lucide="chevron-up"></i>
+          </button>
+          <button id="next-case" title="Next test" aria-label="Next test">
+            <i data-lucide="chevron-down"></i>
+          </button>
+        </div>
+        <search class="library-search" aria-label="Test library">
+          <label class="search"
+            ><i data-lucide="search"></i
+            ><input
+              id="case-search"
+              type="search"
+              aria-label="Search test library"
+              placeholder="Search tests…"
+          /></label>
+          <button
+            id="filter-toggle"
+            aria-label="Filter library"
+            title="Filter library"
+            aria-expanded="false"
+            aria-controls="library-filters"
+          >
+            <i data-lucide="list-filter"></i>
+          </button>
+        </search>
+        <div id="library-filters" role="group" aria-label="Test filters" hidden>
+          <select id="case-format" aria-label="Format">
+            <button type="button"><selectedcontent></selectedcontent></button>
+            <option value="">All formats</option>
+          </select>
+          <select id="case-group" aria-label="Test group">
+            <button type="button"><selectedcontent></selectedcontent></button>
+            <option value="">All groups</option>
+          </select>
+          <select id="case-video" aria-label="Video codec">
+            <button type="button"><selectedcontent></selectedcontent></button>
+            <option value="">All video</option>
+          </select>
+          <select id="case-audio" aria-label="Audio codec">
+            <button type="button"><selectedcontent></selectedcontent></button>
+            <option value="">All audio</option>
+          </select>
+        </div>
+        <div id="library-tabs" class="choices" role="group" aria-label="Source type">
+          <button data-scope="all" aria-pressed="true">All</button>
+          <button data-scope="stream" aria-pressed="false">Streams</button>
+          <button data-scope="file" aria-pressed="false">Files</button>
+          <button data-scope="saved" aria-pressed="false"><i data-lucide="star"></i>Saved</button>
+        </div>
+        <div id="library-rows" tabindex="0" role="region" aria-label="Matching tests"></div>
+        <p id="library-message" role="status" hidden></p>
+        <div class="library-bottom">
+          <span id="library-note" role="status"></span>
+          <button id="case-reset">Reset filters</button>
+        </div>
+      </aside>
+      <footer>
+        <span id="engine">WASM</span>
+        <span>Drop a media file anywhere to open it</span>
+        <a href="/codec-notice.html" target="_blank" rel="noopener">FFmpeg · LGPL</a>
+      </footer>
+    </main>
+    <dialog id="about" aria-labelledby="about-title">
+      <form method="dialog">
+        <img src="/xvp.svg" alt="XVP" width="112" height="34" />
+        <button aria-label="Close" title="Close"><i data-lucide="x"></i></button>
+      </form>
+      <h2 id="about-title">About XVP</h2>
+      <p>Plays almost any video or audio file, right in the browser.</p>
+      <dl>
+        <div>
+          <dt>Version</dt>
+          <dd id="about-version"></dd>
+        </div>
+        <div>
+          <dt>Engine</dt>
+          <dd id="about-engine"></dd>
+        </div>
+        <div>
+          <dt>Playing with</dt>
+          <dd id="about-decoder"></dd>
+        </div>
+        <div>
+          <dt>Browser</dt>
+          <dd id="about-browser"></dd>
+        </div>
+        <div>
+          <dt>License</dt>
+          <dd>MIT</dd>
+        </div>
+      </dl>
+      <p id="about-privacy">
+        <i data-lucide="shield-check"></i>Files you open stay on this device. XVP does not upload
+        them.
+      </p>
+      <div class="about-actions">
+        <a class="action" href="/codec-notice.html" target="_blank" rel="noopener"
+          ><i data-lucide="scale"></i>Open source licenses</a
+        >
+        <button id="about-copy" class="secondary">
+          <i data-lucide="copy"></i><span aria-live="polite">Copy details</span>
+        </button>
+      </div>
+    </dialog>
+    <dialog id="url-dialog" aria-labelledby="url-heading">
+      <form aria-labelledby="url-heading" autocomplete="off">
+        <div class="row">
+          <h2 id="url-heading">Open URL</h2>
+          <button type="button" aria-label="Close"><i data-lucide="x"></i></button>
+        </div>
+        <label for="url">Video URL (required)</label>
+        <input
+          id="url"
+          type="url"
+          inputmode="url"
+          required
+          aria-invalid="false"
+          aria-describedby="hint"
+          autofocus
+          spellcheck="false"
+          autocapitalize="off"
+          placeholder="https://example.com/movie.mp4"
+          enterkeyhint="go"
+        />
+        <p id="hint">
+          Open a file or stream, or load a playlist in M3U or PLS format. The server must allow
+          browser access.
+        </p>
+        <label for="protocol">Source type</label>
+        <select id="protocol">
+          <button type="button"><selectedcontent></selectedcontent></button>
+          <option value="auto">Auto-detect by URL</option>
+          <option value="file">Video file</option>
+          <option value="hls">HLS playlist</option>
+          <option value="dash">MPEG-DASH</option>
+          <option value="ts">Live MPEG-TS</option>
+          <option value="ts-wasm">Live MPEG-TS (WASM)</option>
+          <option value="icy">MP3 radio (ICY)</option>
+          <option value="playlist">M3U or PLS playlist</option>
+        </select>
+        <fieldset id="stream-preferences" hidden disabled>
+          <legend>Adaptive playback</legend>
+          <label for="max-bitrate">Video limit (kbps)</label>
+          <input
+            id="max-bitrate"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            step="1"
+            max="9007199254740"
+            placeholder="Unlimited"
+            aria-invalid="false"
+            aria-describedby="bitrate-hint"
+          />
+          <small id="bitrate-hint">Use a positive whole number.</small>
+          <label for="audio-language">Audio language</label>
+          <input
+            id="audio-language"
+            type="text"
+            placeholder="Stream default"
+            maxlength="128"
+            pattern="[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-invalid="false"
+            aria-describedby="language-hint"
+          />
+          <small id="language-hint">Use a language tag such as en, fra or pt-BR.</small>
+        </fieldset>
+        <button class="primary" type="submit">Load video</button>
+      </form>
+    </dialog>
+  </body>
+</html>

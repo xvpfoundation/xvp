@@ -1,0 +1,25 @@
+[package]
+name = "xvp-picture"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Made-up streams, to compare with other decoders. No release has it.
+lab = []
+
+[[example]]
+name = "sketch"
+required-features = ["lab"]
+
+[[example]]
+name = "sketch_jpeg"
+required-features = ["lab"]
+
+[[example]]
+name = "sketch_mpeg2"
+required-features = ["lab"]

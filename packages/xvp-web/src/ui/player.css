@@ -1,0 +1,1425 @@
+/* The picture always stands on black, so the controls keep their dark colors on every page. */
+:host {
+  display: block;
+  position: relative;
+  aspect-ratio: 16 / 9;
+  min-width: 0;
+  direction: ltr;
+  color-scheme: dark;
+  border-radius: var(--xvp-radius, 0);
+  overflow: hidden;
+  background: #000;
+  -webkit-tap-highlight-color: transparent;
+  --accent: var(--xvp-accent, #67f9d1);
+  --on-accent: var(--xvp-on-accent, #101117);
+  --rest: var(--xvp-caption-inset, 6%);
+  --panel: #17171c;
+  --line: #2d2d35;
+  --quiet: #b9b8c4;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+:host([hidden]),
+[hidden] {
+  display: none !important;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+#stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  container: stage / size;
+  outline: 0;
+  background: #000;
+  color: #fff;
+  font: 500 14px/1.35 var(--xvp-font, system-ui, sans-serif);
+  text-align: start;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* An iPhone has no fullscreen for page elements. There the stage covers the whole page. */
+#stage.filled,
+#blank {
+  position: fixed;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #000;
+}
+#stage.idle {
+  cursor: none;
+}
+#stage.bare > :not(#screen, #poster, #audio-stage),
+#stage.bare #audio-stage canvas {
+  display: none;
+}
+
+#screen,
+#poster,
+#surface,
+#shade,
+#audio-stage,
+#away {
+  position: absolute;
+  inset: 0;
+}
+#screen {
+  --xvp-caption-inset: var(--rest);
+  /* For subtitles without a background. */
+  text-shadow: var(--outline, none);
+}
+#stage.shown #screen {
+  --xvp-caption-inset: max(var(--rest), calc(var(--raised) + var(--under, 0px)));
+}
+/* Two lines fit between the picture and the controls, which do not dim them there. */
+#stage.tall #screen {
+  --xvp-caption-inset: max(calc(var(--below) - 3.4 * var(--caption, 15px)), var(--rest));
+  & [data-xvp-captions] {
+    z-index: 1;
+  }
+}
+#stage.song #screen {
+  pointer-events: none;
+}
+#stage.song #screen canvas {
+  visibility: hidden;
+}
+#poster {
+  background: #000;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.25s,
+    visibility 0.25s;
+}
+#stage.posed #poster {
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+#poster img,
+#poster canvas,
+::slotted([slot='poster']) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#surface {
+  touch-action: manipulation;
+}
+#stage.whole #surface,
+#stage.whole #controls {
+  touch-action: none;
+}
+
+/* Nothing is open yet, so there is only the picture and the large button. A small screen
+   keeps it that way until the first press. */
+#stage.cold #controls,
+#stage.cold #shade,
+#stage.touch.fresh:not(.song) #controls,
+#stage.touch.fresh:not(.song) #shade {
+  display: none;
+}
+
+/* The cutouts of a phone concern only a player that is as wide or as high as the screen. */
+@container stage (min-width: calc(100vw - 1px)) {
+  #stage > * {
+    --left: env(safe-area-inset-left);
+    --right: env(safe-area-inset-right);
+  }
+}
+@container stage (min-height: calc(100svh - 1px)) {
+  #stage > * {
+    --above: env(safe-area-inset-top);
+    --under: env(safe-area-inset-bottom);
+  }
+}
+
+/* Buttons. The size of a control and its icon follow the size of the player. */
+#stage {
+  --hit: 40px;
+  --icon: 23px;
+  --pad: 10px;
+  --raised: 84px;
+}
+#stage.touch {
+  --hit: 44px;
+  --icon: 25px;
+  --pad: 6px;
+  --raised: 82px;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+button {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  text-align: inherit;
+  touch-action: manipulation;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.crowded {
+  display: none !important;
+}
+svg {
+  display: block;
+  flex: none;
+  width: var(--icon);
+  height: var(--icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+svg[hidden] {
+  display: none;
+}
+.solid {
+  fill: currentColor;
+  stroke: none;
+}
+[part~='button'] {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  border-radius: 8px;
+  transition:
+    background-color 0.12s,
+    scale 0.12s var(--ease);
+}
+@media (hover: hover) {
+  .bar button:not(:disabled):hover {
+    background: rgb(255 255 255 / 0.16);
+  }
+}
+.bar button:not(:disabled):active {
+  scale: 0.94;
+}
+:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgb(0 0 0 / 0.65);
+}
+#stage:focus-visible {
+  box-shadow: none;
+}
+/* Subtitles that are on fill their icon. */
+#cc.on path:first-child {
+  fill: currentColor;
+}
+#cc.on path + path {
+  stroke: #101117;
+}
+
+/* The controls fade as one, together with the shade that keeps them legible. */
+#shade {
+  pointer-events: none;
+  background:
+    linear-gradient(to top, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.34) 64px, transparent 148px),
+    linear-gradient(rgb(0 0 0 / var(--headed, 0)), transparent 96px);
+}
+#stage.headed {
+  --headed: 0.6;
+}
+#stage.touch #shade {
+  background: rgb(0 0 0 / 0.5);
+}
+.bar,
+#shade {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.shown .bar,
+.shown #shade {
+  opacity: 1;
+  transition-duration: 0.12s;
+}
+#controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bar {
+  position: absolute;
+  inset-inline: 0;
+  padding-inline: max(var(--pad), var(--left, 0px)) max(var(--pad), var(--right, 0px));
+}
+.shown .bar > * {
+  pointer-events: auto;
+}
+#top {
+  inset-block-start: 0;
+  display: flex;
+  align-items: center;
+  padding-block-start: max(var(--pad), var(--above, 0px));
+}
+#heading {
+  flex: 1;
+  min-width: 0;
+  margin: 0 0 0 var(--unmute, 0px);
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+  pointer-events: none !important;
+}
+#stage.ipad:fullscreen #unmute {
+  left: 72px;
+}
+#stage.ipad:fullscreen #top {
+  /* Safari has its own button there. */
+  padding-inline-start: 72px;
+}
+#centre {
+  inset-block: 0;
+  margin-block: auto;
+  height: fit-content;
+  display: none;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(8px, 6cqw, 48px);
+}
+.touch #centre {
+  display: flex;
+}
+#centre button {
+  --hit: 52px;
+  --icon: 32px;
+  border-radius: 50%;
+}
+#centre #play {
+  --hit: 64px;
+  --icon: 44px;
+}
+#bottom {
+  inset-block-end: 0;
+  padding-block-end: max(var(--pad) / 2, var(--under, 0px));
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--hit);
+}
+.shown .row > .gap,
+.shown .row > #chapter-now {
+  pointer-events: none;
+}
+.gap {
+  flex: 1;
+}
+#time,
+#go-live {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#time i {
+  font-style: normal;
+  opacity: 0.6;
+}
+#duration {
+  opacity: 0.8;
+}
+#time:disabled {
+  opacity: 1;
+}
+.live #time i,
+.live #duration {
+  display: none;
+}
+#go-live {
+  font-weight: 650;
+  font-size: 12.5px;
+  letter-spacing: 0.03em;
+  & i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #8d8c99;
+  }
+  &:disabled {
+    opacity: 1;
+  }
+  &.now i {
+    background: #ff4f4f;
+  }
+}
+#chapter-now {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-inline: 6px;
+  font-size: 13.5px;
+  color: #e2e1e9;
+  &:empty {
+    display: none;
+  }
+}
+.touch #time {
+  height: 44px;
+}
+/* What a page adds looks like the rest, until the page says otherwise. */
+::slotted([slot='controls']),
+::slotted([slot='top']) {
+  flex: none;
+  pointer-events: auto;
+}
+::slotted(button:is([slot='controls'], [slot='top'])),
+::slotted(a:is([slot='controls'], [slot='top'])) {
+  display: inline-grid;
+  grid-auto-flow: column;
+  place-content: center;
+  place-items: center;
+  gap: 6px;
+  min-width: var(--hit);
+  height: var(--hit);
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+::slotted([slot='controls']:focus-visible),
+::slotted([slot='top']:focus-visible) {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  ::slotted(:is(button, a):is([slot='controls'], [slot='top']):hover) {
+    background: rgb(255 255 255 / 0.16);
+  }
+}
+
+/* The volume opens beside its button. */
+#volume {
+  appearance: none;
+  flex: none;
+  width: 72px;
+  height: 20px;
+  margin-inline: 2px 6px;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(
+      to right,
+      #fff var(--amount, 0%),
+      rgb(255 255 255 / 0.32) var(--amount, 0%)
+    );
+  }
+  &::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(
+      to right,
+      #fff var(--amount, 0%),
+      rgb(255 255 255 / 0.32) var(--amount, 0%)
+    );
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: #fff;
+  }
+  &::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+  }
+}
+
+/* The timeline. A native slider covers it unseen, for the keyboard and for assistive
+   technology. What people see moves without a new layout. */
+#timeline {
+  position: relative;
+  height: 20px;
+  margin-inline: 6px;
+  cursor: pointer;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+}
+.touch #timeline {
+  height: 32px;
+  margin-inline: 8px;
+}
+#stage.whole #timeline {
+  touch-action: none;
+}
+#track {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.26);
+  transition: scale 0.12s var(--ease);
+}
+#loaded,
+#played {
+  position: absolute;
+  inset: 0;
+}
+#loaded {
+  --buffer-color: rgb(255 255 255 / 0.32);
+}
+#played {
+  background: var(--accent);
+  transform: translateX(-100%);
+}
+#marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  & i {
+    position: absolute;
+    left: calc(var(--at) * 100%);
+    width: 2px;
+    height: 100%;
+    margin-left: -1px;
+    background: rgb(0 0 0 / 0.72);
+  }
+}
+#seek {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: inherit;
+}
+#rail {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  & i {
+    position: absolute;
+    left: -7px;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    margin-top: -7px;
+    border-radius: 50%;
+    background: var(--accent);
+    scale: 0;
+    transition: scale 0.12s var(--ease);
+  }
+}
+.touch #rail i {
+  scale: 0.9;
+}
+.scrubbing #track {
+  scale: 1 1.75;
+}
+.scrubbing #rail i {
+  scale: 1;
+}
+.touch.scrubbing #rail i {
+  scale: 1.35;
+}
+@media (hover: hover) {
+  #timeline:hover #track {
+    scale: 1 1.75;
+  }
+  #timeline:hover #rail i {
+    scale: 1;
+  }
+}
+#seek:focus-visible ~ #rail i {
+  scale: 1;
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgb(0 0 0 / 0.65);
+}
+#timeline:has(#seek:disabled) {
+  opacity: 0.5;
+  pointer-events: none;
+}
+#peek {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: min(100%, 240px);
+  pointer-events: none;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.9);
+  font-size: 13px;
+  & canvas {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: min(200px, 42cqw);
+    max-height: 34cqh;
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.24);
+    background: #000;
+  }
+  & span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+    &:empty {
+      display: none;
+    }
+  }
+  & b {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+}
+/* A finger on the timeline needs the preview, and nothing else. */
+.touch.scrubbing #top,
+.touch.scrubbing #centre,
+.touch.scrubbing .row {
+  opacity: 0;
+}
+
+/* The large button starts the first title, and the last one again. */
+#start {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  --hit: clamp(56px, 17cqmin, 88px);
+  --icon: calc(var(--hit) * 0.5);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  transition: scale 0.15s var(--ease);
+}
+@media (hover: hover) {
+  #start:hover {
+    scale: 1.05;
+  }
+}
+#start:active {
+  scale: 0.96;
+}
+
+/* What the player waits for, and why it stopped. */
+#notice {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 16px clamp(16px, 8cqw, 64px);
+  pointer-events: none;
+  text-align: center;
+}
+#notice:not([data-kind='wait'], [data-kind='error']) {
+  display: none;
+}
+#spinner {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 3px solid rgb(255 255 255 / 0.25);
+  border-top-color: var(--accent);
+  animation:
+    turn 0.9s linear infinite,
+    appear 0.2s 0.35s backwards;
+}
+[data-kind='wait'] #status {
+  position: absolute;
+  top: calc(50% + 38px);
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.6);
+  font-size: 13px;
+}
+#status:empty {
+  display: none;
+}
+[data-kind='wait'] #retry,
+[data-kind='error'] #spinner {
+  display: none;
+}
+[data-kind='error'] {
+  background: rgb(0 0 0 / 0.7);
+}
+/* The large buttons would stand on the words. */
+.touch [data-kind='error'] ~ #controls :is(#centre, #bottom) {
+  display: none;
+}
+[data-kind='error'] #status {
+  max-width: 46ch;
+  font-size: 15px;
+  text-wrap: balance;
+}
+#retry {
+  height: 44px;
+  padding-inline: 20px;
+  border-radius: 8px;
+  background: #fff;
+  color: #101117;
+  font-weight: 600;
+  pointer-events: auto;
+}
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A short answer to a key or a gesture, on the picture itself. */
+#bump {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  translate: -50%;
+  max-width: 90%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.72);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+  &:empty {
+    display: none;
+  }
+  &.shown {
+    animation: bump 0.75s;
+  }
+  &.message.shown {
+    animation-duration: 3.5s;
+  }
+  &.held {
+    opacity: 1;
+  }
+  &[data-side='back'],
+  &[data-side='forward'] {
+    top: 0;
+    bottom: 0;
+    width: 34%;
+    max-width: 320px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    translate: none;
+    background: rgb(255 255 255 / 0.14);
+    text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
+    --icon: 34px;
+  }
+  &[data-side='back'] {
+    left: 0;
+    border-radius: 0 50% 50% 0 / 0 100% 100% 0;
+  }
+  &[data-side='middle'] {
+    top: 50%;
+    translate: -50% -50%;
+    padding: 16px;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.5);
+    --icon: 36px;
+  }
+  &[data-side='forward'] {
+    left: auto;
+    right: 0;
+    border-radius: 50% 0 0 50% / 100% 0 0 100%;
+  }
+}
+@keyframes bump {
+  12%,
+  60% {
+    opacity: 1;
+  }
+}
+/* A video that had to start without sound offers it. The button stays when the controls come,
+ * because the pointer is on its way to it. The title moves aside. */
+#unmute {
+  position: absolute;
+  left: max(var(--pad), var(--left, 0px));
+  top: max(var(--pad), var(--above, 0px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--hit);
+  padding-inline: 12px 16px;
+  border-radius: 8px;
+  background: rgb(23 23 28 / 0.92);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3);
+  font-weight: 600;
+  --icon: 20px;
+}
+#stage:has(#unmute:not([hidden])) #heading {
+  line-height: var(--hit);
+}
+@container stage (max-width: 560px) {
+  #stage:has(#unmute:not([hidden])) #heading {
+    visibility: hidden;
+  }
+}
+/* The controls of a song always show, and with them their own button. */
+.song #unmute,
+#stage:has(#metrics:not([hidden])) #unmute {
+  display: none;
+}
+#skip-marker {
+  position: absolute;
+  right: max(16px, var(--right, 0px));
+  bottom: 14%;
+  height: 40px;
+  padding-inline: 18px;
+  border-radius: 8px;
+  background: rgb(23 23 28 / 0.92);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3);
+  font-weight: 600;
+  transition: bottom 0.2s var(--ease);
+}
+.shown #skip-marker {
+  bottom: calc(var(--raised) + var(--under, 0px) + 8px);
+}
+.scrubbing #skip-marker {
+  visibility: hidden;
+}
+
+/* A key and what it does, beside the button under the pointer. */
+#tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: rgb(23 23 28 / 0.95);
+  font-size: 12.5px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+kbd {
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.16);
+  font: inherit;
+  font-size: 11.5px;
+  text-align: center;
+}
+
+/* The video is in its own window. */
+#away {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  background: #0b0b0e;
+  color: var(--quiet);
+  --icon: 40px;
+  & > * {
+    transition: opacity 0.25s;
+  }
+}
+#away:not([hidden]) ~ #shade {
+  background: none;
+}
+/* The large button takes the place of the sign. Its words stay below the button where they fit. */
+.touch.shown #away > * {
+  opacity: 0;
+  transition-duration: 0.12s;
+}
+@container stage (min-height: 300px) {
+  .touch #away {
+    gap: 30px;
+    padding-block-start: 49px;
+  }
+  .touch.shown #away > span {
+    opacity: 1;
+  }
+  .touch #away:has(~ [data-kind='wait']) > span {
+    opacity: 0;
+  }
+}
+
+/* A song shows its cover, its name and the sound itself. */
+#audio-stage {
+  display: grid;
+  grid-template: auto auto / auto minmax(0, max-content);
+  place-content: center;
+  align-items: center;
+  gap: 4cqmin 5cqmin;
+  padding: 24px 24px 64px;
+  background: #0b0b0e;
+  & div {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+  & strong,
+  & span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & strong {
+    font-size: clamp(16px, 5cqmin, 28px);
+    font-weight: 650;
+    line-height: 1.2;
+  }
+  & span {
+    color: var(--quiet);
+    font-size: clamp(13px, 3cqmin, 17px);
+  }
+  & canvas {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    width: 100%;
+    height: 18cqh;
+    color: var(--accent);
+  }
+}
+#cover {
+  width: 42cqmin;
+  height: 42cqmin;
+  object-fit: cover;
+  border-radius: 8px;
+}
+#stage.song #shade {
+  background: none;
+}
+/* Large buttons need the middle. The song stands above them. */
+.touch #audio-stage {
+  grid-template: auto / auto minmax(0, 1fr);
+  place-content: start stretch;
+  gap: 12px;
+  padding: max(10px, var(--above, 0px)) 104px 0 max(14px, var(--left, 0px));
+  & canvas {
+    display: none;
+  }
+  & #cover {
+    width: clamp(48px, 24cqh, 96px);
+    height: clamp(48px, 24cqh, 96px);
+  }
+}
+@container stage (min-height: 420px) {
+  .touch #audio-stage {
+    grid-template: auto auto auto / 1fr;
+    place-content: end center;
+    justify-items: center;
+    gap: 20px;
+    padding: 64px 24px 0;
+    inset-block-end: 46%;
+    text-align: center;
+    & #cover {
+      width: min(64cqw, 34cqh);
+      height: min(64cqw, 34cqh);
+    }
+    & canvas {
+      display: block;
+      width: min(100%, 420px);
+      height: 6cqh;
+    }
+  }
+  .touch.song #centre {
+    inset-block-start: 46%;
+  }
+}
+/* The ring turns around the button that waits. */
+.touch.shown #spinner {
+  width: 78px;
+  height: 78px;
+}
+.touch.shown [data-kind='wait'] #status {
+  top: calc(50% + 50px);
+}
+
+/* Numbers for the curious, in the place of the name. */
+#stage:has(#metrics:not([hidden])) #heading {
+  visibility: hidden;
+}
+#metrics {
+  position: absolute;
+  left: max(12px, var(--left, 0px));
+  top: max(12px, var(--above, 0px));
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  padding: 10px 40px 10px 14px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.78);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  -webkit-user-select: text;
+  & dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 2px 14px;
+    margin: 0;
+  }
+  & dt {
+    color: var(--quiet);
+  }
+  & dd {
+    margin: 0;
+  }
+  & button {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    --hit: 36px;
+    --icon: 18px;
+  }
+}
+
+/* The settings: beside their button, or as a sheet under the thumb. */
+#menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #faf9fc;
+  overflow: visible;
+  font-size: 14px;
+  --hit: 40px;
+  --icon: 20px;
+  opacity: 0;
+  transition:
+    opacity 0.12s,
+    overlay 0.12s allow-discrete,
+    display 0.12s allow-discrete;
+  &:popover-open {
+    opacity: 1;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  width: 296px;
+  max-width: calc(100vw - 16px);
+  max-height: inherit;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 12px 40px rgb(0 0 0 / 0.55);
+}
+.rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #5a5a66 transparent;
+}
+.item,
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--hit);
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+.item > span,
+.stepper > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.item small,
+.stepper output {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--quiet);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.item small {
+  flex: 0 1 auto;
+}
+.item .right {
+  --icon: 16px;
+  margin-inline: -6px -4px;
+  color: var(--quiet);
+}
+.item[aria-checked='false'] > .check {
+  visibility: hidden;
+}
+.item[aria-checked='true'] > .check {
+  color: var(--accent);
+}
+@media (hover: hover) {
+  #menu button:hover {
+    background: rgb(255 255 255 / 0.09);
+  }
+}
+#menu button:active {
+  background: rgb(255 255 255 / 0.14);
+}
+#menu :focus-visible {
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.switch {
+  flex: none;
+  width: 36px;
+  height: 22px;
+  border-radius: 11px;
+  background: #4a4a55;
+  transition: background-color 0.15s;
+  &::before {
+    content: '';
+    display: block;
+    width: 18px;
+    height: 18px;
+    margin: 2px;
+    border-radius: 50%;
+    background: #fff;
+    transition: translate 0.15s var(--ease);
+  }
+}
+[aria-checked='true'] > .switch {
+  background: var(--accent);
+  &::before {
+    background: var(--on-accent);
+    translate: 14px;
+  }
+}
+.stepper {
+  gap: 4px;
+  padding-inline-end: 4px;
+  & output {
+    min-width: 58px;
+    max-width: none;
+    text-align: center;
+    color: #faf9fc;
+  }
+  & button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    font-size: 20px;
+    line-height: 1;
+  }
+}
+.panel hr {
+  margin: 6px 10px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.panel header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+  & strong {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 4px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+  }
+}
+/* A sheet covers the page, so that a press beside it only closes it. */
+#menu.sheet {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  background: rgb(0 0 0 / 0.5);
+  touch-action: none;
+  overflow: clip;
+  font-size: 16px;
+  --hit: 50px;
+  --icon: 23px;
+  transition-duration: 0.22s;
+  & .panel {
+    position: absolute;
+    inset: auto 0 0;
+    width: auto;
+    max-width: 640px;
+    max-height: min(76dvh, 620px);
+    margin-inline: auto;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -1px 0 var(--line);
+    transition: translate 0.24s var(--ease);
+    @starting-style {
+      translate: 0 100%;
+    }
+  }
+  &:not(:popover-open) .panel {
+    translate: 0 100%;
+  }
+  & .rows {
+    padding: 6px 8px max(10px, env(safe-area-inset-bottom));
+    touch-action: pan-y;
+  }
+  & .item small,
+  & .stepper output {
+    font-size: 15px;
+  }
+  & .stepper button,
+  & header button {
+    width: 44px;
+    height: 44px;
+  }
+  & header {
+    min-height: 52px;
+    position: relative;
+    padding-top: 10px;
+    touch-action: none;
+    &::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 6px;
+      width: 36px;
+      height: 4px;
+      margin-left: -18px;
+      border-radius: 2px;
+      background: #55555f;
+    }
+  }
+}
+#menu.sheet.side {
+  background: rgb(0 0 0 / 0.3);
+  & .panel {
+    inset: 0 0 0 auto;
+    width: calc(min(360px, 62vw) + env(safe-area-inset-right));
+    max-height: none;
+    padding-right: env(safe-area-inset-right);
+    border-radius: 16px 0 0 16px;
+    box-shadow: -1px 0 0 var(--line);
+    @starting-style {
+      translate: 100%;
+    }
+  }
+  &:not(:popover-open) .panel {
+    translate: 100%;
+  }
+  & header {
+    padding-top: 4px;
+    &::before {
+      display: none;
+    }
+  }
+}
+
+#shortcuts {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--panel);
+  color: #faf9fc;
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 14px;
+  &::backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
+  & header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 12px 4px 20px;
+    & h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 650;
+    }
+    & button {
+      --hit: 40px;
+      --icon: 20px;
+    }
+  }
+  & dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 0 28px;
+    margin: 0;
+    padding: 4px 20px 20px;
+  }
+  & dl div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 36px;
+    border-bottom: 1px solid var(--line);
+  }
+  & dd {
+    margin: 0;
+    display: flex;
+    gap: 4px;
+  }
+}
+
+/* Large players have large controls. */
+@container stage (min-width: 1100px) and (min-height: 560px) {
+  .bar {
+    --hit: 48px;
+    --icon: 28px;
+    --pad: 18px;
+  }
+  #time,
+  #chapter-now {
+    font-size: 15px;
+  }
+  #heading {
+    font-size: 19px;
+  }
+  .touch #centre {
+    gap: 72px;
+  }
+  .touch #centre button {
+    --hit: 72px;
+    --icon: 44px;
+  }
+  .touch #centre #play {
+    --hit: 92px;
+    --icon: 62px;
+  }
+}
+@container stage (max-height: 200px) {
+  #centre button {
+    --hit: 48px;
+    --icon: 28px;
+  }
+  #centre #play {
+    --hit: 54px;
+    --icon: 36px;
+  }
+}
+@container stage (max-width: 560px) {
+  #heading {
+    font-size: 14px;
+  }
+}
+/* A song in one line. */
+@container stage (max-height: 120px) {
+  #top,
+  #centre,
+  #shade,
+  #start,
+  #unmute,
+  #audio-stage {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    transition-duration: 0.01s !important;
+  }
+  #spinner {
+    animation-duration: 2.4s, 0.2s;
+  }
+}
+@media (forced-colors: active) {
+  #track {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
+  #played,
+  #rail i {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .switch {
+    border: 1px solid ButtonText;
+  }
+  [aria-checked='true'] > .switch {
+    background: Highlight;
+  }
+  .panel,
+  #tip,
+  #bump,
+  #shortcuts {
+    border: 1px solid CanvasText;
+  }
+}

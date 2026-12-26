@@ -1,0 +1,33 @@
+name: InputCheck
+options:
+  bundleIdPrefix: com.xvpfoundation.xvp.inputs
+  deploymentTarget:
+    iOS: '18.0'
+packages:
+  XVP:
+    path: ../../../packages/xvp-apple
+settings:
+  SWIFT_VERSION: '6.0'
+targets:
+  InputCheck:
+    type: application
+    platform: iOS
+    sources:
+      - ../../../apps/ios/Sources
+      - ../../../samples/night-signal.mp4
+    settings:
+      INFOPLIST_FILE: ../../../apps/ios/Info.plist
+    dependencies:
+      - package: XVP
+    scheme:
+      testTargets:
+        - InputTests
+  InputTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - InputTests.swift
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: InputCheck
