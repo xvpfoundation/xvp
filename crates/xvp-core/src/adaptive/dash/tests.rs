@@ -264,6 +264,17 @@ fn consecutive_periods_infer_durations() {
     assert_eq!(p.periods[1].start, seconds(3.));
     assert_eq!(p.periods[1].end, p.duration);
     assert!(parse(&xml.replace("PT3S", "PT7S")).is_err());
+
+    // A show that ended can have lost what came before.
+    let late = xml.replacen("<Period>", r#"<Period start="PT1S">"#, 1);
+    let p = parse(&late).unwrap();
+    assert_eq!(
+        (p.periods[0].start, p.duration),
+        (seconds(1.), Some(seconds(6.)))
+    );
+    assert_eq!(p.periods[0].video[0].segments.len(), 2);
+    let gap = late.replacen("PT1S\"", "PT1S\" duration=\"PT1S\"", 1);
+    assert!(parse(&gap).is_err());
 }
 
 #[test]

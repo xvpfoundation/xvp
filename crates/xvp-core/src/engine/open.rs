@@ -245,12 +245,8 @@ impl Offer {
             let starts = tracks.map(|r| p.start + r.segments.start(0).unwrap_or_default());
             starts.max()
         };
-        let first = manifest
-            .periods
-            .first()
-            .and_then(starts)
-            .unwrap_or_default();
-        let first = first.max(Time::ZERO);
+        let opening = manifest.periods.first()?;
+        let first = starts(opening).unwrap_or_default().max(Time::ZERO);
         let window = manifest.window.map(|w| {
             let end = ends(last).unwrap_or(w.end).min(w.end);
             (w.start.max(first), end)
@@ -259,7 +255,7 @@ impl Offer {
             .refresh
             .and_then(|refresh| batch_offset(&manifest.periods, manifest.delay, refresh));
         Some(Service {
-            earliest: window.map_or(Time::ZERO, |(start, _)| start),
+            earliest: window.map_or(opening.start, |(start, _)| start),
             length: manifest.duration,
             window,
             refresh: manifest.refresh,

@@ -1142,9 +1142,8 @@ pub fn parse_at(
             .unwrap_or_default();
         // Each text is rounded on its own.
         const ROUNDING: Time = Time::from_millis(1);
-        if boundary.is_some_and(|expected: Time| !expected.is_near(start, ROUNDING))
-            || (!live && count == 1 && start != Time::ZERO)
-        {
+        // The first one can start later than zero: a show that ended loses what expired.
+        if boundary.is_some_and(|expected: Time| !expected.is_near(start, ROUNDING)) {
             return Err("Noncontiguous DASH periods.");
         }
         let until = match periods.peek() {

@@ -58,6 +58,8 @@ pub(super) struct Live {
     pub mute: bool,
     /// Whether a DASH manifest announces something for every ten seconds of the show.
     pub announces: bool,
+    /// Whether the last DASH manifest of a show with periods has lost the first one.
+    pub forgets: bool,
     /// Whether an HLS show has subtitles, and how much further they count.
     pub subtitles: Option<i64>,
     /// Whether a server that promises to wait for news answers at once.
@@ -358,7 +360,9 @@ impl Live {
         let kind = if film { "static" } else { "dynamic" };
         let mut periods = String::new();
         if self.kind == Kind::Periods {
-            periods += &format!(r#"<Period id="a" start="PT0S">{period}</Period>"#);
+            if !(film && self.forgets) {
+                periods += &format!(r#"<Period id="a" start="PT0S">{period}</Period>"#);
+            }
             // The next one is known a little before it starts.
             if now > self.ready("", 14, None) {
                 let number = r#"SegmentTemplate startNumber="101""#;
@@ -427,6 +431,7 @@ fn host(
         fickle: false,
         mute: false,
         announces: false,
+        forgets: false,
         subtitles: None,
         hasty: false,
     });
@@ -1230,6 +1235,43 @@ fn live_sessions_that_once_failed_now_finish() {
     for seed in [11_440, 17_304, 20_060, 41_028, 59_132] {
         session(seed);
     }
+}
+
+/// The show was part of a longer channel, whose first period has expired by then.
+fn forgetful(network: impl FnMut(&str, u32) -> Result<u64, Failure> + 'static) -> Host {
+    let mut host = host(Kind::Periods, 40, network);
+    host.live.as_mut().unwrap().forgets = true;
+    host
+}
+
+#[test]
+fn a_show_whose_first_period_expired_plays_to_its_end() {
+    let mut host = forgetful(|_, _| Ok(20_000));
+    host.play();
+    assert_eq!(host.error, None);
+    for video in [true, false] {
+        let numbers = numbers(&host, video);
+        assert!(numbers.iter().copied().eq(numbers[0]..=40), "{numbers:?}");
+    }
+    let expected = [
+        Status::Loading,
+        Status::Buffering,
+        Status::Playing,
+        Status::Ended,
+    ];
+    assert_eq!(host.status, expected);
+    assert!(!host.timeline.2, "it is no longer live");
+}
+
+#[test]
+fn a_recording_that_starts_later_than_zero_plays_from_its_first_period() {
+    let mut host = forgetful(|_, _| Ok(20_000));
+    host.now = 200_000;
+    host.play();
+    assert_eq!(host.error, None);
+    // The first period had 15 segments.
+    assert!(numbers(&host, true).into_iter().eq(16..=40));
+    assert_eq!(host.timeline, (Time::ZERO, ms(50_000), false));
 }
 
 #[test]
