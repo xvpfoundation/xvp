@@ -16,6 +16,7 @@ Get a player from the [releases](https://github.com/xvpfoundation/xvp/releases) 
 
 - [Development setup](development.md) covers build tools, local servers and checks.
 - [Testing](testing.md) explains how the engine is tested against bad networks, lying servers and damaged files.
+- [Contributing](../CONTRIBUTING.md) says how to send a change, and [Maintaining](maintaining.md) how we handle it.
 - [Releasing](releasing.md) lists what goes into a version and how to make it.
 - [Architecture](../ARCHITECTURE.md) maps the Rust engine to the platform code.
 - [Playback lab](../lab/README.md) explains how to reproduce a playback problem.

@@ -1,0 +1,20 @@
+name: An idea
+description: Something XVP should do. Please wait for an answer before you write code.
+body:
+  - type: textarea
+    attributes:
+      label: What do you want to do, and what is in the way?
+      description: Describe your app or what you watch, not the code.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What should XVP do?
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Would you like to build it?
+      options: ['Yes', 'No']
+    validations:
+      required: true

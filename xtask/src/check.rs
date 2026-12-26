@@ -292,6 +292,7 @@ pub(super) fn check(names: &[String]) -> Result {
             "--test",
             "lab/shared/docs.test.mjs",
             "script/affected.test.mjs",
+            "script/size.test.mjs",
         ],
     )?;
     for name in &names {

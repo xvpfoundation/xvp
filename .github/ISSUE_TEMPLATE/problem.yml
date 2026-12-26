@@ -23,3 +23,9 @@ body:
     attributes:
       label: File or stream
       description: Its format, and a sample if you may share it. Leave out private addresses and tokens.
+  - type: checkboxes
+    attributes:
+      label: Before you send it
+      options:
+        - label: I saw this happen myself, and found no other issue about it.
+          required: true

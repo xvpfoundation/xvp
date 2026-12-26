@@ -2,7 +2,8 @@
 //   node script/affected.mjs [base]    areas that differ from base, by default the main branch
 //   node script/affected.mjs --ci base the same as outputs of a GitHub Actions step
 import { execFileSync } from 'node:child_process'
-import { appendFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 export const areas = ['core', 'web', 'apple', 'android', 'lab', 'site']
@@ -49,8 +50,16 @@ const rules = [
   [/^samples\//, ['web', 'apple', 'android', 'lab', 'site']],
 ]
 // Rust tests read the codec scripts, and a change to the workflow should try all of it.
-const rust =
-  /^(crates|xtask|testdata|\.cargo)\/|^Cargo\.|^rust-toolchain|\.rs$|^codecs\/configure\.sh$|^script\/build-codecs\.sh$|^\.github\/workflows\/check\.yml$/
+const everyCrate =
+  /^(testdata|\.cargo)\/|^Cargo\.|^rust-toolchain|^codecs\/configure\.sh$|^script\/build-codecs\.sh$|^\.github\/workflows\/check\.yml$/
+// The tests of xtask compare what these say about versions and tools.
+const xtask =
+  /^xtask\/|^(packages\/xvp-apple\/)?Package\.swift$|^docs\/development\.md$|\/LibraryPlugin\.kt$|^apps\/android\/build\.gradle\.kts$/
+// Crates whose tests read files of a crate that they do not depend on.
+const readers = [
+  [/^crates\/xvp-core\/tests\//, ['xvp-picture', 'xvp-sound']],
+  [/^xtask\/src\//, ['xvp-android']],
+]
 
 export function affected(paths) {
   const found = new Set()
@@ -61,8 +70,45 @@ export function affected(paths) {
   return areas.filter((area) => found.has(area))
 }
 
-/** Whether the Rust workspace needs its tests. */
-export const needsRust = (paths) => paths.some((path) => rust.test(path) && !path.endsWith('.md'))
+/** The crate that a file belongs to, '*' if it matters to all of them, or nothing. */
+function crate(path) {
+  if (everyCrate.test(path)) return '*'
+  if (xtask.test(path)) return 'xtask'
+  if (path.endsWith('.md')) return undefined
+  return path.match(/^crates\/([^/]+)\//)?.[1] ?? (path.endsWith('.rs') ? '*' : undefined)
+}
+
+/** What cargo has to test: the crates of these files and those that build on them. */
+export function crates(paths) {
+  const found = new Set(paths.map(crate).filter(Boolean))
+  for (const [pattern, names] of readers)
+    if (paths.some((path) => pattern.test(path))) for (const name of names) found.add(name)
+  const all = readdirSync('crates').filter((name) => existsSync(`crates/${name}/Cargo.toml`))
+  // A crate that was removed or renamed can be missing anywhere.
+  if ([...found].some((name) => name !== 'xtask' && !all.includes(name))) return ['--workspace']
+  const needs = new Map(
+    all.map((name) => {
+      const manifest = readFileSync(`crates/${name}/Cargo.toml`, 'utf8')
+      return [name, Array.from(manifest.matchAll(/path = "\.\.\/([^"/]+)"/g), ([, on]) => on)]
+    }),
+  )
+  // A set also visits what is added on the way.
+  for (const name of found) for (const [user, on] of needs) if (on.includes(name)) found.add(user)
+  if (found.size > all.length) return ['--workspace']
+  return [...found].toSorted().flatMap((name) => ['-p', name])
+}
+
+/** A digest of the committed files that matter to a test. The same digest gives the same result. */
+function digest(matters, words) {
+  const tree = execFileSync('git', ['ls-tree', '-r', '-z', 'HEAD'], {
+    encoding: 'utf8',
+    maxBuffer: 1 << 26,
+  })
+  const files = tree.split('\0').filter((line) => line && matters(line.split('\t')[1]))
+  return createHash('sha256')
+    .update([...words, ...files].join('\0'))
+    .digest('hex')
+}
 
 function changed(base) {
   const git = (...args) =>
@@ -90,9 +136,16 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const found = affected(paths)
   console.log(found.join(' '))
   if (ci) {
-    const everything = paths.includes('unknown')
-    const node = found.some((area) => area !== 'site')
-    const lines = ['rust=' + (everything || needsRust(paths)), 'node=' + node]
-    appendFileSync(process.env.GITHUB_OUTPUT, lines.join('\n') + '\n')
+    const rust = paths.includes('unknown') ? ['--workspace'] : crates(paths)
+    const web = (path) => affected([path]).includes('web')
+    const outputs = {
+      crates: rust.join(' '),
+      'rust-files': digest(crate, rust),
+      web: found.includes('web'),
+      'web-files': digest(web, []),
+      tools: found.some((area) => ['lab', 'apple', 'android'].includes(area)),
+    }
+    const lines = Object.entries(outputs).map(([name, value]) => `${name}=${value}\n`)
+    appendFileSync(process.env.GITHUB_OUTPUT, lines.join(''))
   }
 }

@@ -205,6 +205,7 @@ fn style(write: bool) -> Result {
             "playwright.config.mjs",
             "README.md",
             "ARCHITECTURE.md",
+            "AGENTS.md",
             "packages/xvp-apple/README.md",
             "packages/xvp-apple/docs/*.md",
             "packages/xvp-android/README.md",

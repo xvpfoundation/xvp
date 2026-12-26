@@ -1,0 +1,31 @@
+name: A task to take
+description: For maintainers. Work that is decided and that somebody else can do.
+body:
+  - type: textarea
+    attributes:
+      label: What is wrong or missing
+      description: And how to see it.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Where to begin
+      description: Files, guides and similar code.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Done when
+      description: What a test or a person can check. It should fit into 400 added lines.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Does not belong to it
+  - type: input
+    attributes:
+      label: Needs
+      description: The systems, devices and tools, and the command that checks it.
+      placeholder: A Mac with Xcode 26, `npm run check -- apple`
+    validations:
+      required: true

@@ -1,0 +1,98 @@
+# The longer checks of the site, Android and Apple. A maintainer starts one with the label
+# `check site`, `check android` or `check apple` on a pull request, and all of them with
+# `gh workflow run platforms.yml --ref <branch>`. Do that before a release and after a change that
+# could break them. New commits do not start them again.
+name: Platforms
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# With the label in its name, because any other label starts this too, and would stop a check.
+concurrency:
+  group: platforms-${{ github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  site:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'check site'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install the tools and take the published codecs
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy ffmpeg
+          sh script/install-bindgen.sh
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix apps/site --no-audit --no-fund
+          bash script/fetch-codecs.sh
+      - name: Pack the web SDK, and build and test the site with it
+        run: |
+          export PATH="$PWD/node_modules/.bin:$PATH"
+          cargo xtask pack
+          npm run check --prefix apps/site
+
+  android:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'check android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install the tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy meson nasm
+          rustup target add aarch64-linux-android x86_64-linux-android
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - name: Build, lint and test the SDK and the player
+        run: |
+          npm run reference -- android --check
+          cargo xtask android-check
+
+  # A virtual Mac has no sound and no hardware decoder, so it builds the Swift tests and does not
+  # run them. `npm run check -- apple` does.
+  apple:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'check apple'
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the tools
+        run: brew install --quiet meson nasm
+      - name: Check the format and the reference
+        run: |
+          xcrun swift-format lint --strict -r packages/xvp-apple/{Sources,Tests} apps/macos/{Sources,Tests}
+          npm run reference -- apple --check
+      - name: Test the bridge between Rust and Swift
+        run: |
+          cargo clippy --locked -p xvp-apple --all-targets -- -D warnings
+          cargo test --locked -p xvp-apple
+      - name: Build the engine, the SDK with its tests, and the Mac player
+        run: |
+          cargo xtask macos-app
+          swift build --build-tests --package-path packages/xvp-apple -Xswiftc -warnings-as-errors
+          swift test --package-path apps/macos -Xswiftc -warnings-as-errors

@@ -61,7 +61,7 @@ The server listens on the local machine. Stop it with Ctrl+C. For network faults
 
 ## Verify
 
-GitHub runs one short Linux job for each pull request: Rust, TypeScript, the web adapters and the links in the guides. Longer jobs build and test the site and the Android SDK, and build the Apple SDK with the Mac player. They run only when you start them, with `gh workflow run check.yml --ref <branch>`. Do that before a release and after a change that could break them. Playback on devices, the browser tests and the lab run on a computer, so check before you push.
+GitHub runs one short Linux job for each pull request that is ready for review. It checks the formatting and the links in the guides, and tests the Rust crates and web adapters that the change can affect. Longer jobs build and test the site and the Android SDK, and build the Apple SDK with the Mac player. They run when a maintainer adds the label `check site`, `check android` or `check apple` to a pull request, or starts all three with `gh workflow run platforms.yml --ref <branch>`. Do that before a release and after a change that could break them. Playback on devices, the browser tests and the lab run on a computer, so check before you push.
 
 `npm run check` runs the checks for whatever differs from the main branch. Name an area to choose it yourself: `npm run check -- core`, `web`, `apple`, `android`, `lab` or `site`. The table lists the separate steps.
 

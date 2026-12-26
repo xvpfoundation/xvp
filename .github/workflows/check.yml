@@ -1,21 +1,25 @@
-# Checks each pull request and each push to main with one short Linux job, which tests what the
-# change can affect. The longer jobs for the site, Android and Apple run only if somebody starts
-# this by hand: `gh workflow run check.yml --ref <branch>`. Do that before a release and after a
-# change that could break them. Playback on real devices and the lab stay on a computer:
-# `npm run check`.
+# Checks each pull request and each push to main with one short Linux job. It tests only what the
+# change can affect, and nothing that passed before with the same files. The longer jobs for the
+# site, Android and Apple are in platforms.yml. Playback on real devices and the lab stay on a
+# computer: `npm run check`. docs/maintaining.md explains what all of it costs.
 name: Check
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
+  checks: read
   contents: read
+  pull-requests: read
 
+# New commits of a pull request stop the check of the older ones. On main every commit has its own,
+# because each looks only at what is new in it.
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 env:
@@ -24,6 +28,8 @@ env:
 
 jobs:
   check:
+    # GitHub merges no draft, so it can wait until somebody wants a review.
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -38,12 +44,18 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Find the affected areas
-        id: affected
+      # Only somebody who may write here can push a branch, so this is about forks. It asks for the
+      # labels because a job that runs again still gets the old event. HEAD^1 is main.
+      - name: Refuse a change that is too large to review
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name != github.repository
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: node script/affected.mjs --ci "$BASE"
-      # Only main writes it, so pull requests do not push each other's caches out.
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          labels=$(gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name')
+          grep -qx 'large change' <<< "$labels" || node script/size.mjs HEAD^1
       - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         id: cache
         with:
@@ -51,118 +63,110 @@ jobs:
             ~/.cargo/registry
             target
           key: check-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-      - name: Check the borders between areas and the links in the guides
+          restore-keys: check-
+      # A merge often leaves main with exactly the files that the pull request was checked with.
+      - name: Look for a check of the same files
+        id: merged
+        if: github.event_name == 'push' && steps.cache.outputs.cache-hit == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          commits="repos/$GITHUB_REPOSITORY/commits"
+          head=$(gh api "$commits/$GITHUB_SHA/pulls" --jq '.[0].head.sha // empty')
+          test -n "$head" || exit 0
+          tree=$(gh api "$commits/$head" --jq .commit.tree.sha)
+          passed=$(gh api "$commits/$head/check-runs?check_name=check" \
+            --jq 'any(.check_runs[]; .conclusion == "success" and .app.slug == "github-actions")')
+          if [ "$passed" = true ] && [ "$tree" = "$(git rev-parse 'HEAD^{tree}')" ]; then
+            echo "::notice::The pull request passed with the same files."
+            echo "same=true" >> "$GITHUB_OUTPUT"
+          fi
+      # Without a base it finds everything. Main does that if the cache is missing, to fill it.
+      - name: Find what the change affects
+        id: affected
+        if: steps.merged.outputs.same != 'true'
+        env:
+          BASE: >-
+            ${{ github.event.pull_request.base.sha ||
+            (steps.cache.outputs.cache-hit == 'true' && github.event.before) || '' }}
+        run: node script/affected.mjs --ci "$BASE"
+      - name: Check the formatting, the borders between areas and the links in the guides
+        if: steps.merged.outputs.same != 'true'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          PATH="$PWD/node_modules/.bin:$PATH" cargo xtask check-style
           cargo xtask borders
-          node --test script/affected.test.mjs lab/shared/docs.test.mjs
-      - name: Check and test the Rust workspace
-        if: steps.affected.outputs.rust == 'true'
+          node --test script/{affected,size}.test.mjs lab/shared/docs.test.mjs
+
+      # What passed leaves a mark under the digest of all files that it depends on. Later commits of
+      # the same pull request find it, so a correction in a guide does not test the engine again.
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        id: rust
+        if: steps.affected.outputs.crates
+        with:
+          path: .passed
+          key: passed-rust-${{ steps.affected.outputs.rust-files }}
+          lookup-only: true
+      - name: Check and test the affected Rust crates
+        id: test-rust
+        if: steps.affected.outputs.crates && steps.rust.outputs.cache-hit != 'true'
+        env:
+          CRATES: ${{ steps.affected.outputs.crates }}
         run: |
-          cargo fmt --all --check
-          cargo clippy --workspace --locked --all-targets -- -D warnings
-          cargo test --workspace --locked
-      - name: Generate the web bindings and check the TypeScript
-        if: steps.affected.outputs.node == 'true'
+          read -ra crates <<< "$CRATES"
+          cargo clippy "${crates[@]}" --locked --all-targets -- -D warnings
+          cargo test "${crates[@]}" --locked
+          touch .passed
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        if: github.event_name == 'pull_request' && steps.test-rust.outcome == 'success'
+        with:
+          path: .passed
+          key: passed-rust-${{ steps.affected.outputs.rust-files }}
+
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        id: web
+        if: steps.affected.outputs.web == 'true'
+        with:
+          path: .passed
+          key: passed-web-${{ steps.affected.outputs.web-files }}
+          lookup-only: true
+      # The test left out needs the codec modules, which take long to compile.
+      - name: Check the TypeScript and test the web adapters
+        id: test-web
+        if: steps.affected.outputs.web == 'true' && steps.web.outputs.cache-hit != 'true'
         run: |
           sh script/install-bindgen.sh
           cargo xtask bindings
-          npm ci --ignore-scripts --no-audit --no-fund
           node_modules/.bin/tsc --noEmit
           npm run reference -- web --check
-      # The test left out needs the codec modules, which take long to compile.
-      - name: Test the web adapters and the tools
-        if: steps.affected.outputs.node == 'true'
+          node --test \
+            --test-skip-pattern='^one FFmpeg worker handles successive AAC fragments' \
+            packages/xvp-web/tests/*.test.mjs
+          touch .passed
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        if: github.event_name == 'pull_request' && steps.test-web.outcome == 'success'
+        with:
+          path: .passed
+          key: passed-web-${{ steps.affected.outputs.web-files }}
+
+      - name: Test the tools of the lab
+        if: steps.affected.outputs.tools == 'true'
         run: >-
           node --test
-          --test-skip-pattern='^one FFmpeg worker handles successive AAC fragments'
-          packages/xvp-web/tests/*.test.mjs
           lab/compare/*.test.mjs
           lab/shared/coverage.test.mjs lab/web/reference-client.test.mjs
           lab/shared/reference-metrics.test.mjs lab/shared/registry.test.mjs
           lab/shared/registry-report.test.mjs
           lab/apple/ios-*.test.mjs lab/apple/apple-*.test.mjs
           lab/android/compare/*.test.mjs
+
+      # Only main writes it, so pull requests do not push each other's caches out.
       - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         if: >-
           github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' &&
-          steps.affected.outputs.rust == 'true'
+          steps.affected.outputs.crates == '--workspace'
         with:
           path: |
             ~/.cargo/registry
             target
           key: ${{ steps.cache.outputs.cache-primary-key }}
-
-  site:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Install the tools and take the published codecs
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -qy ffmpeg
-          sh script/install-bindgen.sh
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm ci --prefix apps/site --no-audit --no-fund
-          bash script/fetch-codecs.sh
-      - name: Pack the web SDK, and build and test the site with it
-        run: |
-          export PATH="$PWD/node_modules/.bin:$PATH"
-          cargo xtask pack
-          npm run check --prefix apps/site
-
-  android:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Install the tools
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -qy meson nasm
-          rustup target add aarch64-linux-android x86_64-linux-android
-          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-      - name: Build, lint and test the SDK and the player
-        run: |
-          npm run reference -- android --check
-          cargo xtask android-check
-
-  # A virtual Mac has no sound and no hardware decoder, so it builds the Swift tests and does not
-  # run them. `npm run check -- apple` does.
-  apple:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: xcode-27
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install the tools
-        run: brew install --quiet meson nasm
-      - name: Check the format and the reference
-        run: |
-          xcrun swift-format lint --strict -r packages/xvp-apple/{Sources,Tests} apps/macos/{Sources,Tests}
-          npm run reference -- apple --check
-      - name: Test the bridge between Rust and Swift
-        run: |
-          cargo clippy --locked -p xvp-apple --all-targets -- -D warnings
-          cargo test --locked -p xvp-apple
-      - name: Build the engine, the SDK with its tests, and the Mac player
-        run: |
-          cargo xtask macos-app
-          swift build --build-tests --package-path packages/xvp-apple -Xswiftc -warnings-as-errors
-          swift test --package-path apps/macos -Xswiftc -warnings-as-errors
