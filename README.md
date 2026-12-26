@@ -8,6 +8,15 @@
 
 <p align="center"><strong>An open source video player for the web, Apple platforms and Android.</strong></p>
 
+<p align="center">
+  <a href="https://github.com/xvpfoundation/xvp/actions/workflows/check.yml?query=branch%3Amain"><img alt="Check" src="https://github.com/xvpfoundation/xvp/actions/workflows/check.yml/badge.svg?branch=main"></a>
+  <a href="https://app.codecov.io/gh/xvpfoundation/xvp"><img alt="Engine coverage" src="https://img.shields.io/codecov/c/github/xvpfoundation/xvp?label=engine%20coverage"></a>
+  <a href="https://github.com/xvpfoundation/xvp/releases"><img alt="Release" src="https://img.shields.io/github/v/release/xvpfoundation/xvp"></a>
+  <a href="https://www.npmjs.com/package/xvp-web"><img alt="npm" src="https://img.shields.io/npm/v/xvp-web"></a>
+  <a href="https://central.sonatype.com/namespace/com.xvpfoundation.xvp"><img alt="Maven Central" src="https://img.shields.io/maven-central/v/com.xvpfoundation.xvp/xvp-android"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/xvpfoundation/xvp"></a>
+</p>
+
 XVP plays local files and network streams. One engine, written in Rust, runs in five players and in three SDKs that put the same playback into your own app.
 
 **[Get the apps and SDKs](https://github.com/xvpfoundation/xvp/releases)** or [try it in your browser](https://xvp.app/).

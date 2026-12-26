@@ -177,9 +177,12 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
       # It comes last, so that a program from elsewhere cannot change what is saved above. It needs no
-      # secret, which forks do not get. If Codecov does not answer, nothing fails.
+      # secret, which forks do not get. If Codecov does not answer, nothing fails. The badge shows the
+      # last commit of main that is there, so main gives it only the coverage of everything.
       - name: Let Codecov look at the lines that changed
-        if: steps.test-rust.outcome == 'success' || steps.test-web.outcome == 'success'
+        if: >-
+          (steps.test-rust.outcome == 'success' || steps.test-web.outcome == 'success') &&
+          (github.event_name == 'pull_request' || steps.affected.outputs.crates == '--workspace')
         continue-on-error: true
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
