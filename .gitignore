@@ -10,6 +10,7 @@ node_modules/
 /dist-web/
 /apps/xvp-app/dist/
 /test-results/
+/coverage/
 /playwright-report/
 /packages/xvp-web/generated/
 /packages/xvp-web/public/codecs/

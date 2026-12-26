@@ -66,6 +66,7 @@ test('a Rust change tests its crate and those that build on it', () => {
     'testdata/Clip.mp4': ['--workspace'],
     'codecs/configure.sh': ['--workspace'],
     'script/build-codecs.sh': ['--workspace'],
+    'script/coverage.txt': ['--workspace'],
     '.github/workflows/check.yml': ['--workspace'],
     'crates/removed/src/lib.rs': ['--workspace'],
     'README.md': [],

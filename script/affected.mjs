@@ -14,6 +14,7 @@ const rules = [
   [/^apps\/site\/content\/|^lab\/compare\/METHOD\.md$|^skills\//, ['site']],
   [/\.md$|^docs\/|^LICENSE$|^\.gitignore$/, []],
   [/^\.github\/(?!workflows\/check\.yml$)/, []],
+  [/^script\/(install-)?coverage\.(sh|txt)$/, ['core']],
   // The texts for what is in the add-on with FFmpeg.
   [/^LICENSES\//, ['android']],
   [/^lab\/apple\//, ['apple', 'lab']],
@@ -49,9 +50,9 @@ const rules = [
   [/^apps\/site\/|^brand\//, ['site']],
   [/^samples\//, ['web', 'apple', 'android', 'lab', 'site']],
 ]
-// Rust tests read the codec scripts, and a change to the workflow should try all of it.
+// Rust tests read the codec scripts, and a change to how they run should try all of them.
 const everyCrate =
-  /^(testdata|\.cargo)\/|^Cargo\.|^rust-toolchain|^codecs\/configure\.sh$|^script\/build-codecs\.sh$|^\.github\/workflows\/check\.yml$/
+  /^(testdata|\.cargo)\/|^Cargo\.|^rust-toolchain|^codecs\/configure\.sh$|^script\/(build-codecs\.sh|(install-)?coverage\.(sh|txt))$|^\.github\/workflows\/check\.yml$/
 // The tests of xtask compare what these say about versions and tools.
 const xtask =
   /^xtask\/|^(packages\/xvp-apple\/)?Package\.swift$|^docs\/development\.md$|\/LibraryPlugin\.kt$|^apps\/android\/build\.gradle\.kts$/
