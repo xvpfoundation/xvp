@@ -34,7 +34,8 @@ public struct MediaSource: Sendable {
   /// ``PlaybackRoute/system`` cannot send them.
   public var headers: [String: String] = [:]
   /// Changes each request before it is sent, for example to sign it or to add a token
-  /// that ends soon. It may ask another server first. ``PlaybackRoute/system`` does not
+  /// that ends soon. It may ask another server first. The headers that it adds or changes do
+  /// not go along when a server redirects to another one. ``PlaybackRoute/system`` does not
   /// call it.
   public var prepareRequest: RequestPreparation?
   /// Files with subtitles that belong to this source. Each is a track of the player, and is
