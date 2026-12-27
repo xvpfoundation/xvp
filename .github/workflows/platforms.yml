@@ -70,6 +70,20 @@ jobs:
         run: |
           npm run reference -- android --check
           cargo xtask android-check
+          mkdir coverage
+          for module in core downloads media3 session test ui; do
+            cp packages/xvp-android/$module/build/reports/coverage/test/debug/report.xml \
+              coverage/jacoco-$module.xml
+          done
+      # As in check.yml. The badge is about the engine, so this sends nothing for main.
+      - name: Let Codecov look at the lines that changed
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          version: v11.4.0
+          directory: coverage
+          plugins: noop
 
   # A virtual Mac has no sound and no hardware decoder, so it builds the Swift tests and does not
   # run them. `npm run check -- apple` does.

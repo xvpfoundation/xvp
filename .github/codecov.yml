@@ -1,5 +1,6 @@
 # Codecov looks at the lines that a pull request changes, and at nothing else. Its free plan does
-# not compare a whole project, so script/coverage.sh does that. docs/maintaining.md explains both.
+# not compare a whole project, so script/coverage.sh and the Android build do that.
+# docs/maintaining.md explains it.
 comment:
   require_changes: true # so it says nothing about a change to a guide
 coverage:
@@ -8,3 +9,6 @@ coverage:
     patch:
       default:
         target: 95%
+parsers:
+  jacoco:
+    partials_as_hits: true # a line counts when it runs, as in Rust and in the Android build

@@ -44,5 +44,6 @@ class LibraryPlugin : Plugin<Project> {
         recordApi() // Api.kt: the tasks checkApi and updateApi
         describeApi(artifact) // Reference.kt: the task reference
         publishAs(artifact) // Publish.kt: the version of Cargo.toml, the POM, one version for all artifacts
+        measureCoverage() // Coverage.kt: the task checkCoverage
     }
 }
