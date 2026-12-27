@@ -41,7 +41,7 @@ To allow a change that adds more than 400 lines, add `large change` and run the 
 Two things look at which lines the tests run:
 
 - `check` fails if the tests run less of a Rust crate than [coverage.txt](../script/coverage.txt) says. [How much the tests run](testing.md#how-much-the-tests-run) has the rest.
-- [Codecov](https://app.codecov.io/gh/xvpfoundation/xvp) fails if the tests run fewer than 95 % of the lines that a pull request changes, in those crates and in the web files that a unit test loads. It is not required for a merge. Look at the lines that it names, and decide.
+- [Codecov](https://app.codecov.io/gh/xvpfoundation/xvp) fails if the tests run fewer than 95 % of the lines that a pull request changes, in those crates and in the web files that a unit test loads. It is not required for a merge. If a pull request changes such lines, Codecov writes one comment and keeps it up to date. Look at the lines that it names, and decide.
 
 Codecov is free for this. Comparing the whole project, flags and components need a paid plan, so [its settings](../.github/codecov.yml) use none of them. It needs no token, because the organization allows public repositories to upload without one. The badge in the README changes when `main` tests everything, which happens at least with each release.
 
