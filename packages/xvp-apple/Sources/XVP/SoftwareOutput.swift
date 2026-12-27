@@ -48,6 +48,7 @@ final class SoftwareOutput {
   private let clock = AVSampleBufferRenderSynchronizer()
   private(set) var worker: UInt64 = 0
   weak var bearer: BearerSession?
+  private var preparation: ReaderPreparation?
   private var pending: CMSampleBuffer?
   // Some files store their sound far ahead of the picture, such as those that
   // Apple's exporters write. This sound waits here, or it would block the
@@ -261,9 +262,11 @@ final class SoftwareOutput {
   isolated deinit { stop() }
 
   func start(
-    _ source: PlaybackSource, at target: Double, options: XVPOptions, document: Data?, delay: Double
+    _ source: PlaybackSource, at target: Double, options: XVPOptions, document: Data?,
+    delay: Double, prepare: RequestPreparation? = nil
   ) {
     stop()
+    preparation = prepare.map(ReaderPreparation.init)
     inventory = nil
     #if os(macOS) || os(tvOS)
       remote = source.url?.isFileURL == false
@@ -278,7 +281,10 @@ final class SoftwareOutput {
       case .bytes(let provider): return provider.start(at: target, options: options, text: text)
       case .url(let url):
         return url.absoluteString.withCString { address in
-          options.json.withCString { xvp_apple_v1_start_text(address, target, $0, text) }
+          options.json.withCString {
+            xvp_apple_v1_start_text(
+              address, target, $0, text, preparation?.shared ?? XVPPreparation())
+          }
         }
       }
     }
@@ -356,6 +362,8 @@ final class SoftwareOutput {
     pictureOutput?.reset()
     bearer?.retire()
     bearer = nil
+    preparation?.cancel()
+    preparation = nil
     preview = nil
     if worker != 0 {
       xvp_apple_v1_stop(worker)

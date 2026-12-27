@@ -182,6 +182,16 @@ typedef struct {
     double delay;
 } XVPTextSource;
 
+// Changes each request before the reader sends it, on whichever thread does. The request
+// and the answer are JSON with a url and headers. Returns the size of the answer, or -1 to
+// send nothing. All null if the application changes none. Transfers the context even if
+// startup fails.
+typedef struct {
+    void *context;
+    int32_t (*prepare)(void *, const char *request, uint8_t *answer, int32_t capacity);
+    void (*release)(void *);
+} XVPPreparation;
+
 // Start returns an opaque worker ID or zero on failure. Addresses and JSON
 // are borrowed NUL-terminated strings. A null configuration selects defaults.
 uint64_t xvp_apple_v1_decode(const char *address, double target);
@@ -189,7 +199,7 @@ uint64_t xvp_apple_v1_start(const char *address, double target, const char *opti
 uint64_t xvp_apple_v1_custom_text(XVPCustomSource source, double target, const char *options_json,
                                   XVPTextSource text);
 uint64_t xvp_apple_v1_start_text(const char *address, double target, const char *options_json,
-                                 XVPTextSource text);
+                                 XVPTextSource text, XVPPreparation preparation);
 void xvp_apple_v1_delay(uint64_t id, double seconds);
 // The output clock was stopped because nothing is queued (1), or runs again (0).
 void xvp_apple_v1_ran_dry(uint64_t id, int32_t dry);

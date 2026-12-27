@@ -99,16 +99,10 @@ const formats = (id, text) => `<figure class="tallies">
 const chart = (title, rows, text = '') =>
   `<figure><figcaption>${title}</figcaption>${bars(rows)}${text ? `<p>${text}</p>` : ''}</figure>`
 
-/** What is not done by XVP alone, in a sentence and in the key of a chart. */
-const others = {
-  web: ['are done by the browser', 'done by the browser'],
-  android: ['need an add-on', 'with an add-on'],
-}
 /** How much works, by area. */
 function works(id) {
   const name = names[id]
   const count = counts[id]
-  const [through, key] = others[id] ?? ['are done by the system', 'done by the system']
   const unsure = count.unchecked
     ? ` ${count.unchecked} more still ${count.unchecked === 1 ? 'waits' : 'wait'} for a check and ${count.unchecked === 1 ? 'is' : 'are'} not counted.`
     : ''
@@ -116,7 +110,7 @@ function works(id) {
   ${head(
     'works',
     `${count.works} of ${featureCount} features`,
-    `${count.full} work without limits. ${count.some} have limits, or ${through}. The rest is on the roadmap.${note('counts', 'About these counts', `Checked against the code on ${checked}.${unsure} A feature with limits works for some sources or formats. The feature table says which.`)}`,
+    `${count.full} work without limits. ${count.some} have limits. The rest is on the roadmap.${note('counts', 'About these counts', `Checked against the code on ${checked}.${unsure} A feature with limits works for some sources, formats or devices. The feature table says which.`)}`,
   )}
   <ul class="areas">${areas(name)
     .map(
@@ -124,7 +118,7 @@ function works(id) {
         `<li><a href="/platforms/features/?platform=${id}#${area}"><span>${title}</span><span class="share" aria-hidden="true"><i style="--share:${full / total}"></i><i class="some" style="--share:${some / total}"></i></span><b>${full + some}<span> of ${total}</span></b></a></li>`,
     )
     .join('')}</ul>
-  <p class="share-key"><span><i></i>Without limits</span> <span><i class="some"></i>With limits, or ${key}</span></p>
+  <p class="share-key"><span><i></i>Without limits</span> <span><i class="some"></i>With limits</span></p>
   <a class="go" href="/platforms/features/?platform=${id}">See every ${name} feature</a>
 </section>`
 }
@@ -174,7 +168,6 @@ const line = ([id, name]) => {
 
 // Rows of the comparison: what to call it, and its name in features.json.
 const shared = [
-  ['Controls made for', 'Primary example controls'],
   ['Files on the device', 'Local files and bundled media'],
   ['MKV and WebM files', 'Matroska and WebM'],
   ['AVI, WMV and FLV files', 'AVI, ASF, WMV and FLV'],
@@ -190,31 +183,31 @@ const shared = [
   ['Queues', 'Queue edits, next and previous'],
   ['Several players in sync', 'Multiple synchronized players'],
 ]
-const system = ['System', 'AVPlayer', 'AVKit', 'MediaCodec', 'VideoToolbox', 'Browser']
-const inputs = [
-  'Keyboard',
-  'Touch',
-  'Remote',
-  'Keyboard and touch',
-  'Keyboard and trackpad',
-  'Touch, keys and remote',
-]
+// What the controls of each player are made for.
+const controls = {
+  web: 'Keyboard and touch',
+  ios: 'Touch',
+  macos: 'Keyboard and trackpad',
+  tvos: 'Remote',
+  android: 'Touch, keys and remote',
+}
 function word(value) {
   assert.equal(typeof value, 'string', 'An unchecked feature is not for this table')
-  if (['Yes', 'Planned', ...inputs].includes(value)) return value
-  if (value === 'Demo') return 'In the app'
-  return system.includes(value) ? 'System' : 'With limits'
+  return value === 'Limited' ? 'With limits' : value
 }
-const strength = { Planned: 'none', System: 'some', 'With limits': 'some', 'In the app': 'some' }
+const strength = { Planned: 'none', 'With limits': 'some' }
 const five = order.filter(([id]) => kits[id])
 const comparison = `<table class="compare" role="table" aria-labelledby="compare-title">
     <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><span class="visually-hidden">Feature</span></th>${five.map(([id, name]) => `<th role="columnheader" scope="col"><a href="/platforms/${id}/">${name}</a></th>`).join('')}</tr></thead>
-    <tbody role="rowgroup">${shared
+    <tbody role="rowgroup">${[
+      ['Controls made for', (id) => controls[id]],
+      ...shared.map(([label, feature]) => [label, (id) => word(status(id, feature))]),
+    ]
       .map(
-        ([label, feature]) =>
+        ([label, say]) =>
           `<tr role="row"><th role="rowheader" scope="row">${label}</th>${five
             .map(([id]) => {
-              const text = word(status(id, feature))
+              const text = say(id)
               // Five columns on a small phone have no room for the longest word.
               const shown = text.replace('Keyboard', 'Key&shy;board')
               return `<td role="cell"${strength[text] ? ` class="${strength[text]}"` : ''}>${shown}</td>`
@@ -240,11 +233,11 @@ const hub = {
     <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Platform</th><th role="columnheader" scope="col">Runs on</th><th role="columnheader" scope="col">SDK</th><th role="columnheader" scope="col">Features that work</th><th role="columnheader" scope="col"><span class="visually-hidden">Get it</span></th></tr></thead>
     <tbody role="rowgroup">${order.map(line).join('')}</tbody>
   </table>
-  <p class="share-key"><span><i></i>Without limits</span> <span><i class="some"></i>With limits, or done by the browser, the system or an add-on${note('features', 'About the features', `We track ${featureCount} features, and checked them against the code on ${checked}. The feature table names every limit.`)}</span></p>
+  <p class="share-key"><span><i></i>Without limits</span> <span><i class="some"></i>With limits${note('features', 'About the features', `We track ${featureCount} features, and checked them against the code on ${checked}. The feature table names every limit.`)}</span></p>
 </section>
 
 <section class="chapter wrap" id="compare" aria-labelledby="compare-title">
-  ${head('compare', 'Compare platforms', `What people ask for most. On Windows and Linux, the Web column is yours.${note('words', 'What the words mean', '<b>System</b>: the browser or the operating system does it for XVP. <b>With limits</b>: for some sources or formats. <b>In the app</b>: our player has it, and the SDK does not yet.')}`)}
+  ${head('compare', 'Compare platforms', `What people ask for most. On Windows and Linux, the Web column is yours.${note('words', 'What the words mean', '<b>Yes</b>: an app can use it today, whether XVP, the browser or the system does the work. <b>With limits</b>: for some sources, formats or devices.')}`)}
   ${comparison}
   <div class="actions"><a class="go" href="/platforms/features/">Compare all ${featureCount} features</a><a class="go" href="/benchmarks/">See the benchmarks</a></div>
 </section>
@@ -277,7 +270,7 @@ const seek = (name) => row('web-hls', 'seek', name).text
 
 check('web', {
   works: ['Local files and bundled media', 'HLS on demand and live', 'M3U and PLS channel lists'],
-  planned: ['8K files', 'Bitstream passthrough to receivers'],
+  planned: ['Bitstream passthrough to receivers'],
 })
 const web = {
   title: 'XVP for the web',
@@ -312,7 +305,7 @@ player.play() // after a click`,
 <section class="chapter wrap" id="measured" aria-labelledby="measured-title">
   ${head('measured', 'Startup and download size', `Measured with an HLS stream, after every player had loaded.${note('speed', 'How we measured', `Middle value of six runs in ${host('web-hls')}, with every download delayed by 40 ms and all of them limited to 50 Mbit/s. The clock starts when a loaded player opens the stream. The code is counted before compression.`)}`)}
   <div class="charts">
-    ${chart('First picture of an HLS stream', hls, `${(quickest.value / hls.find(({ ours }) => ours).value).toFixed(1)} times as fast as ${quickest.name}, the next one.`)}
+    ${chart('First picture of an HLS stream', hls, `${(quickest.value / hls.find(({ ours }) => ours).value).toFixed(1)} times faster than ${quickest.name}, the next one.`)}
     ${chart('Code that a page loads', standings('web-hls', 'size'), `${megabytes(core.gzip)} compressed. That is enough for ${core.files.length} of our ${files.length} test files: MP4, MKV and WebM with common codecs.`)}
   </div>
   <div class="details">${more(
@@ -507,7 +500,7 @@ const macos = {
 </section>
 
 <section class="chapter wrap" id="measured" aria-labelledby="measured-title">
-  ${head('measured', 'Streams start sooner', `XVP reads files and streams itself and gives the pictures to Apple’s decoders. With a local file it starts about as fast as AVPlayer, but it needs more memory.${note('speed', 'How we measured', `Middle value of six runs with an H.264 video on ${host('apple')}. The stream came over a link with 50 Mbps that adds 40 ms to each request. The memory is for a local file. libVLC is version 3.0.24 with all of its plugins. An app that bundles fewer of them is smaller. Less is better in every chart.`)}`)}
+  ${head('measured', 'Streams start sooner', `XVP reads files and streams itself and gives the pictures to Apple’s decoders. A local file starts sooner than in AVPlayer too, but it needs more memory.${note('speed', 'How we measured', `Middle value of six runs with an H.264 video on ${host('apple')}. The stream came over a link with 50 Mbps that adds 40 ms to each request. The memory is for a local file. libVLC is version 3.0.24 with all of its plugins. An app that bundles fewer of them is smaller. Less is better in every chart.`)}`)}
   <div class="charts three">
     ${chart('First picture of a stream', standings('apple-hls', 'start'))}
     ${chart('Memory with a file', standings('apple', 'memory'))}

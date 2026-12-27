@@ -380,6 +380,8 @@ public final class XVPPlayer {
   @ObservationIgnored var gatewayRequest: GatewayRequest?
   @ObservationIgnored var gatewayOutput: XVPGatewayOutput?
   @ObservationIgnored private var bearer: BearerSession?
+  /// Changes the requests of the reader. Set it before you open a source.
+  @ObservationIgnored var prepareRequest: RequestPreparation?
   @ObservationIgnored private var source: PlaybackSource?
   private(set) var managedAsset: ManagedAsset?
   /// AVPlayer is obscuring output because external protection is insufficient.
@@ -1675,7 +1677,8 @@ extension XVPPlayer {
       config.dashSeek = dashSeek
       bearer?.configure(&config)
       renderer.start(
-        source, at: target, options: config, document: externalData, delay: subtitleDelay)
+        source, at: target, options: config, document: externalData, delay: subtitleDelay,
+        prepare: prepareRequest)
       renderer.bearer = bearer
       renderer.pictureOutput = secondaryPictures
       software = renderer

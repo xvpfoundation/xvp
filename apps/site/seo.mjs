@@ -53,8 +53,6 @@ ${slugs.map((slug) => '  <url><loc>' + escape(url(slug)) + '</loc></url>').join(
         about: 'Foundation',
         guide: 'Foundation',
         news: 'Foundation',
-        sponsors: 'Foundation',
-        contributors: 'Foundation',
         benchmarks: 'Benchmarks',
       }[slug.split('/')[0]] ?? 'Players and platforms'
     const { title, description } = pages[slug]

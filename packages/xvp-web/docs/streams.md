@@ -72,7 +72,8 @@ and HLS discontinuities. See [DASH-IF timing guidance](https://dashif.org/docs/I
 A zero timescale prevents timing an event and can cause the browser to
 reject the whole fragment. XVP marks that bounded box as padding in the
 clear append buffer without moving any samples. No metadata is returned
-for protected playback, native HLS or transport-stream ID3.
+for native HLS or transport-stream ID3. Of a stream with DRM, only the
+events of its playlist or manifest appear, not those inside its media.
 
 XVP inspects at most 128 top-level headers and 16 message bodies up to
 8 KiB per append. The current connection retains at most 128 events

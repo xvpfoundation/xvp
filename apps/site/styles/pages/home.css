@@ -270,8 +270,12 @@
     }
   }
   .home .rows,
+  .home .people,
   .home .actions {
     margin-bottom: var(--space-8);
+  }
+  .home .people {
+    margin-top: var(--space-6);
   }
   .formats .key {
     align-self: end;

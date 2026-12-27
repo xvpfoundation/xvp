@@ -10,7 +10,7 @@ export default defineConfig({
     domains: ['xvpfoundation.com'],
     env: { ASSETS: bindings.assets() },
     assets: {
-      runWorkerFirst: ['/', '/*/', '/500', '/night-signal*'],
+      runWorkerFirst: ['/', '/*/', '/500', '/people/*', '/night-signal*'],
       htmlHandling: 'auto-trailing-slash',
       notFoundHandling: '404-page',
     },

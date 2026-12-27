@@ -46,6 +46,7 @@
   /* A command breaks only if it is longer than the line. */
   .get .whole {
     display: inline-block;
+    overflow-wrap: anywhere;
   }
   .platform h1 {
     max-width: 14ch;

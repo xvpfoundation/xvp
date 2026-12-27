@@ -752,8 +752,11 @@ test('the home page quotes the results of the benchmark page and leads to them',
     const [[, times, against], rows] = races[index]
     const chart = page.locator('#bench-' + id)
     const [outcome] = await texts(chart, '.outcome p')
-    assert.ok(outcome.startsWith(times), id)
-    assert.ok(outcome.includes(against.replace(/^as fast as/, '') + ', the best'), id)
+    if (times === 'Level') assert.ok(outcome.includes(`level ${against} at `), id)
+    else {
+      assert.ok(outcome.startsWith(times), id)
+      assert.ok(outcome.includes(against.replace(/^faster than/, '') + ', the best'), id)
+    }
     assert.deepEqual(rows, await bars(chart), id)
   }
   const places = []
@@ -768,9 +771,9 @@ test('the home page quotes the results of the benchmark page and leads to them',
   // What is worse than elsewhere is on the home page too, with the same numbers.
   const lost = [
     ...(await bars(page.locator('#size-web'))),
-    ...(await bars(page.locator('#bench-apple'))),
+    ...(await bars(page.locator('#memory-apple'))),
   ]
-  const losses = lost.filter(([name]) => /^(XVP|Shaka Player|Video\.js|libVLC)$/.test(name))
+  const losses = lost.filter(([name]) => /^(XVP|Shaka Player|Video\.js|AVPlayer)$/.test(name))
   assert.equal(losses.length, 5)
   for (const [name, value] of losses) assert.ok(behind.includes(value), name + ': ' + value)
   const proofs = (await texts(page, '.proofs > li > strong')).join().replaceAll('\u00a0', ' ')
@@ -1238,7 +1241,8 @@ test('feature and roadmap filters narrow by platform, state and text, and work f
       const lacks = planned(name)
       assert.deepEqual(await texts(items, '.name'), lacks, name)
       const where = name === 'Web' ? 'the web' : name
-      assert.equal(await listed.textContent(), `${lacks.length} features planned for ${where}`)
+      const features = lacks.length === 1 ? 'feature' : 'features'
+      assert.equal(await listed.textContent(), `${lacks.length} ${features} planned for ${where}`)
     }
     await roadmap.getByRole('searchbox').fill('no such feature')
     assert.equal(await items.count(), 0)

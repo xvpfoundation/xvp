@@ -1,5 +1,7 @@
+import builtContributors from './.cache/contributors.js'
 import filmSizes from './.cache/film-size.js'
 import errorPage from './.cache/server-error.js'
+import { askGitHub, faces } from './contributors.mjs'
 
 function serverError(request) {
   return new Response(request.method === 'HEAD' ? null : errorPage, {
@@ -13,6 +15,52 @@ function varied(response) {
   const headers = new Headers(response.headers)
   headers.append('Vary', 'Accept')
   return new Response(response.body, { status: response.status, headers })
+}
+
+const kept = 'https://xvpfoundation.com/people/list'
+const fresh = 10 * 60 * 1000
+let asked = 0
+
+/** The contributors of today. GitHub is asked every ten minutes, and nobody waits for that. */
+async function contributors(env, ctx) {
+  const saved = (await (await caches.default.match(kept))?.json()) ?? {
+    people: builtContributors,
+    time: 0,
+  }
+  const ask = async () => {
+    const people = await askGitHub(env.GITHUB_TOKEN).catch((error) => {
+      console.warn('Contributors: ' + error.message)
+      return saved.people
+    })
+    await caches.default.put(
+      kept,
+      Response.json(
+        { people, time: Date.now() },
+        { headers: { 'Cache-Control': 'max-age=2592000' } },
+      ),
+    )
+  }
+  // Many visitors can find the same old list. Only the first of them asks.
+  if (Date.now() - Math.max(saved.time, asked) > fresh) {
+    asked = Date.now()
+    ctx.waitUntil(ask())
+  }
+  return saved.people
+}
+
+/** The picture of a contributor, and of nobody else on GitHub. */
+async function face(id, env, ctx) {
+  const known = (await contributors(env, ctx)).some((person) => String(person.id) === id)
+  if (!known) return new Response(null, { status: 404 })
+  const picture = await fetch(`https://avatars.githubusercontent.com/u/${id}?v=4&s=160`, {
+    cf: { cacheEverything: true, cacheTtl: 86400 },
+  })
+  const type = picture.headers.get('Content-Type') ?? ''
+  if (!picture.ok || !/^image\/(png|jpeg|gif|webp)$/.test(type))
+    return new Response(null, { status: 502, headers: { 'Cache-Control': 'no-store' } })
+  return new Response(picture.body, {
+    headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' },
+  })
 }
 
 /** Whether somebody asks for Markdown before HTML, as coding agents do and no browser does. */
@@ -31,11 +79,19 @@ function wantsMarkdown(accept) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname
     const readable = request.method === 'GET' || request.method === 'HEAD'
     if (readable && (path === '/500' || path === '/500/')) return serverError(request)
+    if (readable && path.startsWith('/people/')) return face(path.slice(8), env, ctx)
     const pageRequest = readable && path.endsWith('/')
+    const withPeople = pageRequest && (path === '/' || path === '/about/')
+    // The list changes while the file stays the same, so the file cannot answer "not modified".
+    if (withPeople) {
+      request = new Request(request)
+      request.headers.delete('If-None-Match')
+      request.headers.delete('If-Modified-Since')
+    }
     let response
     try {
       if (pageRequest && wantsMarkdown(request.headers.get('Accept') ?? '')) {
@@ -51,7 +107,19 @@ export default {
       console.error('Page asset request failed', error)
       return serverError(request)
     }
-    if (pageRequest) return response.status === 500 ? serverError(request) : varied(response)
+    if (pageRequest && response.status === 500) return serverError(request)
+    if (withPeople && response.ok) {
+      const page = varied(response)
+      page.headers.delete('ETag')
+      return new HTMLRewriter()
+        .on('[data-contributors]', {
+          async element(list) {
+            list.setInnerContent(faces(await contributors(env, ctx)), { html: true })
+          },
+        })
+        .transform(page)
+    }
+    if (pageRequest) return varied(response)
 
     // Some static asset backends ignore Range. Browsers need partial responses
     // to seek in the short film before it has fully buffered.
