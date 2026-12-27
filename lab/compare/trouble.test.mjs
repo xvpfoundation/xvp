@@ -127,6 +127,18 @@ test('all answers together get the rate of the link', async () => {
   assert.ok(performance.now() - again >= 99)
 })
 
+test('no answer is faster than the link, although a timer can be early', async () => {
+  const spare = Array.from({ length: 50 }, async (_, index) => {
+    const link = new Link({ rate: () => 1_000_000, delay: 0 })
+    const bytes = 50_000 + index * 37
+    const began = performance.now()
+    await link.send(new Answer(), Buffer.alloc(bytes))
+    return performance.now() - began - bytes / 1000
+  })
+  const least = Math.min(...(await Promise.all(spare)))
+  assert.ok(least > -0.001, String(least))
+})
+
 test('an answer that breaks off or that nobody wants any more ends early', async () => {
   const link = new Link({ rate: () => 1_000_000, delay: 0 })
   const cut = new Answer()
