@@ -685,6 +685,36 @@ fn the_main_sound_comes_first_and_then_what_the_manifest_lists_first() {
 }
 
 #[test]
+fn a_sound_has_the_name_that_the_manifest_gives_it() {
+    let names = |tags: &str, set: &str, inside: &str| {
+        let xml = sample(r#"<SegmentTemplate duration="2" media="$Number$"/>"#);
+        let sound = format!(
+            r#"<AdaptationSet contentType="audio" codecs="mp4a.40.2" {tags}>{set}
+            <SegmentTemplate duration="2" media="$Number$"/>
+            <Representation id="a">{inside}</Representation></AdaptationSet></Period>"#
+        );
+        let film = parse(&xml.replace("</Period>", &sound)).unwrap();
+        film.periods[0].audio[0].label.clone()
+    };
+    let (english, told) = (
+        "<Label>English</Label>",
+        "<Label>Director's commentary</Label>",
+    );
+    assert_eq!(names(r#"lang="en""#, english, ""), "English");
+    assert_eq!(
+        names(r#"lang="en""#, english, told),
+        "Director's commentary"
+    );
+    assert_eq!(names(r#"lang="en""#, "<Label> </Label>", ""), "en");
+    assert_eq!(names(r#"lang="en""#, "", ""), "en");
+    assert_eq!(names("", "", ""), "a");
+    // The name of a picture is its height.
+    let video = sample(r#"<Label>Main</Label><SegmentTemplate duration="2" media="$Number$"/>"#);
+    let film = parse(&video.replace("bandwidth", r#"height="720" bandwidth"#)).unwrap();
+    assert_eq!(film.periods[0].video[0].label, "720p");
+}
+
+#[test]
 fn a_long_ladder_plays_from_its_first_representations() {
     let mut xml = String::from(
         r#"<MPD mediaPresentationDuration="PT6S"><Period><AdaptationSet contentType="video" codecs="avc1.42E01E">

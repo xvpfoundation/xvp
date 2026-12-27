@@ -145,7 +145,7 @@ impl Rendition {
             property("EssentialProperty", scheme, &grid);
         }
         let label = plain(&self.label);
-        if kind == "text" {
+        if matches!(kind, "audio" | "text") {
             let _ = write!(out, "<Label>{label}</Label>");
         }
         let _ = write!(
@@ -294,7 +294,7 @@ mod tests {
  initialization="$RepresentationID$/i?a=1&amp;b=2" media="$Bandwidth$/$Time$-$Number%05d$">
 <SegmentTimeline><S t="900001" d="180180"/><S d="90000" r="1"/></SegmentTimeline>
 </SegmentTemplate></Representation></AdaptationSet>
-<AdaptationSet mimeType="audio/mp4" codecs="mp4a.40.2" lang="de">
+<AdaptationSet mimeType="audio/mp4" codecs="mp4a.40.2" lang="de"><Label>B &amp; "d"</Label>
 <Role schemeIdUri="urn:mpeg:dash:role:2011" value="main"/>
 <Role schemeIdUri="urn:mpeg:dash:role:2011" value="description"/>
 <AudioChannelConfiguration value="6"

@@ -1308,7 +1308,11 @@ pub fn parse_at(
                         continue;
                     }
                 };
-                level.description = description && (kind == "audio" || kind.starts_with("audio/"));
+                let is_sound = kind == "audio" || kind.starts_with("audio/");
+                if is_sound {
+                    level.label = text::label(rep, &level.language, &mut shared);
+                }
+                level.description = description && is_sound;
                 level.main = main;
                 level.range = range;
                 level.shape = Shape::dash(|key| rep.attribute(key).or_else(|| set.attribute(key)));

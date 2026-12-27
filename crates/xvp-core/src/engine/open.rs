@@ -785,6 +785,10 @@ fn assemble<'a>(
             whole.quality.bandwidth = whole.quality.bandwidth.max(version.bandwidth);
             if whole.quality.label != version.label {
                 whole.quality.label.clear();
+                // A sound still has its language.
+                if version.mime.starts_with("audio/") {
+                    whole.quality.label.clone_from(&version.language);
+                }
             }
             whole.quality.shape = whole.quality.shape.common(version.shape);
             whole.parts.push(part);
@@ -911,5 +915,31 @@ high
                 (Track::Audio, vec![Shape::default()]),
             ]
         );
+    }
+
+    #[test]
+    fn a_sound_keeps_its_language_when_a_dash_period_does_not_repeat_its_name() {
+        let period = |start: u32, label: &str| {
+            format!(
+                r#"<Period start="PT{start}S" duration="PT4S"><AdaptationSet lang="en"
+                mimeType="audio/mp4" codecs="mp4a.40.2">{label}<Representation id="a">
+                <SegmentTemplate duration="2" media="$Number$"/></Representation>
+                </AdaptationSet></Period>"#
+            )
+        };
+        let name = |labels: [&str; 3]| {
+            let periods = [0, 4, 8].iter().zip(labels);
+            let periods: String = periods.map(|(at, label)| period(*at, label)).collect();
+            let xml = format!(r#"<MPD type="static">{periods}</MPD>"#);
+            let offer = Offer::Dash {
+                manifest: Box::new(dash::parse_at(&xml, false, |_| None).unwrap()),
+                base: "https://media.test/".to_owned(),
+            };
+            let lanes = offer.lanes(Time::ZERO, |_| true, &Preferences::default());
+            lanes.unwrap()[0].1[0].quality.label.clone()
+        };
+        let label = "<Label>English</Label>";
+        assert_eq!(name([label; 3]), "English");
+        assert_eq!(name([label, "", label]), "en");
     }
 }
