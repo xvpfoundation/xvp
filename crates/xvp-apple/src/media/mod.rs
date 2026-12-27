@@ -5,10 +5,12 @@ mod codec;
 mod compositor;
 mod input;
 mod pipeline;
+mod preparation;
 mod renewal;
 
 use codec::Sample;
 use input::{Options, Result};
+use preparation::Preparation;
 use std::{
     collections::BTreeMap,
     ffi::{CStr, CString, c_char, c_void},
@@ -202,7 +204,10 @@ pub unsafe extern "C" fn xvp_apple_v1_start(
     config: *const c_char,
 ) -> u64 {
     // SAFETY: default subtitles add no additional borrowed data.
-    unsafe { xvp_apple_v1_start_text(address, target, config, TextSource::default()) }
+    unsafe {
+        let text = TextSource::default();
+        xvp_apple_v1_start_text(address, target, config, text, Preparation::NONE)
+    }
 }
 
 #[allow(unsafe_code)]
@@ -212,7 +217,9 @@ pub unsafe extern "C" fn xvp_apple_v1_start_text(
     target: f64,
     config: *const c_char,
     text: TextSource,
+    preparation: Preparation,
 ) -> u64 {
+    // A panic releases the context of the host as it unwinds through `preparation`.
     contain(|| {
         if address.is_null() || !target.is_finite() || !(0.0..=1e10).contains(&target) {
             return 0;
@@ -227,7 +234,7 @@ pub unsafe extern "C" fn xvp_apple_v1_start_text(
             return 0;
         };
         // SAFETY: config is borrowed until this call returns.
-        unsafe { start(Source::Url(url), target, config, text) }
+        unsafe { start(Source::Url(url), target, config, text, preparation) }
     })
     .unwrap_or(0)
 }
@@ -249,7 +256,15 @@ pub unsafe extern "C" fn xvp_apple_v1_custom_text(
             return 0;
         }
         // SAFETY: config is borrowed until this call returns.
-        unsafe { start(Source::Custom(source), target, config, text) }
+        unsafe {
+            start(
+                Source::Custom(source),
+                target,
+                config,
+                text,
+                Preparation::NONE,
+            )
+        }
     })
     .unwrap_or(0)
 }
@@ -290,7 +305,13 @@ pub extern "C" fn xvp_apple_v1_ran_dry(id: u64, dry: i32) {
 }
 
 #[allow(unsafe_code)]
-unsafe fn start(source: Source, target: f64, config: *const c_char, text: TextSource) -> u64 {
+unsafe fn start(
+    source: Source,
+    target: f64,
+    config: *const c_char,
+    text: TextSource,
+    preparation: Preparation,
+) -> u64 {
     let mut options = if config.is_null() {
         Options::default()
     } else {
@@ -304,6 +325,9 @@ unsafe fn start(source: Source, target: f64, config: *const c_char, text: TextSo
         };
         options
     };
+    if preparation.exists() {
+        options.preparation = Some(Arc::new(preparation));
+    }
     if text.size > 0 {
         if text.data.is_null() || text.size > MAX_CAPTION_BYTES {
             return 0;

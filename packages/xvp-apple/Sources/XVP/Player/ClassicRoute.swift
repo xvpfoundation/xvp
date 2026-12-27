@@ -132,6 +132,7 @@ import Observation
       if let language = options.audioLanguage { settings.audioLanguage = language }
       settings.dashJoinDelay = settings.dashJoinDelay ?? options.liveDistance
       settings.headers.merge(source.headers) { own, _ in own }
+      player.prepareRequest = source.prepareRequest
       // The system makes two channels of them where there are only two loudspeakers.
       settings.surround = settings.surround || Self.keepsChannels(source, settings)
     }
