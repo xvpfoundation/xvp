@@ -4,12 +4,17 @@ const address = 'https://api.github.com/repos/xvpfoundation/xvp/contributors?per
 
 /** The people among the contributors, those with the most commits first. */
 export async function askGitHub(token) {
-  const response = await fetch(address, {
-    headers: { 'User-Agent': 'xvp-site', ...(token && { Authorization: `Bearer ${token}` }) },
-    signal: AbortSignal.timeout(5000),
-  })
-  if (!response.ok) throw new Error('GitHub returned ' + response.status)
-  return (await response.json())
+  const everybody = []
+  for (let page = address; page;) {
+    const response = await fetch(page, {
+      headers: { 'User-Agent': 'xvp-site', ...(token && { Authorization: `Bearer ${token}` }) },
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!response.ok) throw new Error('GitHub returned ' + response.status)
+    everybody.push(...(await response.json()))
+    page = /<([^>]+)>; rel="next"/.exec(response.headers.get('Link'))?.[1]
+  }
+  return everybody
     .filter(({ type, login }) => type === 'User' && /^[\w-]+$/.test(login))
     .map(({ login, id }) => ({ login, id }))
 }

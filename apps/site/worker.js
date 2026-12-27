@@ -19,14 +19,18 @@ function varied(response) {
 
 const kept = 'https://xvpfoundation.com/people/list'
 const fresh = 10 * 60 * 1000
+let asked = 0
 
-/** The contributors of today. GitHub is asked every ten minutes, and nobody waits for that twice. */
+/** The contributors of today. GitHub is asked every ten minutes, and nobody waits for that. */
 async function contributors(env, ctx) {
-  const saved = await (await caches.default.match(kept))?.json()
+  const saved = (await (await caches.default.match(kept))?.json()) ?? {
+    people: builtContributors,
+    time: 0,
+  }
   const ask = async () => {
     const people = await askGitHub(env.GITHUB_TOKEN).catch((error) => {
       console.warn('Contributors: ' + error.message)
-      return saved?.people ?? builtContributors
+      return saved.people
     })
     await caches.default.put(
       kept,
@@ -35,10 +39,12 @@ async function contributors(env, ctx) {
         { headers: { 'Cache-Control': 'max-age=2592000' } },
       ),
     )
-    return people
   }
-  if (!saved) return ask()
-  if (Date.now() - saved.time > fresh) ctx.waitUntil(ask())
+  // Many visitors can find the same old list. Only the first of them asks.
+  if (Date.now() - Math.max(saved.time, asked) > fresh) {
+    asked = Date.now()
+    ctx.waitUntil(ask())
+  }
   return saved.people
 }
 
