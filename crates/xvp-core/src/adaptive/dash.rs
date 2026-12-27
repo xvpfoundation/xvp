@@ -412,7 +412,7 @@ struct Timeline {
 impl Timeline {
     fn push(&mut self, tick: u64, d: u64, count: u64, budget: usize) -> Result<u64> {
         if count > (budget - self.len) as u64 {
-            return Err("Too many DASH segments.");
+            return Err(TOO_MANY);
         }
         if count > 0 {
             self.runs.push(Run {
@@ -577,12 +577,21 @@ impl Window {
     }
 }
 
-fn timeline(node: Node, limit: u64, window: Window, scale: Timescale) -> Result<Timeline> {
+fn timeline(
+    node: Node,
+    limit: u64,
+    window: Window,
+    scale: Timescale,
+    budget: &mut Budget,
+) -> Result<Timeline> {
     let mut result = Timeline::default();
     let mut start = 0_u64;
     let mut previous = 0;
     let mut entries = node.children().filter(|n| n.has_tag_name("S")).peekable();
     while let Some(entry) = entries.next() {
+        // A repeated entry takes no more memory than a single one. All of them count, even
+        // if the quality turns out to be unreadable, because reading them took as long.
+        budget.charge(size_of::<Run>())?;
         if let Some(t) = entry.attribute("t") {
             let value = integer(t)?;
             // Packagers round each entry, so one can start a few ticks early.
@@ -634,17 +643,11 @@ struct Budget {
 
 impl Budget {
     fn list(&mut self, count: usize) -> Result<()> {
-        self.addresses = self
-            .addresses
-            .checked_sub(count)
-            .ok_or("Too many DASH segments.")?;
+        self.addresses = self.addresses.checked_sub(count).ok_or(TOO_MANY)?;
         Ok(())
     }
     fn charge(&mut self, bytes: usize) -> Result<()> {
-        self.bytes = self
-            .bytes
-            .checked_sub(bytes)
-            .ok_or("DASH manifest too large.")?;
+        self.bytes = self.bytes.checked_sub(bytes).ok_or(TOO_LARGE)?;
         Ok(())
     }
 }
@@ -930,7 +933,7 @@ fn rendition<'a, 'input>(
     // The end and the length of the last segment, if the clock alone tells of the next one.
     let mut open = None;
     let timing = if let Some(line) = line {
-        let timing = timeline(line, limit, window, scale)?;
+        let timing = timeline(line, limit, window, scale, budget)?;
         let last = line.children().rfind(|n| n.has_tag_name("S"));
         let repeats = last.is_some_and(|n| n.attribute("r") == Some("-1"));
         if let Some(run) = timing.runs.last().filter(|_| repeats) {
@@ -943,6 +946,7 @@ fn rendition<'a, 'input>(
         if d == 0 {
             return Err("Invalid DASH segment duration.");
         }
+        budget.charge(size_of::<Run>())?;
         let mut line = Timeline::default();
         let count = if !urls.is_empty() {
             urls.len() as u64
@@ -978,8 +982,6 @@ fn rendition<'a, 'input>(
         return Err("Inconsistent DASH segment list.");
     }
     budget.list(urls.len())?;
-    // A repeated entry takes no more memory than a single one.
-    budget.charge(timing.runs.len() * size_of::<Run>())?;
     let mut list = addresses.into_owned().urls;
     list.drain(..expired);
     let first = first
@@ -1013,6 +1015,10 @@ fn sooner(wait: &mut Option<Time>, other: Time) {
     *wait = Some(wait.map_or(other, |wait| wait.min(other)));
 }
 
+/// These limits are for the manifest as a whole, and not for one quality.
+const TOO_LARGE: &str = "DASH manifest too large.";
+const TOO_MANY: &str = "Too many DASH segments.";
+
 /// Why a manifest is refused without a key system.
 pub(crate) const PROTECTED: &str = "Protected DASH requires a configured key system.";
 
@@ -1040,7 +1046,7 @@ pub fn parse_at(
     age: impl FnOnce(&str) -> Option<Time>,
 ) -> Result<Presentation> {
     if input.len() > MAX_MANIFEST_BYTES {
-        return Err("DASH manifest too large.");
+        return Err(TOO_LARGE);
     }
     let doc = document(input)?;
     let root = doc.root_element();
@@ -1052,9 +1058,6 @@ pub fn parse_at(
         "dynamic" => true,
         _ => return Err("Unknown DASH presentation type."),
     };
-    if !has_keys && text::requires_keys(root) {
-        return Err(PROTECTED);
-    }
     let mut periods = root
         .children()
         .filter(|n| n.has_tag_name("Period"))
@@ -1201,6 +1204,8 @@ pub fn parse_at(
             events: Vec::new(),
         };
         let mut has_text = false;
+        // Why a picture or a sound is left out.
+        let mut unread = [Vec::new(), Vec::new()];
         for set in period
             .children()
             .filter(|n| n.has_tag_name("AdaptationSet"))
@@ -1238,9 +1243,16 @@ pub fn parse_at(
                     .iter()
                     .find_map(|key| rep.attribute(*key).or_else(|| set.attribute(*key)))
                     .unwrap_or("");
-                let target = match kind {
-                    _ if kind == "video" || kind.starts_with("video/") => &mut current.video,
-                    _ if kind == "audio" || kind.starts_with("audio/") => &mut current.audio,
+                let mut has = |name| rep.ancestors().any(|n| shared.child(n, name).is_some());
+                let locked = !has_keys && has("ContentProtection");
+                let (target, unread) = match kind {
+                    _ if kind == "video" || kind.starts_with("video/") => {
+                        (&mut current.video, &mut unread[0])
+                    }
+                    _ if kind == "audio" || kind.starts_with("audio/") => {
+                        (&mut current.audio, &mut unread[1])
+                    }
+                    _ if locked => continue,
                     _ if kind == "image" || kind.starts_with("image/") => {
                         // Previews are optional. Ignore a damaged description.
                         let (shared, grows) = (&mut shared, &mut grows);
@@ -1258,16 +1270,27 @@ pub fn parse_at(
                         continue;
                     }
                 };
-                // A representation without a codec cannot be checked against
-                // the device. Play the others. A longer ladder plays from the
-                // representations listed first.
-                let described = rep.ancestors().any(|n| n.attribute("codecs").is_some());
-                if !described || target.len() >= MAX_VARIANTS {
+                // A longer ladder plays from the representations listed first.
+                if target.len() + unread.len() >= MAX_VARIANTS {
                     continue;
                 }
-                let level = rendition(rep, window, &mut budget, None, &mut shared, &mut grows)?;
-                let Some(mut level) = level else {
-                    continue 'period;
+                let level = if locked {
+                    Err(PROTECTED)
+                } else if rep.ancestors().any(|n| n.attribute("codecs").is_some()) {
+                    rendition(rep, window, &mut budget, None, &mut shared, &mut grows)
+                } else {
+                    // Without a codec it cannot be checked against the device. Play the others.
+                    continue;
+                };
+                let mut level = match level {
+                    Ok(Some(level)) => level,
+                    Ok(None) => continue 'period,
+                    Err(reason @ (TOO_LARGE | TOO_MANY)) => return Err(reason),
+                    // Services add qualities for newer devices. Play the others here, too.
+                    Err(reason) => {
+                        unread.push(reason);
+                        continue;
+                    }
                 };
                 level.description = description && (kind == "audio" || kind.starts_with("audio/"));
                 level.main = main;
@@ -1281,6 +1304,12 @@ pub fn parse_at(
                         dash_channels(node.attribute("schemeIdUri")?, node.attribute("value")?)
                     });
                 target.push(level);
+            }
+        }
+        // Nobody wants a film without its sound, or without its picture.
+        for (played, unread) in [&current.video, &current.audio].into_iter().zip(unread) {
+            if let Some(&reason) = unread.first().filter(|_| played.is_empty()) {
+                return Err(reason);
             }
         }
         if current.video.is_empty() && current.audio.is_empty() {

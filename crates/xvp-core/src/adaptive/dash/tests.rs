@@ -277,6 +277,103 @@ fn consecutive_periods_infer_durations() {
     assert!(parse(&gap).is_err());
 }
 
+/// A film of these sets, each named after its kind and what is special about it.
+fn film(sets: &[&str]) -> Result<Presentation> {
+    let set = |name: &&str| {
+        let (kind, rest) = name.split_once(' ').unwrap();
+        let codec = if kind == "video" {
+            "avc1.4d401e"
+        } else {
+            "mp4a.40.2"
+        };
+        let template = r#"<SegmentTemplate duration="2" media="$Number$"/>"#;
+        let inside = match rest {
+            "plays" => template.to_owned(),
+            "locked" => format!("<ContentProtection/>{template}"),
+            "whole" => "<BaseURL>film.webm</BaseURL>".to_owned(),
+            "endless" => template.replace('2', "0"),
+            "long" => template
+                .replace('2', "1")
+                .replace("duration", r#"timescale="90000" duration"#),
+            _ => panic!("{rest}"),
+        };
+        format!(
+            r#"<AdaptationSet contentType="{kind}" codecs="{codec}">{inside}
+            <Representation id="{rest}"/></AdaptationSet>"#
+        )
+    };
+    let sets: String = sets.iter().map(set).collect();
+    parse(&format!(
+        r#"<MPD mediaPresentationDuration="PT6S"><Period>{sets}</Period></MPD>"#
+    ))
+}
+
+#[test]
+fn a_quality_that_nobody_can_read_costs_only_itself() {
+    for other in ["whole", "locked", "endless"] {
+        let [video, sound] = ["video", "audio"].map(|kind| format!("{kind} {other}"));
+        let p = film(&[&video, "video plays", "audio plays", &sound]).unwrap();
+        let [period] = p.periods.as_slice() else {
+            panic!("one period")
+        };
+        for tracks in [&period.video, &period.audio] {
+            assert!(tracks.iter().map(|r| &*r.label).eq(["plays"]), "{other}");
+        }
+    }
+}
+
+#[test]
+fn a_film_without_a_readable_picture_or_sound_says_why() {
+    let why = |sets: &[&str]| film(sets).err().unwrap();
+    let whole = "DASH requires SegmentTemplate or SegmentList.";
+    assert_eq!(why(&["video whole", "video locked"]), whole);
+    assert_eq!(why(&["video locked", "video whole"]), PROTECTED);
+    // Nobody wants to see a film without its sound, or to hear one without its picture.
+    assert_eq!(why(&["video plays", "audio locked"]), PROTECTED);
+    assert_eq!(why(&["video whole", "audio plays"]), whole);
+    // A quality that is left out says nothing about what is missing.
+    assert_eq!(
+        why(&["video whole", "video plays", "audio locked"]),
+        PROTECTED
+    );
+}
+
+#[test]
+fn a_manifest_beyond_the_limits_is_refused_whatever_else_plays() {
+    let long = film(&["video plays", "video long"]);
+    assert_eq!(long.err(), Some("Too many DASH segments."));
+    // Every attempt costs time, so there are only so many.
+    let mut sets = vec!["video whole"; MAX_VARIANTS];
+    sets.push("video plays");
+    assert!(film(&sets).is_err());
+    assert!(film(&sets[1..]).is_ok());
+
+    // They take no room from the sound.
+    let mut sets = vec!["video plays"];
+    sets.extend(vec!["video whole"; MAX_VARIANTS]);
+    sets.extend(["audio plays"; 2]);
+    assert_eq!(film(&sets).unwrap().periods[0].audio.len(), 2);
+
+    // A long timeline that is wrong at its end takes as long to read as a good one.
+    let lines = r#"<S d="1"/>"#.repeat(20_000);
+    let reps = r#"<Representation codecs="avc1"/>"#.repeat(20);
+    let xml = format!(
+        r#"<MPD mediaPresentationDuration="PT6S"><Period><AdaptationSet contentType="video">
+        <SegmentTemplate media="$Time$"><SegmentTimeline>{lines}<S d="0"/></SegmentTimeline>
+        </SegmentTemplate>{reps}</AdaptationSet><AdaptationSet contentType="video" codecs="avc1">
+        <SegmentTemplate duration="2" media="$Number$"/><Representation/></AdaptationSet>
+        </Period></MPD>"#
+    );
+    assert_eq!(parse(&xml).err(), Some("DASH manifest too large."));
+}
+
+#[test]
+fn encrypted_previews_are_left_out() {
+    let p = film(&["video plays", "image locked", "image plays"]).unwrap();
+    let images = p.periods[0].images.iter();
+    assert!(images.map(|r| &*r.label).eq(["plays"]));
+}
+
 #[test]
 fn generated_manifest_shape() {
     let manifest = sample(r#"<SegmentTemplate duration="1" media="$Number%05d$"/>"#);

@@ -2,7 +2,7 @@
 //! ones. Cache only document-local work. URL resolution, range eligibility and
 //! the retained manifest budget still depend on the individual representation.
 
-use super::{MAX_SEGMENTS, Node, Resource, Result, range};
+use super::{MAX_SEGMENTS, Node, Resource, Result, TOO_MANY, range};
 use crate::map::Map;
 use std::borrow::Cow;
 
@@ -90,7 +90,7 @@ impl Addresses {
         let mut list = Self::default();
         for url in node.children().filter(|c| c.has_tag_name("SegmentURL")) {
             if list.urls.len() >= MAX_SEGMENTS {
-                return Err("Too many DASH segments.");
+                return Err(TOO_MANY);
             }
             let media = url.attribute("media");
             let byte_range = url.attribute("mediaRange");
