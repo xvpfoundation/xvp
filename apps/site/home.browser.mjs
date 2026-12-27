@@ -961,6 +961,91 @@ test('the web page runs the code that it shows, and the Mac page lights the key 
   }
 })
 
+test('the Mac shortcuts distinguish single letters from menu commands', async (t) => {
+  const page = await open(t)
+  await page.goto(origin + 'platforms/macos/#use')
+  const down = page.locator('.keys kbd.down')
+  for (const [key, labels] of [
+    ['l', ['L']],
+    ['o', []],
+    ['ArrowUp', ['↑']],
+    ['Control+f', []],
+    ['Space', ['Space']],
+  ]) {
+    const keys = key.split('+')
+    for (const part of keys) await page.keyboard.down(part)
+    assert.deepEqual(await down.allTextContents(), labels, key)
+    for (const part of keys.reverse()) await page.keyboard.up(part)
+    assert.equal(await down.count(), 0)
+  }
+})
+
+test('the Mac install button copies the Homebrew command on its own', async (t) => {
+  const page = await open(t, phone)
+  await page.goto(origin + 'platforms/macos/#install')
+  const copy = page.locator('#install .copy')
+  assert.equal(await copy.count(), 1)
+  await page.evaluate(() => {
+    const writeText = async (text) => (window.copied = text)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText } })
+  })
+  await copy.press('Enter')
+  assert.equal(await page.evaluate(() => window.copied), latest.players.macos.brew)
+  assert.equal(await copy.textContent(), 'Copied')
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('blocked'))
+  })
+  await copy.tap()
+  assert.equal(await page.evaluate(() => getSelection().toString()), latest.players.macos.brew)
+})
+
+test('the Mac download and the whole player fit on a laptop screen', async (t) => {
+  const page = await open(t, { viewport: { width: 1280, height: 720 } })
+  await page.goto(origin + 'platforms/macos/')
+  const link = page.getByRole('link', { name: 'Download for Mac', exact: true })
+  assert.equal(await link.getAttribute('href'), latest.players.macos.url)
+  await page.evaluate(() => document.fonts.ready)
+  const picture = page.locator('.mac-hero img')
+  await picture.evaluate((image) => image.decode())
+  for (const element of [link, picture]) {
+    const bounds = await element.boundingBox()
+    assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= 720)
+  }
+})
+
+test('the Mac Welcome window sits beside the copy on wide screens and below it on phones', async (t) => {
+  const page = await open(t)
+  await page.goto(origin + 'platforms/macos/#windows')
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme })
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 850 })
+      const words = await box(page, '#windows .chapter-head')
+      const welcome = await box(page, '#windows img')
+      if (width > 1000) {
+        assert.ok(welcome.x > words.x + words.width && welcome.width > words.width)
+        assert.ok(Math.abs(welcome.y + welcome.height / 2 - words.y - words.height / 2) < 1)
+      } else {
+        assert.ok(welcome.y > words.y + words.height && welcome.x === words.x)
+      }
+    }
+  }
+})
+
+test('the Mac page floats Picture in Picture over the main window', async (t) => {
+  const page = await open(t)
+  await page.goto(origin + 'platforms/macos/#pip')
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 850 })
+    const main = await box(page, '#pip img[src^="/macos/inline-"]')
+    const pip = await box(page, '#pip img[src^="/macos/pip-"]')
+    assert.ok(pip.y > main.y && pip.y < main.y + main.height)
+    assert.ok(pip.width <= main.width / 2 && pip.x + pip.width > main.x + main.width)
+    assert.ok(pip.y + pip.height > main.y + main.height)
+    assert.ok(pip.x + pip.width <= width)
+  }
+})
+
 test('the Mac page shows the app, one part of the panel at a time', async (t) => {
   const page = await open(t, { ...phone, reducedMotion: 'reduce' })
   const shown = (picture) =>
@@ -976,6 +1061,11 @@ test('the Mac page shows the app, one part of the panel at a time', async (t) =>
     assert.equal(await tour.locator('[role=tabpanel]:visible').count(), 1)
     assert.match(await shown(panel.locator('img')), new RegExp(`^/macos/${name.toLowerCase()}-`))
     await fits(page, name)
+  }
+  for (const name of ['inline', 'pip']) {
+    const image = page.locator(`#pip img[src^="/macos/${name}-"]`)
+    await image.scrollIntoViewIfNeeded()
+    assert.ok((await shown(image)).startsWith('/macos/' + name + '-'))
   }
   // The other windows look like those on the visitor's Mac.
   for (const look of ['light', 'dark']) {

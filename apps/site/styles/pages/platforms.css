@@ -449,9 +449,248 @@
     }
   }
 
+  /* macOS: keep the controls close to their size in the app. */
+  .macos main {
+    --page-width: 70rem;
+  }
+  .mac-intro {
+    padding-block: var(--space-8) var(--space-6);
+    align-items: center;
+  }
+  .mac-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .mac-title img {
+    width: clamp(3.75rem, 2rem + 5vw, 5.5rem);
+    margin-inline-start: -1%;
+  }
+  .mac-title h1 {
+    max-width: none;
+    font-size: clamp(1.75rem, 1rem + 3.5vw, 3.5rem);
+  }
+  .mac-download {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+  }
+  .mac-download .button:not(.quiet) {
+    font-size: var(--type-body);
+    padding-inline: var(--space-6);
+  }
+  .mac-download p {
+    font-size: var(--type-label);
+    color: var(--text-secondary);
+  }
+  .mac-download .button {
+    min-height: var(--space-12);
+  }
+  .mac-pair .app-window {
+    display: block;
+    min-inline-size: 0;
+  }
+  .mac-pip {
+    position: relative;
+    padding-block-end: 8%;
+  }
+  .mac-pip .app-window:first-child {
+    width: 91%;
+  }
+  .mac-pip .app-window:last-child {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-end: -1%;
+    width: 43%;
+  }
+  .mac-performance {
+    display: grid;
+    align-items: center;
+    gap: var(--space-8);
+    margin-bottom: var(--section-gap);
+  }
+  .mac-performance .chapter-head {
+    margin: 0;
+  }
+  .mac-performance strong {
+    color: var(--text-primary);
+  }
+  .mac-dial {
+    container-type: inline-size;
+    position: relative;
+    width: min(100%, 30rem);
+    justify-self: center;
+    color: var(--text-muted);
+  }
+  .mac-dial svg {
+    width: 100%;
+  }
+  .mac-dial figcaption {
+    position: absolute;
+    inset: 34% 0 auto;
+    text-align: center;
+    font-size: var(--type-lead);
+    color: var(--text-secondary);
+  }
+  .mac-dial strong {
+    display: block;
+    font-weight: var(--weight-display);
+    font-size: clamp(2.5rem, 19cqi, 6rem);
+    line-height: var(--leading-title);
+    letter-spacing: var(--tracking-display);
+  }
+  .mac-platforms {
+    padding-top: var(--chapter);
+  }
+  .mac-platforms + .chapter {
+    padding-top: var(--space-8);
+  }
+  .mac-pair,
+  .mac-utilities {
+    display: grid;
+    gap: var(--space-10);
+    align-items: center;
+  }
+  .mac-pair .chapter-head {
+    margin: 0;
+  }
+  .mac-utilities {
+    justify-content: center;
+    gap: var(--section-gap);
+  }
+  .mac-utilities figure {
+    max-width: 30rem;
+    margin-inline: auto;
+  }
+  .mac-utilities figure:last-child {
+    max-width: min(20rem, 76vw);
+  }
+  .mac-utilities figcaption {
+    margin-top: var(--space-6);
+    color: var(--text-secondary);
+  }
+  .mac-utilities b {
+    color: var(--text-primary);
+  }
+  .mac-install {
+    display: grid;
+    gap: var(--space-6);
+    align-items: center;
+  }
+  .mac-install .go {
+    margin-top: var(--space-3);
+  }
+  .mac-install pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: clamp(0.875rem, 1.4vw, 1rem);
+  }
+  .file-icons {
+    position: absolute;
+  }
+  .file-icons .icon {
+    width: 24px;
+    height: 24px;
+  }
+  .mac-files {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-6) var(--space-2);
+    margin-block-end: var(--space-10);
+  }
+  .mac-files a {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-3);
+    font-weight: var(--weight-label);
+  }
+  .mac-files svg {
+    width: clamp(3rem, 7vw, 5rem);
+    height: auto;
+    aspect-ratio: 4 / 5;
+    color: var(--accent);
+  }
+  .mac-files a:hover {
+    text-decoration: underline;
+  }
+  .mac-extensions > div {
+    display: grid;
+    gap: var(--space-4);
+    padding-block: var(--space-5);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+  .mac-extensions dt {
+    color: var(--text-primary);
+    font-weight: var(--weight-label);
+  }
+  .mac-extensions ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+    gap: var(--space-4);
+  }
+  .mac-extensions li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-family: var(--font-code);
+    font-size: 0.875rem;
+  }
+  .mac-extensions li:only-child {
+    grid-column: 1 / -1;
+  }
+  .mac-extensions svg {
+    width: 1.5rem;
+    height: 1.875rem;
+    flex: none;
+  }
+  @media (min-width: 48rem) {
+    .mac-files {
+      grid-template-columns: repeat(8, 1fr);
+    }
+    .mac-extensions > div {
+      grid-template-columns: 12rem 1fr;
+    }
+    /* Leave room for the bottom row of controls on shorter laptop screens. */
+    .mac-intro,
+    .mac-hero {
+      max-inline-size: clamp(44rem, (100svh - 14rem) * 16 / 9, var(--page-width));
+    }
+    .mac-intro {
+      grid-template-columns: 1fr auto;
+    }
+    .mac-download {
+      justify-items: end;
+    }
+    .mac-performance {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .mac-utilities {
+      grid-template-columns: minmax(0, 30rem) minmax(0, 20rem);
+    }
+  }
+  @media (min-width: 60rem) {
+    .mac-install {
+      grid-template-columns: 1fr 1fr;
+    }
+    .mac-pair {
+      grid-template-columns: 4fr 7fr;
+      gap: var(--section-gap);
+    }
+    .mac-pair.reverse {
+      grid-template-columns: 7fr 4fr;
+    }
+    .mac-pair.reverse .app-window {
+      grid-area: 1 / 1;
+    }
+  }
+
   /* macOS: the app, tab by tab. */
   #panel {
     overflow: clip;
+    --surface-page: var(--surface-media);
+  }
+  #panel .chapter-head {
+    margin-bottom: var(--space-10);
   }
   .tour > .segments {
     --surface-card: color-mix(in srgb, var(--surface-page) 70%, black);
@@ -481,11 +720,6 @@
   .gestures p {
     color: var(--text-secondary);
   }
-  /* A part of a window has no edge of its own. */
-  #timeline .app-window img {
-    border-radius: var(--radius-panel);
-    filter: none;
-  }
   @media (min-width: 48rem) {
     .tour .lead {
       min-height: 2lh;
@@ -514,47 +748,6 @@
     #part-subtitles .app-window img {
       aspect-ratio: 5 / 4;
     }
-    #timeline .app-window img {
-      aspect-ratio: 4 / 3;
-      object-fit: cover;
-    }
-  }
-
-  /* The small window stands in the middle of the large one's height. */
-  .ways {
-    display: grid;
-    gap: var(--space-10) clamp(1.25rem, 4vw, 3.5rem);
-  }
-  @media (min-width: 60rem) {
-    .ways {
-      grid-template-columns: 1240fr 720fr;
-      align-items: center;
-    }
-  }
-
-  /* Three windows of one height. Each column is as wide as its window is for that. */
-  .app-windows {
-    display: grid;
-    grid-template-columns: 870fr 575fr;
-    gap: var(--space-10) clamp(1.25rem, 4vw, 3.5rem);
-  }
-  .app-windows figure:first-child {
-    grid-column: 1 / -1;
-  }
-  :is(.app-windows, .ways) figcaption {
-    margin-top: var(--space-6);
-    color: var(--text-secondary);
-  }
-  :is(.app-windows, .ways) figcaption b {
-    color: var(--text-primary);
-  }
-  @media (min-width: 60rem) {
-    .app-windows {
-      grid-template-columns: 1674fr 870fr 575fr;
-    }
-    .app-windows figure:first-child {
-      grid-column: auto;
-    }
   }
 
   /* macOS: the keys. */
@@ -576,13 +769,18 @@
   }
   .keys div {
     display: grid;
+    align-content: start;
     gap: var(--space-4);
   }
   .keys dt {
     display: flex;
+    align-items: center;
     gap: var(--space-2);
+    color: var(--text-secondary);
+    font-size: var(--type-caption);
   }
   .keys kbd {
+    color: var(--text-primary);
     display: grid;
     place-items: center;
     min-width: 4.5rem;
@@ -600,7 +798,7 @@
       border-color var(--transition-ui);
   }
   .keys kbd[data-key='Space'] {
-    min-width: 13rem;
+    min-width: 8rem;
     font-size: 1.25rem;
   }
   .keys kbd.down {
@@ -611,14 +809,13 @@
   .keys dd {
     font-size: var(--type-subtitle);
   }
-  /* Cut to the lamp, where one picture differs from the next. */
   @media (max-width: 47.99rem) {
     .keys {
       gap: var(--space-4);
       padding-block: var(--space-5);
     }
     .keys div {
-      grid-template-columns: 9.5rem 1fr;
+      grid-template-columns: 9.5rem minmax(0, 1fr);
       align-items: center;
     }
     .keys kbd {
@@ -630,7 +827,7 @@
       font-size: 1.125rem;
     }
     .keys kbd[data-key='Space'] {
-      min-width: 7rem;
+      min-width: 4.5rem;
       font-size: 1rem;
     }
     .keys dd {

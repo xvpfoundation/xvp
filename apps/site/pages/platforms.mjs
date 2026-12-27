@@ -12,7 +12,7 @@ import { latest, releases } from '../data/releases.mjs'
 import { code } from '../lib/code.mjs'
 import { github } from '../lib/layout.mjs'
 import { bars, getButton, link, more, note, number } from '../lib/ui.mjs'
-import { appWindow, poster, screen, streams } from '../lib/visuals.mjs'
+import { appWindow, fileIcons, poster, screen, streams } from '../lib/visuals.mjs'
 
 const order = [
   ['web', 'Web'],
@@ -49,6 +49,9 @@ function check(id, { works: expected = [], planned = [] }) {
 
 const counts = Object.fromEntries(
   coverage.map((one) => [one.name.toLowerCase(), { ...one, works: one.full + one.some }]),
+)
+const { groups } = JSON.parse(
+  readFileSync(new URL('../data/formats.json', import.meta.url), 'utf8'),
 )
 const { files } = formatTest
 const tested = Object.fromEntries(
@@ -346,66 +349,161 @@ ${next('web', 'Next on the web', [
 /* macOS: the app itself, window by window. */
 
 const keys = [
-  [['Space'], 'Play or pause'],
+  [['Space', 'K'], 'Play or pause'],
   [['←', '→'], 'Back or forward 5 seconds'],
-  [[',', '.'], 'Back or forward one picture'],
+  [['J', 'L'], 'Back or forward 10 seconds'],
+  [[',', '.'], 'Previous or next frame'],
+  [['↑', '↓'], 'Volume up or down'],
+  [['M'], 'Mute or unmute'],
   [['[', ']'], 'Slower or faster'],
-  [['C'], 'Subtitles'],
-  [['F'], 'Full screen'],
-  [['⌘', 'O'], 'Open a file'],
-  [['⌘', 'L'], 'Open a stream'],
+  [['='], 'Return to normal speed'],
+  [['C'], 'Show or hide subtitles'],
+  [['F'], 'Enter or leave full screen'],
+  [['⌘', 'O'], 'Open files or a folder'],
+  [['⌘', 'L'], 'Open Location'],
 ]
 const spoken = {
   '⌘': 'Command',
-  '←': 'Left',
-  '→': 'Right',
+  '←': 'Left arrow',
+  '→': 'Right arrow',
+  '↑': 'Up arrow',
+  '↓': 'Down arrow',
   ',': 'Comma',
   '.': 'Period',
   '[': 'Left bracket',
   ']': 'Right bracket',
+  '=': 'Equals',
 }
-const cap = (key) =>
-  `<kbd data-key="${key}"${spoken[key] ? ` aria-label="${spoken[key]}" role="img"` : ''}>${key}</kbd>`
+function shortcut([all, what]) {
+  const command = all[0] === '⌘'
+  const label = all.map((key) => spoken[key] ?? key).join(command ? ' plus ' : ' or ')
+  const caps = all
+    .map((key) => `<kbd aria-hidden="true" data-key="${command ? all.join('') : key}">${key}</kbd>`)
+    .join(command ? '<span aria-hidden="true">+</span>' : '<span aria-hidden="true">or</span>')
+  return `<div><dt><span class="visually-hidden">${label}</span>${caps}</dt><dd>${what}</dd></div>`
+}
 
-const wide = '(min-width: 92rem) 84rem, 91vw'
-// On a phone, only a part of these is there, in a size that one can read.
-const cut = '(min-width: 92rem) 84rem, (min-width: 48rem) 91vw, 200vw'
+// Match the Mac column in the format guide. A file can have more than one reader.
+const extensions = (ids, states = 'fl') =>
+  groups
+    .filter(({ id }) => ids.includes(id))
+    .flatMap(({ items }) =>
+      items.filter(({ support }) => states.includes(support[2])).flatMap(({ ends }) => ends ?? []),
+    )
+
+const examples = [
+  ['mp4', 'Play'],
+  ['mkv', 'Film'],
+  ['mov', 'Clapperboard'],
+  ['flac', 'AudioLines'],
+  ['mp3', 'Music2'],
+  ['srt', 'Captions'],
+  ['m3u8', 'Radio'],
+  ['m3u', 'ListMusic'],
+]
+const audio = ['mka', 'wma', 'oga', 'ogg', 'opus', 'spx', 'ra', ...extensions(['containers-audio'])]
+const containers = extensions([
+  'containers-everyday',
+  'containers-pro',
+  'containers-raw',
+  'video-everyday',
+  'video-editing',
+  'video-web-era',
+])
+const types = [
+  ['Video and containers', 'Film', [...containers.filter((end) => !audio.includes(end)), 'ogm']],
+  ['Audio', 'AudioLines', audio],
+  [
+    'Subtitles',
+    'Captions',
+    [...extensions(['subtitles-text', 'subtitles-legacy']), 'mpl2', 'mpsub'],
+  ],
+  ['Streams', 'Radio', extensions(['streams'])],
+  ['Playlists', 'ListMusic', extensions(['playlists'], 'f')],
+  ['Playlists by URL only', 'ListMusic', extensions(['playlists'], 'l')],
+  ['Saved sessions', 'History', ['xvpsession']],
+]
+const endings = new Set(types.flatMap(([, , ends]) => ends))
+for (const [end] of examples) assert.ok(endings.has(end), end)
+
+const directory = types
+  .map(
+    ([title, symbol, ends]) =>
+      `<div><dt>${title}</dt><dd><ul>${[...new Set(ends)]
+        .sort()
+        .map(
+          (end) =>
+            `<li data-extension="${end}"><svg aria-hidden="true"><use href="#file-${symbol}"/></svg>.${end}</li>`,
+        )
+        .join('')}</ul></dd></div>`,
+  )
+  .join('')
+
+const wide = '(min-width: 77rem) 70rem, 91vw'
+const half = '(min-width: 77rem) 41rem, (min-width: 60rem) 54vw, 91vw'
+const cut = '(max-width: 47.99rem) 200vw, ' + wide
 const panels = [
   [
     'picture',
     'Picture',
-    'Turn it, mirror it, zoom in, or correct brightness, contrast and saturation.',
-    'The player with its picture panel: speed, shape, turn, mirror, zoom and three sliders for color.',
+    'Straighten a sideways recording, mirror the picture or zoom in on a detail.',
+    'The Video panel with controls for playback speed, rotation, zoom and color.',
   ],
   [
     'sound',
     'Sound',
-    'An equalizer with ten bands, a delay to match the picture, and a choice of speakers for each window.',
-    'The player with its sound panel: three soundtracks, two outputs, a delay and an equalizer with ten bands.',
+    'Bring voices forward with the equalizer. For a local file, move the audio up to five seconds in either direction.',
+    'The Audio panel with a speaker selector, audio delay and ten equalizer bands set to Clear voices.',
   ],
   [
     'subtitles',
     'Subtitles',
-    'Pick a language or add a file. Then set the size, height and color that are easiest to read.',
-    'The player with a subtitle over the video and the subtitle panel at the right: languages, delay, size, height, color and edge.',
+    'Search for a line, jump to it and replay it. Adjust the timing of each language separately.',
+    'The Subtitles panel with English and Spanish selected and a search field for dialogue.',
   ],
   [
     'chapters',
     'Chapters',
-    'Every chapter with its time. One click takes you there.',
-    'The player with a list of six chapters and their times.',
+    'Press Command-B to name a moment. Your bookmarks sit above the chapters that came with the video.',
+    'Two named bookmarks above six chapters, with the current chapter highlighted.',
   ],
   [
     'playlist',
     'Playlist',
-    'Open one video of a folder, and the list has the others too.',
-    'The player with a playlist of five videos. The second one is playing.',
+    'Drop a folder to make a playlist. Save the session to reopen the same video at the same moment.',
+    'Three videos in the playlist, with the current one marked and controls to shuffle or repeat.',
   ],
 ]
+
+// Compare the unrounded medians. A shorter wait fills more of the dial.
+const localStart = row('apple', 'start', 'XVP')
+const systemStart = row('apple', 'start', 'AVPlayer')
+const saved = Math.round(100 * (1 - localStart.value / systemStart.value))
+assert.ok(saved > 0 && saved <= 100, 'Revisit the Mac startup comparison')
+
+const dial = `<figure class="mac-dial">
+  <svg aria-hidden="true" viewBox="0 0 360 260" fill="none">
+    <g stroke="currentColor">
+      ${Array.from(
+        { length: 51 },
+        (_, i) =>
+          `<path transform="rotate(${(i * 24) / 5 - 120} 180 170)" d="M180 4v${i % 5 ? 7 : 13}" stroke-width="${i % 5 ? 1 : 2}"/>`,
+      ).join('')}
+    </g>
+    <g stroke-linecap="round" stroke-width="14">
+      <path d="M58.76 240a140 140 0 1 1 242.48 0" stroke="var(--chart-grid)"/>
+      <path d="M58.76 240a140 140 0 1 1 242.48 0" stroke="var(--chart-ours)" pathLength="100" stroke-dasharray="${saved} 100"/>
+    </g>
+    <circle cx="180" cy="30" r="8" fill="var(--text-primary)" stroke="var(--surface-page)" stroke-width="3" transform="rotate(${saved * 2.4 - 120} 180 170)"/>
+  </svg>
+  <figcaption><strong>${saved}%</strong> less startup time<span class="visually-hidden"> than AVPlayer in the local file test</span></figcaption>
+</figure>`
 
 check('macos', {
   works: [
     'Step forward one frame',
+    'Step backward one frame',
+    'Caption font, size, background and contrast',
     'Picture in Picture',
     'Ten-band EQ and presets',
     'App-selected audio output device',
@@ -422,29 +520,41 @@ check('macos', {
 const macos = {
   title: 'XVP for macOS',
   breadcrumb: 'macOS',
-  description: `A video player made for the Mac. Chapters, subtitles, picture and sound in one panel, gestures for the trackpad and keys for playback. ${latest.players.macos.detail}.`,
+  description: `Download XVP for Mac. Play local videos and streams, search subtitles, save bookmarks and adjust audio in a native Mac player. ${latest.players.macos.detail}.`,
   styles: ['/pages/platforms.css'],
   scripts: ['/platforms.js'],
   className: 'platform macos',
-  body: `<div class="wrap page-top">
-  ${switcher('macos')}
-  <h1>XVP for macOS</h1>
-  <p>Open a video and the window takes its shape. A moment later the controls fade, and only the picture is left.</p>
-  ${get('macos', `<a class="button quiet" href="#start">Get the SDK</a>`)}
+  body: `<div class="wrap page-top mac-intro">
+  <div class="mac-title">
+    <img src="/macos/icon.avif" alt="" width="256" height="256">
+    <h1>XVP for macOS</h1>
+  </div>
+  <div class="mac-download">
+    <div class="actions">
+      ${getButton({ ...latest.players.macos, label: 'Download for Mac' })}
+      <a class="button quiet" href="#start">Get the SDK</a>
+    </div>
+    <p>${latest.players.macos.detail}</p>
+  </div>
 </div>
 
-<div class="wrap">
-  ${appWindow('player', wide, 'The XVP player on a Mac. A video fills the window, and one small bar at the bottom holds the controls and a timeline with chapters.', { first: true })}
+<div class="wrap mac-hero">
+  ${appWindow('player', wide, 'XVP on macOS with playback controls and a chapter timeline floating along the bottom of the video.', { first: true })}
 </div>
 
-<section class="chapter wrap" id="timeline" aria-labelledby="timeline-title">
-  ${head('timeline', 'A picture for every moment', `Point at the timeline to see what is there. The first picture took 24 ms.${note('preview', 'How we measured', `Middle value of six runs with a 1080p H.264 video from the disk, on ${host('apple')}. The time runs from pointing at the timeline until its picture was ready.`)}`)}
-  ${appWindow('timeline', cut, 'A closer look at the controls. The pointer is on the timeline, and above it is a small picture of that moment with the name of its chapter and the time.')}
+<section class="chapter wrap mac-pair" id="windows" aria-labelledby="windows-title">
+  ${head('windows', 'Pick up where you left off', 'Search Recents by name or spot a familiar frame. Open a private window to keep it out of Recents.', false)}
+  ${appWindow('welcome', half, 'The Welcome window with three ways to open a video, a search field and recent videos with progress bars.')}
+</section>
+
+<section class="chapter wrap mac-pair reverse" id="open" aria-labelledby="open-title">
+  ${head('open', 'Drop in your subtitles', 'Drop the video and its subtitles together, or add a subtitle file while you watch. XVP also looks beside the video for a matching file.', false)}
+  ${appWindow('drop', half, 'XVP highlights the window and shows Drop to add subtitles as a subtitle file approaches.')}
 </section>
 
 <section class="band lights-down" id="panel" aria-labelledby="panel-title">
   <div class="wrap">
-    ${head('panel', 'Everything else in one panel', 'It slides in over the edge of the video, and the Escape key puts it away.')}
+    ${head('panel', 'One panel, five views', 'Change the picture, tune the sound or choose what plays next. The video stays the same size.')}
     <div class="tour" data-tabs>
       <div class="segments" role="tablist" aria-label="Parts of the panel" hidden>${panels.map(([id, name]) => `<button type="button" role="tab" id="tab-${id}" aria-controls="part-${id}">${name}</button>`).join('')}</div>
       ${panels
@@ -457,50 +567,33 @@ const macos = {
   </div>
 </section>
 
-<section class="chapter wrap" id="trackpad" aria-labelledby="trackpad-title">
-  ${head('trackpad', 'Made for the trackpad', 'Drag along the timeline, and the playhead rests where a chapter begins. The trackpad taps your finger, so you can feel it.')}
-  <ul class="gestures">
-    <li><h3>Pinch</h3><p>The window grows with your fingers. In full screen, the picture does.</p></li>
-    <li><h3>Hold the forward button</h3><p>The video plays at double speed. Press harder and it goes faster.</p></li>
-    <li><h3>Double-tap with two fingers</h3><p>The window becomes as large as the screen. Do it again, and it has its normal size.</p></li>
-  </ul>
-</section>
-
-<section class="chapter wrap" id="open" aria-labelledby="open-title">
-  ${head('open', 'Files, folders and streams', 'XVP opens them all, and finds the subtitles that lie next to a video.')}
-  <div class="ways">
-    <figure>${appWindow('drop', '(min-width: 60rem) 55vw, 91vw', 'The player while a file is held over it. The video is darker, and a green line runs around the window.')}<figcaption><b>Drop it on the window.</b> A folder becomes a playlist. A subtitle file joins the video that plays.</figcaption></figure>
-    <figure>${appWindow('address', '(min-width: 60rem) 32vw, 91vw', 'A small window with a field for the address of a stream or a file, and two buttons, Cancel and Open.')}<figcaption><b>Open a stream by its address.</b> If you just copied it, it is already there.</figcaption></figure>
+<section class="chapter wrap mac-pair" id="pip" aria-labelledby="pip-title">
+  ${head('pip', 'Picture in Picture', 'Keep the video above other windows while you work. Skip ten seconds, scrub through a scene or return to XVP from the floating window.', false)}
+  <div class="mac-pip">
+    ${appWindow('inline', half, 'The main player with a Return to Window button.')}
+    ${appWindow('pip', '(min-width: 60rem) 18rem, 40vw', 'The macOS Picture in Picture window with play, skip, timeline, close and restore controls.')}
   </div>
 </section>
 
-<section class="chapter wrap" id="windows" aria-labelledby="windows-title">
-  ${head('windows', 'Light or dark, like your Mac', 'Where a video or a song plays, the window stays dark.')}
-  <div class="app-windows">
-    <figure>${appWindow('welcome', '(min-width: 60rem) 48vw, 91vw', 'The welcome window with the app’s icon, two buttons and a list of recent videos. A line on a picture shows how much was watched.')}<figcaption><b>Recent videos</b> show how far you got, and go on from there.</figcaption></figure>
-    <figure>${appWindow('music', '(min-width: 60rem) 25vw, 54vw', 'The window of a song: its cover, its title and the controls.')}<figcaption><b>Songs</b> bring their cover.</figcaption></figure>
-    <figure>${appWindow('inspector', '(min-width: 60rem) 16vw, 34vw', 'The inspector lists the format, size and frame rate of a video.')}<figcaption><b>The inspector</b> knows format, size and frame rate.</figcaption></figure>
-  </div>
+<section class="chapter wrap mac-pair reverse" id="languages" aria-labelledby="languages-title">
+  ${head('languages', 'Two languages at once', 'Load two text subtitle files to follow a conversation in both languages. One line sits near the top of the video and the other near the bottom.', false)}
+  ${appWindow('dialogue', half, 'An English subtitle near the bottom of the video and its Spanish translation near the top.')}
 </section>
 
-<section class="chapter wrap" id="more" aria-labelledby="more-title">
-  ${head('more', 'Part of the Mac', 'The app uses what your Mac already does well.', false)}
-  ${moves([
-    ['Picture in Picture', 'The video stays on top while you work on something else.'],
-    ['Live Text', 'Pause, then select and copy the words in the picture.'],
-    ['Translate', 'Read a subtitle in your own language, right above the line.'],
-    ['Media keys', 'Play and skip from the keyboard, your headphones or Control Center.'],
-    ['Share a picture', 'Save, copy or send a frame of the video.'],
-  ])}
-</section>
-
-<section class="chapter wrap" id="use" aria-labelledby="use-title">
-  ${head('use', 'From the keyboard', 'Open a video, and your hands can stay where they are.')}
-  <dl class="keys">${keys.map(([all, what]) => `<div><dt>${all.map(cap).join('')}</dt><dd>${what}</dd></div>`).join('')}</dl>
+<section class="chapter wrap mac-pair" id="timeline" aria-labelledby="timeline-title">
+  ${head('timeline', 'Playback within reach', 'Drag the controls anywhere in the window. Choose the buttons you use most and find the rest in the menu.', false)}
+  ${appWindow('compact', half, 'The floating controls in a smaller window, with a volume slider, playback buttons and timeline.')}
 </section>
 
 <section class="chapter wrap" id="measured" aria-labelledby="measured-title">
-  ${head('measured', 'Streams start sooner', `XVP reads files and streams itself and gives the pictures to Apple’s decoders. A local file starts sooner than in AVPlayer too, but it needs more memory.${note('speed', 'How we measured', `Middle value of six runs with an H.264 video on ${host('apple')}. The stream came over a link with 50 Mbps that adds 40 ms to each request. The memory is for a local file. libVLC is version 3.0.24 with all of its plugins. An app that bundles fewer of them is smaller. Less is better in every chart.`)}`)}
+  <div class="mac-performance">
+    <div class="chapter-head">
+      <h2 id="measured-title">Powered by the XVP SDK</h2>
+      <p>The first frame of a local video appeared in <strong>${localStart.text}</strong> with XVP and ${systemStart.text} with AVPlayer on ${host('apple')}.${note('speed', 'How we measured', 'Median of six runs with an H.264 video and a development build based on XVP Apple 0.1.1. Each player opened the same local file in a new process. We timed the first frame on screen. The streaming test used a 50 Mbps link with 40 ms added to each request. Memory is for local playback. The size of libVLC 3.0.24 includes all its plugins.')}</p>
+      <p>XVP uses more memory than AVPlayer and less than libVLC. Smaller values are better in all three charts.</p>
+    </div>
+    ${dial}
+  </div>
   <div class="charts three">
     ${chart('First picture of a stream', standings('apple-hls', 'start'))}
     ${chart('Memory with a file', standings('apple', 'memory'))}
@@ -513,6 +606,80 @@ const macos = {
   </div>
   ${formats('macos', 'Test files that play on macOS')}
   <a class="go" href="/benchmarks/#bench-apple">See the charts and the method</a>
+</section>
+
+<section class="chapter wrap" id="trackpad" aria-labelledby="trackpad-title">
+  ${head('trackpad', 'Under your fingertips', 'Slide along the timeline to preview a frame. Feel a tap when you reach a chapter or bookmark.')}
+  <ul class="gestures">
+    <li><h3>Pinch to resize</h3><p>The window follows your fingers. In full screen, the picture does.</p></li>
+    <li><h3>Hold to speed up</h3><p>Hold the forward button for double speed. Release it to return to your pace.</p></li>
+    <li><h3>Double-tap to expand</h3><p>Tap twice with two fingers to fill the screen. Do it again to restore the window.</p></li>
+  </ul>
+</section>
+
+<section class="chapter wrap" id="more" aria-labelledby="more-title">
+  ${head('more', 'Beyond the player', 'Pause to select text in a frame, or send a still with the Share menu.')}
+  <div class="mac-utilities">
+    <figure>${appWindow('address', '(min-width: 48rem) 30rem, 91vw', 'The Open Location window with a field for a stream address and a Paste button.')}<figcaption><b>Open a stream.</b> Paste an HLS, DASH or Smooth Streaming address.</figcaption></figure>
+    <figure>${appWindow('inspector', '(min-width: 48rem) 20rem, 76vw', 'The Inspector shows video and audio formats, dimensions, frame rate and dropped frames.')}<figcaption><b>Inspect a file.</b> Check its codecs and see how playback is going.</figcaption></figure>
+  </div>
+</section>
+
+<section class="chapter wrap" id="extensions" aria-labelledby="extensions-title">
+  ${head('extensions', 'Supported file types', 'Choose an extension to see how XVP reads it. Playback also depends on the video and audio codecs inside the file.')}
+  ${fileIcons(new Set([...examples, ...types].map(([, symbol]) => symbol)))}
+  <ul class="mac-files">${examples
+    .map(
+      ([end, symbol]) =>
+        `<li><a href="/formats/?q=.${end}"><svg aria-hidden="true"><use href="#file-${symbol}"/></svg>.${end}</a></li>`,
+    )
+    .join('')}</ul>
+  ${more(
+    `All ${endings.size} extensions`,
+    `<dl class="mac-extensions">${directory}</dl>
+    <p>Use Open for files that XVP skips when you drop a folder. Add subtitle files such as .txt and .xml from the Subtitles panel. TTML supports text, timing and basic styles.</p>
+    <a class="go" href="/formats/">Check a format or codec</a>`,
+    { wide: true },
+  )}
+</section>
+
+<section class="chapter wrap" id="use" aria-labelledby="use-title">
+  ${head('use', 'From the keyboard', 'These are the defaults in the player window. In Settings, change the letter keys or how far J and L skip. Find more shortcuts in the Help menu.')}
+  <dl class="keys">${keys.map(shortcut).join('')}</dl>
+</section>
+
+<section class="chapter wrap" id="accessibility" aria-labelledby="accessibility-title">
+  ${head('accessibility', 'Accessibility', 'XVP follows the accessibility settings on your Mac. You can also adjust the way subtitles look as you watch.')}
+  ${moves([
+    [
+      'VoiceOver',
+      'Hear your position and the length of the video as you move along the timeline. On live streams, hear how far you are behind live.',
+    ],
+    [
+      'Switch Control',
+      'Playback controls stay on screen while Switch Control or VoiceOver is on, so you can take your time choosing a button.',
+    ],
+    [
+      'Caption style',
+      'Use the caption style from your Mac, or change the size and position of text in the Subtitles panel.',
+    ],
+    [
+      'Contrast and transparency',
+      'Turn on Increase Contrast or Reduce Transparency to give the side panel a solid background.',
+    ],
+    [
+      'Reduce Motion',
+      'Open the panel, show the controls and drop files into the window with less animation.',
+    ],
+  ])}
+</section>
+
+<section class="chapter wrap mac-install" id="install" aria-labelledby="install-title">
+  <div>
+    <h2 id="install-title">Install with Homebrew</h2>
+    <a class="go" href="${releases}/latest">Release notes</a>
+  </div>
+  ${code('Terminal', latest.players.macos.brew)}
 </section>
 
 ${build('macos', {
@@ -534,6 +701,7 @@ struct PlayerWindow: View {
 }`,
 })}
 
+<div class="wrap mac-platforms">${switcher('macos')}</div>
 ${works('macos')}
 
 ${next('macos', 'Next on macOS', [
@@ -542,7 +710,10 @@ ${next('macos', 'Next on macOS', [
     'A package without FFmpeg',
     'It is smaller, and plays the common formats with XVP’s own readers and Apple’s decoders.',
   ],
-  ['Subtitles in the small window', 'Today, Picture in Picture shows the video without them.'],
+  [
+    'Subtitles in the small window',
+    'Today, text subtitles stay in the main window during Picture in Picture.',
+  ],
 ])}`,
 }
 
@@ -729,9 +900,6 @@ ${next('tvos', 'Next on tvOS', [
 
 /* Android: one app for phone and TV, and who decodes what. */
 
-const { groups } = JSON.parse(
-  readFileSync(new URL('../data/formats.json', import.meta.url), 'utf8'),
-)
 /** Names of formats. The build stops when somebody else does the work on Android. */
 const by = (doers, kind, wanted) => {
   const all = groups.filter((group) => group.kind === kind).flatMap(({ items }) => items)

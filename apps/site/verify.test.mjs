@@ -166,11 +166,45 @@ test('every app and SDK comes from the releases page, and some from a registry t
       />npm install --save-exact xvp-web</,
       url,
     )
+  const install = (await html('/platforms/macos/')).split('id="install"')[1].split('</section>')[0]
+  assert.match(install, /<button [^>]*class="copy"[^>]*>Copy<\/button>/)
   assert.ok(
-    (await html('/platforms/macos/')).includes(
-      '<code class="whole">brew install --cask xvpfoundation/tap/xvp</code>',
-    ),
+    install
+      .replace(/<\/?span[^>]*>/g, '')
+      .includes('<code>brew install --cask xvpfoundation/tap/xvp</code>'),
   )
+})
+
+test('the Mac page downloads the latest disk image and keeps release notes available', async () => {
+  const page = await html('/platforms/macos/')
+  const releases = 'https://github.com/xvpfoundation/xvp/releases'
+  const dmg = releases + '/latest/download/XVP-macOS.dmg'
+  assert.equal(page.split('href="' + dmg + '"').length - 1, 1)
+  assert.ok(page.includes('href="' + releases + '"'))
+  assert.ok(page.includes('href="' + releases + '/latest"'))
+})
+
+test('the Mac page lists supported extensions and places accessibility with the app controls', async () => {
+  const page = await html('/platforms/macos/')
+  const { groups } = JSON.parse(readFileSync('data/formats.json', 'utf8'))
+  const endings = (planned) =>
+    new Set(
+      groups.flatMap(({ items }) =>
+        items
+          .filter(({ support }) => (support[2] === 'p') === planned)
+          .flatMap(({ ends }) => ends ?? []),
+      ),
+    )
+  const all = endings(false)
+  const shown = new Set([...page.matchAll(/data-extension="([^"]+)"/g)].map((match) => match[1]))
+  for (const end of all) assert.ok(shown.has(end), end)
+  for (const end of endings(true)) if (!all.has(end)) assert.ok(!shown.has(end), end)
+  const sections = [...page.matchAll(/<section [^>]*id="([^"]+)"/g)].map((match) => match[1])
+  const keys = sections.indexOf('use')
+  assert.deepEqual(sections.slice(keys, keys + 3), ['use', 'accessibility', 'install'])
+  const accessibility = page.split('id="accessibility"')[1].split('</section>')[0]
+  for (const term of ['Accessibility', 'VoiceOver', 'Switch Control', 'Reduce Motion'])
+    assert.ok(accessibility.includes(term), term)
 })
 
 test('visitors can try playback without installing anything', async () => {

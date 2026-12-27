@@ -1,6 +1,7 @@
 // The site's own pictures. They show XVP: its screens, its engine, what it did.
 // Everything is drawn from the logo or from recorded data. See DESIGN.md.
 import { readFileSync } from 'node:fs'
+import { icon } from '../components.mjs'
 import { escape } from './ui.mjs'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -35,21 +36,39 @@ export const screen = (kind, label = '') => {
 export const poster = (sizes, attributes) =>
   `<picture><source type="image/avif" srcset="${[828, 1280, 1920].map((width) => `/night-signal-start-${width}.avif ${width}w`).join(', ')}" sizes="${sizes}"><img src="/night-signal-start.jpg" width="1280" height="720" ${attributes}></picture>`
 
+/** The folded corner and the mark for each type of file. */
+export const fileIcons = (symbols) =>
+  `<svg width="0" height="0" aria-hidden="true" class="file-icons"><defs>
+    <path id="file-paper" d="M11 1h28l24 24v44a10 10 0 0 1-10 10H11A10 10 0 0 1 1 69V11A10 10 0 0 1 11 1Z"/>
+    ${[...symbols]
+      .map(
+        (name) =>
+          `<symbol id="file-${name}" viewBox="0 0 64 80">
+        <use href="#file-paper" fill="currentColor" fill-opacity=".09" stroke="currentColor" stroke-opacity=".4" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M39 1v15a9 9 0 0 0 9 9h15Z" fill="currentColor" opacity=".45"/>
+        <svg x="15" y="29" width="34" height="34" viewBox="0 0 24 24">${icon(name)}</svg>
+      </symbol>`,
+      )
+      .join('')}
+  </defs></svg>`
+
 // Windows of the Mac app: their size in pixels, two for each point, and the widths we serve.
-const large = [828, 1440, 2480]
+const player = [2240, 1260, [828, 1440, 2240]]
 const windows = {
-  player: [2480, 1396, large],
-  picture: [2480, 1396, large],
-  sound: [2480, 1396, large],
-  subtitles: [2480, 1396, large],
-  chapters: [2480, 1396, large],
-  playlist: [2480, 1396, large],
-  timeline: [1920, 796, [828, 1920]],
-  drop: [2480, 1396, [828, 1440]],
-  address: [960, 316, [960], 'themed'],
-  music: [800, 920, [800]],
-  welcome: [1440, 860, [720, 1440], 'themed'],
-  inspector: [580, 1008, [580], 'themed'],
+  player,
+  picture: player,
+  sound: player,
+  subtitles: player,
+  chapters: player,
+  playlist: player,
+  dialogue: player,
+  inline: [2240, 1260, [828, 1440]],
+  pip: [1186, 628, [594, 1186]],
+  compact: [1400, 788, [700, 1400]],
+  drop: [2240, 1260, [828, 1440]],
+  address: [960, 312, [960], 'themed'],
+  welcome: [1528, 824, [764, 1528], 'themed'],
+  inspector: [720, 1008, [720], 'themed'],
 }
 
 /** A window of the Mac app as it looks on the screen. Some come in light and in dark.
