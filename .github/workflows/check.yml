@@ -62,7 +62,7 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: check-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: check-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'script/coverage.sh') }}
           restore-keys: check-
       # A merge often leaves main with exactly the files that the pull request was checked with.
       - name: Look for a check of the same files
@@ -115,7 +115,8 @@ jobs:
         run: |
           read -ra crates <<< "$CRATES"
           cargo clippy "${crates[@]}" --locked --all-targets -- -D warnings
-          cargo test "${crates[@]}" --locked
+          sh script/install-coverage.sh
+          bash script/coverage.sh "${crates[@]}"
           touch .passed
       - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         if: github.event_name == 'pull_request' && steps.test-rust.outcome == 'success'
@@ -139,7 +140,11 @@ jobs:
           cargo xtask bindings
           node_modules/.bin/tsc --noEmit
           npm run reference -- web --check
-          node --test \
+          mkdir -p coverage
+          node --test --experimental-test-coverage \
+            --test-coverage-include='packages/xvp-web/src/**' \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=lcov --test-reporter-destination=coverage/web.lcov \
             --test-skip-pattern='^one FFmpeg worker handles successive AAC fragments' \
             packages/xvp-web/tests/*.test.mjs
           touch .passed
@@ -170,3 +175,17 @@ jobs:
             ~/.cargo/registry
             target
           key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      # It comes last, so that a program from elsewhere cannot change what is saved above. It needs no
+      # secret, which forks do not get. If Codecov does not answer, nothing fails. The badge shows the
+      # last commit of main that is there, so main gives it only the coverage of everything.
+      - name: Let Codecov look at the lines that changed
+        if: >-
+          (steps.test-rust.outcome == 'success' || steps.test-web.outcome == 'success') &&
+          (github.event_name == 'pull_request' || steps.affected.outputs.crates == '--workspace')
+        continue-on-error: true
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          version: v11.4.0
+          directory: coverage
+          plugins: noop

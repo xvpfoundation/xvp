@@ -1,0 +1,7 @@
+# How many percent of its lines the tests of a crate have to run. script/coverage.sh checks it.
+# Raise a number when the tests run more. Not here: xvp-sound, where counting takes too long,
+# and code that needs a browser or a Mac.
+xvp-core 97.8
+xvp-native 97.6
+xvp-picture 98.4
+xvp-android 95.2

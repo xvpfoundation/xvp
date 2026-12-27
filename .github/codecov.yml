@@ -1,0 +1,10 @@
+# Codecov looks at the lines that a pull request changes, and at nothing else. Its free plan does
+# not compare a whole project, so script/coverage.sh does that. docs/maintaining.md explains both.
+comment:
+  require_changes: true # so it says nothing about a change to a guide
+coverage:
+  status:
+    project: false
+    patch:
+      default:
+        target: 95%
