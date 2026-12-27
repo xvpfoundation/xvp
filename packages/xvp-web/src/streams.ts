@@ -628,7 +628,7 @@ export class StreamPlayer {
     return this.media?.sessionData.slice() ?? []
   }
   metadataBetween(start: number, end: number) {
-    if (this.closed || this.connection.signal.aborted || this.options.drm) return []
+    if (this.closed || this.connection.signal.aborted) return []
     if (this.radioEvents) return readEvents(this.radioEvents, start, end)
     return this.media?.metadataBetween(start, end) ?? []
   }

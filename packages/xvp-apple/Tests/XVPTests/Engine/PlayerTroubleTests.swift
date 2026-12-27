@@ -3,6 +3,7 @@ import MediaPlayer
 import SwiftUI
 import Synchronization
 import Testing
+import XVPBridge
 
 @testable import XVP
 
@@ -309,6 +310,59 @@ import Testing
     let source = MediaSource(film, headers: ["Authorization": "secret"])
     #expect(Player.routes(source, .init()) == [.engine, .reader])
     #expect(Player.routes(source, options(.system)) == [.system])
+  }
+
+  /// The engine leaves WMV to the reader, which sends requests of its own.
+  @Test func theReaderAsksTheApplicationBeforeEachRequest() async throws {
+    let film = try Data(
+      contentsOf: #require(Bundle.module.url(forResource: "Old", withExtension: "wmv")))
+    let elsewhere = try await MediaServer { .file(film, for: $0) }
+    let target = elsewhere.url.appending(path: "film.wmv").absoluteString
+    let server = try await MediaServer { request in
+      guard request.path.hasSuffix("?signed"), request.headers["token"] == "secret" else {
+        return .status(403)
+      }
+      return .status(302, headers: ["Location": target])
+    }
+    var source = MediaSource(server.url.appending(path: "film.wmv"))
+    let purposes = Mutex<Set<RequestPurpose>>([])
+    source.prepareRequest = { request, purpose in
+      purposes.withLock { _ = $0.insert(purpose) }
+      var request = request
+      request.url?.append(queryItems: [URLQueryItem(name: "signed", value: nil)])
+      request.setValue("secret", forHTTPHeaderField: "Token")
+      return request
+    }
+    let player = Player.undisturbed()
+    defer { player.close() }
+    player.isMuted = true
+    try await player.open(source, autoplay: true)
+    #expect(player.activeRoute == .reader)
+    try await wait("plays") { player.currentTime > 0.3 }
+    #expect(purposes.withLock { $0 } == [.media])
+    // What signs a request is for the server that the application chose.
+    #expect(!elsewhere.requests.isEmpty)
+    #expect(elsewhere.requests.allSatisfy { $0.headers["token"] == nil })
+  }
+
+  @Test func aSignatureThatNeverComesDoesNotHoldTheReader() async throws {
+    let isAsked = Mutex(false)
+    var source = MediaSource(URL(string: "http://127.0.0.1:9/live.ts")!)
+    source.prepareRequest = { request, _ in
+      isAsked.withLock { $0 = true }
+      // Nothing cancels this.
+      await withCheckedContinuation { done in
+        DispatchQueue.global().asyncAfter(deadline: .now() + 20) { done.resume() }
+      }
+      return request
+    }
+    let player = Player.undisturbed()
+    let opening = Task { try await player.open(source, options: options(.reader)) }
+    try await wait("asks") { isAsked.withLock { $0 } }
+    let worker = try #require(player.classic?.software?.worker)
+    player.close()
+    try await wait("ends", seconds: 2) { xvp_apple_v1_finished(worker) != 0 }
+    await #expect(throws: PlaybackError.self) { try await opening.value }
   }
 
   @Test func aBroadcastGoesToTheReaderFirst() throws {

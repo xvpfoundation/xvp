@@ -180,3 +180,29 @@ test('a refused license says so with the status of the server', async ({ page })
     message: 'This browser has no key system for this title.',
   })
 })
+
+test('the ad breaks of an encrypted stream play', async ({ page }) => {
+  await service(page)
+  const list = host.routes.get('/encrypted.m3u8')
+  const added = [
+    '#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:00Z',
+    '#EXT-X-DATERANGE:ID="ad",CLASS="com.apple.hls.interstitial",' +
+      `START-DATE="2026-01-01T00:00:01Z",X-RESUME-OFFSET=0,X-ASSET-URI="${host.url}/ad.mp4"`,
+    '#EXTINF',
+  ]
+  host.routes.set('/breaks.m3u8', (request, res) =>
+    list(request, { end: (text) => res.end(text.replace('#EXTINF', added.join('\n'))) }),
+  )
+  await page.locator('xvp-player').evaluate(({ player }) => {
+    window.seen = []
+    window.breaks = player.playInterstitials((current) => {
+      if (!current?.playing) return
+      if (!window.seen.includes(current.id)) window.seen.push(current.id)
+      window.breaks.skip()
+    })
+  })
+  const systems = { 'org.w3.clearkey': { license: '/license' } }
+  expect(await open(page, '/breaks.m3u8', { systems })).toBe('playing')
+  await expect.poll(() => ask(page, ({ player }) => player.playback.currentTime)).toBeGreaterThan(2)
+  expect(await page.evaluate(() => window.seen)).toEqual(['ad'])
+})

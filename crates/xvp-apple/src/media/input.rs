@@ -6,9 +6,11 @@ mod renewal_tests;
 mod schedule;
 mod segments;
 mod transfer;
+use super::preparation::{Preparation, Purpose};
 pub(super) use schedule::Dash;
 use segments::Segments;
 use std::{
+    collections::BTreeMap,
     fs::File,
     io::{Cursor, Read, Seek, SeekFrom},
     sync::{
@@ -79,10 +81,12 @@ impl FieldMode {
 #[derive(serde::Deserialize, Default)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Options {
-    pub headers: std::collections::BTreeMap<String, String>,
+    pub headers: BTreeMap<String, String>,
     pub renew_bearer: bool,
     #[serde(skip)]
     pub renewal: Option<Arc<super::renewal::Renewal>>,
+    #[serde(skip)]
+    pub preparation: Option<Arc<Preparation>>,
     pub mode: Mode,
     pub replay_bytes: usize,
     #[serde(skip)]
@@ -147,6 +151,7 @@ impl Options {
             || self.audio_mix.is_some()
             || self.picture.is_some()
             || self.renew_bearer
+            || self.preparation.is_some()
             || !self.headers.is_empty()
             || self.video_track.is_some()
             || self.audio_track.is_some()
@@ -225,7 +230,13 @@ impl Client {
     }
 
     fn get(&self, url: &Url, range: Option<String>) -> Result<Response<Body>> {
+        self.send(url, range, Purpose::Media)
+    }
+
+    fn send(&self, url: &Url, range: Option<String>, purpose: Purpose) -> Result<Response<Body>> {
         let mut link = url.clone();
+        // What the application made of the request, for the server that it chose.
+        let mut prepared = None;
         for hop in 0..6 {
             if self.cancelled.load(Ordering::Acquire) {
                 return Err(-5);
@@ -233,17 +244,15 @@ impl Client {
             if !remote(&link) || (url.scheme() == "https" && link.scheme() != "https") {
                 return Err(INVALID);
             }
-            let mut request = self
-                .agent
-                .get(link.as_str())
-                .header("Accept-Encoding", "identity");
+            let mut headers = BTreeMap::new();
+            headers.insert("Accept-Encoding".into(), "identity".into());
             if self.options.icy_metadata {
-                request = request.header("Icy-MetaData", "1");
+                headers.insert("Icy-MetaData".into(), "1".into());
             }
             if link.origin() == self.origin {
                 let fresh = self.options.renewal.as_ref().and_then(|r| r.header());
                 if let Some(value) = fresh {
-                    request = request.header("Authorization", value);
+                    headers.insert("Authorization".into(), value.into());
                 }
                 for (key, value) in &self.options.headers {
                     if fresh.is_some() && key.eq_ignore_ascii_case("authorization") {
@@ -261,11 +270,31 @@ impl Client {
                     {
                         return Err(INVALID);
                     }
-                    request = request.header(key.as_str(), value.as_str());
+                    headers.insert(key.clone(), value.clone());
                 }
             }
             if let Some(ref value) = range {
-                request = request.header("Range", value);
+                headers.insert("Range".into(), value.clone());
+            }
+            if hop == 0
+                && let Some(preparation) = &self.options.preparation
+            {
+                let answer = preparation.ask(&link, &headers, purpose)?;
+                link = Url::parse(&answer.url).map_err(|_| INVALID)?;
+                if !remote(&link) {
+                    return Err(INVALID);
+                }
+                prepared = Some((link.origin(), answer.headers));
+            }
+            // They can hold a secret, so a redirect to another server leaves them out.
+            if let Some((origin, changed)) = &prepared
+                && link.origin() == *origin
+            {
+                headers.clone_from(changed);
+            }
+            let mut request = self.agent.get(link.as_str());
+            for (key, value) in &headers {
+                request = request.header(key, value);
             }
             let res = request.call().map_err(|_| NETWORK)?;
             let status = res.status().as_u16();
@@ -320,7 +349,7 @@ impl Client {
             let data = bounded(file, limit as u64, &self.cancelled)?;
             return Ok((String::from_utf8(data).map_err(|_| INVALID)?, url.clone()));
         }
-        let res = self.get(url, None)?;
+        let res = self.send(url, None, Purpose::Manifest)?;
         let base = Url::parse(&res.get_uri().to_string()).map_err(|_| INVALID)?;
         let data = bounded(res.into_body().into_reader(), limit as u64, &self.cancelled)?;
         Ok((String::from_utf8(data).map_err(|_| INVALID)?, base))
