@@ -18,4 +18,4 @@ esac
 export CARGO_TARGET_DIR="${XVP_ASAN_TARGET:-target/web-asan}"
 export RUSTFLAGS="-Zsanitizer=address"
 unset CARGO_ENCODED_RUSTFLAGS
-cargo "+$toolchain" test --locked -Zbuild-std --target "$host" -p xvp-core -p xvp-web
+cargo "+$toolchain" test --locked -Zbuild-std --target "$host" -p xvp-core -p xvp-web -p xvp-web-files

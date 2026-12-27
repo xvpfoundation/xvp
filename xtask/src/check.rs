@@ -198,7 +198,12 @@ fn area(name: &str) -> Result {
             "xtask",
         ]),
         "web" => {
-            rust(&["xvp-web", "xvp-web-decoders", "xvp-web-downloads"])?;
+            rust(&[
+                "xvp-web",
+                "xvp-web-files",
+                "xvp-web-decoders",
+                "xvp-web-downloads",
+            ])?;
             bindings()?;
             run("tsc", &["--noEmit"])?;
             check_reference("web")?;

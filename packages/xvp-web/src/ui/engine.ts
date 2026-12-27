@@ -39,8 +39,7 @@ export class Engine {
 
   private async start() {
     hint()
-    const { createPlayer, preload } = await import('../sdk')
-    await preload()
+    const { createPlayer } = await import('../sdk')
     if (APPLE) this.context ??= new AudioContext()
     const player = await createPlayer(this.screen, { audioContext: this.context })
     if (this.closed) {

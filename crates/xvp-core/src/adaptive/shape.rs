@@ -1,5 +1,7 @@
 //! What a manifest declares about the size of a picture, its rate and the sound.
 
+use crate::decimal;
+
 /// How large, how fast or how wide the media is. A source can leave out any of it, and
 /// what it says is a hint. Only the media itself is certain.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -63,7 +65,7 @@ fn size(width: &str, height: &str) -> Option<(u32, u32)> {
 /// A decimal number such as 29.970, or a fraction such as 30000/1001.
 fn pace(text: &str) -> Option<u32> {
     let (above, below) = text.split_once('/').unwrap_or((text, "1"));
-    let number = |text: &str| text.trim().parse::<f64>().ok();
+    let number = |text: &str| decimal::number(text.trim());
     let pace = (number(above)? / number(below)? * 1000.).round();
     // This refuses what is no number too.
     (1. ..=1_000_000.).contains(&pace).then_some(pace as u32)

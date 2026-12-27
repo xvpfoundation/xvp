@@ -4,7 +4,7 @@ import {
   type FilePart,
   type FileTrackInfo,
   type MediaCursor,
-} from '../generated/xvp.js'
+} from '../generated/files.js'
 import * as reader from './codecs'
 import {
   SourceReadError,

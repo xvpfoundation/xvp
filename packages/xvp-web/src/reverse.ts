@@ -1,4 +1,4 @@
-import { ReverseClock, ReverseWindow } from '../generated/xvp.js'
+import { ReverseClock, ReverseWindow } from '../generated/files.js'
 import type { Media } from './media'
 import { pictureReader } from './pictures'
 import type { Source } from './source'

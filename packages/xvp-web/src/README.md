@@ -106,7 +106,7 @@ compares a seek against a directly constructed frame in the same engine.
 Display calibration, HDR tone mapping and physical panel output need separate tests.
 
 If a decoder fails after accepting its configuration, [nextDecoder](media.ts)
-asks the [Rust plan](../../../crates/xvp-web/src/media.rs) to retire that decoder and the player seeks again at the current position.
+asks the [Rust plan](../../../crates/xvp-web-files/src/media.rs) to retire that decoder and the player seeks again at the current position.
 Keep this progression one-way so a corrupt track cannot cause a retry loop.
 The last decoder of a track is not retired at once, because the media is often fine:
 a browser takes decoders back from a page in the background, or its graphics process
@@ -168,7 +168,7 @@ XVP decodes and a floating window still need a look at each refresh.
 [Player.tick](player.ts) samples the audio clock once per refresh. Rust
 decides which pictures to discard, hold or display. Drawing twice would
 overwrite the first picture before the browser paints. The
-[WASM output adapter](../../../crates/xvp-web/src/output.rs) closes queued frames
+[WASM output adapter](../../../crates/xvp-web-files/src/output.rs) closes queued frames
 on drop and cancels scheduled sources when their handles are released.
 Late callbacks after a seek still have to close newly arriving frames before
 touching the old queue, which has already been freed.

@@ -908,7 +908,6 @@ dependencies = [
  "js-sys",
  "wasm-bindgen",
  "xvp-core",
- "xvp-picture",
 ]
 
 [[package]]
@@ -926,6 +925,16 @@ version = "0.1.1"
 dependencies = [
  "wasm-bindgen",
  "xvp-core",
+]
+
+[[package]]
+name = "xvp-web-files"
+version = "0.1.1"
+dependencies = [
+ "js-sys",
+ "wasm-bindgen",
+ "xvp-core",
+ "xvp-picture",
 ]
 
 [[package]]

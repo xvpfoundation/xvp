@@ -19,6 +19,7 @@ mod regions;
 pub mod segment;
 mod ttml;
 mod vobsub;
+use crate::decimal;
 use crate::order::{rank, sort_by_key};
 pub use markup::StyleRun;
 pub use picture::{Picture, Place};
@@ -95,7 +96,7 @@ fn percentage(value: &str) -> Option<(f64, Option<&str>)> {
     if !digits.bytes().all(|c| c.is_ascii_digit() || c == b'.') {
         return None;
     }
-    let percent: f64 = digits.parse().ok()?;
+    let percent = decimal::number(digits)?;
     (0.0..=100.0)
         .contains(&percent)
         .then_some((percent / 100., anchor))

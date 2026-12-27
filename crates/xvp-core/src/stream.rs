@@ -3,7 +3,7 @@
 //! source rejoins at its edge. A finite one resumes where it stopped.
 //! The host performs I/O only in response to a returned [Command].
 
-use crate::recovery::{Health, Progress, Recovery, permanent};
+use crate::recovery::{Health, Progress, Recovery, is_brief, permanent};
 use std::time::Duration;
 
 /// Connection state reported to the controls.
@@ -446,7 +446,7 @@ impl Session {
             return Command::None;
         }
         let eligible = self.endpoint < backups.min(2)
-            && (matches!(status, Some(408 | 500 | 502..=504)) || (silent && status.is_none()));
+            && (status.is_some_and(is_brief) || (silent && status.is_none()));
         if !eligible {
             return self.interrupted(now, status, position);
         }
@@ -605,6 +605,16 @@ mod tests {
         let mut denied = active();
         let command = denied.interrupted_with_backup(NOW, Some(403), place, true, 1);
         assert_eq!((command, denied.endpoint()), (Command::Fail, 0));
+    }
+
+    #[test]
+    fn a_delivery_network_without_its_server_hands_over_to_a_backup() {
+        for (status, endpoint) in [(502, 1), (507, 1), (522, 1), (530, 1), (501, 0), (505, 0)] {
+            let mut session = active();
+            session.interrupted_with_backup(NOW, Some(status), NOW, false, 1);
+            session.retry(D::from_secs(1));
+            assert_eq!(session.endpoint(), endpoint, "{status}");
+        }
     }
 
     #[test]

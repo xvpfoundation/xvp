@@ -3,6 +3,7 @@ import { XvpError, playbackError } from './errors'
 import { NEEDS_GESTURE } from './elements'
 import { VideoRetirement } from './shutdown'
 import { checkedCurve } from './compression'
+import { prepareFiles } from './files'
 import { isProgram } from './sequence'
 import { decodeRadio } from './radio'
 import type { RequestPolicy } from './requests'
@@ -17,7 +18,8 @@ import {
   type Track,
 } from './codecs'
 import { soundReader } from './sound'
-import { SilenceScan, Transport, load_deadline_ms } from '../generated/xvp.js'
+import { SilenceScan, Transport } from '../generated/files.js'
+import { load_deadline_ms } from '../generated/xvp.js'
 import { decoderName, inspect, nextDecoder, type Media } from './media'
 import { paintFrame, type Refresh } from './display'
 import { Plane } from './plane'
@@ -583,6 +585,8 @@ export class Player {
       load_deadline_ms(),
     )
     try {
+      // Beside the first bytes of the file, not after them.
+      prepareFiles().catch(() => {})
       if (!this.forceSoftware) prepareCodecs(file as Source | string)
       const source = ready?.source ?? (await resolveFile(file, request.signal, policy, response))
       request.signal.throwIfAborted()

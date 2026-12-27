@@ -60,7 +60,7 @@ export type FileInfo = {
 }
 "#;
 
-pub(crate) fn object<const N: usize>(fields: [(&str, JsValue); N]) -> Object {
+fn object<const N: usize>(fields: [(&str, JsValue); N]) -> Object {
     let object = Object::new();
     for (name, value) in fields {
         // Setting a field of a plain object cannot fail.

@@ -1,5 +1,7 @@
 //! The little JSON that streaming services send next to their media.
 
+use crate::decimal;
+
 /// Nothing a service sends is nested deeper than this.
 const DEPTH: usize = 32;
 
@@ -134,7 +136,7 @@ impl Reader<'_> {
         self.rest = rest;
         let whole = number.trim_start_matches('-');
         let begins = whole.starts_with(|c: char| c.is_ascii_digit());
-        let number: f64 = number.parse().ok().filter(|_| begins)?;
+        let number = decimal::number(number).filter(|_| begins)?;
         number.is_finite().then_some(Value::Number(number))
     }
 

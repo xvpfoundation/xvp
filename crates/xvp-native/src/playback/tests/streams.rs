@@ -1174,3 +1174,48 @@ fn a_download_that_has_just_ended_is_not_cancelled() {
         world.until("playback", World::is_playing);
     }
 }
+
+/// Tools round where an ad begins, and leave a place empty that has none.
+#[test]
+fn a_film_goes_on_where_its_periods_do_not_quite_meet() {
+    for (length, next) in [(11.98, 12.0), (12.02, 12.0), (12.0, 12.05)] {
+        let service = Service {
+            sound: Sound::Apart,
+            ..Service::default()
+        };
+        let mut world = open_dash(&service);
+        let server = service.clone();
+        world.change(move |fetch, now| {
+            let mut reply = server.answer(fetch, now);
+            if fetch.address.ends_with(".mpd") {
+                let text = String::from_utf8(reply.body).unwrap();
+                let (head, rest) = text.split_once("<Period id=\"p\" start=\"PT0S\">").unwrap();
+                let (first, tail) = rest.split_once("</Period>").unwrap();
+                let clock = |number| format!("Offset=\"{}\"", server.clock(number));
+                let second = first.replace("Number=\"0\"", "Number=\"6\"");
+                let second = second.replace(&clock(0), &clock(6));
+                assert_ne!(first, second);
+                let text = format!(
+                    "{head}<Period start=\"PT0S\" duration=\"PT{length}S\">{first}</Period>\
+                     <Period start=\"PT{next}S\" duration=\"PT0S\"></Period>\
+                     <Period start=\"PT{next}S\">{second}</Period>{tail}"
+                );
+                reply.body = text.into_bytes();
+            }
+            reply
+        });
+        world.send(Event::Play);
+        world.until("the end", |world| world.status() == Status::Ended);
+        assert_eq!(world.player.health().stalls, 0, "{}", world.story());
+        assert_true_to(&world, &service);
+        // One picture and its sound may miss.
+        assert!(
+            world.gaps.iter().all(|gap| *gap <= wait(60)),
+            "{:?}",
+            world.gaps
+        );
+        assert!(world.position().is_near(service.duration(), ms(100)));
+        let mut media = world.requests.iter().map(|(_, fetch)| &fetch.address);
+        assert!(media.all(|address| !address.ends_with("/15.m4s")));
+    }
+}

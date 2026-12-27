@@ -1061,6 +1061,8 @@ pub fn parse_at(
     let mut periods = root
         .children()
         .filter(|n| n.has_tag_name("Period"))
+        // An ad service that has no ad leaves an empty one behind.
+        .filter(|n| n.attribute("duration").map(time) != Some(Ok(Time::ZERO)))
         .peekable();
     let declared = |key: &str| root.attribute(key).map(time).transpose();
     let mut budget = Budget {
@@ -1145,6 +1147,8 @@ pub fn parse_at(
             .unwrap_or_default();
         // Each text is rounded on its own.
         const ROUNDING: Time = Time::from_millis(1);
+        /// How far a period can end from where the next one starts.
+        const SEAM: Time = Time::from_millis(100);
         // The first one can start later than zero: a show that ended loses what expired.
         if boundary.is_some_and(|expected: Time| !expected.is_near(start, ROUNDING)) {
             return Err("Noncontiguous DASH periods.");
@@ -1158,18 +1162,30 @@ pub fn parse_at(
             .map(time)
             .transpose()?
             .map(|d| d + start);
-        boundary = declared.or(until);
-        if boundary.is_some_and(|end| end <= start)
+        let follows = periods.peek().is_some();
+        let before = boundary;
+        // The tools behind a film and its ads round in their own ways, so the next one tells
+        // where this one ends.
+        boundary = until.filter(|_| follows).or(declared).or(until);
+        let rounding = if follows { SEAM } else { ROUNDING };
+        if boundary.is_some_and(|end| end < start)
             || declared
                 .zip(until)
-                .is_some_and(|(a, b)| !a.is_near(b, ROUNDING))
+                .is_some_and(|(a, b)| !a.is_near(b, rounding))
         {
             return Err("Inconsistent DASH period duration.");
+        }
+        if boundary == Some(start) {
+            boundary = before;
+            continue;
         }
         if boundary.is_none() && (!live || periods.peek().is_some()) {
             return Err("Missing DASH duration.");
         }
-        let mut span = boundary.map(|end| end - start);
+        // Nothing of it lies in the gap before the next one.
+        let ends = declared.filter(|end| boundary.is_none_or(|next| *end < next));
+        let ends = ends.or(boundary);
+        let mut span = ends.map(|end| end - start);
         let mut retained = counted;
         if live {
             if let Some(now) = elapsed {
@@ -1180,7 +1196,7 @@ pub fn parse_at(
                 if boundary.is_some_and(|end| end <= now - depth) {
                     continue;
                 }
-                let end = boundary.unwrap_or(now).min(now);
+                let end = ends.unwrap_or(now).min(now);
                 span = Some(end - start);
                 // The DVR depth applies to the presentation, not to each period.
                 retained = counted - (now - end);
@@ -1192,7 +1208,7 @@ pub fn parse_at(
             duration: span,
             live,
             depth: retained,
-            period_limit: boundary.map(|end| end - start),
+            period_limit: ends.map(|end| end - start),
         };
         let mut current = Period {
             end: boundary,

@@ -7,6 +7,7 @@
 use crate::{
     adaptive::hls::DateRange,
     address::follow,
+    decimal,
     json::Value,
     order::{moment, sort_by_key},
     time::Time,
@@ -69,7 +70,7 @@ impl Break {
             let mut fields = range.fields();
             fields.find(|(own, _)| *own == name).map(|field| field.1)
         };
-        let time = |name| field(name)?.parse().ok().and_then(Time::from_seconds);
+        let time = |name| decimal::number(field(name)?).and_then(Time::from_seconds);
         let has = |name, word| {
             let mut words = field(name).unwrap_or_default().split(',');
             words.any(|own| own.trim() == word)

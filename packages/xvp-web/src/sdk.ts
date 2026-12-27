@@ -1,6 +1,7 @@
 /// <reference lib="esnext.disposable" preserve="true" />
 /** Public, UI-independent ESM entry for xvp-web. */
 import { changeLicense } from './eme'
+import { prepareFiles } from './files'
 import { inspectAudio, inspectVideo } from './output-query'
 import { translated } from './labels'
 import { version } from '../package.json'
@@ -1683,14 +1684,16 @@ export async function openDownloads({
 }
 
 /**
- * Download and compile the engine and the packet reader before a player
- * exists, for example when a visitor points at a play button. The first
- * source then starts without waiting for either module.
+ * Download and compile the engine before a player exists, for example when a visitor points at
+ * a play button. The first source then starts without waiting for it.
+ *
+ * `files` loads as well what only files need, about a quarter of all. A page that plays nothing but
+ * streams can leave that out with `false`.
  */
-export async function preload(): Promise<void> {
+export async function preload({ files = true }: { files?: boolean } = {}): Promise<void> {
   const ready = prepareRuntime()
   warmAudio()
-  await ready
+  await Promise.all([ready, files && prepareFiles()])
 }
 
 /**

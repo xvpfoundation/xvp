@@ -13,7 +13,7 @@ WEB = Path("packages/xvp-web")
 MODULES = {f"{name}.{kind}" for name in ("reader", "ffmpeg", "extra", "av2")
            for kind in ("mjs", "wasm")}
 # Rust modules, by the crate that each one comes from.
-ENGINES = {"xvp_bg.wasm": "xvp-web", "decoders_bg.wasm": "xvp-web-decoders", "downloads_bg.wasm": "xvp-web-downloads"}
+ENGINES = {"xvp_bg.wasm": "xvp-web", "files_bg.wasm": "xvp-web-files", "decoders_bg.wasm": "xvp-web-decoders", "downloads_bg.wasm": "xvp-web-downloads"}
 # Each has a hash in its name.
 WORKERS = {"codec-worker", "download-worker", "picture-worker", "sound-worker", "timer-worker"}
 MATERIALS = {"ffmpeg-9.0.3.tar.xz", "dav1d-1.5.4.tar.xz", "libgme-0.6.6.tar.gz", "codec2-1.2.0.tar.gz",

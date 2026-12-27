@@ -246,6 +246,22 @@ test('the manifest and the engine load beside each other, each of them once', as
   expect(again).toEqual([expect.stringContaining('CMCD=')])
 })
 
+test('what only files need loads with the first file, and never for a stream', async ({ page }) => {
+  streamRoutes(host.routes)
+  const modules = []
+  page.on('request', (request) => {
+    if (/files_bg.*wasm$/.test(request.url())) modules.push(request.url())
+  })
+  await place(page, `<xvp-player src="${host.url}/vod.m3u8"></xvp-player>`)
+  await expect.poll(() => state(page)).toBe('paused')
+  expect(modules).toEqual([])
+  for (const _ of [1, 2]) {
+    await ask(page, (player, address) => player.open(address), host.url + '/a.mp4')
+    await expect.poll(() => state(page)).toBe('paused')
+  }
+  expect(modules).toHaveLength(1)
+})
+
 test('the player picks a size that fits, and viewers can pick another', async ({ page }) => {
   host.routes.set('/720.mp4', (_, res) => res.writeHead(404).end())
   await place(

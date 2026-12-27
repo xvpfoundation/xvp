@@ -100,7 +100,7 @@ their names, so delete them from its output:
 rm dist/assets/{reader,ffmpeg,extra,av2}-*.{mjs,wasm}
 ```
 
-Keep every other file, including the workers, `xvp_bg.wasm`, `decoders_bg.wasm`,
+Keep every other file, including the workers, `xvp_bg.wasm`, `files_bg.wasm`, `decoders_bg.wasm`,
 `downloads_bg.wasm` and `RUST-NOTICES.txt`.
 
 ### Descriptive tags and album art

@@ -42,6 +42,8 @@ pub struct Reply {
     /// None comes for now. The server says it again and again until it has something to say.
     pub waits: bool,
     pub hide_length: bool,
+    /// The `ETag`.
+    pub version: Option<&'static str>,
     /// It is a download of the viewer, and no server has sent it.
     pub nearby: bool,
     /// The size of the whole of which this is a stretch.
@@ -190,6 +192,8 @@ pub struct World {
     pub screens: [Screen; 2],
     pub news: Vec<(Duration, News)>,
     pub requests: Vec<(Duration, Fetch)>,
+    /// How many bytes each of them got.
+    pub sent: Vec<(Fetch, usize)>,
     /// How often the clock was set.
     pub sets: Vec<Time>,
     /// How long the clock ran with nothing to show, for each output that is used.
@@ -297,6 +301,7 @@ impl World {
             screens: Default::default(),
             news: Vec::new(),
             requests: Vec::new(),
+            sent: Vec::new(),
             sets: Vec::new(),
             gaps: [Duration::ZERO; 2],
             needs: [true; 2],
@@ -341,6 +346,7 @@ impl World {
                     let unknown = self.ids.insert(fetch.id, ()).is_none();
                     assert!(unknown, "a number came twice");
                     self.requests.push((self.now, fetch.clone()));
+                    self.sent.push((fetch.clone(), 0));
                     self.transfers.push(Transfer {
                         fetch,
                         since: self.now,
@@ -562,7 +568,7 @@ impl World {
                     wait: reply.retry,
                     address: &fetch.address,
                     date: Some("Thu, 24 Dec 2026 04:00:00 GMT"),
-                    version: None,
+                    version: reply.version,
                     station: reply.station.as_deref(),
                     interval: reply.interval,
                     nearby: reply.nearby,
@@ -594,6 +600,8 @@ impl World {
             }
             transfer.sent += size;
             self.credit -= size as f64;
+            let sent = self.sent.iter_mut().rfind(|(fetch, _)| fetch.id == id);
+            sent.unwrap().1 += size;
             let bytes = &reply.body[from..from + size];
             self.send(Event::Received { id, bytes });
         }

@@ -27,8 +27,9 @@ import {
   needs_decoders,
   own_pictures,
   packet_timestamps_usable,
-} from '../generated/xvp.js'
+} from '../generated/files.js'
 import { describeFile, storedPackets } from './file'
+import { prepareFiles } from './files'
 import { preparePictures } from './pictures'
 import { decodesSound, prepareSound } from './sound'
 import type { Source } from './source'
@@ -202,6 +203,8 @@ export async function inspect(
     metadata?: boolean
   } = {},
 ): Promise<Media> {
+  await prepareFiles()
+  signal.throwIfAborted()
   // Some inputs need a decoder to discover track dimensions and sample
   // rates. A header-only reader cannot supply these for every format.
   const readHeader = (kind: Kind, required = false) =>

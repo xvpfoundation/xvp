@@ -16,6 +16,7 @@ pub mod breaks;
 pub mod captions;
 pub mod client_data;
 pub mod controls;
+mod decimal;
 pub mod decode;
 pub mod directional;
 pub mod display;

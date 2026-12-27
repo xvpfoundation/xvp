@@ -1,7 +1,6 @@
 //! The breaks of a stream, such as ads. The core knows the rules, and the page has both players.
 
-use crate::demux::object;
-use js_sys::Object;
+use js_sys::{Object, Reflect};
 use wasm_bindgen::prelude::*;
 use xvp_core::{
     adaptive::hls::DateRange,
@@ -26,6 +25,15 @@ export type BreakOrder =
   /** Nobody needs the second player any more. */
   | { kind: 'close' }
 "#;
+
+fn object<const N: usize>(fields: [(&str, JsValue); N]) -> Object {
+    let object = Object::new();
+    for (name, value) in fields {
+        // Setting a field of a plain object cannot fail.
+        let _ = Reflect::set(&object, &name.into(), &value);
+    }
+    object
+}
 
 /// Stop the stream this long before a break, or its first picture afterwards could already be on
 /// the screen. In seconds.

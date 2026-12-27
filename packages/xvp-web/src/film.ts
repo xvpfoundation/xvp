@@ -1,4 +1,5 @@
-import { FilmCadence, valid_picture } from '../generated/xvp.js'
+import { FilmCadence } from '../generated/files.js'
+import { valid_picture } from '../generated/xvp.js'
 import type { Media } from './media'
 
 export type FieldOrder = 'top-first' | 'bottom-first'

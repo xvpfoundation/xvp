@@ -1,4 +1,4 @@
-import { OutputQueue } from '../generated/xvp.js'
+import { OutputQueue } from '../generated/files.js'
 import { usesFFmpeg } from './codecs'
 import { closeDecoder, Flow } from './decode'
 import { packets } from './file'

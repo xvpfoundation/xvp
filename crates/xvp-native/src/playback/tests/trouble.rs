@@ -303,6 +303,177 @@ fn connections_that_break_are_tried_again() {
     assert_true_to(&world, &service);
 }
 
+/// A server that names its files, and sends any part of them.
+fn exact(service: &Service, fetch: &Fetch, now: Duration) -> Reply {
+    let whole = Reply {
+        version: Some("\"a\""),
+        ..service.answer(
+            &Fetch {
+                range: None,
+                ..fetch.clone()
+            },
+            now,
+        )
+    };
+    let Some((first, last)) = fetch.range else {
+        return whole;
+    };
+    Reply {
+        status: 206,
+        body: whole.body[first as usize..=last as usize].to_vec(),
+        ..whole
+    }
+}
+
+/// How many bytes the servers sent.
+fn cost(world: &World) -> usize {
+    world.sent.iter().map(|(_, bytes)| bytes).sum()
+}
+
+#[test]
+fn a_download_that_breaks_goes_on_where_it_ended() {
+    let service = Service {
+        qualities: vec![8_000],
+        count: 12,
+        ..Service::default()
+    };
+    // Every connection breaks after so much, or none does.
+    let play = |most: Option<usize>| {
+        let server = service.clone();
+        let mut world = through(&service, move |fetch, now| {
+            let reply = exact(&server, fetch, now);
+            let breaks =
+                most.filter(|most| fetch.reason == Reason::Media && reply.body.len() > *most);
+            Some(Reply { breaks, ..reply })
+        });
+        world.send(Event::Play);
+        world.until("the end", |world| world.status() == Status::Ended);
+        assert_true_to(&world, &service);
+        assert_eq!(world.gaps, [Duration::ZERO; 2]);
+        cost(&world)
+    };
+    let whole = play(None);
+    assert_eq!(play(Some(300_000)), whole);
+}
+
+#[test]
+fn a_viewer_who_comes_back_gets_the_rest_of_a_download() {
+    let service = Service {
+        qualities: vec![40_000],
+        count: 40,
+        ..Service::default()
+    };
+    let server = service.clone();
+    let mut world = through(&service, move |fetch, now| Some(exact(&server, fetch, now)));
+    world.send(Event::Play);
+    world.until("playback", World::is_playing);
+    world.until("half a segment", |world| {
+        let media = world.sent.last();
+        media.is_some_and(|(fetch, bytes)| fetch.reason == Reason::Media && *bytes > 500_000)
+    });
+    let left = world.sent.last().unwrap().clone();
+    world.send(Event::Seek(ms(60_000)));
+    world.run(0.1);
+    world.send(Event::Seek(ms(1_000)));
+    world.until("playback", World::is_playing);
+    world.run(2.0);
+    let again = |fetch: &&Fetch| fetch.address == left.0.address;
+    let requests: Vec<_> = world.requests.iter().map(|(_, fetch)| fetch).collect();
+    let last = requests.iter().rev().copied().find(again).unwrap();
+    assert_eq!(last.range.map(|range| range.0), Some(left.1 as u64));
+}
+
+#[test]
+fn the_rest_of_another_file_is_not_put_behind_a_beginning() {
+    let service = Service {
+        qualities: vec![8_000],
+        count: 12,
+        ..Service::default()
+    };
+    // Another version, no name, no part, or all of it once more.
+    for trouble in 0..4 {
+        let server = service.clone();
+        let mut world = through(&service, move |fetch, now| {
+            let reply = exact(&server, fetch, now);
+            Some(match (fetch.range, trouble) {
+                (None, _) if now > START + wait(1_000) && fetch.reason == Reason::Media => Reply {
+                    breaks: (now.as_millis() % 3 == 0).then_some(200_000),
+                    ..reply
+                },
+                (Some(_), 0) => Reply {
+                    version: Some("\"b\""),
+                    ..reply
+                },
+                (Some(_), 1) => Reply {
+                    version: None,
+                    ..reply
+                },
+                (Some(_), 2) => Reply::status(416),
+                (Some(_), _) => {
+                    let whole = Fetch {
+                        range: None,
+                        ..fetch.clone()
+                    };
+                    exact(&server, &whole, now)
+                }
+                _ => reply,
+            })
+        });
+        world.send(Event::Play);
+        world.until("the end", |world| world.status() == Status::Ended);
+        assert_true_to(&world, &service);
+        assert_eq!(world.gaps, [Duration::ZERO; 2]);
+        assert!(
+            world
+                .requests
+                .iter()
+                .any(|(_, fetch)| fetch.range.is_some())
+        );
+    }
+}
+
+#[test]
+fn a_delivery_network_that_misses_its_server_for_a_moment_is_not_noticed() {
+    for status in [500, 507, 520, 522, 530] {
+        let service = Service {
+            count: 40,
+            ..Service::default()
+        };
+        let away = START + wait(2_000)..START + wait(5_000);
+        let mut world = through(&service, move |_, now| {
+            away.contains(&now).then(|| Reply::status(status))
+        });
+        world.send(Event::Play);
+        world.until("the end", |world| world.status() == Status::Ended);
+        world.assert_smooth();
+        assert_true_to(&world, &service);
+    }
+}
+
+#[test]
+fn a_request_that_a_server_forgets_is_sent_again_in_time() {
+    let service = Service {
+        count: 20,
+        ..Service::default()
+    };
+    let number = Cell::new(0);
+    let mut world = through(&service, move |fetch, _| {
+        number.set(number.get() + u32::from(fetch.reason == Reason::Media));
+        // The setup and two segments, and then nothing.
+        (number.get() == 4).then(|| {
+            number.set(5);
+            Reply {
+                silent: true,
+                ..Reply::default()
+            }
+        })
+    });
+    world.send(Event::Play);
+    world.until("the end", |world| world.status() == Status::Ended);
+    world.assert_smooth();
+    assert_true_to(&world, &service);
+}
+
 #[test]
 fn a_backup_takes_over_from_a_server_that_fails() {
     for (from, silent) in [(0, false), (4_000, false), (0, true), (4_000, true)] {

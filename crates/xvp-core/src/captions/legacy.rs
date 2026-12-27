@@ -2,6 +2,7 @@
 //! its syntax into timed lines with the few tags that the shared markup reader
 //! understands. Nothing else in a file reaches the renderer.
 use super::{MAX_BYTES, MAX_CUE_BYTES, MAX_CUES, cea608, timestamp};
+use crate::decimal;
 use crate::order::{rank, sort_by_key};
 use crate::tags::{Token, Tokens, attribute, decode};
 
@@ -198,7 +199,7 @@ fn microdvd(source: &str, mut frame: f64) -> Vec<Event> {
         };
         if events.is_empty()
             && start[0] <= 1
-            && let Ok(rate) = text.trim().replace(',', ".").parse::<f64>()
+            && let Some(rate) = decimal::number(&text.trim().replace(',', "."))
         {
             if (5. ..=240.).contains(&rate) {
                 frame = 1. / rate;
@@ -465,16 +466,13 @@ fn mpsub(source: &str) -> Vec<Event> {
     let mut events = Vec::new();
     while let Some(line) = lines.next() {
         if let Some(format) = line.strip_prefix("FORMAT=") {
-            unit = format
-                .trim()
-                .parse::<f64>()
-                .ok()
+            unit = decimal::number(format.trim())
                 .filter(|rate| (5. ..=240.).contains(rate))
                 .map_or(1., |rate| 1. / rate);
             continue;
         }
-        let mut fields = line.split_whitespace().map(str::parse::<f64>);
-        let (Some(Ok(wait)), Some(Ok(duration)), None) =
+        let mut fields = line.split_whitespace().map(decimal::number);
+        let (Some(Some(wait)), Some(Some(duration)), None) =
             (fields.next(), fields.next(), fields.next())
         else {
             continue;
@@ -666,7 +664,7 @@ fn sami(tokens: Tokens<'_>) -> Vec<Event> {
         match &token {
             Token::Open(name, fields) if name.eq_ignore_ascii_case("sync") => {
                 let start = attribute(fields, "start")
-                    .and_then(|value| value.trim_end_matches("ms").parse::<f64>().ok())
+                    .and_then(|value| decimal::number(value.trim_end_matches("ms")))
                     .filter(|ms| ms.is_finite() && *ms >= 0.);
                 open = start.is_some();
                 class.clear();
@@ -711,7 +709,7 @@ fn realtext(tokens: Tokens<'_>) -> Vec<Event> {
     fn time(value: &str) -> Option<f64> {
         let mut total = 0.;
         for field in value.split(':') {
-            total = total * 60. + field.trim().parse::<f64>().ok()?;
+            total = total * 60. + decimal::number(field.trim())?;
         }
         (total.is_finite() && total >= 0.).then_some(total)
     }

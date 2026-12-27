@@ -166,7 +166,7 @@ DRM, channel lists and native HLS are excluded. Queue entries can set the
 same options individually.
 
 XVP monitors live playhead progress every half second during playback.
-A five-second stall or a reported HTTP 408, 500, 502, 503 or 504 can
+A five-second stall or a reported HTTP 408, 500, 502–504 or 506–599 can
 advance to the next URL after resource retries. So can a server that takes a
 request and never answers. While there is another URL, XVP waits four seconds
 for the first byte of each answer, and at most 20 seconds for a stream to open.

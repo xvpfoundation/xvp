@@ -15,6 +15,8 @@ mod media;
 mod memory;
 #[cfg(any(target_os = "ios", target_os = "macos", target_os = "tvos"))]
 mod navigation;
+#[cfg(any(target_os = "ios", target_os = "macos", target_os = "tvos"))]
+mod pages;
 #[cfg(any(test, target_os = "ios", target_os = "macos", target_os = "tvos"))]
 mod paint;
 #[cfg(any(test, target_os = "ios", target_os = "macos", target_os = "tvos"))]

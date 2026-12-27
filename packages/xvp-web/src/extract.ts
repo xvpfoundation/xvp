@@ -1,4 +1,4 @@
-import { DecodeInterval } from '../generated/xvp.js'
+import { DecodeInterval } from '../generated/files.js'
 import { decoded, pixelReader } from './codecs'
 import { inspect } from './media'
 import { soundReader } from './sound'

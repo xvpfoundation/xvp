@@ -277,6 +277,87 @@ fn consecutive_periods_infer_durations() {
     assert!(parse(&gap).is_err());
 }
 
+/// A film of periods, each as its attributes and what is in it.
+fn periods(all: &[(&str, &str)]) -> Result<Presentation> {
+    let one = |(attributes, body): &(&str, &str)| format!("<Period {attributes}>{body}</Period>");
+    let all: String = all.iter().map(one).collect();
+    let length = r#"mediaPresentationDuration="PT24S""#;
+    parse(&format!(r#"<MPD type="static" {length}>{all}</MPD>"#))
+}
+
+const TRACK: &str = r#"<AdaptationSet mimeType="video/mp4"><Representation bandwidth="1" codecs="avc1"><SegmentTemplate duration="4" media="$Number$"/></Representation></AdaptationSet>"#;
+
+#[test]
+fn the_next_period_tells_where_one_ends() {
+    let film = |length| {
+        let first = format!(r#"start="PT0S" duration="{length}""#);
+        let last = r#"start="PT12S" duration="PT12S""#;
+        periods(&[(&first, TRACK), (last, TRACK)])
+    };
+    for length in ["PT11.9S", "PT11.98S", "PT12S", "PT12.02S", "PT12.1S"] {
+        let film = film(length).unwrap();
+        let count = |at: usize| film.periods[at].video[0].segments.len();
+        assert_eq!(film.periods[0].end, Some(seconds(12.)), "{length}");
+        assert_eq!(film.periods[1].start, seconds(12.), "{length}");
+        assert_eq!(film.duration, Some(seconds(24.)));
+        // Nobody asks for a segment that is not there.
+        assert_eq!([count(0), count(1)], [3, 3], "{length}");
+    }
+    for length in ["PT11.89S", "PT12.11S"] {
+        assert_eq!(
+            film(length).err(),
+            Some("Inconsistent DASH period duration.")
+        );
+    }
+    let gap = [
+        (r#"start="PT0S" duration="PT12S""#, TRACK),
+        (r#"start="PT12.05S" duration="PT11.95S""#, TRACK),
+    ];
+    assert_eq!(periods(&gap).unwrap().periods[0].video[0].segments.len(), 3);
+}
+
+#[test]
+fn an_empty_period_is_left_out() {
+    let first = (r#"start="PT0S" duration="PT12S""#, TRACK);
+    let last = (r#"start="PT12S" duration="PT12S""#, TRACK);
+    let whole = periods(&[first, last]).unwrap();
+    for body in ["", TRACK] {
+        let empty = |attributes| (attributes, body);
+        for film in [
+            vec![first, empty(r#"start="PT12S" duration="PT0S""#), last],
+            vec![first, empty(r#"duration="PT0S""#), last],
+            vec![first, empty(r#"start="PT12S""#), last],
+            vec![empty(r#"start="PT0S" duration="PT0S""#), first, last],
+            vec![first, last, empty(r#"start="PT24S" duration="PT0S""#)],
+            vec![first, last, empty(r#"start="PT24S""#)],
+            // The first one does not say how long it is, and the empty one not where it starts.
+            vec![
+                (r#"start="PT0S""#, TRACK),
+                empty(r#"duration="PT0S""#),
+                last,
+            ],
+        ] {
+            let read = periods(&film).unwrap_or_else(|error| panic!("{error} {film:?}"));
+            let times = |film: &Presentation| -> Vec<_> {
+                film.periods
+                    .iter()
+                    .map(|one| (one.start, one.end))
+                    .collect()
+            };
+            assert_eq!(times(&read), times(&whole), "{film:?}");
+            assert_eq!(read.duration, whole.duration);
+        }
+    }
+    let empty = (r#"start="PT12S" duration="PT0S""#, "");
+    // What follows still has to fit to the last real one.
+    let late = (r#"start="PT13S" duration="PT11S""#, TRACK);
+    assert!(periods(&[first, empty, late]).is_err());
+    let backwards = (r#"start="PT12S""#, TRACK);
+    let early = (r#"start="PT11S""#, TRACK);
+    assert!(periods(&[first, backwards, early]).is_err());
+    assert_eq!(periods(&[empty]).err(), Some("Missing DASH period."));
+}
+
 /// A film of these sets, each named after its kind and what is special about it.
 fn film(sets: &[&str]) -> Result<Presentation> {
     let set = |name: &&str| {

@@ -203,6 +203,15 @@ struct Attempt {
     at: Duration,
     /// Whether a cache may have a bad copy.
     fresh: bool,
+    haste: Haste,
+}
+
+/// Whether a request gets less time to answer than the host would give it. That happens once.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Haste {
+    Possible,
+    Running,
+    Over,
 }
 
 impl Attempt {
@@ -214,6 +223,7 @@ impl Attempt {
             doubts: 0,
             at: now,
             fresh: false,
+            haste: Haste::Possible,
         }
     }
 
@@ -236,6 +246,12 @@ impl Attempt {
     /// so a server that asks for a pause can get one, and a network that is away can come
     /// back. Nobody tries for ever while a viewer has paused.
     fn failed(&mut self, failure: Failure, slack: Time, now: Duration) -> Result<(), Error> {
+        let hurried = std::mem::replace(&mut self.haste, Haste::Over) == Haste::Running;
+        if hurried && failure == Failure::Timeout {
+            // It did not have the time that others get, so it does not count.
+            (self.flight, self.at) = (None, now);
+            return Ok(());
+        }
         let unseen = if slack == Time::MAX {
             0.
         } else {
@@ -262,6 +278,7 @@ impl Attempt {
             doubts: self.doubts + u32::from(damaged),
             at: now + delay,
             fresh: self.fresh || damaged,
+            haste: self.haste,
         };
         Ok(())
     }

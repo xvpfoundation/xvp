@@ -37,6 +37,26 @@ nothing goes after a long way back
 - self.timeline.released = keep.map_or(self.position, |_| since);
 + let _ = (keep, since);
 
+a request in haste uses up one of the attempts
+@ engine/mod.rs
+- if hurried && failure == Failure::Timeout {
++ if false && hurried {
+
+a server that forgets a request is waited for as long as the host likes
+@ engine/lane.rs
+- let quick = quiet(throughput).filter(|_| first && patience.is_none());
++ let quick = quiet(throughput).filter(|_| false && first && patience.is_none());
+
+an empty period stops a whole film
+@ adaptive/dash.rs
+- if boundary == Some(start) {
++ if false && boundary == Some(start) {
+
+a small gap between periods asks for a segment that is not there
+@ adaptive/dash.rs
+- let ends = declared.filter(|end| boundary.is_none_or(|next| *end < next));
++ let ends = declared.filter(|_| false);
+
 a server that never waits for news is asked without a break
 @ engine/list.rs
 - self.read.as_ref().filter(|read| read.news)?;

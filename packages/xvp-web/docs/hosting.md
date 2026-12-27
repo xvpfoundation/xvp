@@ -22,6 +22,8 @@ the browser does not find them one after the other:
 ```html
 <link rel="modulepreload" href="/xvp/index.js" />
 <link rel="preload" href="/xvp/assets/xvp_bg.wasm" as="fetch" crossorigin />
+<!-- Only for files, not for HLS and DASH. -->
+<link rel="preload" href="/xvp/assets/files_bg.wasm" as="fetch" crossorigin />
 ```
 
 Compress all of them, also the WebAssembly. Brotli makes the engine about a
@@ -155,7 +157,9 @@ player reports an error even while paused. Reopening the same representation
 cannot resolve a capability refusal. Use `open` with a compatible source.
 Support for both types alone does not guarantee frame continuity.
 
-For live and on-demand DASH, keep periods contiguous. If video rendition
+For live and on-demand DASH, keep periods contiguous. A period may end up to
+100 milliseconds before or after the start of the next one, which then counts.
+A larger difference is an error. Periods without a length are left out. If video rendition
 counts vary, XVP first looks for qualities with the same bitrate,
 label and codec across all periods. If none match, it maps relative bitrate
 ranks within a shared codec family. Each choice reports its maximum bitrate

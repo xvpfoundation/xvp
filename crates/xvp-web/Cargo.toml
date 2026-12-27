@@ -17,6 +17,5 @@ lab = ["xvp-core/lab"]
 
 [dependencies]
 xvp-core = { path = "../xvp-core", default-features = false }
-xvp-picture = { path = "../xvp-picture" }
 wasm-bindgen = "=0.2.130"
 js-sys = "0.3.107"

@@ -13,10 +13,12 @@ const server = await createServer({
 const { default: init, StreamSession } = await server.ssrLoadModule(
   '/packages/xvp-web/generated/xvp.js',
 )
+const { default: initFiles } = await server.ssrLoadModule('/packages/xvp-web/generated/files.js')
 const { StreamPlayer } = await server.ssrLoadModule('/packages/xvp-web/src/streams.ts')
 const { NeedsFFmpeg } = await server.ssrLoadModule('/packages/xvp-web/src/codecs.ts')
 await server.close()
 await init({ module_or_path: await readFile('packages/xvp-web/generated/xvp_bg.wasm') })
+await initFiles({ module_or_path: await readFile('packages/xvp-web/generated/files_bg.wasm') })
 
 class Video extends EventTarget {
   style = {}

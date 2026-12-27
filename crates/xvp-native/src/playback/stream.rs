@@ -432,7 +432,7 @@ impl Stream {
     fn decline(&mut self, reason: &'static str, out: &mut Outbox) {
         self.over = true;
         for id in self.downloads.running().collect::<Vec<_>>() {
-            self.downloads.cancel(id);
+            self.downloads.forget(id);
             out.push(Act::Cancel(id));
         }
         out.push(Act::Tell(News::Declined(reason)));
@@ -988,7 +988,7 @@ impl Stream {
             && let Some(segment) = self.segments.get(&id)
         {
             let number = segment.number;
-            self.downloads.cancel(number);
+            self.downloads.forget(number);
             self.flights.remove(&number);
             out.push(Act::Cancel(number));
             self.fail(id, Failure::Damaged, now, out);
@@ -1013,7 +1013,7 @@ impl Stream {
                 patience,
                 fresh,
             } => self.fetch(id, from, purpose, patience, fresh, now, out),
-            Command::Cancel(id) => self.cancel(id, out),
+            Command::Cancel(id) => self.cancel(id, now, out),
             Command::Inspect(formats) => out.push(Act::Inspect(formats)),
             Command::Announce { video, audio } => {
                 let silent = |quality: &Quality| is_sound(&quality.mime);
@@ -1261,6 +1261,10 @@ impl Stream {
         fetch.patience = patience;
         self.flights.insert(fetch.id, id);
         self.downloads.begin(fetch.id, plan, now);
+        if self.segments.contains_key(&id) && !fetch.fresh {
+            let missing = self.downloads.resume(fetch.id, &from, now);
+            fetch.range = missing.or(fetch.range);
+        }
         out.push(Act::Fetch(fetch));
     }
 
@@ -1301,11 +1305,11 @@ impl Stream {
         note
     }
 
-    fn cancel(&mut self, id: RequestId, out: &mut Outbox) {
+    fn cancel(&mut self, id: RequestId, now: Duration, out: &mut Outbox) {
         let flight = self.flights.iter().find(|(_, flight)| **flight == id);
         if let Some(number) = flight.map(|(number, _)| *number) {
             self.flights.remove(&number);
-            if self.downloads.cancel(number) {
+            if self.downloads.cancel(number, now) {
                 out.push(Act::Cancel(number));
             }
         }
@@ -1509,7 +1513,7 @@ impl Feed for Stream {
             Input::Finished(id) => self.finished(id, now, out),
             Input::Broke { id, cause } => {
                 self.flow.lose();
-                let failure = self.downloads.broke(id, cause);
+                let failure = self.downloads.broke(id, cause, now);
                 if let (Some(id), Some(failure)) = (self.flights.remove(&id), failure) {
                     self.fail(id, failure, now, out);
                 }

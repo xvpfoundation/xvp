@@ -3,16 +3,23 @@
 use super::{Cause, Response};
 use std::{collections::HashMap, time::Duration};
 use xvp_core::{
-    adaptive::cmaf::Chunks,
+    adaptive::{Resource, cmaf::Chunks},
     engine::{Failure, Took},
     order::sort_by_key,
-    source::Body,
+    source::{Body, strong_etag},
 };
 
 /// How often to judge a running download.
 const JUDGE: Duration = Duration::from_millis(250);
 /// The most memory to set aside for what a server only promises.
 const PROMISE: u64 = 8 * 1024 * 1024;
+/// Less than this is loaded again as fast as the rest of it would be.
+const WORTH: usize = 64 * 1024;
+/// How many unfinished downloads to keep, one for each track, how large they can be together,
+/// and for how long.
+const RESTS: usize = 2;
+const ROOM: usize = 8 * 1024 * 1024;
+const FRESH: Duration = Duration::from_secs(60);
 
 /// What a download should be.
 #[derive(Clone, Copy, Debug, Default)]
@@ -56,8 +63,38 @@ pub(super) struct Report {
     pub took: Took,
 }
 
+/// The beginning of a download that ended early. A server that has the rest of the very same
+/// file need not send this once more.
+struct Rest {
+    from: Resource,
+    version: String,
+    bytes: Vec<u8>,
+    total: u64,
+    /// How long it took.
+    spent: Duration,
+    /// When it ended.
+    since: Duration,
+}
+
+impl Rest {
+    /// The first and the last byte of what is missing.
+    fn missing(&self) -> (u64, u64) {
+        let first = self.from.range.map_or(0, |(first, _)| first);
+        (first + self.bytes.len() as u64, first + self.total - 1)
+    }
+}
+
 struct Download {
     plan: Plan,
+    /// What it is, if it is worth going on with after it ended early.
+    from: Option<Resource>,
+    /// What was here before, until the server says that it has the rest.
+    rest: Option<Rest>,
+    /// How many of its bytes were here before, and how long they took.
+    old: usize,
+    spent: Duration,
+    /// The `ETag`, if it names these very bytes.
+    version: Option<String>,
     began: Duration,
     /// How long the server took to answer.
     wait: Duration,
@@ -120,6 +157,8 @@ impl Pieces {
 #[derive(Default)]
 pub(super) struct Downloads {
     running: HashMap<u32, Download>,
+    /// What is here of others that ended early, the oldest first.
+    rests: Vec<Rest>,
 }
 
 impl Downloads {
@@ -131,6 +170,11 @@ impl Downloads {
         };
         let download = Download {
             plan,
+            from: None,
+            rest: None,
+            old: 0,
+            spent: Duration::ZERO,
+            version: None,
             began: now,
             wait: Duration::ZERO,
             body: None,
@@ -146,6 +190,29 @@ impl Downloads {
         self.running.insert(id, download);
     }
 
+    /// Go on with a download where an earlier one of the same media ended. Returns the bytes to
+    /// ask for, unless it is all of them.
+    pub fn resume(&mut self, id: u32, from: &Resource, now: Duration) -> Option<(u64, u64)> {
+        let download = self.running.get_mut(&id)?;
+        download.from = Some(from.clone());
+        self.rests
+            .retain(|rest| now.saturating_sub(rest.since) < FRESH);
+        let at = self.rests.iter().position(|rest| rest.from == *from)?;
+        let rest = self.rests.remove(at);
+        let missing = rest.missing();
+        download.rest = Some(rest);
+        Some(missing)
+    }
+
+    /// Keep what is here of a download that ended early.
+    fn keep(&mut self, download: Download, now: Duration) {
+        self.rests.extend(download.rest(now));
+        let size = |rests: &[Rest]| rests.iter().map(|rest| rest.bytes.len()).sum::<usize>();
+        while self.rests.len() > RESTS || size(&self.rests) > ROOM {
+            self.rests.remove(0);
+        }
+    }
+
     /// The headers arrived. After an error nothing else of this download counts, and
     /// the platform can give it up.
     pub fn responded(
@@ -159,8 +226,11 @@ impl Downloads {
         };
         download.wait = now.saturating_sub(download.began);
         let result = download.open(response);
-        if result.is_err() {
-            self.running.remove(&id);
+        if result.is_err()
+            && let Some(download) = self.running.remove(&id)
+        {
+            // A server that is busy can have the rest later.
+            self.keep(download, now);
         }
         result
     }
@@ -183,8 +253,9 @@ impl Downloads {
     }
 
     /// A download ended early. None if nobody waits for it.
-    pub fn broke(&mut self, id: u32, cause: Cause) -> Option<Failure> {
-        self.running.remove(&id)?;
+    pub fn broke(&mut self, id: u32, cause: Cause, now: Duration) -> Option<Failure> {
+        let download = self.running.remove(&id)?;
+        self.keep(download, now);
         Some(match cause {
             Cause::Lost => Failure::Lost,
             Cause::Timeout => Failure::Timeout,
@@ -192,9 +263,19 @@ impl Downloads {
         })
     }
 
-    /// Forget a download. True if it was on its way.
-    pub fn cancel(&mut self, id: u32) -> bool {
-        self.running.remove(&id).is_some()
+    /// Forget a download and all that is here of it.
+    pub fn forget(&mut self, id: u32) {
+        self.running.remove(&id);
+    }
+
+    /// Nobody waits for a download any longer. True if it was on its way.
+    pub fn cancel(&mut self, id: u32, now: Duration) -> bool {
+        let download = self.running.remove(&id);
+        let found = download.is_some();
+        if let Some(download) = download {
+            self.keep(download, now);
+        }
+        found
     }
 
     /// When somebody asked for a download.
@@ -256,7 +337,7 @@ impl Downloads {
                     bytes: size(download.bytes.len() as u64),
                     total: download.total.map(size),
                     took: Took {
-                        all: now.saturating_sub(download.began),
+                        all: download.spent + now.saturating_sub(download.began),
                         wait: download.wait,
                     },
                 });
@@ -280,6 +361,13 @@ fn size(bytes: u64) -> u32 {
 impl Download {
     fn open(&mut self, response: &Response<'_>) -> Result<(), Failure> {
         let status = response.status;
+        let version = response.version.and_then(strong_etag);
+        // One that sends all of it again is right as well.
+        if let Some(rest) = self.rest.take_if(|_| matches!(status, 200 | 206 | 416))
+            && (status != 200 || self.plan.range.is_some())
+        {
+            return self.go_on(rest, version, response);
+        }
         let good = if self.plan.range.is_some() { 206 } else { 200 };
         if status != good {
             return Err(match response.wait {
@@ -289,6 +377,7 @@ impl Download {
         }
         response.address.clone_into(&mut self.address);
         self.date = response.date.map(str::to_owned);
+        self.version = version.map(str::to_owned);
         if self.plan.header {
             return Ok(());
         }
@@ -306,6 +395,53 @@ impl Download {
         let promise = self.total.unwrap_or_default().min(PROMISE);
         self.bytes.reserve_exact(promise as usize);
         Ok(())
+    }
+
+    /// The server has the rest of what was here before, if it is still the same file.
+    fn go_on(
+        &mut self,
+        rest: Rest,
+        version: Option<&str>,
+        response: &Response<'_>,
+    ) -> Result<(), Failure> {
+        let (first, last) = rest.missing();
+        let same = response.status == 206 && version == Some(&rest.version[..]);
+        if !same || response.range.is_none() {
+            return Err(Failure::Lost);
+        }
+        let length = response.length.map(|length| length.to_string());
+        let missing = last - first + 1;
+        let body = Body::resource(missing, Some(first), response.range, length.as_deref());
+        self.body = Some(body.map_err(|_| Failure::Lost)?);
+        response.address.clone_into(&mut self.address);
+        self.date = response.date.map(str::to_owned);
+        self.total = Some(rest.total);
+        self.version = Some(rest.version);
+        (self.old, self.spent) = (rest.bytes.len(), rest.spent);
+        self.bytes = rest.bytes;
+        self.bytes.reserve_exact(missing.min(PROMISE) as usize);
+        self.pieces.follow(&self.bytes);
+        Ok(())
+    }
+
+    /// What is worth keeping of it when it ends early.
+    fn rest(self, now: Duration) -> Option<Rest> {
+        if self.rest.is_some() {
+            return self.rest;
+        }
+        let total = self.total?;
+        let here = self.bytes.len();
+        // The time until the last byte, because after that it may have waited in vain.
+        let spent = self.spent + self.seen.saturating_sub(self.began);
+        // If nothing came of the rest, its server may not have it.
+        (here >= WORTH && here > self.old && (here as u64) < total).then_some(Rest {
+            from: self.from?,
+            version: self.version?,
+            bytes: self.bytes,
+            total,
+            spent,
+            since: now,
+        })
     }
 
     fn take(&mut self, bytes: &[u8], now: Duration) -> Result<(), Failure> {
@@ -339,7 +475,7 @@ impl Download {
             }
         }
         let mut took = Took {
-            all: now.saturating_sub(self.began),
+            all: self.spent + now.saturating_sub(self.began),
             wait: self.wait,
         };
         if self.plan.growing && !self.pieces.unclear {
@@ -709,13 +845,16 @@ mod tests {
         assert_eq!(downloads.responded(1, &answer(500), ms(0)), Ok(()));
         assert_eq!(downloads.received(1, b"abc", ms(0)), Ok(()));
         assert_eq!(downloads.finished(1, ms(0)), None);
-        assert_eq!(downloads.broke(1, Cause::Lost), None);
+        assert_eq!(downloads.broke(1, Cause::Lost, ms(0)), None);
         downloads.begin(2, plan(), ms(0));
         // A platform that forgets the headers gets no memory for it.
         assert_eq!(downloads.received(2, b"abc", ms(0)), Err(Failure::Damaged));
         downloads.begin(3, plan(), ms(0));
-        assert_eq!(downloads.broke(3, Cause::Timeout), Some(Failure::Timeout));
+        assert_eq!(
+            downloads.broke(3, Cause::Timeout, ms(0)),
+            Some(Failure::Timeout)
+        );
         downloads.begin(4, plan(), ms(0));
-        assert!(downloads.cancel(4) && !downloads.cancel(4));
+        assert!(downloads.cancel(4, ms(0)) && !downloads.cancel(4, ms(0)));
     }
 }

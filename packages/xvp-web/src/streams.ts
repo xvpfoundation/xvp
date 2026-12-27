@@ -16,6 +16,7 @@ import type {
   Protocol as SourceProtocol,
 } from './sdk'
 import { XvpError, playbackError, type ErrorCode } from './errors'
+import { prepareFiles } from './files'
 import { EngineHost, type Parts } from './engine-host'
 import { Choices } from './choices'
 import {
@@ -390,6 +391,16 @@ export class StreamPlayer {
       return
     }
     if (this.managed) {
+      try {
+        await prepareFiles()
+      } catch (error) {
+        if (!signal.aborted) {
+          const reason = { cause: error }
+          this.interrupted(new XvpError('network', 'Could not load the player.', reason))
+        }
+        return
+      }
+      if (signal.aborted) return
       this.session.set_live(true)
       this.backend = 'FFmpeg · WASM'
       this.summary = 'MPEG-TS  ·  Live'
@@ -417,6 +428,7 @@ export class StreamPlayer {
             this.interrupted(lost('Radio connection interrupted.', error?.status))
           },
         )
+        this.startOutput()
         return
       }
       this.decoder = this.backend
@@ -440,6 +452,7 @@ export class StreamPlayer {
         },
         this.options.policy,
       )
+      this.startOutput()
       return
     }
     this.attach(signal)
@@ -903,6 +916,11 @@ export class StreamPlayer {
     this.apply(action, error)
   }
 
+  /** The viewer can press play before there is an output. */
+  private startOutput() {
+    if (this.playing && !this.output.playing) this.output.toggle()
+  }
+
   // Rust commits the transition first. Browser callbacks can then observe
   // the correct intent even if starting or stopping output emits an event.
   private apply(action: StreamAction, error?: Error) {
@@ -915,7 +933,7 @@ export class StreamPlayer {
         // to reset backoff, but only live stalls trigger a reconnect.
         if (this.live || this.retries > 0) this.monitorProgress()
         if (this.managed) {
-          if (!this.output.playing) this.output.toggle()
+          this.startOutput()
         } else {
           this.sound?.resume()
           this.message = ''

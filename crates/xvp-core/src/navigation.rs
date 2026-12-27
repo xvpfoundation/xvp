@@ -1,6 +1,8 @@
 //! Navigation metadata for one finite presentation. Times are in seconds.
 //! Labels and positions are viewer data, never part of quality reports.
 
+use crate::decimal;
+
 /// One explicit, half-open skip interval supplied by the application.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Marker {
@@ -155,7 +157,7 @@ pub fn typed_position(text: &str) -> Option<f64> {
         // Signs, exponents and “inf” are numbers for the parser and not for people.
         let is_number = part.starts_with(|c: char| c.is_ascii_digit())
             && part.chars().all(|c| c.is_ascii_digit() || c == '.');
-        let value: f64 = is_number.then(|| part.parse().ok()).flatten()?;
+        let value = is_number.then(|| decimal::number(part)).flatten()?;
         if index > 0 && value >= 60. {
             return None;
         }

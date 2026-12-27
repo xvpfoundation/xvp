@@ -127,6 +127,7 @@ fn wasm_build(package: &str) -> Result<Command> {
 fn bindings() -> Result {
     let modules = [
         ("xvp", "xvp-web"),
+        ("files", "xvp-web-files"),
         ("decoders", "xvp-web-decoders"),
         ("downloads", "xvp-web-downloads"),
     ];

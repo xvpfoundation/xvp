@@ -1,4 +1,4 @@
-import { DecoderRenewals } from '../generated/xvp.js'
+import { DecoderRenewals } from '../generated/files.js'
 import { audioBuffer } from './pitch'
 import { superseded } from './shutdown'
 import { forSpeakers } from './speakers'

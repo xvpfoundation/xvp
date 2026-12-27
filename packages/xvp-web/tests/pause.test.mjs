@@ -8,13 +8,15 @@ const server = await createServer({
   server: { middlewareMode: true, watch: null, hmr: false, ws: false },
   optimizeDeps: { noDiscovery: true },
 })
-const { default: init, Transport } = await server.ssrLoadModule(
-  '/packages/xvp-web/generated/xvp.js',
+const { default: init } = await server.ssrLoadModule('/packages/xvp-web/generated/xvp.js')
+const { default: initFiles, Transport } = await server.ssrLoadModule(
+  '/packages/xvp-web/generated/files.js',
 )
 const { Player } = await server.ssrLoadModule('/packages/xvp-web/src/player.ts')
 const { Segment } = await server.ssrLoadModule('/packages/xvp-web/src/segment.ts')
 await server.close()
 await init({ module_or_path: await readFile('packages/xvp-web/generated/xvp_bg.wasm') })
+await initFiles({ module_or_path: await readFile('packages/xvp-web/generated/files_bg.wasm') })
 
 for (const [fps, last, pauseAt, expected] of [
   [25, 11, 0.5946667, 560000],

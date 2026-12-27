@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import init, { Transport, OutputQueue, StreamSession, StreamAction } from '../generated/xvp.js'
+import initFiles, { Transport, OutputQueue } from '../generated/files.js'
+import init, { StreamSession, StreamAction } from '../generated/xvp.js'
 
 await init({ module_or_path: await readFile('packages/xvp-web/generated/xvp_bg.wasm') })
+await initFiles({ module_or_path: await readFile('packages/xvp-web/generated/files_bg.wasm') })
 
 function device() {
   const drawn = [],

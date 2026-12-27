@@ -29,7 +29,9 @@ const server = await createServer({
 after(() => server.close())
 const load = (path) => server.ssrLoadModule('/packages/xvp-web/' + path)
 const { default: init } = await load('generated/xvp.js')
+const { default: initFiles } = await load('generated/files.js')
 await init({ module_or_path: await readFile('packages/xvp-web/generated/xvp_bg.wasm') })
+await initFiles({ module_or_path: await readFile('packages/xvp-web/generated/files_bg.wasm') })
 
 const page = 'https://app.test/'
 const assets = Object.fromEntries(

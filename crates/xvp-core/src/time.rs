@@ -18,6 +18,7 @@
 //! 3. [`Time`] is a position or a length on the media timeline. How long to wait
 //!    on a real clock is a [`std::time::Duration`].
 
+use crate::decimal;
 use std::{
     fmt,
     iter::Sum,
@@ -249,7 +250,7 @@ pub(crate) fn nanoseconds(text: &str) -> Option<i64> {
     let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
     if whole.is_empty() || whole.len() > 10 || !digits(whole) || !digits(fraction) {
         // Exponents and signs are rare. Accept what others accept.
-        let value = (text.parse::<f64>().ok()? * SECOND as f64).round();
+        let value = (decimal::number(text)? * SECOND as f64).round();
         return (value.abs() < 9e18).then_some(value as i64);
     }
     let digit = |b: u8| i64::from(b - b'0');

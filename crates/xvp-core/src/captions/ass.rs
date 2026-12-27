@@ -1,5 +1,6 @@
 //! Static ASS and SSA presentation. Never execute commands or forward
 //! arbitrary declarations, font paths or style names to a platform renderer.
+use crate::decimal;
 use crate::map::Map;
 
 fn name(value: &str) -> Option<String> {
@@ -87,11 +88,7 @@ fn color(input: &str) -> Option<u32> {
 }
 
 fn number(value: &str) -> Option<f64> {
-    value
-        .trim()
-        .parse::<f64>()
-        .ok()
-        .filter(|v| v.is_finite() && (1.0..=16384.).contains(v))
+    decimal::number(value.trim()).filter(|v| v.is_finite() && (1.0..=16384.).contains(v))
 }
 
 #[derive(Clone, Debug)]
@@ -251,7 +248,8 @@ impl Script {
                     .strip_prefix("pos(")
                     .and_then(|s| s.strip_suffix(')'))
                     .and_then(|s| s.split_once(','))
-                    && let (Ok(x), Ok(y)) = (x.trim().parse::<f64>(), y.trim().parse::<f64>())
+                    && let (Some(x), Some(y)) =
+                        (decimal::number(x.trim()), decimal::number(y.trim()))
                     && (0.0..=width).contains(&x)
                     && (0.0..=height).contains(&y)
                 {

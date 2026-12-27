@@ -1,4 +1,5 @@
-import { PitchShift, type OutputQueue } from '../generated/xvp.js'
+import { type OutputQueue } from '../generated/files.js'
+import { PitchShift } from '../generated/xvp.js'
 import type { Planar } from './codecs'
 import { FileCompression } from './compression'
 import type { DynamicRange } from './sdk'

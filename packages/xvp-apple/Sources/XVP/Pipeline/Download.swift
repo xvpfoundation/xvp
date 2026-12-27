@@ -139,13 +139,20 @@ struct LocalFile: ByteStore {
   }
 
   func bytes(at offset: UInt64, count: Int) throws -> Data {
-    var data = Data(count: count)
-    let read = data.withUnsafeMutableBytes { bytes in
-      pread(file.descriptor, bytes.baseAddress, count, off_t(offset))
+    guard count > 0 else { return Data() }
+    // The allocator keeps freed memory of this size for later, and it counts as used until
+    // then. Pages of its own go back to the system at once.
+    let pages = mmap(nil, count, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0)
+    guard let pages, pages != MAP_FAILED else { throw POSIXError(.ENOMEM) }
+    let read = pread(file.descriptor, pages, count, off_t(offset))
+    guard read > 0 else {
+      let error = errno
+      munmap(pages, count)
+      if read == 0 { return Data() }
+      throw POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO)
     }
-    guard read >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-    data.count = read
-    return data
+    return Data(
+      bytesNoCopy: pages, count: read, deallocator: .custom { pages, _ in munmap(pages, count) })
   }
 }
 

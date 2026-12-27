@@ -153,7 +153,7 @@ GitHub counts which lines the Rust tests run. [coverage.txt](../script/coverage.
 
 ```sh
 cargo install --locked cargo-llvm-cov cargo-nextest
-bash script/coverage.sh -p xvp-picture -p xvp-web -p xvp-web-decoders -p xvp-android -p xvp-android-library
+bash script/coverage.sh -p xvp-picture -p xvp-web -p xvp-web-files -p xvp-web-decoders -p xvp-android -p xvp-android-library
 ```
 
 Name the crates that build on yours as well, because their tests count for it. Use the Rust of [rust-toolchain.toml](../rust-toolchain.toml), because another one counts lines differently. A line that runs is not a line that is checked. For that there are the [planted mistakes](../xtask/planted.txt).

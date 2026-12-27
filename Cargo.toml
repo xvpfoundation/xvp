@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/xvp-core", "crates/xvp-sound", "crates/xvp-picture", "crates/xvp-cipher", "crates/xvp-web", "crates/xvp-web-decoders", "crates/xvp-web-downloads", "crates/xvp-apple", "crates/xvp-native", "crates/xvp-android", "crates/xvp-android-library", "crates/xvp-lab", "xtask"]
+members = ["crates/xvp-core", "crates/xvp-sound", "crates/xvp-picture", "crates/xvp-cipher", "crates/xvp-web", "crates/xvp-web-files", "crates/xvp-web-decoders", "crates/xvp-web-downloads", "crates/xvp-apple", "crates/xvp-native", "crates/xvp-android", "crates/xvp-android-library", "crates/xvp-lab", "xtask"]
 resolver = "3"
 
 [workspace.package]

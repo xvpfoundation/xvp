@@ -1,4 +1,4 @@
-import { AudioSequence } from '../generated/xvp.js'
+import { AudioSequence } from '../generated/files.js'
 import { extract } from './extract'
 import type { AudioClip, PreparedAudio } from './sdk'
 import { anySignal } from './signals'

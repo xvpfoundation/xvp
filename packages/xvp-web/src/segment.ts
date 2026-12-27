@@ -5,7 +5,8 @@ import type { DynamicRange } from './sdk'
 import type { RequestPolicy } from './requests'
 import type { Source } from './source'
 import { lastDecoder, videoConfig, type Media } from './media'
-import { OutputQueue, valid_picture } from '../generated/xvp.js'
+import { OutputQueue } from '../generated/files.js'
+import { valid_picture } from '../generated/xvp.js'
 import {
   broadcast,
   deliver,

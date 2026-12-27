@@ -714,7 +714,7 @@ function glance() {
 
 /* How it was measured. */
 const versions = [
-  'XVP 0.1.0',
+  'XVP 0.1.1 with the changes after it, and 0.1.0 for the formats',
   'Shaka Player 5.3.9',
   'Video.js 8.24.2',
   'hls.js 1.7.5',

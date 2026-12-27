@@ -1,11 +1,11 @@
 //! One track on its way to the output, segment by segment.
 
 use super::{
-    Attempt, Command, Error, Failure, Lock, Outbox, Preferences, Progress, Purpose, Quality,
+    Attempt, Command, Error, Failure, Haste, Lock, Outbox, Preferences, Progress, Purpose, Quality,
     RequestId, START, Tempo, Track,
     clock::{self, Clock},
     list::{HOLE, Item, Locked, Place, ROUNDING, Rendition, order},
-    routes::Routes,
+    routes::{Routes, SILENCE},
     service::Punctuality,
 };
 use crate::{
@@ -53,6 +53,11 @@ const HOLES: u32 = 3;
 pub const BLINK: Time = Time::from_millis(25);
 /// An output that stops with this much ahead of it has lost something.
 const SURE: Time = Time::from_millis(500);
+/// A server that has answered before and says nothing for this long has lost the request. Slow
+/// ones get more, as many times what an answer took so far. The second request may take as long
+/// as the host allows, because it can also be a server that needs its time.
+const QUIET: Duration = Duration::from_millis(2_500);
+const PATIENT: f64 = 10.;
 /// How many segments without headers to remember.
 const BARREN: usize = 64;
 /// How many decoder setups the host keeps for one track.
@@ -102,6 +107,13 @@ impl Need {
     fn due(&self) -> Option<Duration> {
         self.attempt.due().filter(|_| self.stored.is_none())
     }
+}
+
+/// How long to wait for a server that has always answered. None if it never has.
+fn quiet(throughput: &Throughput) -> Option<Duration> {
+    throughput.rate()?;
+    let usual = Duration::from_secs_f64(throughput.usual_wait() * PATIENT);
+    Some(usual.clamp(QUIET, SILENCE))
 }
 
 /// The next segment on its way, together with the setup that it needs.
@@ -902,7 +914,13 @@ impl Lane {
                 lock: media_lock,
                 growing: work.item.growing,
             };
-            work.media.fetch(purpose, patience, out);
+            // While it is recorded, a server can hold back the answer until there is one.
+            let first = work.media.attempt.haste == Haste::Possible && !work.item.growing;
+            let quick = quiet(throughput).filter(|_| first && patience.is_none());
+            if quick.is_some() {
+                work.media.attempt.haste = Haste::Running;
+            }
+            work.media.fetch(purpose, patience.or(quick), out);
         }
         Ok(())
     }
