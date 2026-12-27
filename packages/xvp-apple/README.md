@@ -31,7 +31,7 @@ In Xcode, choose **File > Add Package Dependencies** and enter `https://github.c
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/xvpfoundation/xvp", from: "0.1.1")
+    .package(url: "https://github.com/xvpfoundation/xvp", from: "0.2.0")
 ],
 targets: [
     .target(name: "App", dependencies: [.product(name: "XVP", package: "xvp")])

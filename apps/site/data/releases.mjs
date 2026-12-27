@@ -2,7 +2,7 @@
 // download link of the site. Change the version here after a release.
 export const releases = 'https://github.com/xvpfoundation/xvp/releases'
 
-const version = '0.1.1'
+const version = '0.2.0'
 
 export const latest = {
   version,
