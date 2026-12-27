@@ -1046,20 +1046,79 @@ test('the Mac page floats Picture in Picture over the main window', async (t) =>
   }
 })
 
+test('the Mac page moves its windows only when motion is welcome', async (t) => {
+  const page = await open(t, { reducedMotion: 'no-preference' })
+  await page.goto(origin + 'platforms/macos/')
+  const moving = () =>
+    page
+      .locator('#windows, #open, #timeline')
+      .evaluateAll((scenes) =>
+        scenes.map((scene) => scene.getAnimations({ subtree: true }).length > 0),
+      )
+  assert.deepEqual(await moving(), [true, true, true])
+  const picture = page.locator('.mac-pip .app-window').last()
+  const position = (block) =>
+    picture.evaluate(async (element, block) => {
+      element.parentElement.scrollIntoView({ block, behavior: 'instant' })
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      const main = element.parentElement.getBoundingClientRect()
+      const frame = element.getBoundingClientRect()
+      return [frame.left - main.left, frame.width].map(Math.round)
+    }, block)
+  const [left, width] = await position('end')
+  const corner = await position('center')
+  assert.ok(corner[0] > left && corner[1] < width)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.deepEqual(await moving(), [false, false, false])
+  assert.deepEqual(await position('end'), corner)
+  assert.deepEqual(await position('center'), corner)
+})
+
+test('the Mac panel stays put as its tabs change', async (t) => {
+  const page = await open(t, { reducedMotion: 'reduce' })
+  await page.goto(origin + 'platforms/macos/')
+  await page.evaluate(() => document.fonts.ready)
+  const tour = page.locator('.tour')
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    const frames = []
+    for (const tab of await tour.getByRole('tab').all()) {
+      await tab.click()
+      const image = await tour.getByRole('tabpanel').locator('img').boundingBox()
+      const top = (await tour.boundingBox()).y
+      frames.push([Math.round(image.y - top), Math.round(image.height)])
+    }
+    for (const frame of frames) assert.deepEqual(frame, frames[0], String(width))
+  }
+})
+
 test('the Mac page shows the app, one part of the panel at a time', async (t) => {
   const page = await open(t, { ...phone, reducedMotion: 'reduce' })
   const shown = (picture) =>
     picture.evaluate((image) => image.decode().then(() => new URL(image.currentSrc).pathname))
   await page.goto(origin + 'platforms/macos/')
+  assert.ok(
+    await page
+      .locator('main img')
+      .evaluateAll((images) => images.every((image) => !image.draggable)),
+  )
   const first = page.locator('.app-window img').first()
   assert.equal(await first.getAttribute('fetchpriority'), 'high')
   assert.match(await shown(first), /^\/macos\/player-\d+\.avif$/)
   const tour = page.locator('.tour')
-  for (const name of ['Picture', 'Sound', 'Subtitles', 'Chapters', 'Playlist']) {
-    await tour.getByRole('tab', { name }).tap()
+  const panels = {
+    Video: 'picture',
+    Audio: 'sound',
+    Subtitles: 'subtitles',
+    Chapters: 'chapters',
+    Playlist: 'playlist',
+  }
+  assert.deepEqual(await tour.getByRole('tab').allTextContents(), Object.keys(panels))
+  for (const [name, file] of Object.entries(panels)) {
+    await tour.getByRole('tab', { name, exact: true }).tap()
     const panel = tour.getByRole('tabpanel', { name })
     assert.equal(await tour.locator('[role=tabpanel]:visible').count(), 1)
-    assert.match(await shown(panel.locator('img')), new RegExp(`^/macos/${name.toLowerCase()}-`))
+    assert.match(await shown(panel.locator('img')), new RegExp(`^/macos/${file}-`))
     await fits(page, name)
   }
   for (const name of ['inline', 'pip']) {

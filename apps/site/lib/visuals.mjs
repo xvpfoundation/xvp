@@ -34,7 +34,7 @@ export const screen = (kind, label = '') => {
 
 /** The first picture of the sample video, no larger than the screen needs. */
 export const poster = (sizes, attributes) =>
-  `<picture><source type="image/avif" srcset="${[828, 1280, 1920].map((width) => `/night-signal-start-${width}.avif ${width}w`).join(', ')}" sizes="${sizes}"><img src="/night-signal-start.jpg" width="1280" height="720" ${attributes}></picture>`
+  `<picture><source type="image/avif" srcset="${[828, 1280, 1920].map((width) => `/night-signal-start-${width}.avif ${width}w`).join(', ')}" sizes="${sizes}"><img draggable="false" src="/night-signal-start.jpg" width="1280" height="720" ${attributes}></picture>`
 
 /** The folded corner and the mark for each type of file. */
 export const fileIcons = (symbols) =>
@@ -73,7 +73,7 @@ const windows = {
 
 /** A window of the Mac app as it looks on the screen. Some come in light and in dark.
     `first` is for the one at the top of a page, which must not wait for the others. */
-export const appWindow = (name, sizes, alt, { first = false } = {}) => {
+export const appWindow = (name, sizes, alt, { first = false, panel = false } = {}) => {
   const [width, height, widths, themed] = windows[name]
   const files = (look) =>
     widths.map((one) => `/macos/${name}${look}-${one}.avif ${one}w`).join(', ')
@@ -81,7 +81,10 @@ export const appWindow = (name, sizes, alt, { first = false } = {}) => {
   const dark = themed
     ? `<source media="(prefers-color-scheme: dark)" srcset="${files('-dark')}" sizes="${sizes}">`
     : ''
-  return `<picture class="app-window">${dark}<img src="/macos/${name}${usual}-${widths[0]}.avif" srcset="${files(usual)}" sizes="${sizes}" width="${width / 2}" height="${height / 2}" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} alt="${escape(alt)}"></picture>`
+  const closeup = panel
+    ? `<source media="(max-width: 47.99rem)" srcset="/macos/${name}-720.avif" width="360" height="630">`
+    : ''
+  return `<picture class="app-window">${closeup}${dark}<img draggable="false" src="/macos/${name}${usual}-${widths[0]}.avif" srcset="${files(usual)}" sizes="${sizes}" width="${width / 2}" height="${height / 2}" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} alt="${escape(alt)}"></picture>`
 }
 
 /** Pictures in a row, each with its number, like the ones that the test lab reads back. */

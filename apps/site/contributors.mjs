@@ -24,6 +24,6 @@ export const faces = (people) =>
   people
     .map(
       ({ login, id }) =>
-        `<li><a href="https://github.com/${login}"><img src="/people/${Number(id)}" width="160" height="160" alt="" loading="lazy" decoding="async">${login}</a></li>`,
+        `<li><a href="https://github.com/${login}"><img src="/people/${Number(id)}" width="160" height="160" draggable="false" alt="" loading="lazy" decoding="async">${login}</a></li>`,
     )
     .join('')

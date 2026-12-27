@@ -7,11 +7,34 @@
     fill: #67f9d1;
   }
 
-  /* ---- A window of the Mac app ---- appWindow(). The corners of the picture are clear,
-     so the shadow is the one of the window. */
+  /* WebKit repaints a filtered shadow as controls move over the window.
+     The floating player already includes its system shadow. */
   .app-window img {
     width: 100%;
-    filter: drop-shadow(0 1rem 2rem light-dark(#11111433, #00000080));
+    border-radius: min(2%, var(--radius-panel));
+    box-shadow: 0 1rem 2rem light-dark(#11111433, #00000080);
+  }
+  .mac-pip .app-window:last-child img {
+    box-shadow: none;
+  }
+
+  .mac-drop,
+  .mac-controls {
+    position: relative;
+    min-inline-size: 0;
+  }
+  .mac-drop > img,
+  .mac-drop > svg {
+    display: none;
+  }
+  /* The 552 by 87 point bar in the 700 by 394 point player. */
+  .mac-controls > img {
+    position: absolute;
+    top: 71.05%;
+    left: 10.57%;
+    width: 78.86%;
+    border-radius: 5.07% / 32.18%;
+    box-shadow: 0 0.4rem 1rem #0004;
   }
 
   /* ---- Screens ---- One unit is a hundredth of the scene's width. */
@@ -540,7 +563,7 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) {
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
     @layer components {
       /* Near screens pass faster than far ones. On all of them the camera pulls back at the
@@ -585,10 +608,110 @@
       }
     }
     @layer components {
+      .mac-hero,
+      #windows .app-window,
+      .mac-drop,
+      .mac-controls,
+      .mac-pip,
+      .mac-dial {
+        view-timeline: --scene block;
+      }
+      .mac-hero img {
+        animation: player-back linear both;
+        animation-timeline: --scene;
+        animation-range: exit 0% exit 90%;
+      }
+      #windows .app-window img {
+        transform-origin: 25% 38%;
+        animation: open-window var(--ease) both;
+        animation-timeline: --scene;
+        animation-range: cover 14% cover 43%;
+      }
+      .mac-drop > img {
+        display: block;
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        animation: drop-target ease-in-out both;
+        animation-timeline: --scene;
+        animation-range: cover 32% cover 48%;
+      }
+      .mac-drop > svg {
+        display: block;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 9%;
+        translate: -50% -50%;
+        color: #67f9d1;
+        animation: drop-file var(--ease) both;
+        animation-timeline: --scene;
+        animation-range: cover 24% cover 48%;
+      }
+      .mac-controls > img {
+        animation: move-controls var(--ease) both;
+        animation-timeline: --scene;
+        animation-range: cover 30% cover 50%;
+      }
+      .mac-pip .app-window:last-child {
+        animation: dock-picture var(--ease) both;
+        animation-timeline: --scene;
+        animation-range: entry 52% cover 45%;
+      }
+      .mac-dial circle {
+        animation: trace-dial var(--ease) both;
+        animation-timeline: --scene;
+        animation-range: entry 25% cover 45%;
+      }
       .corner .picture {
         animation: to-corner linear both;
         animation-timeline: --scene;
         animation-range: cover 32% cover 58%;
+      }
+    }
+    @keyframes player-back {
+      to {
+        transform: scale(0.96);
+      }
+    }
+    @keyframes open-window {
+      from {
+        transform: scale(0.9);
+      }
+    }
+    @keyframes drop-target {
+      from {
+        opacity: 1;
+      }
+      to {
+        opacity: 0;
+      }
+    }
+    @keyframes drop-file {
+      from {
+        transform: translate(-190%, 75%) rotate(-12deg);
+      }
+      68% {
+        opacity: 1;
+      }
+      to {
+        opacity: 0;
+        transform: scale(0.35);
+      }
+    }
+    @keyframes move-controls {
+      from {
+        transform: translate(6%, -56%);
+      }
+    }
+    @keyframes dock-picture {
+      from {
+        transform: translate(-24%, -22%) scale(1.14);
+      }
+    }
+    @keyframes trace-dial {
+      from {
+        transform: rotate(-120deg);
       }
     }
     @keyframes to-corner {

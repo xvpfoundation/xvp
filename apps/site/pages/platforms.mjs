@@ -441,36 +441,35 @@ const directory = types
 
 const wide = '(min-width: 77rem) 70rem, 91vw'
 const half = '(min-width: 77rem) 41rem, (min-width: 60rem) 54vw, 91vw'
-const cut = '(max-width: 47.99rem) 200vw, ' + wide
 const panels = [
   [
     'picture',
-    'Picture',
-    'Straighten a sideways recording, mirror the picture or zoom in on a detail.',
+    'Video',
+    'Rotate a clip, mirror the image or zoom in for a closer look.',
     'The Video panel with controls for playback speed, rotation, zoom and color.',
   ],
   [
     'sound',
-    'Sound',
-    'Bring voices forward with the equalizer. For a local file, move the audio up to five seconds in either direction.',
+    'Audio',
+    'Fine-tune the equalizer. Sync local audio in 10 ms steps up to ±5 seconds.',
     'The Audio panel with a speaker selector, audio delay and ten equalizer bands set to Clear voices.',
   ],
   [
     'subtitles',
     'Subtitles',
-    'Search for a line, jump to it and replay it. Adjust the timing of each language separately.',
-    'The Subtitles panel with English and Spanish selected and a search field for dialogue.',
+    'Search for a line of dialogue. Jump to the scene or play it on repeat.',
+    'The Subtitles panel shows English and Spanish tracks and a search field.',
   ],
   [
     'chapters',
     'Chapters',
-    'Press Command-B to name a moment. Your bookmarks sit above the chapters that came with the video.',
+    'Press Command-B to save a bookmark alongside the video’s chapters.',
     'Two named bookmarks above six chapters, with the current chapter highlighted.',
   ],
   [
     'playlist',
     'Playlist',
-    'Drop a folder to make a playlist. Save the session to reopen the same video at the same moment.',
+    'Drop a folder to make a playlist. Save the session to keep your place.',
     'Three videos in the playlist, with the current one marked and controls to shuffle or repeat.',
   ],
 ]
@@ -494,7 +493,7 @@ const dial = `<figure class="mac-dial">
       <path d="M58.76 240a140 140 0 1 1 242.48 0" stroke="var(--chart-grid)"/>
       <path d="M58.76 240a140 140 0 1 1 242.48 0" stroke="var(--chart-ours)" pathLength="100" stroke-dasharray="${saved} 100"/>
     </g>
-    <circle cx="180" cy="30" r="8" fill="var(--text-primary)" stroke="var(--surface-page)" stroke-width="3" transform="rotate(${saved * 2.4 - 120} 180 170)"/>
+    <circle cx="180" cy="30" r="8" fill="var(--text-primary)" stroke="var(--surface-page)" stroke-width="3" style="transform-origin:180px 170px;transform:rotate(${saved * 2.4 - 120}deg)"/>
   </svg>
   <figcaption><strong>${saved}%</strong> less startup time<span class="visually-hidden"> than AVPlayer in the local file test</span></figcaption>
 </figure>`
@@ -520,13 +519,13 @@ check('macos', {
 const macos = {
   title: 'XVP for macOS',
   breadcrumb: 'macOS',
-  description: `Download XVP for Mac. Play local videos and streams, search subtitles, save bookmarks and adjust audio in a native Mac player. ${latest.players.macos.detail}.`,
+  description: `Play videos and streams on your Mac. Search dialogue, watch with two subtitle tracks and pick up where you left off. ${latest.players.macos.detail}.`,
   styles: ['/pages/platforms.css'],
   scripts: ['/platforms.js'],
   className: 'platform macos',
   body: `<div class="wrap page-top mac-intro">
   <div class="mac-title">
-    <img src="/macos/icon.avif" alt="" width="256" height="256">
+    <img draggable="false" src="/macos/icon.avif" alt="" width="256" height="256">
     <h1>XVP for macOS</h1>
   </div>
   <div class="mac-download">
@@ -539,28 +538,32 @@ const macos = {
 </div>
 
 <div class="wrap mac-hero">
-  ${appWindow('player', wide, 'XVP on macOS with playback controls and a chapter timeline floating along the bottom of the video.', { first: true })}
+  ${appWindow('player', wide, 'Playback controls and chapter markers along the bottom of the video.', { first: true })}
 </div>
 
 <section class="chapter wrap mac-pair" id="windows" aria-labelledby="windows-title">
-  ${head('windows', 'Pick up where you left off', 'Search Recents by name or spot a familiar frame. Open a private window to keep it out of Recents.', false)}
-  ${appWindow('welcome', half, 'The Welcome window with three ways to open a video, a search field and recent videos with progress bars.')}
+  ${head('windows', 'Pick up where you left off', 'Search Recents and press Return to resume. Open a private window to watch without saving your history.', false)}
+  ${appWindow('welcome', half, 'The Welcome window shows thumbnails and progress bars for three recent videos.')}
 </section>
 
 <section class="chapter wrap mac-pair reverse" id="open" aria-labelledby="open-title">
-  ${head('open', 'Drop in your subtitles', 'Drop the video and its subtitles together, or add a subtitle file while you watch. XVP also looks beside the video for a matching file.', false)}
-  ${appWindow('drop', half, 'XVP highlights the window and shows Drop to add subtitles as a subtitle file approaches.')}
+  ${head('open', 'Drop in your subtitles', 'Drag a subtitle file onto a video as it plays. If both files share a name and a folder, XVP pairs them automatically.', false)}
+  <div class="mac-drop">
+    ${appWindow('drop', half, 'A dotted outline marks the drop area for subtitles.')}
+    <img src="/macos/beacon.avif" draggable="false" alt="" width="1280" height="720" loading="lazy">
+    <svg aria-hidden="true" viewBox="0 0 64 80"><use href="#file-paper" fill="#102e2a"/><use href="#file-Captions"/></svg>
+  </div>
 </section>
 
 <section class="band lights-down" id="panel" aria-labelledby="panel-title">
   <div class="wrap">
-    ${head('panel', 'One panel, five views', 'Change the picture, tune the sound or choose what plays next. The video stays the same size.')}
+    ${head('panel', 'One panel, five views', 'Fine-tune the sound or choose what plays next. The panel floats over the video, so the picture stays the same size.')}
     <div class="tour" data-tabs>
       <div class="segments" role="tablist" aria-label="Parts of the panel" hidden>${panels.map(([id, name]) => `<button type="button" role="tab" id="tab-${id}" aria-controls="part-${id}">${name}</button>`).join('')}</div>
       ${panels
         .map(
           ([id, , text, alt]) =>
-            `<div id="part-${id}" role="tabpanel" tabindex="0" aria-labelledby="tab-${id}"><p class="lead">${text}</p>${appWindow(id, cut, alt)}</div>`,
+            `<div id="part-${id}" role="tabpanel" tabindex="0" aria-labelledby="tab-${id}"><p class="lead">${text}</p>${appWindow(id, wide, alt, { panel: true })}</div>`,
         )
         .join('\n      ')}
     </div>
@@ -568,65 +571,45 @@ const macos = {
 </section>
 
 <section class="chapter wrap mac-pair" id="pip" aria-labelledby="pip-title">
-  ${head('pip', 'Picture in Picture', 'Keep the video above other windows while you work. Skip ten seconds, scrub through a scene or return to XVP from the floating window.', false)}
+  ${head('pip', 'Picture in Picture', 'Keep watching while you take notes or browse the web. Play, pause or skip ahead in the floating window.', false)}
   <div class="mac-pip">
-    ${appWindow('inline', half, 'The main player with a Return to Window button.')}
-    ${appWindow('pip', '(min-width: 60rem) 18rem, 40vw', 'The macOS Picture in Picture window with play, skip, timeline, close and restore controls.')}
+    ${appWindow('inline', half, 'The main player shows the Return to Window button.')}
+    ${appWindow('pip', '(min-width: 60rem) 18rem, 40vw', 'The floating macOS player includes a timeline and controls to play, skip, close or restore the video.')}
   </div>
 </section>
 
 <section class="chapter wrap mac-pair reverse" id="languages" aria-labelledby="languages-title">
-  ${head('languages', 'Two languages at once', 'Load two text subtitle files to follow a conversation in both languages. One line sits near the top of the video and the other near the bottom.', false)}
-  ${appWindow('dialogue', half, 'An English subtitle near the bottom of the video and its Spanish translation near the top.')}
+  ${head('languages', 'Subtitles in two languages', 'Read the original dialogue and a translation together. Load two text subtitle files and sync each one separately.', false)}
+  ${appWindow('dialogue', half, 'Spanish subtitles at the top of the video and English at the bottom.')}
 </section>
 
 <section class="chapter wrap mac-pair" id="timeline" aria-labelledby="timeline-title">
-  ${head('timeline', 'Playback within reach', 'Drag the controls anywhere in the window. Choose the buttons you use most and find the rest in the menu.', false)}
-  ${appWindow('compact', half, 'The floating controls in a smaller window, with a volume slider, playback buttons and timeline.')}
-</section>
-
-<section class="chapter wrap" id="measured" aria-labelledby="measured-title">
-  <div class="mac-performance">
-    <div class="chapter-head">
-      <h2 id="measured-title">Powered by the XVP SDK</h2>
-      <p>The first frame of a local video appeared in <strong>${localStart.text}</strong> with XVP and ${systemStart.text} with AVPlayer on ${host('apple')}.${note('speed', 'How we measured', 'Median of six runs with an H.264 video and a development build based on XVP Apple 0.1.1. Each player opened the same local file in a new process. We timed the first frame on screen. The streaming test used a 50 Mbps link with 40 ms added to each request. Memory is for local playback. The size of libVLC 3.0.24 includes all its plugins.')}</p>
-      <p>XVP uses more memory than AVPlayer and less than libVLC. Smaller values are better in all three charts.</p>
-    </div>
-    ${dial}
+  ${head('timeline', 'Customize the controls', 'Drag the controls clear of subtitles or a scoreboard. Control-click the bar to choose which buttons stay in view.', false)}
+  <div class="mac-controls">
+    ${appWindow('compact', half, '')}
+    <img src="/macos/controls.avif" draggable="false" alt="Volume, playback buttons and the timeline in a compact control bar." width="552" height="87" loading="lazy">
   </div>
-  <div class="charts three">
-    ${chart('First picture of a stream', standings('apple-hls', 'start'))}
-    ${chart('Memory with a file', standings('apple', 'memory'))}
-    ${chart(
-      'Size in an app',
-      standings('apple', 'size').map((one) =>
-        one.value ? one : { ...one, text: 'Part of macOS' },
-      ),
-    )}
-  </div>
-  ${formats('macos', 'Test files that play on macOS')}
-  <a class="go" href="/benchmarks/#bench-apple">See the charts and the method</a>
 </section>
 
 <section class="chapter wrap" id="trackpad" aria-labelledby="trackpad-title">
-  ${head('trackpad', 'Under your fingertips', 'Slide along the timeline to preview a frame. Feel a tap when you reach a chapter or bookmark.')}
+  ${head('trackpad', 'Trackpad gestures', 'Scrub through a video to preview frames. Feel a tap as you reach a chapter or bookmark.')}
   <ul class="gestures">
-    <li><h3>Pinch to resize</h3><p>The window follows your fingers. In full screen, the picture does.</p></li>
-    <li><h3>Hold to speed up</h3><p>Hold the forward button for double speed. Release it to return to your pace.</p></li>
-    <li><h3>Double-tap to expand</h3><p>Tap twice with two fingers to fill the screen. Do it again to restore the window.</p></li>
+    <li><h3>Resize and zoom</h3><p>Pinch to resize the window or zoom in on the video in full screen.</p></li>
+    <li><h3>Fast-forward</h3><p>Hold the forward button to play faster. Release to return to your previous speed.</p></li>
+    <li><h3>Full screen</h3><p>Double-tap with two fingers to enter or leave full screen.</p></li>
   </ul>
 </section>
 
 <section class="chapter wrap" id="more" aria-labelledby="more-title">
-  ${head('more', 'Beyond the player', 'Pause to select text in a frame, or send a still with the Share menu.')}
+  ${head('more', 'Video tools', 'Pause to copy text from a frame or share a still image.')}
   <div class="mac-utilities">
-    <figure>${appWindow('address', '(min-width: 48rem) 30rem, 91vw', 'The Open Location window with a field for a stream address and a Paste button.')}<figcaption><b>Open a stream.</b> Paste an HLS, DASH or Smooth Streaming address.</figcaption></figure>
-    <figure>${appWindow('inspector', '(min-width: 48rem) 20rem, 76vw', 'The Inspector shows video and audio formats, dimensions, frame rate and dropped frames.')}<figcaption><b>Inspect a file.</b> Check its codecs and see how playback is going.</figcaption></figure>
+    <figure>${appWindow('address', '(min-width: 48rem) 30rem, 91vw', 'The Open Location window accepts a stream address or a file URL.')}<figcaption><b>Open Location.</b> Press Command-L and paste an HLS, DASH or Smooth Streaming URL.</figcaption></figure>
+    <figure>${appWindow('inspector', '(min-width: 48rem) 20rem, 76vw', 'Inspector shows video and audio formats, playback statistics and memory use.')}<figcaption><b>Inspector.</b> Check the codec, resolution, frame rate and dropped frames.</figcaption></figure>
   </div>
 </section>
 
 <section class="chapter wrap" id="extensions" aria-labelledby="extensions-title">
-  ${head('extensions', 'Supported file types', 'Choose an extension to see how XVP reads it. Playback also depends on the video and audio codecs inside the file.')}
+  ${head('extensions', 'Supported file types', 'Select an extension to check format support. Playback also depends on the codecs inside the file.')}
   ${fileIcons(new Set([...examples, ...types].map(([, symbol]) => symbol)))}
   <ul class="mac-files">${examples
     .map(
@@ -637,39 +620,39 @@ const macos = {
   ${more(
     `All ${endings.size} extensions`,
     `<dl class="mac-extensions">${directory}</dl>
-    <p>Use Open for files that XVP skips when you drop a folder. Add subtitle files such as .txt and .xml from the Subtitles panel. TTML supports text, timing and basic styles.</p>
+    <p>If a file is missing from a folder playlist, open it with Command-O. Add .txt and .xml subtitles in the Subtitles panel. TTML support covers text, timing and basic styles.</p>
     <a class="go" href="/formats/">Check a format or codec</a>`,
     { wide: true },
   )}
 </section>
 
 <section class="chapter wrap" id="use" aria-labelledby="use-title">
-  ${head('use', 'From the keyboard', 'These are the defaults in the player window. In Settings, change the letter keys or how far J and L skip. Find more shortcuts in the Help menu.')}
+  ${head('use', 'Keyboard shortcuts', 'Change letter shortcuts and skip intervals in Settings. See the full list in Help › Keyboard Shortcuts.')}
   <dl class="keys">${keys.map(shortcut).join('')}</dl>
 </section>
 
 <section class="chapter wrap" id="accessibility" aria-labelledby="accessibility-title">
-  ${head('accessibility', 'Accessibility', 'XVP follows the accessibility settings on your Mac. You can also adjust the way subtitles look as you watch.')}
+  ${head('accessibility', 'Accessibility', 'XVP follows your Mac’s settings for captions, contrast and motion.')}
   ${moves([
     [
       'VoiceOver',
-      'Hear your position and the length of the video as you move along the timeline. On live streams, hear how far you are behind live.',
+      'Hear elapsed and total time as you move along the timeline, or how far you are behind a live stream.',
     ],
     [
       'Switch Control',
-      'Playback controls stay on screen while Switch Control or VoiceOver is on, so you can take your time choosing a button.',
+      'Controls stay visible when Switch Control or VoiceOver is on, giving you time to make a selection.',
     ],
     [
       'Caption style',
-      'Use the caption style from your Mac, or change the size and position of text in the Subtitles panel.',
+      'Use your Mac’s caption style or set the size, color and position in the Subtitles panel.',
     ],
     [
       'Contrast and transparency',
-      'Turn on Increase Contrast or Reduce Transparency to give the side panel a solid background.',
+      'Turn on Increase Contrast or Reduce Transparency for a solid background behind the panel controls.',
     ],
     [
       'Reduce Motion',
-      'Open the panel, show the controls and drop files into the window with less animation.',
+      'Limit animations when opening the panel, revealing controls or dropping files.',
     ],
   ])}
 </section>
@@ -682,9 +665,32 @@ const macos = {
   ${code('Terminal', latest.players.macos.brew)}
 </section>
 
+<section class="chapter wrap" id="measured" aria-labelledby="measured-title">
+  <div class="mac-performance">
+    <div class="chapter-head">
+      <h2 id="measured-title">Powered by the XVP SDK</h2>
+      <p>In our local playback test, XVP displayed the first frame in <strong>${localStart.text}</strong>. AVPlayer took ${systemStart.text} on the same Mac.${note('speed', 'How we measured', `Median time to the first frame over six runs on ${host('apple')}. Each player opened the same H.264 file in a new process. We used a build based on XVP Apple 0.1.1. For HLS, we used a 50 Mbps connection with 40 ms added per request. The libVLC 3.0.24 size includes all plugins.`)}</p>
+      <p>During local playback, XVP used more memory than AVPlayer and less than libVLC.</p>
+    </div>
+    ${dial}
+  </div>
+  <div class="charts three">
+    ${chart('Time to first frame over HLS', standings('apple-hls', 'start'))}
+    ${chart('Memory during local playback', standings('apple', 'memory'))}
+    ${chart(
+      'Added app size',
+      standings('apple', 'size').map((one) =>
+        one.value ? one : { ...one, text: 'Part of macOS' },
+      ),
+    )}
+  </div>
+  ${formats('macos', 'Files played with video and audio')}
+  <a class="go" href="/benchmarks/#bench-apple">Explore the benchmarks</a>
+</section>
+
 ${build('macos', {
-  title: 'Add it to your app',
-  text: 'One Swift package for the Mac, iPhone, iPad and Apple TV. It is a SwiftUI view and an observable player.',
+  title: 'Build with the Apple SDK',
+  text: 'Add <code>PlayerView</code> to a SwiftUI app or build custom controls with <code>Player</code>. One package supports Mac, iPhone, iPad and Apple TV.',
   needs: 'Swift 6.2, macOS 15, Apple silicon',
   sample: `import SwiftUI
 import XVP
@@ -694,7 +700,6 @@ struct PlayerWindow: View {
     @State private var player = Player()
 
     var body: some View {
-        // The view brings its own controls and keys.
         PlayerView(player)
             .task { try? await player.open(video, autoplay: true) }
     }
@@ -705,14 +710,14 @@ struct PlayerWindow: View {
 ${works('macos')}
 
 ${next('macos', 'Next on macOS', [
-  ['HDR, proven', 'HDR10 and HLG, checked on the screen.'],
+  ['HDR playback', 'Verify HDR10 and HLG output on compatible displays.'],
   [
-    'A package without FFmpeg',
-    'It is smaller, and plays the common formats with XVP’s own readers and Apple’s decoders.',
+    'A smaller SDK option',
+    'Play common formats with XVP’s file readers and Apple’s decoders, without bundling FFmpeg.',
   ],
   [
-    'Subtitles in the small window',
-    'Today, text subtitles stay in the main window during Picture in Picture.',
+    'Floating subtitles',
+    'Show text subtitles in Picture in Picture. Today, they stay in the main window.',
   ],
 ])}`,
 }

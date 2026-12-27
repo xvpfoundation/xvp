@@ -16,12 +16,12 @@ const pairs = (rows) =>
 const logos = sponsors
   .map(
     ({ name, url, image }) =>
-      `<li><a href="${url}" rel="sponsored noopener"><img src="${image}" width="96" height="96" alt="">${escape(name)}</a></li>`,
+      `<li><a href="${url}" rel="sponsored noopener"><img draggable="false" src="${image}" width="96" height="96" alt="">${escape(name)}</a></li>`,
   )
   .join('')
 
 const portrait = ({ name, url, image, role, about }) =>
-  `<li><a href="${url}">${image ? `<img src="${image}" width="192" height="192" alt="">` : ''}<span><strong>${escape(name)}</strong>${role}</span></a><div><p>${about}</p></div></li>`
+  `<li><a href="${url}">${image ? `<img draggable="false" src="${image}" width="192" height="192" alt="">` : ''}<span><strong>${escape(name)}</strong>${role}</span></a><div><p>${about}</p></div></li>`
 
 const about = {
   title: 'About',

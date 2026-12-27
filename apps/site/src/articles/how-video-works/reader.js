@@ -45,6 +45,7 @@ function whenNear(selector, setup) {
   const pool = sources.map((s) => {
     const el = new Image()
     el.alt = ''
+    el.draggable = false
     el.loading = 'lazy'
     el.src = s
     return el
@@ -150,7 +151,6 @@ function whenNear(selector, setup) {
     sheet.addEventListener(name, (e) => {
       if (e.isPrimary && sheet.hasPointerCapture(e.pointerId)) point(e)
     })
-  sheet.addEventListener('dragstart', (e) => e.preventDefault())
   q('#bm-back').onclick = () => step(-1)
   q('#bm-step').onclick = () => step(1)
   choices.forEach(

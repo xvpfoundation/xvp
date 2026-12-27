@@ -109,7 +109,7 @@ export function markdown(text, { blocks = {} } = {}) {
       at++
     } else if (picture) {
       html.push(
-        `<figure><img src="${address(picture[2])}" alt="${escape(picture[1])}" loading="lazy" decoding="async"></figure>`,
+        `<figure><img draggable="false" src="${address(picture[2])}" alt="${escape(picture[1])}" loading="lazy" decoding="async"></figure>`,
       )
       at++
     } else if (/^(---|\*\*\*)$/.test(line)) {

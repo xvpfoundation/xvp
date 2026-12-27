@@ -20,6 +20,8 @@ test('local pages, links, artwork, and fragment targets resolve', async () => {
       const url = path.slice(0, -'index.html'.length)
       const page = await html(url)
       assert.equal(page.match(/<h1>/g)?.length, 1, url)
+      for (const [image] of page.matchAll(/<img\s[^>]+>/g))
+        assert.ok(image.includes('draggable="false"'), url + ' ' + image)
       for (const [, value] of page.matchAll(/(?:href|src)="([^"]+)"/g)) {
         const link = new URL(value, origin + url)
         if (link.origin !== origin || seen.has(link.href)) continue
@@ -201,7 +203,13 @@ test('the Mac page lists supported extensions and places accessibility with the 
   for (const end of endings(true)) if (!all.has(end)) assert.ok(!shown.has(end), end)
   const sections = [...page.matchAll(/<section [^>]*id="([^"]+)"/g)].map((match) => match[1])
   const keys = sections.indexOf('use')
-  assert.deepEqual(sections.slice(keys, keys + 3), ['use', 'accessibility', 'install'])
+  assert.deepEqual(sections.slice(keys, keys + 5), [
+    'use',
+    'accessibility',
+    'install',
+    'measured',
+    'start',
+  ])
   const accessibility = page.split('id="accessibility"')[1].split('</section>')[0]
   for (const term of ['Accessibility', 'VoiceOver', 'Switch Control', 'Reduce Motion'])
     assert.ok(accessibility.includes(term), term)

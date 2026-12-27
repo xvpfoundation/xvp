@@ -104,6 +104,7 @@ export function buildGuide() {
     cpSync(source + file, output + file)
   }
   const content = main
+    .replace(/<img(?=\s)/g, '<img draggable="false"')
     .replace('<select id="asset"', '<select id="asset" aria-describedby="advice"')
     .replaceAll('<select ', '<select class="field" ')
     .replace(

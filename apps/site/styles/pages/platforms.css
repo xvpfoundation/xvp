@@ -486,6 +486,18 @@
   .mac-download .button {
     min-height: var(--space-12);
   }
+  @media (max-width: 25rem) {
+    .mac-download .actions {
+      width: 100%;
+      gap: var(--space-3);
+    }
+    .mac-download .button {
+      flex: auto;
+    }
+    .mac-download .button:not(.quiet) {
+      padding-inline: var(--space-4);
+    }
+  }
   .mac-pair .app-window {
     display: block;
     min-inline-size: 0;
@@ -679,7 +691,7 @@
     .mac-pair.reverse {
       grid-template-columns: 7fr 4fr;
     }
-    .mac-pair.reverse .app-window {
+    .mac-pair.reverse > :last-child {
       grid-area: 1 / 1;
     }
   }
@@ -733,20 +745,22 @@
       min-height: 0;
     }
   }
-  /* A phone shows the part that the words are about. */
+  /* On phones the screenshot shows just the panel, at its own scale. */
   @media (max-width: 47.99rem) {
     .tour > .segments button {
+      min-height: 2.75rem;
       padding-inline: var(--space-2);
     }
     .tour .app-window img {
-      aspect-ratio: 4 / 5;
+      width: min(100%, 20rem);
+      margin-inline: auto;
       border-radius: var(--radius-panel);
-      object-fit: cover;
-      object-position: right;
     }
-    /* The subtitle is in the middle of the window, so it needs a wider part. */
-    #part-subtitles .app-window img {
-      aspect-ratio: 5 / 4;
+  }
+  @media (max-width: 23.4rem) {
+    .tour > .segments button {
+      flex: 1 1 max(33%, 5.5rem);
+      justify-content: center;
     }
   }
 
