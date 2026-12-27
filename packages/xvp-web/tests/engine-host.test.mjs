@@ -235,6 +235,49 @@ test('another language replaces the sound and nothing else', async (t) => {
   assert.deepEqual([seen.emptied, seen.cleared], [[1], []])
 })
 
+test('sound inside the video is hidden only from a film with sound of its own', async (t) => {
+  // A setup and two segments, each with picture and sound.
+  const bytes = await readFile('crates/xvp-core/tests/damaged/samples/pieces.mp4')
+  const parts = { v: [0, 1239], v1: [1239, 4373], v2: [4373, 8254] }
+  const manifest = film.replace('PT6S', 'PT4S').replace('avc1.42E01E', 'avc1.42E01E,mp4a.40.2')
+  const alone = manifest.replace(/<AdaptationSet mimeType="audio.*AdaptationSet>/s, '')
+  const count = (text, name) => text.split(name).length - 1
+  for (const [text, tracks] of [
+    [manifest, 1],
+    [alone, 2],
+  ]) {
+    const answer = (path) => (path in parts ? bytes.subarray(...parts[path]) : serve(text)(path))
+    const { host, output, seen } = simulate(t, answer)
+    const got = []
+    const { append } = output
+    output.append = async (track, mime, media, ...rest) => {
+      if (!track) got.push([mime, Buffer.from(media).toString('latin1')])
+      return append(track, mime, media, ...rest)
+    }
+    const { engine } = host
+    const stored = engine.stored.bind(engine)
+    const loaded = []
+    engine.stored = (id, media, ...rest) => {
+      loaded.push([media, media.slice()])
+      stored(id, media, ...rest)
+    }
+    host.play('https://media.test/film').catch(() => {})
+    await until(() => seen.ended)
+    assert.equal(got.length, 3)
+    // A queue keeps what it loaded ahead, and opens it again.
+    for (const [now, before] of loaded) assert.deepEqual(now, before)
+    for (const [mime] of got) assert.equal(mime.includes('mp4a'), tracks === 2, mime)
+    const [setup, ...segments] = got.map(([, media]) => media)
+    assert.deepEqual([count(setup, 'trak'), count(setup, 'trex')], [tracks, tracks])
+    for (const media of segments) assert.equal(count(media, 'traf'), tracks)
+    // Nothing moves, because the lists of the pictures say where they are.
+    assert.deepEqual(
+      [setup, ...segments].map((media) => media.length),
+      [1239, 3134, 3881],
+    )
+  }
+})
+
 test('a jump during another one counts, even before the browser reports it', async (t) => {
   const { host, output, seen, video } = simulate(t, serve(film))
   host.play('https://media.test/film').catch(() => {})
@@ -371,6 +414,53 @@ test('the page hears what the manifest says about the stream and its moments', a
   ])
   assert.deepEqual(hls.licences, [header.toString('hex')])
   assert.ok(!hls.asked.includes('cast.json'))
+})
+
+test('a show can end a little later than its playlist says', (t) => {
+  // Like a browser: no length below the last sound or picture.
+  const buffers = []
+  class Source extends Blob {
+    length = Infinity
+    get duration() {
+      return this.length
+    }
+    set duration(seconds) {
+      const late = buffers.some(({ buffered }) => buffered.length && buffered.end(0) > seconds)
+      if (late) throw new DOMException('below the last timestamp', 'InvalidStateError')
+      this.length = seconds
+    }
+    addSourceBuffer() {
+      const buffer = Object.assign(new EventTarget(), { buffered: { length: 0 } })
+      buffers.push(buffer)
+      return buffer
+    }
+  }
+  const usual = globalThis.MediaSource
+  globalThis.MediaSource = Source
+  const connection = new AbortController()
+  t.after(() => {
+    connection.abort()
+    globalThis.MediaSource = usual
+  })
+  const video = Object.assign(new EventTarget(), { currentTime: 0 })
+  const live = []
+  const media = new MediaOutput(
+    video,
+    connection.signal,
+    (is) => live.push(is),
+    () => {},
+  )
+  media.duration(Infinity)
+  media.prepare(0, 'video/mp4')
+  media.prepare(1, 'audio/mp4')
+  buffers[0].buffered = { length: 1, end: () => 32 }
+  buffers[1].buffered = { length: 1, end: () => 32.021 }
+  media.duration(32)
+  assert.equal(media.source.duration, 32.021)
+  assert.deepEqual(live, [true, false])
+  // A longer one stays as it is.
+  media.duration(60)
+  assert.equal(media.source.duration, 60)
 })
 
 test('a request leaves nothing behind on the signal of its connection', async (t) => {

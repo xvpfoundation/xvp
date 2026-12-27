@@ -155,6 +155,36 @@ private func run(_ loader: some Downloader, _ fetch: Fetch) async -> Transcript 
     #expect(server.requests.last?.headers["x-token"] == nil)
   }
 
+  @Test func whatAnApplicationAddsStaysWithTheServerItWasFor() async throws {
+    let other = try await MediaServer { .file(Data("other".utf8), for: $0) }
+    let target = other.url.appending(path: "film").absoluteString
+    let server = try await MediaServer { request in
+      switch request.path {
+      case "/away": .status(302, headers: ["Location": target])
+      case "/near": .status(302, headers: ["Location": "/own"])
+      default: .file(Data("own".utf8), for: request)
+      }
+    }
+    let loader = loader(server.url, headers: ["X-Token": "old"]) { request, _ in
+      var request = request
+      for name in ["X-Token", "X-Signed", "Cookie"] {
+        request.setValue("a=secret", forHTTPHeaderField: name)
+      }
+      request.setValue("gzip", forHTTPHeaderField: "Accept-Encoding")
+      return request
+    }
+    let near = await run(loader, fetch(server.url.appending(path: "near").absoluteString))
+    #expect(near.body == Data("own".utf8))
+    #expect(server.requests.last?.headers["x-signed"] == "a=secret")
+    #expect(server.requests.last?.headers["x-token"] == "a=secret")
+    let away = await run(loader, fetch(server.url.appending(path: "away").absoluteString, 0...2))
+    #expect(away.body == Data("oth".utf8))
+    let received = try #require(other.requests.last?.headers)
+    #expect(received.values.allSatisfy { !$0.contains("secret") && $0 != "old" })
+    #expect(received["range"] == "bytes=0-2")
+    #expect(received["accept-encoding"] == "identity")
+  }
+
   @Test(arguments: [
     ("https://a.test/film", "https://b.test/film", true),
     ("http://a.test/film", "http://a.test:8080/film", true),

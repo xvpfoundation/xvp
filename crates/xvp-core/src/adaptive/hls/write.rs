@@ -225,7 +225,10 @@ pub(crate) fn master(
         if let Some(channels) = channels {
             let _ = write!(text, ",CHANNELS=\"{channels}\"");
         }
-        let _ = writeln!(out, "{text},URI=\"{}\"", playlist.path);
+        if let Some(playlist) = playlist {
+            let _ = write!(text, ",URI=\"{}\"", playlist.path);
+        }
+        let _ = writeln!(out, "{text}");
     }
     for track in variant.subtitles.iter() {
         let text = named("SUBTITLES", &track.label, &track.language);
@@ -385,6 +388,7 @@ gone
 #EXT-X-SESSION-DATA:DATA-ID="com.a.year",VALUE=""
 #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Deutsch",LANGUAGE="de",URI="de",CHANNELS="6"
 #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English, described",LANGUAGE="en",URI="en",CHARACTERISTICS="public.accessibility.describes-video,public.translation"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Inside the video",LANGUAGE="fr"
 #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="t",NAME="Deutsch",LANGUAGE="de",FORCED=YES,URI="t1",CHARACTERISTICS="public.machine-generated"
 #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="t",NAME="Other",URI="t2"
 #EXT-X-MEDIA:TYPE=CLOSED-CAPTIONS,GROUP-ID="c",NAME="CC",LANGUAGE="en",INSTREAM-ID="CC1"
@@ -412,7 +416,7 @@ video
         assert_eq!(variants[0].audio[0].label, "x\"y");
         let (again, _) = whole(&master(&variants[0], extras.start, None, &[]));
         assert_eq!(again[0].audio[0].label, "x'y");
-        assert_eq!(again[0].audio[0].playlist.path, "s");
+        assert_eq!(again[0].audio[0].playlist.as_ref().unwrap().path, "s");
         assert_eq!(again[0].resolution, "");
     }
 

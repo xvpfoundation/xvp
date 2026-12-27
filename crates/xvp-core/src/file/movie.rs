@@ -569,7 +569,7 @@ fn named(list: &[u8]) -> Option<Vec<Chapter>> {
 
 // Where a part of the header lies in it. A table that the file leaves out is
 // empty and lies nowhere.
-fn place(header: &[u8], part: &[u8]) -> Range<usize> {
+pub(crate) fn place(header: &[u8], part: &[u8]) -> Range<usize> {
     let at = part.as_ptr().addr().wrapping_sub(header.as_ptr().addr());
     match at.checked_add(part.len()) {
         Some(end) if !part.is_empty() && end <= header.len() => at..end,

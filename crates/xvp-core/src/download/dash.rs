@@ -132,8 +132,8 @@ pub(super) fn draw(known: &Known<'_>, text: &str, base: &str) -> Result<Draft> {
     Ok(Draft::Ready(files.finish(), layout))
 }
 
-/// An ended live show can have lost its first periods, and only a live one may begin later
-/// than zero. So a position in the copy is less than the same one on the server.
+/// An ended live show can have lost its first periods. The copy begins at zero, so a time in
+/// its manifest is less than the same one on the server.
 fn start_at_zero(film: &mut Presentation) {
     let first = film.periods.first().map_or(Time::ZERO, |first| first.start);
     film.duration = film.duration.map(|end| end - first);

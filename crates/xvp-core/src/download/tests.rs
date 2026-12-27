@@ -443,6 +443,49 @@ fn the_height_counts_before_the_range_and_the_codec() {
 }
 
 #[test]
+fn sound_inside_the_video_is_stored_with_it() {
+    let master = "#EXTM3U\n\
+        #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"English\",LANGUAGE=\"en\",DEFAULT=YES\n\
+        #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"Talk\",LANGUAGE=\"en\",URI=\"talk.m3u8\"\n\
+        #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"Deutsch\",LANGUAGE=\"de\",URI=\"de.m3u8\"\n\
+        #EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO=\"a\"\nfilm.m3u8\n";
+    let mut server = Server::new(&[("master.m3u8", master.as_bytes())]);
+    for name in ["film", "talk", "de"] {
+        let list =
+            format!("#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\n{name}\n#EXT-X-ENDLIST\n");
+        let list = (format!("{name}.m3u8"), list.into_bytes());
+        let body = (name.to_owned(), name.as_bytes().to_vec());
+        server.files.extend([list, body]);
+    }
+    for (wishes, media, separate) in [
+        (vec![], ["film"].as_slice(), 0),
+        (vec!["en"], &["film"], 0),
+        (vec!["de"], &["de", "film"], 1),
+        (vec!["en", "de"], &["de", "film"], 2),
+    ] {
+        let wishes = Wishes {
+            audio: languages(&wishes),
+            ..Wishes::default()
+        };
+        let address = at("master.m3u8");
+        let disk = load(&server, &address, &wishes).unwrap();
+        let mut stored: Vec<_> = disk.media().iter().map(|&at| &disk.files[at]).collect();
+        stored.sort();
+        let stored: Vec<_> = stored
+            .iter()
+            .map(|file| str::from_utf8(file).unwrap())
+            .collect();
+        assert_eq!(stored, media, "{wishes:?}");
+        // The copy on the disk says so too.
+        let text = String::from_utf8(disk.get(&disk.offline(), &address, None)).unwrap();
+        let Ok(m3u8::Manifest::Master(variants, _)) = m3u8::parse_with_keys(&text, false) else {
+            panic!("{text}");
+        };
+        assert_eq!(variants[0].audio.len(), separate, "{text}");
+    }
+}
+
+#[test]
 fn a_master_can_have_the_name_of_any_playlist() {
     let shared = Server::shared();
     for name in ["video", "sound1", "text1", "preview", "master"] {
@@ -465,7 +508,7 @@ fn a_master_can_have_the_name_of_any_playlist() {
         };
         let lists = [
             &variant.playlist,
-            &variant.audio[0].playlist,
+            variant.audio[0].playlist.as_ref().unwrap(),
             &variant.subtitles[0].playlist,
         ];
         for list in lists {

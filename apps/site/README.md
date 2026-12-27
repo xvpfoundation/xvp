@@ -23,9 +23,9 @@ With the repository root dependencies installed and Google Chrome available, run
 
 ## API reference
 
-`npm run reference` at the repository root reads the public API of the SDKs, with its documentation, out of the code: the web one with the TypeScript compiler, the Apple one with the Swift compiler for all three platforms, and the Android one with Dokka. It writes `reference/<sdk>/<version>.json` for the version in `Cargo.toml`, and `lib/reference.mjs` turns each file into pages under `/docs/<sdk>/reference/<version>/`. Never edit these files. Change the comment in the code and run the command again.
+`npm run reference` at the repository root reads the public API of the SDKs, with its documentation, out of the code: the web one with the TypeScript compiler, the Apple one with the Swift compiler for all three platforms, and the Android one with Dokka. It writes `reference/<sdk>/<version>.json` for the version in `Cargo.toml`, and `lib/reference.mjs` turns each file into pages under `/docs/<sdk>/reference/<version>/`. Never edit these files. A release has the reference of its version, and that stays. After a release the code moves on, and the command writes nothing until the version is raised for the next one.
 
-`/docs/<sdk>/reference/` and `/docs/<sdk>/reference/latest/<type>/` lead to the newest version. Older versions stay, link to the newest and tell search engines to leave them out. The checks of each SDK fail if its file differs from the code, if something public has no documentation, or if the file of a released version changed.
+`/docs/<sdk>/reference/` and `/docs/<sdk>/reference/latest/<type>/` lead to the newest version. Older versions stay, link to the newest and tell search engines to leave them out. The checks of each SDK fail if something public has no documentation, or if the file of a released version changed. Between raising the version and the release, they also fail if the new file differs from the code.
 
 ## Markdown for coding agents
 

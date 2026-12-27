@@ -69,7 +69,7 @@ Each part has to work without the next one. Say in the issue which parts will fo
 ## Send a change
 
 1. Add a test that fails without the change.
-2. Update the guide when an API, a build command or a supported behavior changes. Document everything public in the code, and run `npm run reference` for the [API reference](apps/site/README.md#api-reference).
+2. Update the guide when an API, a build command or a supported behavior changes. Document everything public in the code. The next release makes the [API reference](apps/site/README.md#api-reference) from that.
 3. Run `npm run check`. It checks each area that differs from the main branch of your fork, so keep that one up to date.
 4. Open a draft while you still work on it, and mark it as ready when the checks pass on your computer. GitHub tests only what is ready.
 5. Say what you checked and on which platforms, and what you could not check. GitHub tests no playback on devices or in browsers. If you have no Mac, for example, that is fine as long as we know.

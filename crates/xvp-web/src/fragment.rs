@@ -83,6 +83,21 @@ pub(super) fn is_whole(bytes: &Uint8Array) -> bool {
     fragment::is_whole(&Outside(bytes))
 }
 
+/// Hide the sound inside a film from the browser. A setup tells which tracks that are, and
+/// its segments need them.
+pub(super) fn hide(bytes: Uint8Array, hidden: &mut Vec<u32>) -> Uint8Array {
+    let places = fragment::hide(&Outside(&bytes), hidden);
+    if places.is_empty() {
+        return bytes;
+    }
+    // A queue can open the same bytes again.
+    let bytes = bytes.slice(0, bytes.length());
+    for at in places {
+        bytes.subarray(at as u32, at as u32 + 4).copy_from(b"free");
+    }
+    bytes
+}
+
 /// The MIME type and the clock of a setup, or of a segment that brings its own.
 pub(super) fn header(bytes: &Uint8Array) -> Result<(String, Clock), &'static str> {
     // Remuxed segments usually keep the entire movie box in the first page.

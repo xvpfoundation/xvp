@@ -16,7 +16,7 @@ Nobody can change or replace a published release, and the same goes for a versio
 8. Open a pull request from the branch `release-<version>` and merge it, so that `main` has the new checksum too.
 9. Check the links on the [download page](https://xvpfoundation.com/downloads/). Maven Central can take a while to show a new version.
 
-Raise the version before the next change to an SDK, because the reference of a released version has to stay as it is. To repeat a draft, delete it and start the workflow again.
+Leave the version as it is until the next release, so that the website shows only what people can install. To repeat a draft, delete it and start the workflow again.
 
 ## What the workflow does
 

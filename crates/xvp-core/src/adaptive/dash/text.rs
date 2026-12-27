@@ -29,35 +29,6 @@ pub(super) fn is_text(rep: Node, set: Node) -> bool {
     }
 }
 
-// Protection on an optional text track must not require keys to play clear
-// media. Keep the existing key requirement for mixed and unknown sets.
-pub(super) fn requires_keys(root: Node) -> bool {
-    root.descendants().filter(Node::is_element).any(|owner| {
-        if child(owner, "ContentProtection").is_none() {
-            return false;
-        }
-        if owner.has_tag_name("Representation")
-            && let Some(set) = owner
-                .parent_element()
-                .filter(|n| n.has_tag_name("AdaptationSet"))
-        {
-            return !is_text(owner, set);
-        }
-        if owner.has_tag_name("AdaptationSet") {
-            let mut reps = owner
-                .children()
-                .filter(|n| n.has_tag_name("Representation"))
-                .peekable();
-            return if reps.peek().is_none() {
-                !is_text(owner, owner)
-            } else {
-                reps.any(|rep| !is_text(rep, owner))
-            };
-        }
-        true
-    })
-}
-
 fn format(rep: Node, set: Node) -> Option<&'static str> {
     if !is_text(rep, set) {
         return None;

@@ -30,7 +30,8 @@ struct WebTransport: Sendable {
   ) -> any Download {
     let request = request(fetch, at: url)
     let download = WebDownload(
-      private: Origin(url) == origin ? Array(headers.keys) : [], origin: origin, report: report)
+      private: Origin(url) == origin ? Array(headers.keys) : [], origin: origin,
+      unprepared: request, report: report)
     guard let prepare else {
       download.send(request, priority: fetch.reason.priority)
       return download
@@ -116,13 +117,17 @@ private final class WebDownload: NSObject, Download, URLSessionDataDelegate {
   private let state = Mutex(State())
   private let ownHeaders: [String]
   private let origin: Origin?
+  /// The request before the application changed it.
+  private let unprepared: URLRequest
   private let report: @Sendable (Progressed) -> Void
 
   init(
-    private headers: [String], origin: Origin?, report: @escaping @Sendable (Progressed) -> Void
+    private headers: [String], origin: Origin?, unprepared: URLRequest,
+    report: @escaping @Sendable (Progressed) -> Void
   ) {
     ownHeaders = headers
     self.origin = origin
+    self.unprepared = unprepared
     self.report = report
   }
 
@@ -163,6 +168,12 @@ private final class WebDownload: NSObject, Download, URLSessionDataDelegate {
     else { return nil }
     var request = request
     // Headers of the application can hold a secret for the server that it chose.
+    if let sent = task.originalRequest, to != sent.url.flatMap(Origin.init) {
+      for (name, value) in sent.allHTTPHeaderFields ?? [:] {
+        let usual = unprepared.value(forHTTPHeaderField: name)
+        if value != usual { request.setValue(usual, forHTTPHeaderField: name) }
+      }
+    }
     if to != origin {
       for name in ownHeaders { request.setValue(nil, forHTTPHeaderField: name) }
     }

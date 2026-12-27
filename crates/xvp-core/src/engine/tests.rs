@@ -897,6 +897,9 @@ impl Host {
                     assert!(edge.is_near(ms(length), ms(LAG + self.rounds * length / SEGMENT)));
                 }
                 self.output.insert(track, (edge, true));
+                // A browser takes no other length after the end.
+                let over = self.output.values().all(|(_, ended)| *ended);
+                assert!(!(over && self.timeline.2), "it ends while it is live");
             }
             Command::Status(status) => {
                 assert_ne!(self.status.last(), Some(&status));

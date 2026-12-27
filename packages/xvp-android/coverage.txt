@@ -1,0 +1,9 @@
+# How many percent of its lines the unit tests of a module have to run. The task checkCoverage
+# checks it. Raise a number when the tests run more. What needs a device counts as not run,
+# which is why core is low.
+core 79.9
+downloads 89.3
+media3 95.1
+session 91.3
+test 89.1
+ui 97.7

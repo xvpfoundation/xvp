@@ -96,6 +96,10 @@ pub(super) fn draw(known: &Known<'_>, text: &str, base: &str) -> Result<Draft> {
     audio = sounds.iter().map(|&at| audio[at].clone()).collect();
     // From here on a track names its file, and the list says where to load it from.
     for (at, track) in (1..).zip(&mut audio) {
+        // Sound inside the video comes with it.
+        let Some(playlist) = &mut track.playlist else {
+            continue;
+        };
         let list = List {
             label: format!("sound{at}"),
             identity: format!("{} {} {}", track.language, track.description, track.label),
@@ -103,7 +107,7 @@ pub(super) fn draw(known: &Known<'_>, text: &str, base: &str) -> Result<Draft> {
             optional: None,
             rate: SOUND,
         };
-        let from = std::mem::replace(&mut track.playlist, beside(&list.label));
+        let from = std::mem::replace(playlist, beside(&list.label));
         lists.push((list, from));
     }
 

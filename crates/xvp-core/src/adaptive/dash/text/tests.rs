@@ -240,8 +240,12 @@ fn text_protection_is_local_and_never_relaxes_media_key_requirements() {
         "<ContentProtection/>",
         r#"<ContentProtection/><Representation contentType="audio" codecs="mp4a.40.2"/>"#,
     );
+    // The clear sound plays. Without it, the locked one is all there is.
+    let p = parse_at(&mixed, false, |_| None).unwrap();
+    assert_eq!(p.periods[0].audio.len(), 1);
+    let only = mixed.replace(r#"Set contentType="audio""#, r#"Set contentType="text""#);
     assert_eq!(
-        parse_at(&mixed, false, |_| None).err(),
+        parse_at(&only, false, |_| None).err(),
         Some("Protected DASH requires a configured key system.")
     );
 }

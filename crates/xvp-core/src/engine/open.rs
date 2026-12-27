@@ -8,7 +8,7 @@ use super::{
     text::{self, Source},
 };
 use crate::{
-    adaptive::{Shape, dash, hls},
+    adaptive::{Shape, dash, hls, preferred_audio_track},
     address,
     captions::segment::Format,
     order::sort_by_key,
@@ -98,7 +98,7 @@ impl Offer {
             } => {
                 let open =
                     |address| Playlist::new(address, Arc::clone(&variables), preferences.licences);
-                hls_lanes(variants, open, &base, plays, permits)
+                hls_lanes(variants, open, &base, plays, permits, preferences)
             }
         }
     }
@@ -245,12 +245,8 @@ impl Offer {
             let starts = tracks.map(|r| p.start + r.segments.start(0).unwrap_or_default());
             starts.max()
         };
-        let first = manifest
-            .periods
-            .first()
-            .and_then(starts)
-            .unwrap_or_default();
-        let first = first.max(Time::ZERO);
+        let opening = manifest.periods.first()?;
+        let first = starts(opening).unwrap_or_default().max(Time::ZERO);
         let window = manifest.window.map(|w| {
             let end = ends(last).unwrap_or(w.end).min(w.end);
             (w.start.max(first), end)
@@ -259,7 +255,7 @@ impl Offer {
             .refresh
             .and_then(|refresh| batch_offset(&manifest.periods, manifest.delay, refresh));
         Some(Service {
-            earliest: window.map_or(Time::ZERO, |(start, _)| start),
+            earliest: window.map_or(opening.start, |(start, _)| start),
             length: manifest.duration,
             window,
             refresh: manifest.refresh,
@@ -517,6 +513,7 @@ fn hls_lanes(
     base: &str,
     plays: impl Fn(&String) -> bool,
     permits: impl Fn(u64) -> bool,
+    preferences: &Preferences,
 ) -> Result<Lanes, Error> {
     let groups = groups(&variants);
     variants.retain(|v| permits(v.bandwidth));
@@ -541,13 +538,26 @@ fn hls_lanes(
         variants.retain(picture);
     }
     let audio = hls::sound_group(variants.iter());
+    let tracks = audio.iter().map(|a| (a.language.as_str(), a.description));
+    let (language, description) = (&preferences.language, preferences.description);
+    let first = audio.get(preferred_audio_track(tracks, language, description));
+    // Sound inside the video cannot change places with sound beside it, so the viewer gets
+    // the kind that has the best match.
+    let is_inside = first.is_none_or(|a| a.playlist.is_none());
+    let has_inside = |v: &hls::Variant| {
+        v.audio.is_empty() || v.audio.iter().any(|option| option.playlist.is_none())
+    };
+    variants.retain(|v| {
+        if is_inside {
+            has_inside(v)
+        } else {
+            !v.audio.is_empty()
+        }
+    });
     let mut offered: Vec<(hls::Variant, Vec<Route>)> = Vec::new();
     // Which sound belongs to which servers.
     let mut sounds: Vec<(String, Arc<Vec<hls::Audio>>)> = Vec::new();
     for variant in variants {
-        if variant.audio.is_empty() != audio.is_empty() {
-            continue;
-        }
         let address = absolute(base, &variant.playlist.path)?;
         let twin = offered.iter_mut().find(|(v, _)| is_twin(v, &variant));
         let known = twin.as_ref().map_or(&[][..], |(_, routes)| routes);
@@ -582,8 +592,9 @@ fn hls_lanes(
         rendition(quality, routes.clone())
     });
     let mut lanes = vec![(Track::Video, video.collect())];
-    if !audio.is_empty() {
-        let sound = audio.iter().map(|option| {
+    if !is_inside {
+        let beside = audio.iter().filter(|option| option.playlist.is_some());
+        let sound = beside.map(|option| {
             let quality = Quality {
                 label: option.label.clone(),
                 language: option.language.clone(),
@@ -597,16 +608,16 @@ fn hls_lanes(
             };
             let mut routes: Vec<Route> = Vec::new();
             for (pathway, group) in &sounds {
-                let twin = group.iter().find(|a| {
+                let mut twins = group.iter().filter(|a| {
                     (&a.label, &a.language, a.description)
                         == (&option.label, &option.language, option.description)
                 });
-                if let Some(twin) = twin
+                if let Some(twin) = twins.find_map(|twin| twin.playlist.as_ref())
                     && routes.iter().all(|route| route.pathway != *pathway)
                 {
                     routes.push(Route {
                         pathway: pathway.clone(),
-                        addresses: vec![absolute(base, &twin.playlist.path)?],
+                        addresses: vec![absolute(base, &twin.path)?],
                     });
                 }
             }

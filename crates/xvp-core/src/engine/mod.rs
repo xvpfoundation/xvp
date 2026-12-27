@@ -735,6 +735,10 @@ impl Engine {
             (lane.room, lane.late) = (ahead, late);
         }
         if self.stage == Stage::Ready {
+            // An output has to know how long a show was before its tracks end.
+            if self.timeline.show {
+                self.measure();
+            }
             loop {
                 self.settle();
                 self.recover();

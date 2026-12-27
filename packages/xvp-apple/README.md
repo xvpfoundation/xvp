@@ -89,6 +89,8 @@ options.maximumBitrate = 5_000_000
 try await player.open(source, options: options, autoplay: true)
 ```
 
+Headers from `headers` and `prepareRequest` stay with their server. XVP leaves them out when a server redirects to another one.
+
 Subtitles in files of their own belong to the source as well. Each is a track, and loads once a viewer wants to read it:
 
 ```swift

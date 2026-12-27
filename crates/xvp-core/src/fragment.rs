@@ -9,7 +9,7 @@
 
 use crate::adaptive::cmaf::{self, Chunks};
 use crate::file::movie::{
-    self, Boxes, Run, Share, Streamed, Usual, child, decode_time, original, word,
+    self, Boxes, Run, Share, Streamed, Usual, child, decode_time, original, place, word,
 };
 use crate::file::{Kind, Track};
 use crate::media::video_codec;
@@ -482,6 +482,63 @@ pub fn is_whole(media: &(impl Bytes + ?Sized)) -> bool {
         }
     }
     at > 0 && at == count
+}
+
+/// The tracks with sound in a header that has pictures too.
+fn sounds(moov: &[u8]) -> Option<Vec<u32>> {
+    let mut picture = false;
+    let mut sounds = Vec::new();
+    for trak in traks(moov) {
+        match Outline::read(trak)? {
+            Some(track) if track.picture => picture = true,
+            Some(track) => sounds.push(track.clock()?.track),
+            None => (),
+        }
+    }
+    picture.then_some(sounds)
+}
+
+/// The number of the track that a box is about.
+fn number(name: &[u8; 4], body: &[u8]) -> Option<u32> {
+    match name {
+        b"trak" => Some(Outline::read(body)??.clock()?.track),
+        b"trex" => word(body, 4),
+        b"traf" => word(child(body, b"tfhd")?, 4),
+        _ => None,
+    }
+}
+
+/// Where to write `free` over the names of boxes, so that a browser passes over the sound
+/// inside a film. It would play that instead of the separate sound that the viewer chose.
+/// Nothing else moves. A header tells which tracks are `hidden`, and its segments need them.
+pub fn hide(media: &(impl Bytes + ?Sized), hidden: &mut Vec<u32>) -> Vec<usize> {
+    let mut places = Vec::new();
+    let mut at = 0;
+    while at < media.count() {
+        let mut header = media.part(at, 8);
+        if header.starts_with(&[0, 0, 0, 1]) {
+            header = media.part(at, 16);
+        }
+        let Ok(Some(size)) = cmaf::size(&header, at == 0) else {
+            break;
+        };
+        let size = usize::try_from(size).unwrap_or(usize::MAX);
+        if let Some(b"moov" | b"moof") = header.get(4..8) {
+            let whole = media.part(at, size);
+            let (name, body) = Boxes(&whole).next().unwrap_or((b"free", &[]));
+            if name == b"moov" {
+                *hidden = sounds(body).unwrap_or_default();
+            }
+            let usual = child(body, b"mvex").unwrap_or_default();
+            for (name, body) in Boxes(body).chain(Boxes(usual)) {
+                if number(name, body).is_some_and(|track| hidden.contains(&track)) {
+                    places.push(at + place(&whole, name).start);
+                }
+            }
+        }
+        at = at.saturating_add(size);
+    }
+    places
 }
 
 #[cfg(test)]

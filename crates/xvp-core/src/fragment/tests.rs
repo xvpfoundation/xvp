@@ -676,3 +676,39 @@ fn what_this_library_writes_can_be_read() {
     }
     assert!(rest.is_empty());
 }
+
+#[test]
+fn the_sound_inside_a_film_can_be_hidden() {
+    let film = include_bytes!("../../tests/damaged/samples/pieces.mp4");
+    let (setup, media) = film.split_at(1239);
+    let whole = Header::read(setup).unwrap();
+    let is_picture = |s: &Sample| whole.tracks()[s.track].kind == Kind::Video;
+    let pictures: Vec<_> = whole.samples(media).unwrap();
+    let pictures: Vec<_> = pictures.into_iter().filter(is_picture).collect();
+    let hidden = |bytes: &[u8], tracks: &mut Vec<u32>| {
+        let mut bytes = bytes.to_vec();
+        for at in hide(&bytes, tracks) {
+            bytes[at..at + 4].copy_from_slice(b"free");
+        }
+        bytes
+    };
+    let mut tracks = Vec::new();
+    let setup = hidden(setup, &mut tracks);
+    let media = hidden(media, &mut tracks);
+    assert_eq!(tracks.len(), 1);
+    let header = Header::read(&setup).unwrap();
+    assert_eq!(header.tracks().len(), 1);
+    assert_eq!(header.samples(&media).unwrap(), pictures);
+    assert!(!inspect(&setup).unwrap().0.contains("mp4a"));
+    // A segment can bring its own header, and what is hidden stays so.
+    let together = [&setup[..], &media].concat();
+    assert_eq!(hidden(film, &mut Vec::new())[..], together);
+    assert_eq!(hide(&together, &mut Vec::new()), []);
+    // Sound without pictures is all there is.
+    let sound = movie(&[empty(audio(aac(&[0x12, 0x10])))], &[SOUND]);
+    assert_eq!(hide(&sound, &mut Vec::new()), []);
+    // Half a film does no harm.
+    for end in 0..film.len() {
+        hide(&film[..end], &mut Vec::new());
+    }
+}

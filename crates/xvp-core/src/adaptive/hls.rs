@@ -32,7 +32,7 @@ pub struct Variant {
     pub resolution: String,
     /// The same with the frame rate, as numbers.
     pub shape: Shape,
-    /// External audio choices, with the default first.
+    /// Audio choices, with the default first. Empty if the only sound is inside the video.
     pub audio: Arc<Vec<Audio>>,
     /// External subtitle choices for this variant, with the default first.
     pub subtitles: Arc<Vec<Subtitle>>,
@@ -109,8 +109,8 @@ impl Formats {
 /// One named HLS audio rendition.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Audio {
-    /// Media playlist.
-    pub playlist: Resource,
+    /// Media playlist. None for the sound inside the video.
+    pub playlist: Option<Resource>,
     /// LANGUAGE is independent of the human-readable NAME.
     pub language: String,
     /// The audio playlist advertises description of the picture.
@@ -685,32 +685,34 @@ pub fn parse_with_keys(input: &str, has_keys: bool) -> Result<Manifest> {
                 if !groups.contains_key(group) {
                     let mut choices = Vec::new();
                     for entry in audio.iter().filter(|a| attr(a, "GROUP-ID") == Some(group)) {
-                        if let Some(path) = attr(entry, "URI") {
-                            let label = attr(entry, "NAME")
-                                .or_else(|| attr(entry, "LANGUAGE"))
-                                .unwrap_or("")
+                        let label = attr(entry, "NAME")
+                            .or_else(|| attr(entry, "LANGUAGE"))
+                            .unwrap_or("")
+                            .chars()
+                            .take(128)
+                            .collect();
+                        let playlist = attr(entry, "URI").map(|path| Resource::new(path, None));
+                        let option = Audio {
+                            description: characteristics(entry)
+                                .any(|item| item == "public.accessibility.describes-video"),
+                            making: Making::parse(entry),
+                            channels: attr(entry, "CHANNELS").and_then(hls_channels),
+                            playlist: playlist.transpose()?,
+                            language: attr(entry, "LANGUAGE")
+                                .unwrap_or_default()
                                 .chars()
                                 .take(128)
-                                .collect();
-                            let option = Audio {
-                                description: characteristics(entry)
-                                    .any(|item| item == "public.accessibility.describes-video"),
-                                making: Making::parse(entry),
-                                channels: attr(entry, "CHANNELS").and_then(hls_channels),
-                                playlist: Resource::new(path, None)?,
-                                language: attr(entry, "LANGUAGE")
-                                    .unwrap_or_default()
-                                    .chars()
-                                    .take(128)
-                                    .collect(),
-                                label,
-                            };
-                            if attr(entry, "DEFAULT") == Some("YES") {
-                                choices.insert(0, option);
-                            } else {
-                                choices.push(option);
-                            }
+                                .collect(),
+                            label,
+                        };
+                        if attr(entry, "DEFAULT") == Some("YES") {
+                            choices.insert(0, option);
+                        } else {
+                            choices.push(option);
                         }
+                    }
+                    if choices.iter().all(|option| option.playlist.is_none()) {
+                        choices.clear();
                     }
                     groups.insert(group, Arc::new(choices));
                 }
@@ -942,7 +944,8 @@ video.m3u8
         };
         assert_eq!(v[0].audio[0].language, "nl");
         assert_eq!(v[0].audio[0].label, "Dutch");
-        assert_eq!(v[0].audio[0].playlist.path, "a,b.m3u8");
+        let playlist = v[0].audio[0].playlist.as_ref().unwrap();
+        assert_eq!(playlist.path, "a,b.m3u8");
         assert_eq!(v[0].codecs, "avc1.42,mp4a.40.2");
     }
 

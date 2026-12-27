@@ -810,7 +810,12 @@ export class MediaOutput {
       this.replayRange = undefined
     }
     this.signal.throwIfAborted()
-    this.source.duration = seconds
+    // Sound can end a little later than its playlist says, and a browser refuses a length
+    // below what it has.
+    const ends = Array.from(this.buffers.values(), ({ buffer: { buffered } }) =>
+      buffered.length ? buffered.end(buffered.length - 1) : 0,
+    )
+    this.source.duration = Math.max(seconds, ...ends)
     this.presentationDuration = seconds
     this.text.ready = true
     this.describe(!Number.isFinite(seconds))

@@ -283,7 +283,10 @@ other
         let tracks = &variants[0].subtitles;
         assert!(Arc::ptr_eq(tracks, &variants[1].subtitles));
         assert!(variants[2].subtitles.is_empty());
-        assert_eq!(variants[1].audio[0].playlist.path, "sound");
+        assert_eq!(
+            variants[1].audio[0].playlist.as_ref().unwrap().path,
+            "sound"
+        );
         assert_eq!(tracks.len(), 2);
         assert_eq!((&*tracks[0].label, &*tracks[0].language), ("Deutsch", "de"));
         assert!(!tracks[0].forced);
