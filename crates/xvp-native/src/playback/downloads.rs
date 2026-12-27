@@ -839,6 +839,84 @@ mod tests {
         }
     }
 
+    fn file(name: &str) -> Resource {
+        Resource {
+            path: name.into(),
+            range: None,
+        }
+    }
+
+    /// Ask for a file, and lose the connection after the first bytes of it.
+    fn lose(downloads: &mut Downloads, name: &str, here: usize, total: u64) {
+        let large = Plan {
+            limit: total,
+            ..Plan::default()
+        };
+        let whole = Response {
+            length: Some(total),
+            version: Some("\"1\""),
+            ..answer(200)
+        };
+        downloads.begin(ID, large, ms(0));
+        assert_eq!(downloads.resume(ID, &file(name), ms(0)), None);
+        downloads.responded(ID, &whole, ms(0)).unwrap();
+        downloads.received(ID, &vec![1; here], ms(10)).unwrap();
+        let lost = downloads.broke(ID, Cause::Lost, ms(10));
+        assert_eq!(lost, Some(Failure::Lost));
+    }
+
+    #[test]
+    fn only_a_few_beginnings_are_kept() {
+        let kept = |here: usize, names: &[&str]| {
+            let total = here as u64 + 100;
+            let mut downloads = Downloads::default();
+            for name in names {
+                lose(&mut downloads, name, here, total);
+            }
+            downloads.begin(ID, plan(), ms(20));
+            let mut found = Vec::new();
+            for name in names {
+                let missing = downloads.resume(ID, &file(name), ms(20));
+                assert!(missing.is_none_or(|part| part == (here as u64, total - 1)));
+                found.push(missing.is_some());
+            }
+            found
+        };
+        assert_eq!(kept(WORTH, &["a", "b", "c"]), [false, true, true]);
+        // Two of these are too large together.
+        assert_eq!(kept(ROOM / 2 + 1, &["a", "b"]), [false, true]);
+    }
+
+    #[test]
+    fn a_busy_server_can_send_the_rest_later() {
+        let mut downloads = Downloads::default();
+        let total = WORTH as u64 + 3;
+        lose(&mut downloads, "a", WORTH, total);
+        let missing = Some((WORTH as u64, total - 1));
+        let large = Plan {
+            limit: total,
+            ..Plan::default()
+        };
+        downloads.begin(ID, large, ms(20));
+        assert_eq!(downloads.resume(ID, &file("a"), ms(20)), missing);
+        let busy = downloads.responded(ID, &answer(503), ms(30));
+        assert_eq!(busy, Err(Failure::Status(503)));
+
+        downloads.begin(ID, large, ms(40));
+        assert_eq!(downloads.resume(ID, &file("a"), ms(40)), missing);
+        let range = format!("bytes {WORTH}-{}/{total}", total - 1);
+        let rest = Response {
+            range: Some(&range),
+            length: Some(3),
+            version: Some("\"1\""),
+            ..answer(206)
+        };
+        downloads.responded(ID, &rest, ms(50)).unwrap();
+        downloads.received(ID, &[2; 3], ms(60)).unwrap();
+        let done = downloads.finished(ID, ms(60)).unwrap().unwrap();
+        assert_eq!(done.bytes, [vec![1; WORTH], vec![2; 3]].concat());
+    }
+
     #[test]
     fn what_nobody_waits_for_is_ignored() {
         let mut downloads = Downloads::default();
