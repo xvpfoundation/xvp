@@ -612,8 +612,7 @@
       #windows .app-window,
       .mac-drop,
       .mac-controls,
-      .mac-pip,
-      .mac-dial {
+      .mac-pip {
         view-timeline: --scene block;
       }
       .mac-hero img {
@@ -657,11 +656,6 @@
         animation: dock-picture var(--ease) both;
         animation-timeline: --scene;
         animation-range: entry 52% cover 45%;
-      }
-      .mac-dial circle {
-        animation: trace-dial var(--ease) both;
-        animation-timeline: --scene;
-        animation-range: entry 25% cover 45%;
       }
       .corner .picture {
         animation: to-corner linear both;
@@ -707,11 +701,6 @@
     @keyframes dock-picture {
       from {
         transform: translate(-24%, -22%) scale(1.14);
-      }
-    }
-    @keyframes trace-dial {
-      from {
-        transform: rotate(-120deg);
       }
     }
     @keyframes to-corner {

@@ -1046,6 +1046,35 @@ test('the Mac page floats Picture in Picture over the main window', async (t) =>
   }
 })
 
+test('the Mac speedometer settles after one sweep and keeps the times in the charts', async (t) => {
+  const page = await open(t, { reducedMotion: 'no-preference' })
+  await page.goto(origin + 'platforms/macos/')
+  const dial = page.locator('.mac-dial')
+  assert.equal((await dial.locator('figcaption').textContent()).trim(), 'Fast from the start')
+  const charts = page.locator('#measured .charts figure')
+  assert.equal(await charts.count(), 4)
+  for (const chart of [charts.first(), charts.nth(1)])
+    assert.match(await chart.textContent(), /XVP.*ms.*AVPlayer.*ms/s)
+  const needle = dial.locator('.needle')
+  const reachesPivot = await needle.evaluate((el) => {
+    const box = el.querySelector('path').getBBox()
+    const pivot = parseFloat(getComputedStyle(el).transformOrigin.split(' ')[1])
+    return box.y < pivot && box.y + box.height > pivot
+  })
+  assert.ok(reachesPivot)
+  const angle = () => needle.evaluate((el) => getComputedStyle(el).transform)
+  const initial = await angle()
+  await dial.scrollIntoViewIfNeeded()
+  await page.waitForFunction(() => document.querySelector('.mac-dial.running'))
+  await needle.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  const final = await angle()
+  assert.notEqual(final, initial)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.reload()
+  assert.equal(await angle(), final)
+  assert.equal(await needle.evaluate((el) => el.getAnimations().length), 0)
+})
+
 test('the Mac page moves its windows only when motion is welcome', async (t) => {
   const page = await open(t, { reducedMotion: 'no-preference' })
   await page.goto(origin + 'platforms/macos/')

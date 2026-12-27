@@ -312,9 +312,6 @@
     gap: var(--space-12);
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
   }
-  .charts.three {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-  }
   .charts figcaption {
     margin-bottom: var(--space-6);
   }
@@ -536,12 +533,8 @@
   .mac-performance .chapter-head {
     margin: 0;
   }
-  .mac-performance strong {
-    color: var(--text-primary);
-  }
   .mac-dial {
     container-type: inline-size;
-    position: relative;
     width: min(100%, 30rem);
     justify-self: center;
     color: var(--text-muted);
@@ -550,16 +543,16 @@
     width: 100%;
   }
   .mac-dial figcaption {
-    position: absolute;
-    inset: 34% 0 auto;
+    margin-top: -13%;
     text-align: center;
     font-size: var(--type-lead);
     color: var(--text-secondary);
   }
   .mac-dial strong {
     display: block;
+    color: var(--text-primary);
     font-weight: var(--weight-display);
-    font-size: clamp(2.5rem, 19cqi, 6rem);
+    font-size: 15cqi;
     line-height: var(--leading-title);
     letter-spacing: var(--tracking-display);
   }

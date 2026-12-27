@@ -489,11 +489,11 @@ const panels = [
   ],
 ]
 
-// Compare the unrounded medians. A shorter wait fills more of the dial.
-const localStart = row('apple', 'start', 'XVP')
-const systemStart = row('apple', 'start', 'AVPlayer')
-const saved = Math.round(100 * (1 - localStart.value / systemStart.value))
-assert.ok(saved > 0 && saved <= 100, 'Revisit the Mac startup comparison')
+for (const test of ['apple', 'apple-hls'])
+  assert.ok(
+    Math.round(row(test, 'start', 'XVP').value) < Math.round(row(test, 'start', 'AVPlayer').value),
+    'Revisit the Mac startup comparison',
+  )
 
 const dial = `<figure class="mac-dial">
   <svg aria-hidden="true" viewBox="0 0 360 260" fill="none">
@@ -504,13 +504,15 @@ const dial = `<figure class="mac-dial">
           `<path transform="rotate(${(i * 24) / 5 - 120} 180 170)" d="M180 4v${i % 5 ? 7 : 13}" stroke-width="${i % 5 ? 1 : 2}"/>`,
       ).join('')}
     </g>
-    <g stroke-linecap="round" stroke-width="14">
-      <path d="M58.76 240a140 140 0 1 1 242.48 0" stroke="var(--chart-grid)"/>
-      <path d="M58.76 240a140 140 0 1 1 242.48 0" stroke="var(--chart-ours)" pathLength="100" stroke-dasharray="${saved} 100"/>
+    <path d="M58.76 240a140 140 0 1 1 242.48 0" stroke="var(--chart-ours)" stroke-linecap="round" stroke-width="14"/>
+    <g class="needle" fill="var(--text-primary)">
+      <path d="M179 11a1 1 0 0 1 2 0l8 181a9 9 0 0 1-18 0Z" stroke="var(--surface-page)" stroke-width="3" paint-order="stroke"/>
+      <path d="M180 10q1 0 1 1l8 181a9 9 0 0 1-9 9Z" fill="var(--surface-page)" opacity=".22"/>
+      <circle cx="180" cy="170" r="15" stroke="var(--surface-page)" stroke-width="3"/>
+      <circle cx="180" cy="170" r="7" stroke="var(--surface-page)" stroke-width="2" opacity=".65"/>
     </g>
-    <circle cx="180" cy="30" r="8" fill="var(--text-primary)" stroke="var(--surface-page)" stroke-width="3" style="transform-origin:180px 170px;transform:rotate(${saved * 2.4 - 120}deg)"/>
   </svg>
-  <figcaption><strong>${saved}%</strong> less startup time<span class="visually-hidden"> than AVPlayer in the local file test</span></figcaption>
+  <figcaption><strong>Fast</strong> from the start</figcaption>
 </figure>`
 
 check('macos', {
@@ -684,12 +686,12 @@ const macos = {
   <div class="mac-performance">
     <div class="chapter-head">
       <h2 id="measured-title">Powered by the XVP SDK</h2>
-      <p>In our local playback test, XVP displayed the first frame in <strong>${localStart.text}</strong>. AVPlayer took ${systemStart.text} on the same Mac.${note('speed', 'How we measured', `Median time to the first frame over six runs on ${host('apple')}. Each player opened the same H.264 file in a new process. We used a build based on XVP Apple 0.1.1. For HLS, we used a 50 Mbps connection with 40 ms added per request. The libVLC 3.0.24 size includes all plugins.`)}</p>
-      <p>During local playback, XVP used more memory than AVPlayer and less than libVLC.</p>
+      <p>In our tests, XVP showed the first frame sooner than AVPlayer for both local files and HLS streams.${note('speed', 'How we measured', `Median time to the first frame over six runs on ${host('apple')}. Each player opened the same H.264 file in a new process. We used a build based on XVP Apple 0.1.1. For HLS, we used a 50 Mbps connection with 40 ms added per request. The libVLC 3.0.24 size includes all plugins.`)}</p>
     </div>
     ${dial}
   </div>
-  <div class="charts three">
+  <div class="charts">
+    ${chart('Time to first frame for a local file', standings('apple', 'start'))}
     ${chart('Time to first frame over HLS', standings('apple-hls', 'start'))}
     ${chart('Memory during local playback', standings('apple', 'memory'))}
     ${chart(
