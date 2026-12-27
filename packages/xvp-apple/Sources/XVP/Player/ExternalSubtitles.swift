@@ -100,8 +100,9 @@ extension Loader {
           throw PlaybackError(.unsupported, "The file is too long for subtitles.")
         }
       case .finished: return data
-      case .broke(.timeout): throw PlaybackError(.timedOut, "The subtitles took too long.")
-      case .broke(.refused): throw PlaybackError(.invalidSource, "The address is not allowed.")
+      case .broke(.timeout, _): throw PlaybackError(.timedOut, "The subtitles took too long.")
+      case .broke(.refused, let text):
+        throw PlaybackError(.invalidSource, text ?? "The address is not allowed.")
       case .broke: throw PlaybackError(.network, "The subtitles did not arrive.")
       }
     }

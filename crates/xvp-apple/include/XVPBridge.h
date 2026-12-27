@@ -377,7 +377,7 @@ void xvp_apple_v1_player_broke(XVPPlayerCore *player, XVPMoment moment, uint32_t
 void xvp_apple_v1_player_lost(XVPPlayerCore *player, XVPMoment moment, XVPLane lane);
 // An output cannot decode what it was given last.
 void xvp_apple_v1_player_refused(XVPPlayerCore *player, XVPMoment moment, XVPLane lane);
-// The picture of the last seek is on the screen.
+// The first picture, or that of the last seek, is on the screen.
 void xvp_apple_v1_player_landed(XVPPlayerCore *player, XVPMoment moment);
 // The device has no network at all (1), or has one again (0).
 void xvp_apple_v1_player_network(XVPPlayerCore *player, XVPMoment moment, uint32_t away);

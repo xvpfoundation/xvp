@@ -9,8 +9,11 @@ struct ControlLabels {
   let play, pause, replay: String
   let mute, unmute, seek: String
   let live, goLive, enterPip, exitPip: String
+  let loading: String
   let showControls, hideControls, dismiss: String
   private let separator: String
+  /// What stands around the time that a viewer is behind.
+  private let fromLive: (before: String, after: String)
   private let pipUnavailable: String?
 
   init(_ locale: Locale) {
@@ -27,6 +30,7 @@ struct ControlLabels {
       hideControls = "Masquer les commandes de lecture"
       dismiss = "OK"
       separator = " sur "
+      (loading, fromLive) = ("Chargement…", ("", " par rapport au direct"))
       pipUnavailable = "Le mode image dans l’image est indisponible."
     case "es":
       unavailable = "No disponible"
@@ -38,6 +42,7 @@ struct ControlLabels {
       hideControls = "Ocultar controles de reproducción"
       dismiss = "Aceptar"
       separator = " de "
+      (loading, fromLive) = ("Cargando…", ("", " respecto al directo"))
       pipUnavailable = "El modo imagen en imagen no está disponible."
     case "ar":
       unavailable = "غير متاح"
@@ -49,6 +54,7 @@ struct ControlLabels {
       hideControls = "إخفاء عناصر التحكم في التشغيل"
       dismiss = "موافق"
       separator = " من "
+      (loading, fromLive) = ("جارٍ التحميل…", ("متأخر عن البث المباشر بـ ", ""))
       pipUnavailable = "وضع صورة داخل صورة غير متاح."
     default:
       unavailable = "Unavailable"
@@ -60,6 +66,7 @@ struct ControlLabels {
       hideControls = "Hide playback controls"
       dismiss = "OK"
       separator = " of "
+      (loading, fromLive) = ("Loading…", ("", " from live"))
       pipUnavailable = nil
     }
   }
@@ -91,6 +98,20 @@ struct ControlLabels {
 
   func position(_ elapsed: String, _ duration: String) -> String {
     elapsed + separator + duration
+  }
+
+  /// Where a viewer is in a source. The window of a live stream moves all the time, so there it
+  /// is how far behind they are.
+  func place(_ time: TimeInterval, in timeline: MediaTimeline) -> String {
+    let range = timeline.seekableRange
+    guard timeline.isLive else {
+      return position(
+        Stamp.text(time - range.lowerBound, locale: locale),
+        Stamp.text(range.upperBound - range.lowerBound, locale: locale))
+    }
+    guard time < timeline.liveEdge - 5 else { return live }
+    let behind = Stamp.text(range.upperBound - time, locale: locale)
+    return fromLive.before + behind + fromLive.after
   }
 
   func failure(_ reason: String) -> String { pipUnavailable ?? reason }

@@ -180,7 +180,7 @@ struct PlayerCore: ~Copyable {
     xvp_apple_v1_player_refused(pointer, moment, lane.bridged)
   }
 
-  /// The picture of the last seek is on the screen.
+  /// The first picture, or that of the last seek, is on the screen.
   func landed(_ moment: XVPMoment) { xvp_apple_v1_player_landed(pointer, moment) }
 
   /// The device has no network at all, or has one again.

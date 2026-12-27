@@ -1006,7 +1006,9 @@ fn title(trak: &[u8], hdlr: &[u8]) -> String {
         _ => clean(name),
     };
     match name.as_str() {
-        "SoundHandler" | "SubtitleHandler" | "VideoHandler" => String::new(),
+        // By FFmpeg, and by the exports of a Mac and an iPhone.
+        "SoundHandler" | "SubtitleHandler" | "VideoHandler" | "Core Media Audio"
+        | "Core Media Video" => String::new(),
         _ => name,
     }
 }

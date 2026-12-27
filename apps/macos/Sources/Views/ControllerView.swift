@@ -274,13 +274,17 @@ private struct RemainingTime: View {
   }
 }
 
+extension MediaTimeline {
+  /// Whether a viewer of a live stream sees what happens now.
+  func isAtEdge(_ time: TimeInterval) -> Bool { liveEdge - time < liveDistance + 5 }
+}
+
 private struct LiveButton: View {
   let player: Player
   @State private var second: TimeInterval?
 
   var body: some View {
-    let distance = (player.timeline?.liveEdge ?? 0) - (second ?? player.clock.time)
-    let isAtEdge = distance < (player.timeline?.liveDistance ?? 0) + 5
+    let isAtEdge = player.timeline?.isAtEdge(second ?? player.clock.time) ?? true
     Button {
       if !isAtEdge { player.seekToLive() }
     } label: {

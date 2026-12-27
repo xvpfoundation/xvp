@@ -267,7 +267,17 @@ private struct SpokenTimeline: View {
     ) {
       Text("Timeline")
     }
-    .accessibilityValue(
-      "\(Timecode.spoken(player.clock.time)) of \(Timecode.spoken(player.duration ?? 0))")
+    .accessibilityValue(place)
+  }
+
+  /// The timeline of a live stream moves all the time, so there it is how far behind it is.
+  private var place: String {
+    let player = session.player
+    let time = player.clock.time
+    guard player.isLive, let timeline = player.timeline else {
+      return "\(Timecode.spoken(time)) of \(Timecode.spoken(player.duration ?? 0))"
+    }
+    if timeline.isAtEdge(time) { return "Live" }
+    return "\(Timecode.spoken(timeline.seekableRange.upperBound - time)) behind live"
   }
 }

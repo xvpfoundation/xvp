@@ -197,6 +197,40 @@ import Testing
     try await wait("plays to the end") { player.status == .ended }
   }
 
+  /// Interlaced H.264 in 4:2:2, which no decoder of the system takes. The engine finds out only
+  /// from the first picture.
+  @Test func aFilmThatTheSystemCannotDecodeFindsARoute() async throws {
+    let camera = try #require(Bundle.module.url(forResource: "Camera", withExtension: "mov"))
+    let player = Player.undisturbed()
+    defer { player.close() }
+    player.isMuted = true
+    let start = ContinuousClock.now
+    try await player.open(camera, autoplay: true)
+    try await wait("finds a route", seconds: 2) {
+      player.activeRoute == .reader && player.status == .playing
+    }
+    #expect(ContinuousClock.now - start < .seconds(2))
+    #expect(player.routeFailure?.reason == .unsupported)
+    let theater = try Theater(player)
+    defer { theater.close() }
+    try await wait("plays on") { player.currentTime > 1 }
+    #expect(await player.snapshot() != nil)
+    try await wait("plays to the end") { player.status == .ended }
+  }
+
+  @Test func aFilmThatTheSystemCannotDecodeFailsAtOnceWithoutAnotherRoute() async throws {
+    let camera = try #require(Bundle.module.url(forResource: "Camera", withExtension: "mov"))
+    let player = Player.undisturbed()
+    defer { player.close() }
+    player.isMuted = true
+    try? await player.open(camera, options: options(.engine), autoplay: true)
+    try await wait("fails", seconds: 2) {
+      if case .reconnecting = player.status { Issue.record("It tries again.") }
+      if case .failed(let error) = player.status { return error.reason == .unsupported }
+      return false
+    }
+  }
+
   /// The engine reads no film whose sound is made of many cuts. Another route has to.
   @Test func aFilmOfManyCutsFindsARoute() async throws {
     let film = try temporary("cuts.mp4")

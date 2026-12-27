@@ -427,6 +427,14 @@ impl Movie {
                 _ => {}
             }
         }
+        for (name, body) in Boxes(&header) {
+            let meta = match name {
+                b"meta" => Some(body),
+                b"udta" => child(body, b"meta"),
+                _ => None,
+            };
+            labels.read_long(meta.unwrap_or_default());
+        }
         // To hear a film without seeing it is not what anybody wants.
         if !Boxes(&header).complete() || (hidden && !strips.iter().any(film)) {
             return None;

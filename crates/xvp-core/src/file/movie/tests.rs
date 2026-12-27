@@ -737,6 +737,101 @@ fn reads_tags_and_cover_art_in_both_forms() {
 }
 
 #[test]
+fn a_name_that_every_export_has_is_no_title() {
+    let title = |name: &str| {
+        // Apple's programs store the length in front.
+        let name = [&[name.len() as u8], name.as_bytes()].concat();
+        let hdlr = |name: &[u8]| atom(b"hdlr", &[&words(&[0, 0]), b"vide", &[0; 12], name]);
+        let (old, new) = (hdlr(b"Main\0"), hdlr(&name));
+        let mut track = video().build();
+        let at = track.windows(old.len()).position(|w| w == old).unwrap();
+        track.splice(at..at + old.len(), new.iter().copied());
+        // The boxes around it are longer now.
+        let more = (new.len() - old.len()) as u32;
+        for around in [b"trak", b"mdia"] {
+            let size = track.windows(4).position(|w| w == around).unwrap() - 4;
+            let length = word(&track, size).unwrap() + more;
+            track[size..size + 4].copy_from_slice(&length.to_be_bytes());
+        }
+        open(&[track]).unwrap().about().tracks[0].title.clone()
+    };
+    assert_eq!(title("Core Media Video"), "");
+    assert_eq!(title("Core Media Audio"), "");
+    assert_eq!(title("Core Media Lecture"), "Core Media Lecture");
+}
+
+#[test]
+fn reads_the_tags_that_programs_of_apple_write() {
+    let key = |space: &[u8; 4], name: &str| atom(space, &[name.as_bytes()]);
+    let item = |number: u32, kind: u32, value: &str| {
+        let data = atom(b"data", &[&words(&[kind, 0]), value.as_bytes()]);
+        atom(&number.to_be_bytes(), &[&data])
+    };
+    let names = [
+        "title",
+        "artist",
+        "album",
+        "author",
+        "creationdate",
+        "copyright",
+        "location.ISO6709",
+    ];
+    let mut keys = names.map(|name| key(b"mdta", &format!("com.apple.quicktime.{name}")));
+    let title = item(1, 1, "My film");
+    let list = [
+        // None of these numbers has a name.
+        item(0, 1, "zero"),
+        item(9, 1, "nine"),
+        item(u32::MAX, 1, "all"),
+        // This is no text.
+        item(1, 21, "1"),
+        title.clone(),
+        item(2, 1, "Ada"),
+        item(3, 1, "Reels"),
+        item(4, 1, "Joan"),
+        item(5, 1, "2026-12-27T12:00:00+0100"),
+        item(6, 1, "Mine"),
+        item(7, 1, "+52.5+13.4/"),
+    ]
+    .concat();
+    let hdlr = atom(b"hdlr", &[&[0; 25]]);
+    let meta = |keys: &[u8], list: &[u8], version: &[u8]| {
+        let keys = atom(b"keys", &[&words(&[0, 7]), keys]);
+        atom(b"meta", &[version, &hdlr, &keys, &atom(b"ilst", &[list])])
+    };
+    let tags = |boxes: &[u8]| {
+        let header = header(&[video().build()], boxes);
+        let movie = Movie::open(header, 500, 10_000, Host::default()).unwrap();
+        movie.about().tags.text.clone()
+    };
+    let expected = [
+        ("title", "My film"),
+        ("artist", "Ada"),
+        ("album", "Reels"),
+        ("author", "Joan"),
+        ("date", "2026-12-27T12:00:00+0100"),
+        ("copyright", "Mine"),
+    ]
+    .map(|(name, value)| (name, value.to_owned()));
+    // Apple's programs put it beside the tracks, and FFmpeg into `udta`.
+    let apple = meta(&keys.concat(), &list, &[]);
+    assert_eq!(tags(&apple), expected);
+    let ffmpeg = atom(b"udta", &[&meta(&keys.concat(), &list, &[0; 4])]);
+    assert_eq!(tags(&ffmpeg), expected);
+    // The short names count first, wherever they are.
+    let old = atom(
+        b"udta",
+        &[&atom(b"\xa9nam", &[&[0, 3, 0x15, 0xc7], b"Old"])],
+    );
+    let both = tags(&[apple, old].concat());
+    assert_eq!(both[0], ("title", "Old".to_owned()));
+    assert_eq!(both[1..], expected[1..]);
+    // Another kind of name.
+    keys[0] = key(b"udta", "com.apple.quicktime.title");
+    assert_eq!(tags(&meta(&keys.concat(), &title, &[])), []);
+}
+
+#[test]
 fn tables_that_disagree_decline_the_file() {
     let broken = |change: &dyn Fn(&mut Sketch)| {
         let mut track = video();

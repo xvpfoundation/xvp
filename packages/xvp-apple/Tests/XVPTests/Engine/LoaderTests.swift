@@ -12,7 +12,7 @@ private struct Transcript: Sendable {
   var end: Progressed?
 
   var isFinished: Bool { if case .finished = end { true } else { false } }
-  var cause: XVPCause? { if case .broke(let cause) = end { cause } else { nil } }
+  var cause: XVPCause? { if case .broke(let cause, _) = end { cause } else { nil } }
 }
 
 private func fetch(
@@ -224,6 +224,45 @@ private func run(_ loader: some Downloader, _ fetch: Fetch) async -> Transcript 
     #expect(
       await run(failing, fetch(server.url.absoluteString)).cause == .refused)
     #expect(server.requests.count == 1)
+  }
+
+  @Test(arguments: [
+    (URLError.Code.serverCertificateUntrusted, "certificate of the server" as String?),
+    (.serverCertificateHasBadDate, "certificate of the server"),
+    (.userAuthenticationRequired, "login"),
+    (.clientCertificateRequired, "login"),
+    (.appTransportSecurityRequiresSecureConnection, "blocks http"),
+    // The address is to blame, and Rust says so.
+    (.unsupportedURL, nil),
+  ]) func aRefusedRequestSaysWhatWasWrong(code: URLError.Code, words: String?) {
+    guard case .broke(.refused, let text) = Progressed(brokenBy: URLError(code)) else {
+      Issue.record("is not refused")
+      return
+    }
+    #expect(text?.contains(words ?? "") == words.map { _ in true })
+  }
+
+  @MainActor @Test func anErrorNamesTheRequestThatCouldNotBePrepared() async throws {
+    struct Ended: LocalizedError { var errorDescription: String? { "The token 1234 ended." } }
+    var source = MediaSource(URL(string: "https://films.invalid/film.mp4")!)
+    func message() async -> String? {
+      do {
+        try await Player.undisturbed().open(source)
+        return nil
+      } catch {
+        #expect(error.reason == .invalidSource)
+        return error.message
+      }
+    }
+    source.prepareRequest = { _, _ in throw Ended() }
+    #expect(await message() == "The prepareRequest of the source failed.")
+    // Nobody may open this address, whoever asks.
+    source.prepareRequest = { request, _ in
+      var request = request
+      request.url = URL(string: "films:/film.mp4")
+      return request
+    }
+    #expect(await message() == "The source needs an address that is not allowed.")
   }
 
   @Test func silenceIsATimeoutAndACutIsALoss() async throws {

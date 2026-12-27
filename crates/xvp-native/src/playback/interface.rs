@@ -132,9 +132,9 @@ pub enum Event<'a> {
     Lost(Lane),
     /// An output cannot decode what it was given last.
     Refused(Lane),
-    /// The picture of the last seek is on the screen, so the next one need not wait. A
-    /// platform that always tells says so with [`super::Player::lands`]. One that cannot tell
-    /// goes on with the usual pace.
+    /// The first picture, or that of the last seek, is on the screen, so the next seek need not
+    /// wait. A platform that always tells says so with [`super::Player::lands`]. One that cannot
+    /// tell goes on with the usual pace.
     Landed,
     /// The device has no network at all, or has one again. Meanwhile a source that played
     /// is not given up, and it goes on as soon as the network is back.

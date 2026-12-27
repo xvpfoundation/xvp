@@ -636,6 +636,29 @@ import Testing
     #expect(player.status == .playing)
   }
 
+  /// The outputs get the first pictures of the next item early, and refuse each of them.
+  @Test func aNextItemThatCannotBeDecodedDisturbsNothing() async throws {
+    let queue = queue([try await film("a.mp4"), try fixture("Camera", "mov")])
+    let events = player.events
+    let statuses = Task {
+      var all: [PlaybackStatus] = []
+      for await case .statusChanged(let status) in events {
+        all.append(status)
+        if status == .ended { break }
+      }
+      return all
+    }
+    #expect(try await queue.next())
+    try await wait("plays") { player.currentTime > 0.3 }
+    let stretch = try Stretch(player)
+    try await wait(untilLeft: 0.05)
+    #expect(stretch.standstill() < 0.05, "\(stretch.standstill())")
+    #expect(await statuses.value == [.playing, .ended])
+    try await wait("the next item") {
+      queue.currentIndex == 1 && player.activeRoute == .reader && player.status == .playing
+    }
+  }
+
   @Test func aNextItemThatIsMissingFailsAtItsTurn() async throws {
     let url = try await film("a.mp4")
     let queue = queue([url, folder.appending(path: "nothing.mp4")])

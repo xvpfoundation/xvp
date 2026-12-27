@@ -230,9 +230,7 @@ public struct PlayerTimeline: View {
     }
 
     private var spoken: String {
-      ControlLabels(locale).position(
-        Stamp.text(player.clock.time - range.lowerBound, locale: locale),
-        Stamp.text(range.upperBound - range.lowerBound, locale: locale))
+      player.timeline.map { ControlLabels(locale).place(player.clock.time, in: $0) } ?? ""
     }
   }
 #endif

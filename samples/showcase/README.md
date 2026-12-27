@@ -71,7 +71,7 @@ ffmpeg -v error -y -ss 5 -i samples/night-signal.mp4 -t 4 \
 Other test clips are made from that excerpt or by FFmpeg:
 
 - The pictures in `testdata/stream`, and `Old.avi` and `channel.ts` of the Android tests, come from the excerpt.
-- `Disc.mpg`, `Old.wmv`, `Signs.mkv`, `Signs.mp4`, `Still.mp4` and `Studio.mkv` hold test pictures and tones of FFmpeg.
+- `Camera.mov`, `Disc.mpg`, `Old.wmv`, `Signs.mkv`, `Signs.mp4`, `Still.mp4` and `Studio.mkv` hold test pictures and tones of FFmpeg.
 - `dvbsub.ts`, `dvdsub.mpg` and `sup.m2ts` hold the same media as the `.mkv` files of these names.
 
 ## How the picture is made

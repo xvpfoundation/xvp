@@ -7,7 +7,8 @@ enum Progressed: Sendable {
   case responded(Answer)
   case received(Data)
   case finished
-  case broke(XVPCause)
+  /// The text says to a developer why nobody may send the request, if it is not the address.
+  case broke(XVPCause, String? = nil)
 }
 
 /// A download on its way. After a cancel it reports nothing that matters.

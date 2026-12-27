@@ -334,8 +334,9 @@ actor Pipeline {
       case .finished:
         source.downloads[id] = nil
         source.core.finished(id, moment)
-      case .broke(let cause):
+      case .broke(let cause, let text):
         source.downloads[id] = nil
+        if cause == .refused { source.refusal = text }
         source.core.broke(id, cause, moment)
       }
     }
@@ -346,7 +347,8 @@ actor Pipeline {
   private func handle(_ trouble: Outputs.Trouble) {
     switch trouble {
     case .lost(let lane): restore(lane)
-    case .refused(let lane):
+    case .refused(let lane, let flushed):
+      guard !outputs.isGone(lane, flushed: flushed) else { return }
       if let next, next.lanes.contains(lane) {
         // The outputs do not go from one to the other. They begin anew with the next one.
         next.mayFollow = false
@@ -432,6 +434,7 @@ actor Pipeline {
     next.core.place(at: next.offset, follows: false)
     outputs.isFilm = next.isFilm
     last.stop()
+    awaitPicture()
     // Whoever hears of the change finds the status that belongs to it.
     play(last.isPlaying, next.number)
     report(.tookOver(at: next.offset), of: next)
@@ -528,6 +531,11 @@ actor Pipeline {
       guard source === self.source, landing != .nothing else { return }
       landing = .nothing
       report(.missed(seek: seekNumber), of: source)
+    case .tell(.failed(let failure)) where failure.code == "refused":
+      // Rust only knows that the request was refused.
+      let message = source.refusal ?? failure.message
+      let known = CoreFailure(code: failure.code, message: message, status: failure.status)
+      report(.news(.failed(known)), of: source)
     case .tell(let news):
       if case .timeline = news { source.checkBufferSoon() }
       report(.news(news), of: source)
@@ -599,8 +607,9 @@ actor Pipeline {
     if landing == .picture {
       landing = .clock
       land()
-    } else if landing == .order {
-      // Somebody who drags along the timeline is ahead of this picture.
+    } else if landing == .order || landing == .nothing {
+      // Somebody who drags along the timeline is ahead of this picture, and nobody waits for
+      // the first one of a source.
       source.core.landed(moment(of: source))
       drain()
     }
@@ -668,6 +677,8 @@ private final class PipelineItem {
   let core: PlayerCore
   let downloader: any Downloader
   var downloads: [UInt32: any Download] = [:]
+  /// Why the last request was refused, if it was not the address.
+  var refusal: String?
   /// Tells whether the device has a network, while the source needs one.
   var network: Task<Void, Never>?
   /// Whether the viewer wants it to play.

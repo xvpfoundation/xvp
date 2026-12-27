@@ -266,6 +266,8 @@ pub struct Player {
     alone: bool,
     /// Whether the platform tells when the picture of a seek is there.
     lands: bool,
+    /// Whether it did so.
+    landed: bool,
     /// Who reads files that the readers of the core do not understand.
     readers: Option<Readers>,
     status: Status,
@@ -351,6 +353,7 @@ impl Player {
             distrust: false,
             alone: false,
             lands: false,
+            landed: false,
             readers: None,
             status: Status::default(),
             excused: false,
@@ -808,6 +811,7 @@ impl Player {
             Event::Lost(lane) => self.lost(lane),
             Event::Refused(lane) => self.refused(lane),
             Event::Landed => {
+                self.landed = true;
                 if self.is_quick {
                     self.sought = self.now;
                 }
@@ -952,6 +956,12 @@ impl Player {
         let Some(show) = &self.show else {
             return;
         };
+        // Nobody saw a picture of this film, so the device cannot decode it at all. In a stream,
+        // another quality may play.
+        let is_new = self.lands && !self.landed && lane == Lane::Picture;
+        if is_new && matches!(show, Show::Film(_)) {
+            return self.close(News::Declined("a codec that this device lacks"));
+        }
         let last = self.outputs[index(lane)].last.unwrap_or(self.position);
         let culprit = match show {
             Show::Stream(stream) => stream.source(lane, last).cloned(),

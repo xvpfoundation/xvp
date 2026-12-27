@@ -77,11 +77,13 @@ private struct FailureMessage: View {
 /// Turns while media is on its way.
 struct WaitingIndicator: View {
   let player: Player
+  @Environment(\.locale) private var locale
 
   var body: some View {
     switch player.status {
     case .loading, .buffering, .reconnecting:
       ProgressView().controlSize(.large).tint(.white).allowsHitTesting(false)
+        .accessibilityLabel(Text(verbatim: ControlLabels(locale).loading))
     case .idle, .paused, .playing, .ended, .failed: EmptyView()
     }
   }
@@ -431,7 +433,10 @@ struct PictureInPictureButton: View {
         .focused($hasFocus)
         .onAppear { hasFocus = true }
         .onKeyPress(phases: [.down, .repeat]) { press in
-          guard press.modifiers.isEmpty || press.modifiers == .numericPad else { return .ignored }
+          // Those belong to the application. A Mac also marks the arrows, and Caps Lock.
+          guard press.modifiers.isDisjoint(with: [.command, .option, .control, .shift]) else {
+            return .ignored
+          }
           guard act(on: press.key, isRepeated: press.phase == .repeat) else { return .ignored }
           presence?.show()
           return .handled

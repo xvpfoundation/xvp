@@ -47,6 +47,24 @@ struct ControlLabelsTests {
     #expect(ControlLabels(Locale(identifier: language)).skip(by: seconds) == text)
   }
 
+  @Test(arguments: [
+    ("en", "0:35 from live", "LIVE", "Loading…"),
+    ("fr-CA", "0:35 par rapport au direct", "DIRECT", "Chargement…"),
+    ("es", "0:35 respecto al directo", "DIRECTO", "Cargando…"),
+    ("ar", "متأخر عن البث المباشر بـ 0:35", "مباشر", "جارٍ التحميل…"),
+  ])
+  func aLiveStreamSaysHowFarBehindItIs(
+    language: String, behind: String, live: String, loading: String
+  ) {
+    let labels = ControlLabels(Locale(identifier: language))
+    let window = MediaTimeline(seekableRange: 100...160, isLive: true, liveDistance: 6)
+    #expect(labels.place(125, in: window) == behind)
+    #expect(labels.place(150, in: window) == live)
+    #expect(labels.loading == loading)
+    let film = MediaTimeline(seekableRange: 0...60, isLive: false, liveDistance: 0)
+    #expect(labels.place(2, in: film) == labels.position("0:02", "1:00"))
+  }
+
   @Test @MainActor func aSkipButtonShowsHowFarItGoes() {
     #expect(SkipButton.symbol(for: -30) == "gobackward.30")
     #expect(SkipButton.symbol(for: 15) == "goforward.15")

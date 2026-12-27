@@ -169,10 +169,8 @@
         let left = Stamp.text((duration - item.clock.time).rounded(.up), locale: locale)
         return "\(ad), \(left)"
       }
-      guard let range = player.timeline?.seekableRange else { return "" }
-      return labels.position(
-        Stamp.text((player.previewTime ?? player.clock.time) - range.lowerBound, locale: locale),
-        Stamp.text(range.upperBound - range.lowerBound, locale: locale))
+      guard let timeline = player.timeline else { return "" }
+      return labels.place(player.previewTime ?? player.clock.time, in: timeline)
     }
   }
 

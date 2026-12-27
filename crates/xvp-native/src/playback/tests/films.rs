@@ -506,6 +506,27 @@ fn a_file_that_an_output_refuses_is_an_error_in_the_end() {
     assert!(again.fresh && again.reason == Reason::Media);
 }
 
+#[test]
+fn a_film_that_never_showed_a_picture_is_for_another_player() {
+    for landed in [false, true] {
+        let file = clip::film(SHAPE, 60_000, true);
+        let mut world = serve(file, film(), |_, _| None);
+        world.player.lands();
+        world.send(Event::Play);
+        world.until("playback", World::is_playing);
+        if landed {
+            world.send(Event::Landed);
+        }
+        world.lose(Lane::Picture);
+        world.send(Event::Refused(Lane::Picture));
+        let is_declined = |(_, news): &(Duration, News)| matches!(news, News::Declined(_));
+        assert_eq!(world.news.iter().any(is_declined), !landed);
+        if landed {
+            world.until("playback", World::is_playing);
+        }
+    }
+}
+
 /// A film whose last seconds no output takes. It is over without them.
 fn broken() -> World {
     let file = clip::film(SHAPE, 30_000, true);

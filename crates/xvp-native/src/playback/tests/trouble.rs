@@ -718,6 +718,8 @@ fn media_that_an_output_refuses_is_loaded_again_and_then_left_out() {
         ..Service::default()
     };
     let mut world = playing(&service, 4.5);
+    // Also before the first picture, because another quality can play.
+    world.player.lands();
     for _ in 0..2 {
         world.lose(Lane::Picture);
         world.send(Event::Refused(Lane::Picture));

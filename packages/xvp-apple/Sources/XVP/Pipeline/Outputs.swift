@@ -17,8 +17,8 @@ final class Outputs {
   enum Trouble: Sendable {
     /// The system made an output drop what it had.
     case lost(Lane)
-    /// An output cannot decode what it got.
-    case refused(Lane)
+    /// An output cannot decode what it got, and was done with so many flushes by then.
+    case refused(Lane, flushed: Int)
   }
 
   private let clock: AVSampleBufferRenderSynchronizer
@@ -33,6 +33,11 @@ final class Outputs {
   /// How many renderers failed for this source.
   private var soundFailures = 0
   private var onTrouble: @Sendable (Trouble) -> Void = { _ in }
+  /// How many flushes of the pictures began, and how many the system is done with.
+  private var flushes = 0
+  private let flushed = Counter()
+
+  private final class Counter: Sendable { let value = Atomic(0) }
 
   private var onPicture: @Sendable (_ place: Int) -> Void = { _ in }
 
@@ -73,7 +78,9 @@ final class Outputs {
       center.addObserver(
         forName: AVSampleBufferVideoRenderer.didFailToDecodeNotification, object: pictures,
         queue: nil
-      ) { _ in report(.refused(.picture)) },
+      ) { [flushed] _ in
+        report(.refused(.picture, flushed: flushed.value.load(ordering: .relaxed)))
+      },
       center.addObserver(
         forName: AVSampleBufferVideoRenderer.requiresFlushToResumeDecodingDidChangeNotification,
         object: pictures, queue: nil
@@ -82,6 +89,17 @@ final class Outputs {
         if renderer?.requiresFlushToResumeDecoding == true { report(.lost(.picture)) }
       },
     ]
+  }
+
+  /// Whether an output refused something that is not in it any more. It speaks of each
+  /// picture by itself, and goes on for some milliseconds after a flush began.
+  func isGone(_ lane: Lane, flushed: Int) -> Bool { lane == .picture && flushed < flushes }
+
+  private func flushPictures(keepsLast: Bool) {
+    flushes += 1
+    pictures.flush(removingDisplayedImage: !keepsLast) { [flushed] in
+      flushed.value.add(1, ordering: .relaxed)
+    }
   }
 
   // MARK: The clock
@@ -317,7 +335,7 @@ final class Outputs {
     case .picture:
       needsDrawing = false
       best = nil
-      pictures.flush()
+      flushPictures(keepsLast: true)
     case .sound:
       let hadSound = soundEnd != nil
       soundEnd = nil
@@ -336,11 +354,9 @@ final class Outputs {
     speed = 0
     startCheck = nil
     stopAsking(.picture)
-    if keepsPicture {
-      pictures.flush()
-    } else {
-      pictures.flush(removingDisplayedImage: true)
-    }
+    // No picture from before counts for the next source.
+    place += 1
+    flushPictures(keepsLast: keepsPicture)
     detachSound()
     isFilm = false
     soundFailures = 0

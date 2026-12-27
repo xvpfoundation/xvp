@@ -42,7 +42,8 @@ struct WebTransport: Sendable {
       } catch is CancellationError {
         report(.broke(.lost))
       } catch {
-        report(.broke(.refused))
+        // The error of the application can hold a secret, so it stays out.
+        report(.broke(.refused, "The prepareRequest of the source failed."))
       }
     }
     download.whenCancelled { task.cancel() }
@@ -198,7 +199,25 @@ private final class WebDownload: NSObject, Download, URLSessionDataDelegate {
   func urlSession(
     _ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?
   ) {
-    report(error.map { .broke(XVPCause($0)) } ?? .finished)
+    report(error.map(Progressed.init(brokenBy:)) ?? .finished)
+  }
+}
+
+extension Progressed {
+  /// Say what was wrong with a request that is refused, unless it was the address.
+  init(brokenBy error: any Error) {
+    let text: String? =
+      switch (error as? URLError)?.code {
+      case .serverCertificateUntrusted, .serverCertificateHasBadDate,
+        .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot:
+        "The certificate of the server is not valid."
+      case .userAuthenticationRequired, .clientCertificateRejected, .clientCertificateRequired:
+        "The server needs a login or a certificate of the client."
+      case .appTransportSecurityRequiresSecureConnection:
+        "The system blocks http without encryption in this application."
+      default: nil
+      }
+    self = .broke(XVPCause(error), text)
   }
 }
 
