@@ -148,6 +148,8 @@ let track = try await player.addSubtitles(data, label: "My subtitles")
 player.selectedSubtitleTrack = track
 ```
 
+For an external file, `player.searchableCues` gives the selected track's entire timeline. Choose another loaded file from `player.availableSecondarySubtitles` and assign it to `player.secondarySubtitleTrack`. Draw `player.secondaryCues` in your own view and adjust `player.secondarySubtitleDelay` in seconds. A positive delay moves the second language later. Choosing that track as the primary one removes it from the second position. Set both selections to `nil` to hide both languages.
+
 The first subtitles follow the caption settings of the device: some viewers always want them, others only for a language that they do not speak. Set `options.subtitleLanguages` to decide it yourself.
 
 Subtitles from discs and TV are pictures, not text. The player draws them on the film. So `subtitleStyle` does not change them, and `snapshot()` and Picture in Picture contain them.
@@ -165,7 +167,9 @@ player.equalizer = .dialogue
 player.audioDelay = -0.15
 ```
 
-Both work while the source plays, and stay for the next one. `XVPEqualizer(gains:)` takes ten gains of your own. Where a gain is positive, everything gets quieter by as much, so that loud sound does not distort. `audioDelay` plays the sound up to 0.2 seconds later, or earlier for headphones that are slow.
+Both work while the source plays, and stay for the next one. `XVPEqualizer(gains:)` takes ten gains of your own. Where a gain is positive, everything gets quieter by as much, so that loud sound does not distort. Positive values of `audioDelay` play the sound later. Negative values play it earlier. The default limit is 0.2 seconds in either direction.
+
+For a local file, set `options.processing.allowsExtendedAudioDelay = true` before opening it to adjust by up to five seconds in either direction. A larger adjustment uses the reader so that it can seek the sound independently of the picture. If the next source cannot use the correction, the delay resets to zero.
 
 The delay works with almost every source, also with HLS. It does not with those that AVPlayer plays, and with some live broadcasts that `.reader` plays. `canDelayAudio` tells you. Only the route `.reader` has an equalizer, so it takes over from another route, at the same position and with the same tracks. HLS and protected media cannot do it, and `canChangeSound` is `false` for them.
 

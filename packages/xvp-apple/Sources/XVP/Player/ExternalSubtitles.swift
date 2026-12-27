@@ -28,11 +28,15 @@ struct ExternalSubtitles {
   /// Where they come from, unless the application had them already.
   var file: SubtitleFile?
   /// Nil until somebody wants to read them.
-  var cues: [XVPCue]?
+  var timeline: CaptionTimeline?
+  var cues: [XVPCue]? {
+    get { timeline?.cues }
+    set { timeline = newValue.map(CaptionTimeline.init) }
+  }
 
   init(track: MediaTrack, cues: [XVPCue]) {
     self.track = track
-    self.cues = cues
+    timeline = CaptionTimeline(cues)
   }
 
   init(_ file: SubtitleFile, number: Int) {

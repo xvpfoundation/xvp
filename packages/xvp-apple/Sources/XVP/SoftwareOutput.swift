@@ -401,6 +401,11 @@ final class SoftwareOutput {
     submitted.select(
       video: inventory.tracks.contains { $0.selected && $0.kind == .video },
       audio: inventory.tracks.contains { $0.selected && $0.kind == .audio })
+    #if os(macOS)
+      // A picture can make open complete before the first sound arrives.
+      // Bind an explicitly chosen device as soon as the audio track is known.
+      if submitted.needsAudio, audioDeviceUID != nil { _ = audioOutput() }
+    #endif
   }
 
   /// Move the paused synchronizer to the next enqueued picture without

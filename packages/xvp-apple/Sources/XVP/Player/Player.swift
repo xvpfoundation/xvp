@@ -127,16 +127,24 @@ public final class Player {
     }
   }
 
-  /// Play the sound this many seconds later, up to 0.2. A negative number plays it earlier,
-  /// for headphones that are slow. It stays when another source opens. ``canDelayAudio`` tells
-  /// whether this works.
+  /// Positive values play the sound later, negative values earlier. The limit is 0.2 s
+  /// unless the local file allows extended delay. Larger adjustments use the reader.
+  /// A correction outside the next source's range resets when that source opens.
   public var audioDelay: TimeInterval = 0 {
     didSet {
-      let valid = audioDelay.isFinite ? min(max(audioDelay, -0.2), 0.2) : oldValue
+      let limit = audioDelayLimit
+      let valid = audioDelay.isFinite ? min(max(audioDelay, -limit), limit) : oldValue
       if audioDelay != valid { audioDelay = valid }
       if audioDelay != oldValue { delaySound() }
     }
   }
+
+  private var audioDelayLimit: TimeInterval {
+    guard canChangeSound, let opening else { return 0.2 }
+    return opening.options.processing.audioDelayLimit(for: opening.source.url)
+  }
+
+  private var needsSoundReader: Bool { equalizer != nil || abs(audioDelay) > 0.2 }
 
   /// Whether ``audioDelay`` works for the source that is open. Only ``PlaybackRoute/system``
   /// cannot do it, and some live streams of ``PlaybackRoute/reader``.
@@ -148,7 +156,12 @@ public final class Player {
   /// HLS, assets of AVFoundation and protected media cannot do it, and neither can a source
   /// with ``MediaSource/prepareRequest`` or with another ``PlaybackOptions/route``. For some
   /// sources it takes a try to know.
-  public private(set) var canChangeSound = true
+  public private(set) var canChangeSound = true {
+    didSet {
+      // A reader can decline a file after the engine has already begun playing it.
+      if !canChangeSound, abs(audioDelay) > 0.2 { audioDelay = 0 }
+    }
+  }
 
   #if os(macOS)
     /// The device that ``selectAudioOutput(_:)`` chose. Nil for the one of the system.
@@ -234,6 +247,7 @@ public final class Player {
     get { external?.track ?? track(chosen: .subtitles) }
     set {
       externalChoice = newValue.flatMap { $0.id.isExternal ? $0.id : nil }
+      if newValue?.id == secondaryChoice { secondaryChoice = nil }
       needsSubtitles = false
       route?.choose(externalChoice == nil ? newValue?.id : nil, of: .subtitles)
       loadExternalCues()
@@ -251,6 +265,39 @@ public final class Player {
       showExternalCues()
     }
   }
+
+  /// Text files that have been read and can play alongside the primary track.
+  public var availableSecondarySubtitles: [MediaTrack] {
+    externalSubtitles.compactMap { track in
+      guard track.cues != nil, track.track.id != externalChoice else { return nil }
+      return track.track
+    }
+  }
+
+  /// A second language, with its own time offset. The host chooses where to draw it.
+  public var secondarySubtitleTrack: MediaTrack? {
+    get { secondary?.track }
+    set {
+      secondaryChoice = availableSecondarySubtitles.first { $0.id == newValue?.id }?.id
+      showExternalCues()
+    }
+  }
+
+  /// Positive values show the second language later.
+  public var secondarySubtitleDelay: TimeInterval = 0 {
+    didSet { showExternalCues() }
+  }
+
+  /// The text in the second language at the current position.
+  public private(set) var secondaryCues: [XVPCue] = []
+  private var secondaryChoice: MediaTrack.ID?
+  private var secondary: ExternalSubtitles? {
+    guard let secondaryChoice else { return nil }
+    return externalSubtitles.first { $0.track.id == secondaryChoice }
+  }
+
+  /// The full timeline of the selected external text track, for searching and replaying lines.
+  public var searchableCues: [XVPCue] { externalChoice == nil ? [] : external?.cues ?? [] }
 
   /// The subtitles to show now. ``PlayerView`` draws them.
   public var cues: [SubtitleCue] {
@@ -302,7 +349,22 @@ public final class Player {
   /// them into the picture, as ``PlaybackRoute/reader`` does.
   public func snapshot() async -> CGImage? {
     if let overlay { return await overlay.snapshot() }
-    return await route?.snapshot()
+    guard let route else { return nil }
+    let seek = seekNumber
+    let time = currentTime
+    if let picture = await route.snapshot() { return picture }
+    // A covered window can lose its displayed buffer after a seek. Decode the
+    // requested frame separately only when the file has one unambiguous picture.
+    guard route === self.route, seek == seekNumber, !isLive,
+      videoTracks.count == 1, selectedSubtitleTrack == nil,
+      let source = opening?.source, case .url(let file) = source.origin,
+      file.isFileURL, source.kind != .stream, source.backups.isEmpty,
+      route.kind == .engine || (route.kind == .reader && classic?.snapshotFile == file)
+    else { return nil }
+    let picture = try? await XVPMedia.thumbnail(
+      file, at: time, maximumSize: 4096, options: classic?.options ?? .init())
+    guard route === self.route, seek == seekNumber, !Task.isCancelled else { return nil }
+    return picture
   }
 
   /// What playing took so far.
@@ -491,6 +553,8 @@ public final class Player {
     isPlaying = autoplay
     clock.time = options.start ?? 0
     canChangeSound = Self.mayChangeSound(source, options)
+    let limit = canChangeSound ? options.processing.audioDelayLimit(for: source.url) : 0.2
+    if abs(audioDelay) > limit { audioDelay = 0 }
     externalSubtitles = ExternalSubtitles.all(of: source)
     if options.playsVideoOverAirPlay { airPlay = SystemEvents.airPlay }
     let opening = opening(source, options)
@@ -512,7 +576,7 @@ public final class Player {
     let needsEngine = options.describesPicture == true && source.mayBeDASH
     return Opening(
       source: source, options: options, routes: routes,
-      beginsWithSound: equalizer != nil && Self.mayChangeSound(source, options) && !routes.isEmpty
+      beginsWithSound: needsSoundReader && Self.mayChangeSound(source, options) && !routes.isEmpty
         && !needsReader && !needsEngine)
   }
 
@@ -577,6 +641,8 @@ public final class Player {
     externalSubtitles = []
     externalChoice = nil
     externalCues = []
+    secondaryChoice = nil
+    secondarySubtitleDelay = 0
   }
 
   private func leaveRoute(keepsPicture: Bool = false) {
@@ -693,7 +759,9 @@ public final class Player {
     route.setVolume(volume, isMuted: isMuted)
     if rate != 1 { route.setRate(rate) }
     if subtitleDelay != 0 { route.setSubtitleDelay(subtitleDelay) }
-    if audioDelay != 0 { (route as? EngineRoute)?.setAudioDelay(audioDelay) }
+    if audioDelay != 0 && abs(audioDelay) <= 0.2 {
+      (route as? EngineRoute)?.setAudioDelay(audioDelay)
+    }
     #if os(macOS)
       // A device that was just chosen is there, and the default needs nothing.
       try? route.setAudioOutput(audioWatch)
@@ -1052,17 +1120,18 @@ public final class Player {
     }
   }
 
-  /// Every route but that of the system can do this by itself.
   private func delaySound() {
-    (route as? EngineRoute)?.setAudioDelay(audioDelay)
-    upcoming?.route.setAudioDelay(audioDelay)
-    if route is ClassicRoute { changeSound() }
+    if abs(audioDelay) <= 0.2 {
+      (route as? EngineRoute)?.setAudioDelay(audioDelay)
+      upcoming?.route.setAudioDelay(audioDelay)
+    }
+    changeSound()
   }
 
   /// Let the reader change the sound. If another route plays, the reader gets ready to go on.
   private func changeSound() {
     // The next item begins with the reader as well.
-    if sound.equalizer != nil { dropUpcoming() }
+    if needsSoundReader { dropUpcoming() }
     // The picture on a television is worth more than an equalizer.
     guard let opening, hasStarted, canChangeSound, !isPlayingExternally else { return }
     if let reader = route as? ClassicRoute, reader.kind == .reader {
@@ -1072,7 +1141,7 @@ public final class Player {
       }
       return reader.setSound(sound)
     }
-    guard sound.equalizer != nil else {
+    guard needsSoundReader else {
       if handover?.route.kind == .reader { endHandover() }
       return
     }
@@ -1087,7 +1156,7 @@ public final class Player {
   private func goToTelevision() {
     guard let opening, mayGoToTelevision, let airPlay, airPlay != triedAirPlay,
       route is EngineRoute, status == .playing, !videoTracks.isEmpty, second?.interstitial == nil,
-      handover == nil, sound.equalizer == nil, failure == nil
+      handover == nil, !needsSoundReader, failure == nil
     else { return }
     triedAirPlay = airPlay
     prepare(.system, for: opening)
@@ -1517,7 +1586,9 @@ public final class Player {
   }
 
   private func showExternalCues() {
-    let cues = external?.cues?.active(at: clock.time - subtitleDelay) ?? []
+    let lines = secondary?.timeline?.active(at: clock.time - secondarySubtitleDelay) ?? []
+    if secondaryCues != lines { secondaryCues = lines }
+    let cues = external?.timeline?.active(at: clock.time - subtitleDelay) ?? []
     if externalCues != cues { externalCues = cues }
   }
 

@@ -123,6 +123,136 @@ import Testing
     try await wait(player, "ends") { player.status == .ended }
   }
 
+  #if DEBUG
+    @Test func localSoundCanMoveFiveSecondsEitherWay() async throws {
+      let url = try await film("eng", "fra")
+      let player = try await opened(url) {
+        $0.processing.allowsExtendedAudioDelay = true
+      }
+      defer { player.close() }
+      try await player.seek(to: 6)
+      player.audioDelay = 5
+      try await wait(player, "delayed sound") { player.activeRoute == .reader }
+      #expect(player.audioTracks.map(\.language) == ["en", "fr"])
+      let reader = try #require(player.classic)
+      for delay in [5.0, -5, -0.2, 0.01, 0] {
+        player.audioDelay = delay
+        try await wait(player, "adjusts") {
+          reader.options.audioDelay == delay && reader.progress.audioPresentationTime != nil
+        }
+        try await player.seek(to: 6)
+        try await wait(player, "seeks") { reader.progress.audioPresentationTime != nil }
+        let raw = try #require(reader.progress.audioTimestamp)
+        let presentation = try #require(reader.progress.audioPresentationTime)
+        #expect(abs(presentation - raw - delay) < 0.0001)
+        #expect(abs(presentation - player.currentTime) < 0.5)
+        #expect(abs(player.currentTime - 6) < 0.001)
+      }
+      player.audioDelay = -7
+      #expect(player.audioDelay == -5)
+      try await player.open(url)
+      #expect(player.audioDelay == 0)
+      #expect(player.activeRoute == .engine)
+    }
+
+    @Test(arguments: ["mp4", "mpg"])
+    func localTracksArriveInTimeOrderAtZeroDelay(_ format: String) async throws {
+      // The writer puts sound first. The program stream has runs of pictures first.
+      let player: Player
+      if format == "mp4" {
+        player = try await opened(try await film("eng"))
+      } else {
+        let url = try #require(Bundle.module.url(forResource: "Disc", withExtension: format))
+        player = try await opened(url) { $0.route = .reader }
+      }
+      defer { player.close() }
+      player.equalizer = .bass
+      try await wait(player, "changes") { player.activeRoute == .reader }
+      player.equalizer = nil
+      let reader = try #require(player.classic)
+      let previous = SoftwareOutput.observeSubmission
+      defer { SoftwareOutput.observeSubmission = previous }
+      var latest = 0.0
+      var reversal = 0.0
+      var audio = 0
+      var video = 0
+      SoftwareOutput.observeSubmission = { output, sample in
+        previous?(output, sample)
+        guard output === reader.software else { return }
+        let time = sample.presentationTimeStamp.seconds
+        reversal = max(reversal, latest - time)
+        latest = max(latest, time)
+        if sample.imageBuffer == nil { audio += 1 } else { video += 1 }
+      }
+      try await player.seek(to: 2)
+      player.play()
+      try await wait(player, "plays") { player.currentTime > 3.5 }
+      #expect(audio > 30 && video > 20)
+      #expect(reversal < 0.001)
+    }
+
+    @Test func earlySoundKeepsUpAfterTurningOffTheEqualizer() async throws {
+      let player = try await opened(try await film("eng")) {
+        $0.processing.allowsExtendedAudioDelay = true
+      }
+      defer { player.close() }
+      player.equalizer = .bass
+      try await wait(player, "changes") { player.activeRoute == .reader }
+      player.equalizer = nil
+      let reader = try #require(player.classic)
+      let previous = SoftwareOutput.observeSubmission
+      defer { SoftwareOutput.observeSubmission = previous }
+      var submitted = 0
+      var late = 0
+      SoftwareOutput.observeSubmission = { output, sample in
+        previous?(output, sample)
+        guard output === reader.software, sample.imageBuffer == nil,
+          output.clockRate > 0, output.position > 0.2
+        else { return }
+        submitted += 1
+        if sample.presentationTimeStamp.seconds + sample.duration.seconds <= output.position {
+          late += 1
+        }
+      }
+      player.audioDelay = -5
+      try await wait(player, "advances") { reader.options.audioDelay == -5 }
+      player.play()
+      try await wait(player, "plays") { player.currentTime > 1 }
+      #expect(submitted > 0)
+      #expect(late == 0)
+    }
+
+    @Test func equalizerKeepsRoundedSoundContinuous() async throws {
+      // Matroska stores these times in milliseconds. One AAC block lasts 1024 / 44100 s.
+      let url = try #require(Bundle.module.url(forResource: "Tracks", withExtension: "mkv"))
+      let player = try await opened(url)
+      defer { player.close() }
+      player.play()
+      try await wait(player, "plays") { player.currentTime > 0.2 }
+      player.equalizer = .bass
+      try await wait(player, "changes") { player.activeRoute == .reader }
+      var end: CMTime?
+      var count = 0
+      var breaks = 0
+      let previous = SoftwareOutput.observeSubmission
+      defer { SoftwareOutput.observeSubmission = previous }
+      SoftwareOutput.observeSubmission = { output, sample in
+        previous?(output, sample)
+        guard output === player.classic?.software, sample.imageBuffer == nil else { return }
+        let start = sample.presentationTimeStamp
+        if let end, start != end { breaks += 1 }
+        end = start + sample.duration
+        count += 1
+      }
+      try await wait(player, "bass") { count >= 12 }
+      player.equalizer = .dialogue
+      try await wait(player, "voices") { count >= 24 }
+      player.equalizer = nil
+      try await wait(player, "off") { count >= 48 }
+      #expect(breaks == 0)
+    }
+  #endif
+
   @Test func aPausedFilmStaysWhereItIs() async throws {
     let player = try await opened(try await film("eng"))
     defer { player.close() }

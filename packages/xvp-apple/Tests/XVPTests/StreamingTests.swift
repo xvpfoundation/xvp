@@ -764,6 +764,13 @@ import Testing
             "Unexpected PCM for \(item.id): \(probe.summary)")
         }
         try checkTiming(item, probe)
+        if item.id == "audio-flac" || item.id == "mkv-mpeg4-truehd" {
+          // A moving clock alone misses repeated underruns between tiny packets.
+          let buffers = try #require(player.software?.audioBuffers)
+          try #require(
+            buffers > 0 && probe.pcmSeconds >= Double(buffers) * 0.005,
+            "\(item.id) submitted \(buffers) buffers for \(probe.pcmSeconds)s of PCM")
+        }
         guard (item.duration ?? 0) >= 4, item.stamped || (!item.hasVideo && item.hasAudio)
         else { return probe.summary }
         return try await probe.summary + checkSeek(player, item, forced: forced)

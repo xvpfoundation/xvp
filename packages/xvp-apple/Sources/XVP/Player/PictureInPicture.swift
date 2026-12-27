@@ -343,7 +343,12 @@ extension PictureInPicture: @MainActor AVPictureInPictureControllerDelegate {
     guard controller === self.controller else { return }
     phase = .closing
     // Later than this, the window server draws the layer while it changes.
-    if !isMoving { layer.map(hold) }
+    guard !isMoving, let layer else { return }
+    #if os(macOS)
+      holdForReturn(layer)
+    #else
+      hold(layer)
+    #endif
   }
 
   public func pictureInPictureControllerDidStopPictureInPicture(
@@ -414,6 +419,7 @@ extension PictureInPicture: @MainActor AVPictureInPictureSampleBufferPlaybackDel
     _ controller: AVPictureInPictureController, didTransitionToRenderSize size: CMVideoDimensions
   ) {
     #if os(macOS)
+      guard controller === self.controller else { return }
       fitWindow()
     #endif
   }
@@ -428,6 +434,33 @@ extension PictureInPicture: @MainActor AVPictureInPictureSampleBufferPlaybackDel
 
 #if os(macOS)
   extension PictureInPicture {
+    private func holdForReturn(_ source: CALayer) {
+      guard #available(macOS 27, *), let panel = window, panel.isVisible,
+        let content = panel.contentView, let layer = source as? AVSampleBufferDisplayLayer,
+        controller?.contentSource?.sampleBufferDisplayLayer === layer
+      else { return hold(source) }
+
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      defer { CATransaction.commit() }
+      hold(layer)
+      // AVKit returns to the visible picture, excluding any letterboxing. Resize its
+      // local host and the video together before the system starts the animation.
+      if layer.affineTransform().isIdentity, !layer.bounds.isEmpty {
+        if layer.videoGravity == .resizeAspect, let picture = player?.pictureSize,
+          picture.width > 0, picture.height > 0
+        {
+          let size = AVMakeRect(aspectRatio: picture, insideRect: layer.bounds).size
+          layer.enterSmallWindow(size)
+        }
+        if content.bounds.size != layer.bounds.size {
+          panel.setContentSize(layer.bounds.size)
+          panel.layoutIfNeeded()
+        }
+      }
+      clearEmptyBackdrop(in: content)
+    }
+
     /// The window shows as many points of the layer as it has itself, so the layer has to be
     /// as large as the window. Otherwise it shows a corner of the picture.
     ///
@@ -435,16 +468,42 @@ extension PictureInPicture: @MainActor AVPictureInPictureSampleBufferPlaybackDel
     /// how large the picture was in its view. But it has a window here that is as large as
     /// the one on the screen, which belongs to the system.
     private func fitWindow() {
-      guard phase == .opening || phase == .open, let layer else { return }
-      if window == nil {
-        let all = Self.windows.filter(\.isVisible)
-        // The system can take a window again that it already had.
-        window = all.first { !others.contains($0) } ?? all.first
-      }
-      guard let size = window?.contentView?.bounds.size, size.width > 0, size.height > 0 else {
+      guard phase != .closed, let layer = layer as? AVSampleBufferDisplayLayer,
+        controller?.contentSource?.sampleBufferDisplayLayer === layer
+      else { return }
+      // AVKit can repaint the backdrop on the last resize. Keep the held video size.
+      if phase == .closing {
+        if let content = window?.contentView { clearEmptyBackdrop(in: content) }
         return
       }
+      if window == nil {
+        let all = Self.windows.filter(\.isVisible)
+        let candidates = all.filter { !others.contains($0) }
+        window = candidates.count == 1 ? candidates.first : (all.count == 1 ? all.first : nil)
+      }
+      guard let content = window?.contentView else { return }
+      let size = content.bounds.size
+      guard size.width > 0, size.height > 0 else { return }
       layer.enterSmallWindow(size)
+      clearEmptyBackdrop(in: content)
+    }
+
+    /// On macOS 27 the empty backdrop over sample video can keep the inline size after
+    /// a resize. Leave the video, controls and any actual overlay content untouched.
+    private func clearEmptyBackdrop(in content: NSView) {
+      guard #available(macOS 27, *),
+        content.subviews.count == 1, let root = content.subviews.first,
+        root.subviews.count == 1, let host = root.subviews.first,
+        host.subviews.count == 1, let backdrop = host.subviews.first?.layer,
+        let layers = host.layer?.sublayers, layers.count == 2, layers.last === backdrop,
+        backdrop.contents == nil, backdrop.sublayers?.isEmpty != false,
+        let color = backdrop.backgroundColor,
+        NSColor(cgColor: color)?.usingColorSpace(.deviceRGB)?.brightnessComponent == 0
+      else { return }
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      backdrop.backgroundColor = nil
+      CATransaction.commit()
     }
 
     /// Close the window, and open it again with this layer. Only a new window knows the size
@@ -542,8 +601,18 @@ extension PictureInPicture: @MainActor AVPictureInPictureSampleBufferPlaybackDel
       others = Self.windows
       resizing = NotificationCenter.default.addObserver(
         forName: NSWindow.didResizeNotification, object: nil, queue: .main
-      ) { [weak self] _ in
-        MainActor.assumeIsolated { self?.fitWindow() }
+      ) { [weak self] notification in
+        guard let panel = notification.object as? NSWindow else { return }
+        MainActor.assumeIsolated {
+          guard let self, panel.isSmallWindow,
+            self.window == nil || self.window === panel
+          else { return }
+          self.fitWindow()
+          Task { @MainActor [weak self, weak panel] in
+            guard let self, let panel, self.window === panel else { return }
+            self.fitWindow()
+          }
+        }
       }
     }
 
