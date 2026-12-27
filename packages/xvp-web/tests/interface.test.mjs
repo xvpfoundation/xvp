@@ -17,6 +17,7 @@ const { Level } = await load('level')
 const { fitting, heights, nameOf } = await load('media')
 const { languageName, noted, shortNames } = await load('subtitles')
 const { Words } = await load('words')
+const { translated } = await load('../labels')
 await server.close()
 
 test('silence returns to the last level that could be heard', () => {
@@ -182,6 +183,21 @@ test('a track is named with what is special about it, unless its name says so', 
     'Anglais (Audiodescription, Généré automatiquement, Traduction)',
   )
   assert.equal(noted('Anglais, traduction', { translation: true }, words), 'Anglais, traduction')
+})
+
+test('a word that is undefined is as if it was never there', () => {
+  const missing = new Words('fr', { retry: undefined, play: undefined, language: undefined })
+  const plain = new Words('fr')
+  assert.equal(missing.say('retry'), plain.say('retry'))
+  assert.deepEqual({ ...missing.transport }, { ...plain.transport })
+  assert.equal(translated('es', { play: undefined }).play, translated('es', {}).play)
+  const given = new Words('fr', { retry: 'Encore', play: 'Lancer' })
+  assert.equal(given.say('retry'), 'Encore')
+  assert.equal(given.transport.play, 'Lancer')
+  for (const wrong of [{ play: ' ' }, { play: null }, { position: 'x' }, { nothing: 'x' }]) {
+    assert.throws(() => new Words('fr', wrong), TypeError)
+    assert.throws(() => translated('fr', wrong), TypeError)
+  }
 })
 
 /** Watch a live stream for some time. It arrives in steps of six seconds and keeps `past` seconds.

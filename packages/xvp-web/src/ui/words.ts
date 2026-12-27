@@ -324,8 +324,9 @@ export class Words {
   private readonly percentage: Intl.NumberFormat
 
   constructor(language: string, overrides: Overrides = {}) {
-    const mine = Object.entries(overrides).filter(([key]) => Object.hasOwn(en, key))
-    const theirs = Object.entries(overrides).filter(([key]) => !Object.hasOwn(en, key))
+    const given = Object.entries(overrides).filter(([, word]) => word !== undefined)
+    const mine = given.filter(([key]) => Object.hasOwn(en, key))
+    const theirs = given.filter(([key]) => !Object.hasOwn(en, key))
     this.transport = translated(language, Object.fromEntries(theirs))
     const tag = this.transport.language
     this.own = { ...(tag === 'fr' ? fr : tag === 'es' ? es : en), ...Object.fromEntries(mine) }
