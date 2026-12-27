@@ -5,6 +5,7 @@ import PackageDescription
 // from the release. To work on the SDK, open packages/xvp-apple, which takes the one you built.
 let package = Package(
     name: "XVP",
+    defaultLocalization: "en",
     platforms: [.iOS(.v18), .macOS(.v15), .tvOS(.v18)],
     products: [.library(name: "XVP", targets: ["XVP"])],
     targets: [
@@ -16,7 +17,7 @@ let package = Package(
         ),
         .target(
             name: "XVP", dependencies: ["XVPBridge"], path: "packages/xvp-apple/Sources/XVP",
-            resources: [.copy("PrivacyInfo.xcprivacy")],
+            resources: [.copy("PrivacyInfo.xcprivacy"), .process("Resources")],
             linkerSettings: [
                 .linkedFramework("VideoToolbox"), .linkedFramework("CoreText"),
                 .linkedLibrary("c++"), .linkedLibrary("iconv")
