@@ -15,6 +15,10 @@ nonisolated enum Timecode {
       : sign + "\(minutes):" + end
   }
 
+  static func remaining(_ seconds: TimeInterval, duration: TimeInterval) -> String {
+    text(-seconds, in: duration)
+  }
+
   /// For VoiceOver.
   static func spoken(_ time: TimeInterval) -> String {
     guard time.isFinite else { return "" }

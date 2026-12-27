@@ -13,14 +13,14 @@ enum MediaAddress {
     var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if !text.contains("://") { text = "https://" + text }
     guard let url = URL(string: text), url.host()?.isEmpty == false else {
-      throw Refusal(errorDescription: "This is not an address.")
+      throw Refusal(errorDescription: String(localized: .macThisIsNotAnAddress))
     }
     guard ["http", "https"].contains(url.scheme?.lowercased()) else {
-      throw Refusal(errorDescription: "An address has to begin with http:// or https://.")
+      throw Refusal(errorDescription: String(localized: .macAnAddressHasToBeginWithHttp))
     }
     guard accepts(url) else {
       throw Refusal(
-        errorDescription: "An address with a password is not opened, because the window shows it.")
+        errorDescription: String(localized: .macAnAddressWithAPasswordIsNot))
     }
     return url
   }
@@ -33,5 +33,7 @@ enum MediaAddress {
       && url.host()?.isEmpty == false && url.user() == nil && url.password() == nil
   }
 
-  static func title(_ url: URL) -> String { MediaSource(url).suggestedTitle ?? "XVP" }
+  static func title(_ url: URL) -> String {
+    MediaSource(url).suggestedTitle ?? String(localized: .macXvp)
+  }
 }

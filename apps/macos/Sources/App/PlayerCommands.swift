@@ -6,15 +6,23 @@ struct PlayerCommands: Commands {
   var body: some Commands {
     CommandGroup(replacing: .newItem) { OpenItems() }
     CommandGroup(after: .saveItem) { FileItems(session: Windows.shared.front) }
-    CommandGroup(after: .pasteboard) { EditItems(session: Windows.shared.front) }
+    CommandGroup(after: .pasteboard) {
+      EditItems(session: Windows.shared.front)
+      Button(String(localized: .macFindInRecents)) {
+        NotificationCenter.default.post(name: .focusHistory, object: nil)
+      }
+      .keyboardShortcut("f").disabled(!Windows.shared.welcomeIsKey)
+    }
     CommandGroup(replacing: .toolbar) { ViewItems(session: Windows.shared.front) }
-    CommandMenu("Playback") { PlaybackItems(session: Windows.shared.front) }
-    CommandMenu("Video") { VideoItems(session: Windows.shared.front) }
-    CommandMenu("Audio") { AudioItems(session: Windows.shared.front) }
-    CommandMenu("Subtitles") { SubtitleMenuItems(session: Windows.shared.front) }
+    CommandMenu(String(localized: .macPlayback)) { PlaybackItems(session: Windows.shared.front) }
+    CommandMenu(String(localized: .macVideo)) { VideoItems(session: Windows.shared.front) }
+    CommandMenu(String(localized: .macAudio)) { AudioItems(session: Windows.shared.front) }
+    CommandMenu(String(localized: .macSubtitles)) {
+      SubtitleMenuItems(session: Windows.shared.front)
+    }
     CommandGroup(after: .windowSize) { WindowItems(session: Windows.shared.front) }
     CommandGroup(replacing: .help) {
-      Button("Keyboard Shortcuts") { Windows.shared.show(.shortcuts) }
+      Button(String(localized: .macKeyboardShortcuts)) { Windows.shared.show(.shortcuts) }
         .keyboardShortcut("?")
     }
   }
@@ -24,11 +32,24 @@ struct PlayerCommands: Commands {
 
 private struct OpenItems: View {
   var body: some View {
-    Button("Open…", systemImage: "folder") { Task { await Windows.shared.pickFiles() } }
-      .keyboardShortcut("o")
-    Button("Open Location…", systemImage: "link") { Windows.shared.show(.address) }
-      .keyboardShortcut("l")
-    RecentItems(history: .shared)
+    Button(String(localized: .macNewPrivateWindow), systemImage: "lock") {
+      Windows.shared.showPrivateWelcome()
+    }
+    .keyboardShortcut("n", modifiers: [.command, .shift])
+    Button(String(localized: .macOpenDialog), systemImage: "folder") {
+      Task { await Windows.shared.pickFiles() }
+    }
+    .keyboardShortcut("o")
+    Button(String(localized: .macLocationDialog), systemImage: "link") {
+      Windows.shared.address(privately: Windows.shared.openPrivately)
+    }
+    .keyboardShortcut("l")
+    if let session = Windows.shared.front, !Windows.shared.welcomeIsKey {
+      SaveSessionItems(session: session)
+    }
+    if Preferences.shared.remembersHistory && !Windows.shared.openPrivately {
+      RecentItems(history: .shared)
+    }
   }
 }
 
@@ -37,12 +58,14 @@ private struct RecentItems: View {
 
   var body: some View {
     let entries = Array(history.entries.prefix(15))
-    Menu("Open Recent", systemImage: "clock") {
+    Menu(String(localized: .macOpenRecent), systemImage: "clock") {
       ForEach(entries) { entry in
         Button(entry.title) { Task { await Windows.shared.open(entry) } }
       }
       Divider()
-      Button("Clear Menu") { Windows.shared.forgetAll() }.disabled(entries.isEmpty)
+      Button(String(localized: .macClearHistoryDialog)) {
+        Task { await Windows.shared.confirmForgetAll() }
+      }.disabled(entries.isEmpty)
     }
   }
 }
@@ -54,21 +77,22 @@ private struct FileItems: View {
     let isFile = session?.url?.isFileURL == true
     let hasPicture = session?.player.pictureSize != nil
     Divider()
-    Button("Save Picture", systemImage: "square.and.arrow.down") {
+    Button(String(localized: .macSavePicture), systemImage: "square.and.arrow.down") {
       Task { await session?.savePicture() }
     }
     .keyboardShortcut("s").disabled(!hasPicture)
-    Button("Show in Finder", systemImage: "finder") { session?.showInFinder() }
+    Button(String(localized: .macShowInFinder), systemImage: "finder") { session?.showInFinder() }
       .keyboardShortcut("r", modifiers: [.command, .shift]).disabled(!isFile)
     if let url = session?.url, isFile {
       ShareLink(item: url)
     } else {
-      Button("Share…", systemImage: "square.and.arrow.up") {}.disabled(true)
+      Button(String(localized: .macShare), systemImage: "square.and.arrow.up") {}.disabled(true)
     }
     if let session, hasPicture {
       SharePicture(session: session)
     } else {
-      Button("Share Picture…", systemImage: "square.and.arrow.up") {}.disabled(true)
+      Button(String(localized: .macSharePicture), systemImage: "square.and.arrow.up") {}.disabled(
+        true)
     }
   }
 }
@@ -78,7 +102,7 @@ private struct EditItems: View {
 
   var body: some View {
     Divider()
-    Button("Copy Picture", systemImage: "photo.on.rectangle") {
+    Button(String(localized: .macCopyPicture), systemImage: "photo.on.rectangle") {
       Task { await session?.copyPicture() }
     }
     .keyboardShortcut("c", modifiers: [.command, .option])
@@ -93,7 +117,11 @@ private struct ViewItems: View {
 
   var body: some View {
     ForEach(Array(Session.Panel.allCases.enumerated()), id: \.element) { index, panel in
-      Button("\(session?.panel == panel ? "Hide" : "Show") \(panel.title) Panel") {
+      Button(
+        session?.panel == panel
+          ? String(localized: .macHidePanel(panel.title))
+          : String(localized: .macShowPanel(panel.title))
+      ) {
         session?.toggle(panel)
       }
       .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [.command, .option])
@@ -101,7 +129,7 @@ private struct ViewItems: View {
     .disabled(session == nil)
     Divider()
     Toggle(
-      "Float on Top",
+      String(localized: .macFloatOnTop),
       isOn: Binding {
         session?.floats ?? false
       } set: { _ in
@@ -122,6 +150,19 @@ private struct PlaybackItems: View {
     TransportItems(session: session)
     Divider()
     PlaceItems(session: session)
+    if let session {
+      Button(String(localized: .macBookmarkDialog), systemImage: "bookmark") {
+        session.beginMarker()
+      }
+      .keyboardShortcut("b").disabled(!session.canMark)
+      if !session.markers.isEmpty {
+        Menu(String(localized: .macBookmarks)) {
+          ForEach(session.markers) { marker in
+            Button(marker.name) { session.seek(to: marker.time) }
+          }
+        }
+      }
+    }
     Divider()
     SpeedMenu(session: session)
     Divider()
@@ -136,22 +177,29 @@ private struct TransportItems: View {
     let canSeek = session?.canSeek == true
     let skip = session?.preferences.skip ?? 10
     let isPlaying = session?.isPlaying == true
-    Button(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause" : "play") {
+    Button(
+      isPlaying ? String(localized: .macPause) : String(localized: .macPlay),
+      systemImage: isPlaying ? "pause" : "play"
+    ) {
       session?.togglePlayback()
     }
     .disabled(session == nil)
-    Button("Forward \(skip) Seconds", systemImage: "goforward.\(skip)") {
+    Button(String(localized: .macSkipForward(skip)), systemImage: "goforward.\(skip)") {
       session?.skip(forward: true)
     }
     .disabled(!canSeek)
-    Button("Back \(skip) Seconds", systemImage: "gobackward.\(skip)") {
+    Button(String(localized: .macSkipBackward(skip)), systemImage: "gobackward.\(skip)") {
       session?.skip(forward: false)
     }
     .disabled(!canSeek)
-    Button("Next Frame", systemImage: "forward.frame") { session?.step(forward: true) }
-      .disabled(session?.player.canStep != true)
-    Button("Previous Frame", systemImage: "backward.frame") { session?.step(forward: false) }
-      .disabled(session?.player.canStep != true)
+    Button(String(localized: .macNextFrame), systemImage: "forward.frame") {
+      session?.step(forward: true)
+    }
+    .disabled(session?.player.canStep != true)
+    Button(String(localized: .macPreviousFrame), systemImage: "backward.frame") {
+      session?.step(forward: false)
+    }
+    .disabled(session?.player.canStep != true)
   }
 }
 
@@ -161,17 +209,17 @@ private struct PlaceItems: View {
   var body: some View {
     let canSeek = session?.canSeek == true
     let hasChapters = session?.chapters.isEmpty == false
-    Button("Go to Time…") { session?.asksForTime = true }
+    Button(String(localized: .macTimeDialog)) { session?.asksForTime = true }
       .keyboardShortcut("j").disabled(!canSeek)
-    Button("Go to Beginning") { session?.seek(toShare: 0) }.disabled(!canSeek)
+    Button(String(localized: .macGoToBeginning)) { session?.seek(toShare: 0) }.disabled(!canSeek)
     if session?.player.timeline?.isLive == true {
-      Button("Go Live") { session?.player.seekToLive() }
+      Button(String(localized: .macGoLive)) { session?.player.seekToLive() }
     }
-    Button("Next Chapter") { session?.goToChapter(forward: true) }
+    Button(String(localized: .macNextChapter)) { session?.goToChapter(forward: true) }
       .keyboardShortcut(.rightArrow, modifiers: [.command, .shift]).disabled(!hasChapters)
-    Button("Previous Chapter") { session?.goToChapter(forward: false) }
+    Button(String(localized: .macPreviousChapter)) { session?.goToChapter(forward: false) }
       .keyboardShortcut(.leftArrow, modifiers: [.command, .shift]).disabled(!hasChapters)
-    Button(session?.loopTitle ?? "Set Loop Start") { session?.markLoop() }
+    Button(session?.loopTitle ?? String(localized: .macSetLoopStart)) { session?.markLoop() }
       .keyboardShortcut("l", modifiers: [.command, .shift]).disabled(!canSeek)
   }
 }
@@ -180,11 +228,13 @@ private struct SpeedMenu: View {
   let session: Session?
 
   var body: some View {
-    Menu("Playback Speed") {
+    Menu(String(localized: .macPlaybackSpeed)) {
       if let session { SpeedItems(session: session) }
       Divider()
-      Button("Faster") { session?.changeSpeed(faster: true) }.keyboardShortcut("]")
-      Button("Slower") { session?.changeSpeed(faster: false) }.keyboardShortcut("[")
+      Button(String(localized: .macFaster)) { session?.changeSpeed(faster: true) }.keyboardShortcut(
+        "]")
+      Button(String(localized: .macSlower)) { session?.changeSpeed(faster: false) }
+        .keyboardShortcut("[")
     }
     // What is sent right now cannot be had any faster.
     .disabled(session == nil || session?.isBroadcast == true)
@@ -195,16 +245,16 @@ private struct ListItems: View {
   let session: Session?
 
   var body: some View {
-    Button("Play Next") { session?.playNext() }
+    Button(String(localized: .macPlayNext)) { session?.playNext() }
       .keyboardShortcut(.rightArrow)
       .disabled(session?.queue.hasNext != true)
-    Button("Play Previous") { session?.playPrevious() }
+    Button(String(localized: .macPlayPrevious)) { session?.playPrevious() }
       .keyboardShortcut(.leftArrow)
       .disabled(session?.queue.hasPrevious != true)
     Group {
-      Toggle("Repeat This File", isOn: repeats(.one))
+      Toggle(String(localized: .macRepeatThisFile), isOn: repeats(.one))
         .keyboardShortcut("l", modifiers: [.command, .option])
-      Toggle("Repeat the Playlist", isOn: repeats(.all))
+      Toggle(String(localized: .macRepeatThePlaylist), isOn: repeats(.all))
     }
     .disabled(session == nil)
   }
@@ -226,26 +276,36 @@ private struct VideoItems: View {
   var body: some View {
     let hasPicture = session?.player.pictureSize != nil
     Group {
-      Picker("Shape", systemImage: "aspectratio", selection: picture(\.shape, .original)) {
-        ForEach(PictureSettings.Shape.allCases) { Text($0.rawValue).tag($0) }
+      Picker(
+        String(localized: .macShape), systemImage: "aspectratio",
+        selection: picture(\.shape, .original)
+      ) {
+        ForEach(PictureSettings.Shape.allCases) { Text($0.title).tag($0) }
       }
-      Button("Turn Right", systemImage: "rotate.right") { session?.turn(clockwise: true) }
-        .keyboardShortcut("r", modifiers: [.command, .option])
-      Button("Turn Left", systemImage: "rotate.left") { session?.turn(clockwise: false) }
-        .keyboardShortcut("r", modifiers: [.command, .option, .shift])
-      Toggle("Mirror", systemImage: "arrow.left.and.right", isOn: picture(\.isMirrored, false))
+      Button(String(localized: .macTurnRight), systemImage: "rotate.right") {
+        session?.turn(clockwise: true)
+      }
+      .keyboardShortcut("r", modifiers: [.command, .option])
+      Button(String(localized: .macTurnLeft), systemImage: "rotate.left") {
+        session?.turn(clockwise: false)
+      }
+      .keyboardShortcut("r", modifiers: [.command, .option, .shift])
       Toggle(
-        "Fill the Window", systemImage: "arrow.up.left.and.arrow.down.right",
+        String(localized: .macMirror), systemImage: "arrow.left.and.right",
+        isOn: picture(\.isMirrored, false))
+      Toggle(
+        String(localized: .macFillTheWindow), systemImage: "arrow.up.left.and.arrow.down.right",
         isOn: picture(\.fills, false))
-      Button("Reset Picture", systemImage: "arrow.counterclockwise") {
+      Button(String(localized: .macResetPicture), systemImage: "arrow.counterclockwise") {
         session?.picture = PictureSettings()
       }
       .disabled(session?.picture == PictureSettings())
     }
     .disabled(!hasPicture)
     Divider()
-    PictureInPictureButton(window: session?.player.pictureInPicture)
+    PictureInPictureButton(session: session)
       .keyboardShortcut("p", modifiers: [.command, .control])
+
   }
 
   private func picture<Value>(
@@ -263,18 +323,21 @@ private struct AudioItems: View {
   let session: Session?
 
   var body: some View {
-    Button("Louder") { session?.changeVolume(by: 0.1) }
+    Button(String(localized: .macLouder)) { session?.changeVolume(by: 0.1) }
       .keyboardShortcut(.upArrow).disabled(session == nil)
-    Button("Quieter") { session?.changeVolume(by: -0.1) }
+    Button(String(localized: .macQuieter)) { session?.changeVolume(by: -0.1) }
       .keyboardShortcut(.downArrow).disabled(session == nil)
-    Button(session?.isSilent == true ? "Turn Sound On" : "Mute") { session?.toggleMute() }
-      .keyboardShortcut("m", modifiers: [.command, .shift]).disabled(session == nil)
+    Button(
+      session?.isSilent == true ? String(localized: .macTurnSoundOn) : String(localized: .macMute)
+    ) { session?.toggleMute() }
+    .keyboardShortcut("m", modifiers: [.command, .shift]).disabled(session == nil)
     if let session, !session.player.audioTracks.isEmpty {
       Divider()
       SoundItems(player: session.player)
     }
     Divider()
-    Button("Equalizer and Output…") { session?.panel = .audio }.disabled(session == nil)
+    Button(String(localized: .macEqualizerAndOutput)) { session?.panel = .audio }.disabled(
+      session == nil)
   }
 }
 
@@ -286,19 +349,23 @@ private struct SubtitleMenuItems: View {
     if let session {
       SubtitleItems(session: session).labelsHidden()
     } else {
-      Button("Add Subtitles…") {}.disabled(true)
+      Button(String(localized: .macAddSubtitles)) {}.disabled(true)
     }
-    Button("Translate Subtitle") { session?.translateSubtitles() }
+    Button(String(localized: .macTranslateSubtitle)) { session?.translateSubtitles() }
       .disabled(session?.subtitleText == nil)
     Divider()
-    Button("Show Later") { session?.changeSubtitleDelay(by: 0.1) }
+    Button(String(localized: .macShowLater)) { session?.changeSubtitleDelay(by: 0.1) }
       .keyboardShortcut("x", modifiers: [.command, .option]).disabled(!isShown)
-    Button("Show Earlier") { session?.changeSubtitleDelay(by: -0.1) }
+    Button(String(localized: .macShowEarlier)) { session?.changeSubtitleDelay(by: -0.1) }
       .keyboardShortcut("z", modifiers: [.command, .option]).disabled(!isShown)
-    Button("Larger") { change { $0.size = min($0.size + 0.1, SubtitleLook.sizes.upperBound) } }
-      .keyboardShortcut("=", modifiers: [.command, .option]).disabled(!isShown)
-    Button("Smaller") { change { $0.size = max($0.size - 0.1, SubtitleLook.sizes.lowerBound) } }
-      .keyboardShortcut("-", modifiers: [.command, .option]).disabled(!isShown)
+    Button(String(localized: .macLarger)) {
+      change { $0.size = min($0.size + 0.1, SubtitleLook.sizes.upperBound) }
+    }
+    .keyboardShortcut("=", modifiers: [.command, .option]).disabled(!isShown)
+    Button(String(localized: .macSmaller)) {
+      change { $0.size = max($0.size - 0.1, SubtitleLook.sizes.lowerBound) }
+    }
+    .keyboardShortcut("-", modifiers: [.command, .option]).disabled(!isShown)
   }
 
   private func change(_ edit: (inout SubtitleLook) -> Void) {
@@ -315,20 +382,27 @@ private struct WindowItems: View {
     Divider()
     Group {
       Group {
-        Button("Half Size") { session?.window?.resize(to: .half) }.keyboardShortcut("0")
-        Button("Actual Size") { session?.window?.resize(to: .actual) }.keyboardShortcut("1")
-        Button("Double Size") { session?.window?.resize(to: .double) }.keyboardShortcut("2")
-        Button("Fit to Screen") { session?.window?.resize(to: .fit) }.keyboardShortcut("3")
+        Button(String(localized: .macHalfSize)) { session?.window?.resize(to: .half) }
+          .keyboardShortcut("0")
+        Button(String(localized: .macActualSize)) { session?.window?.resize(to: .actual) }
+          .keyboardShortcut("1")
+        Button(String(localized: .macDoubleSize)) { session?.window?.resize(to: .double) }
+          .keyboardShortcut("2")
+        Button(String(localized: .macFitToScreen)) { session?.window?.resize(to: .fit) }
+          .keyboardShortcut("3")
       }
       // The window of a song has no size that its content asks for.
       .disabled(session?.player.pictureSize == nil)
-      Button("Increase Size") { session?.window?.resize(to: .larger) }.keyboardShortcut("+")
-      Button("Decrease Size") { session?.window?.resize(to: .smaller) }.keyboardShortcut("-")
+      Button(String(localized: .macIncreaseSize)) { session?.window?.resize(to: .larger) }
+        .keyboardShortcut("+")
+      Button(String(localized: .macDecreaseSize)) { session?.window?.resize(to: .smaller) }
+        .keyboardShortcut("-")
     }
     .disabled(session == nil || session?.isFullScreen == true)
     Divider()
-    Button("Inspector") { Windows.shared.toggleInspector() }.keyboardShortcut("i")
-    Button("Welcome to XVP") { Windows.shared.show(.welcome) }
+    Button(String(localized: .macInspector)) { Windows.shared.toggleInspector() }.keyboardShortcut(
+      "i")
+    Button(String(localized: .macWelcomeToXvp)) { Windows.shared.show(.welcome) }
       .keyboardShortcut("1", modifiers: [.command, .shift])
   }
 }

@@ -32,13 +32,14 @@ nonisolated enum KeyAction: Equatable {
     }
     // Some keyboards need the shift key for a sign.
     guard modifiers.subtracting(.shift).isEmpty else { return nil }
+    if let command = KeyBindings.Command(rawValue: key.lowercased()) {
+      self = command.action
+      return
+    }
     switch key.lowercased() {
     case " ": self = .togglePlayback
-    case "k": self = .togglePlayback
     case Self.left: self = .nudge(forward: false)
     case Self.right: self = .nudge(forward: true)
-    case "j": self = .skip(forward: false)
-    case "l": self = .skip(forward: true)
     case ",", "<": self = .step(forward: false)
     case ".", ">": self = .step(forward: true)
     case Self.up: self = .volume(up: true)
@@ -47,9 +48,6 @@ nonisolated enum KeyAction: Equatable {
     case Self.end: self = .toEnd
     case Self.pageUp: self = .previousItem
     case Self.pageDown: self = .nextItem
-    case "m": self = .toggleMute
-    case "f": self = .toggleFullScreen
-    case "c": self = .toggleSubtitles
     case "]": self = .faster
     case "[": self = .slower
     case "\\", "=": self = .normalSpeed

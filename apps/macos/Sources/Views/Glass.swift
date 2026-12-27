@@ -1,62 +1,34 @@
 import SwiftUI
 
 extension View {
-  /// Lay controls on a pane of Liquid Glass over the film.
-  func onGlass(cornerRadius: CGFloat) -> some View {
-    modifier(GlassPane(shape: .rect(cornerRadius: cornerRadius)))
-  }
-
-  /// Lay things to read on a pane that lets less of the film through than glass does.
   func onPane(cornerRadius: CGFloat) -> some View {
-    modifier(MaterialPane(shape: .rect(cornerRadius: cornerRadius)))
-  }
-}
-
-/// Panes of glass over the same film. Glass cannot show other glass, so the system draws them
-/// together.
-struct GlassGroup<Content: View>: View {
-  @ViewBuilder let content: Content
-
-  var body: some View {
-    if #available(macOS 26, *) {
-      GlassEffectContainer(spacing: 0) { content }
-    } else {
-      content
-    }
-  }
-}
-
-/// The system makes the glass opaque or gives it an edge, if the viewer asked for that.
-private struct GlassPane<Pane: InsettableShape>: ViewModifier {
-  let shape: Pane
-  @Environment(\.appearsActive) private var isActive
-
-  func body(content: Content) -> some View {
-    if #available(macOS 26, *) {
-      // White symbols have to be readable over snow, and glass alone gets too bright there. A
-      // tint makes it darker in a window in front. In the others it makes it lighter, but there
-      // the glass shows what lies right below it.
-      content.glassEffect(isActive ? .regular.tint(.black.opacity(0.5)) : .regular, in: shape)
-        .background(.black.opacity(isActive ? 0 : 0.7), in: shape)
-    } else {
-      content.modifier(MaterialPane(shape: shape))
-    }
+    let shape = RoundedRectangle(cornerRadius: cornerRadius)
+    return containerShape(shape).modifier(MaterialPane(shape: shape))
   }
 }
 
 private struct MaterialPane<Pane: InsettableShape>: ViewModifier {
   let shape: Pane
+  @Environment(\.displayScale) private var displayScale
+  @Environment(\.accessibilityReduceTransparency) private var solid
+  @Environment(\.colorSchemeContrast) private var contrast
 
   func body(content: Content) -> some View {
-    content
-      .background(
-        .ultraThickMaterial.shadow(.drop(color: .black.opacity(0.35), radius: 14, y: 4)), in: shape
-      )
-      .overlay { shape.strokeBorder(.separator).allowsHitTesting(false) }
+    if solid || contrast == .increased {
+      content.background(Color(nsColor: .windowBackgroundColor), in: shape)
+        .overlay { shape.strokeBorder(.secondary).allowsHitTesting(false) }
+    } else {
+      // Keep secondary labels legible even when the frame behind the material is white.
+      content.background(.black.opacity(0.30), in: shape)
+        .background(.ultraThickMaterial, in: shape)
+        .overlay {
+          shape.strokeBorder(.separator, lineWidth: 1 / displayScale).allowsHitTesting(false)
+        }
+    }
   }
 }
 
-/// A round button on the glass, with a symbol that fits its size.
+/// A round player button, with a symbol that fits its size.
 enum ButtonSize: CGFloat {
   case small = 24
   case regular = 28
@@ -68,7 +40,7 @@ enum ButtonSize: CGFloat {
     case .small: .system(size: 12, weight: .semibold)
     case .regular: .system(size: 14)
     case .large: .system(size: 18)
-    case .extraLarge: .system(size: 27)
+    case .extraLarge: .system(size: 36, weight: .medium)
     }
   }
 }

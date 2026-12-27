@@ -6,7 +6,22 @@ import XVP
 /// Opens windows, and knows which film is in front. The menus act on that one.
 @Observable final class Windows {
   static let shared = Windows()
+  var privateWelcome = false
+  var privateAddress = false
+  var welcomeIsKey: Bool { others[.welcome]?.isKeyWindow == true }
+  var openPrivately: Bool {
+    if welcomeIsKey { return privateWelcome }
+    return front?.isPrivate ?? false
+  }
 
+  func showPrivateWelcome() {
+    privateWelcome = true
+    show(.welcome)
+  }
+  func address(privately: Bool) {
+    privateAddress = privately
+    show(.address)
+  }
   private(set) var players: [PlayerWindowController] = []
   /// The film in front. Nil if there is none.
   private(set) var front: Session?
@@ -27,20 +42,33 @@ import XVP
   // MARK: Films
 
   /// Open files and addresses. Everything that came at once goes in one window.
-  func open(_ urls: [URL], in session: Session? = nil) {
+  func open(
+    _ urls: [URL], in session: Session? = nil, privately: Bool? = nil, fromStart: Bool = false
+  ) {
+    let isolated = session?.isPrivate ?? privately ?? openPrivately
+    let current = front?.isPrivate == isolated ? front : nil
     let urls = urls.filter { MediaAddress.accepts($0) }
     guard !urls.isEmpty else { return }
     let onlySubtitles = urls.allSatisfy(MediaFiles.isSubtitles)
-    if onlySubtitles, session == nil, front == nil { return askForFilm() }
-    if let target = session ?? (onlySubtitles || !Preferences.shared.opensInNewWindow ? front : nil)
+    if onlySubtitles, session == nil, current == nil {
+      Task { await pickFiles(privately: isolated, captions: urls) }
+      return
+    }
+    if let target = session
+      ?? (onlySubtitles || !Preferences.shared.opensInNewWindow ? current : nil)
     {
+      target.skipInitialResume = fromStart
       target.open(urls)
       target.window?.bringToFront()
-    } else if let open = players.first(where: { [$0.session.url] == urls }) {
+    } else if let open = players.first(where: {
+      $0.session.isPrivate == isolated && [$0.session.url] == urls
+    }) {
       // The same film twice helps nobody.
+      if fromStart { open.session.startOver() }
       open.bringToFront()
     } else {
-      let controller = PlayerWindowController(session: Session())
+      let controller = PlayerWindowController(session: Session(isPrivate: isolated))
+      controller.session.skipInitialResume = fromStart
       controller.onFront = { [weak self] in self?.cameToFront($0) }
       controller.onClose = { [weak self] in self?.closed($0) }
       players.append(controller)
@@ -64,8 +92,8 @@ import XVP
 
   private func askForFilm() {
     let alert = NSAlert()
-    alert.messageText = "Open the film first"
-    alert.informativeText = "Then add its subtitles, or drop them on the window of the film."
+    alert.messageText = String(localized: .macOpenTheFilmFirst)
+    alert.informativeText = String(localized: .macThenAddItsSubtitlesOrDropThem)
     Task { await ask(alert) }
   }
 
@@ -76,22 +104,90 @@ import XVP
     return await alert.beginSheetModal(for: window)
   }
 
+  func locateMissingFile(in session: Session) async {
+    guard let original = session.url, let window = session.window?.window else { return }
+    let panel = NSOpenPanel()
+    panel.message = String(localized: .macLocateTheOriginalFileToKeepYour)
+    guard await panel.beginSheetModal(for: window) == .OK, let file = panel.url,
+      original == session.url
+    else { return }
+    guard [.video, .audio].contains(MediaLibrary.kind(of: file)) else {
+      session.problem = Session.Problem(
+        title: String(localized: .macDropError),
+        reason: String(localized: .macLocateTheOriginalFileToKeepYour))
+      return
+    }
+    if session.mayRemember, let entry = History.shared[original], file != original {
+      if History.shared[file] != nil {
+        let alert = NSAlert()
+        alert.messageText = file.lastPathComponent
+        alert.informativeText = String(localized: .macMergeHistory)
+        alert.addButton(withTitle: String(localized: .macCombine))
+        alert.addButton(withTitle: String(localized: .macCancel))
+        guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn else { return }
+      }
+      Posters.shared.forget(original)
+      History.shared.move(entry, to: file)
+    }
+    session.open([file])
+  }
+
   /// Open a film again, wherever it is now.
-  func open(_ entry: History.Entry) async {
+  func open(_ entry: History.Entry, fromStart: Bool = false) async {
     if let url = await History.locate(entry) {
       if url != entry.url { History.shared.move(entry, to: url) }
-      return open([url])
+      return open([url], privately: false, fromStart: fromStart)
     }
     let alert = NSAlert()
-    alert.messageText = "“\(entry.title)” cannot be found"
-    alert.informativeText = "It was moved, renamed or deleted, or its disk is not connected."
-    alert.addButton(withTitle: "OK")
-    alert.addButton(withTitle: "Remove from Recents")
-    if await ask(alert) == .alertSecondButtonReturn { forget(entry) }
+    alert.messageText = String(localized: .macCannotBeFound(entry.title))
+    alert.informativeText = String(localized: .macItWasMovedRenamedOrDeletedOr)
+    alert.addButton(withTitle: String(localized: .macLocate))
+    alert.addButton(withTitle: String(localized: .macCancel))
+    alert.addButton(withTitle: String(localized: .macRemoveFromRecents))
+    let choice = await ask(alert)
+    if choice == .alertThirdButtonReturn { forget(entry) }
+    guard choice == .alertFirstButtonReturn else { return }
+    let panel = NSOpenPanel()
+    panel.message = String(localized: .macLocateTheOriginalFileToKeepYour)
+    guard await panel.begin() == .OK, let replacement = panel.url else { return }
+    guard DropKind.intent([replacement]) == .media, !MediaFiles.isList(replacement) else {
+      let warning = NSAlert()
+      warning.messageText = String(localized: .macDropError)
+      warning.informativeText = String(localized: .macLocateTheOriginalFileToKeepYour)
+      await ask(warning)
+      return
+    }
+    if History.shared[replacement] != nil, replacement != entry.url {
+      let confirm = NSAlert()
+      confirm.messageText = replacement.lastPathComponent
+      confirm.informativeText = String(localized: .macMergeHistory)
+      confirm.addButton(withTitle: String(localized: .macCombine))
+      confirm.addButton(withTitle: String(localized: .macCancel))
+      guard await ask(confirm) == .alertFirstButtonReturn else { return }
+    } else if entry.url.lastPathComponent != replacement.lastPathComponent {
+      let confirm = NSAlert()
+      confirm.messageText = String(localized: .macUseThisFileInstead)
+      confirm.informativeText = replacement.lastPathComponent
+      confirm.addButton(withTitle: String(localized: .macUseFile))
+      confirm.addButton(withTitle: String(localized: .macCancel))
+      guard await ask(confirm) == .alertFirstButtonReturn else { return }
+    }
+    Posters.shared.forget(entry.url)
+    History.shared.move(entry, to: replacement)
+    open([replacement], privately: false, fromStart: fromStart)
   }
 
   /// Take a film out of the lists of this application and of the system.
   func forget(_ entry: History.Entry) {
+    let index = History.shared.entries.firstIndex(of: entry) ?? 0
+    NSApp.keyWindow?.undoManager?.registerUndo(withTarget: self) { _ in
+      MainActor.assumeIsolated {
+        History.shared.restore(entry, at: index)
+        if Preferences.shared.remembersHistory, entry.url.isFileURL {
+          NSDocumentController.shared.noteNewRecentDocumentURL(entry.url)
+        }
+      }
+    }
     Posters.shared.forget(entry.url)
     History.shared.remove(entry)
     // The system has no way to take out only one.
@@ -101,18 +197,39 @@ import XVP
     }
   }
 
-  func forgetAll() {
+  func confirmForgetAll() async {
+    let alert = NSAlert()
+    alert.messageText = String(localized: .macClearHistoryPlaybackPositionsAndPreviews)
+    alert.addButton(withTitle: String(localized: .macCancel))
+    alert.addButton(withTitle: String(localized: .macClearHistory)).hasDestructiveAction = true
+    if await ask(alert) == .alertSecondButtonReturn { forgetAll() }
+  }
+
+  func clearArtwork() {
     Posters.shared.forgetAll()
+    for controller in players {
+      controller.session.player.nowPlaying?.artwork = nil
+    }
+  }
+
+  func forgetAll() {
+    clearArtwork()
     History.shared.clear()
     NSDocumentController.shared.clearRecentDocuments(nil)
   }
 
-  func pickFiles() async {
+  func pickFiles(privately: Bool? = nil, captions: [URL] = []) async {
+    let isolated = privately ?? openPrivately
     let panel = NSOpenPanel()
     panel.canChooseDirectories = true
     panel.allowsMultipleSelection = true
-    panel.message = "Choose films, songs or a folder."
-    if await panel.begin() == .OK { open(panel.urls) }
+    panel.message =
+      captions.isEmpty
+      ? String(localized: .macChooseFilmsSongsOrAFolder)
+      : String(localized: .macChooseTheVideoForTheseSubtitles)
+    if await panel.begin() == .OK, panel.urls.contains(where: { !MediaFiles.isSubtitles($0) }) {
+      open(panel.urls + captions, privately: isolated)
+    }
   }
 
   private func cameToFront(_ controller: PlayerWindowController) {
@@ -181,6 +298,7 @@ import XVP
     if let observer = closing.removeValue(forKey: other) {
       NotificationCenter.default.removeObserver(observer)
     }
+    if other == .welcome { privateWelcome = false }
     let window = others.removeValue(forKey: other)
     for sheet in window?.sheets ?? [] { window?.endSheet(sheet) }
     // The window still needs itself until it is closed.
@@ -197,22 +315,35 @@ import XVP
     }
   }
 
+  static func welcomeWindow(history: History) -> NSWindow {
+    let frame = NSRect(x: 0, y: 0, width: 764, height: 412)
+    let window = NSWindow(
+      contentRect: frame,
+      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+      backing: .buffered, defer: false)
+    window.title = String(localized: .macWelcomeToXvp)
+    window.titleVisibility = .hidden
+    window.titlebarAppearsTransparent = true
+    window.isMovableByWindowBackground = true
+    window.contentMinSize = NSSize(width: 690, height: 380)
+    window.contentMaxSize = NSSize(width: 1090, height: 560)
+    let view = NSHostingView(rootView: WelcomeView(history: history))
+    view.sizingOptions = []
+    view.safeAreaRegions = []
+    view.frame = frame
+    view.autoresizingMask = [.width, .height]
+    window.contentView?.addSubview(view)
+    return window
+  }
+
   private func make(_ other: Other) -> NSWindow {
     let window: NSWindow
     switch other {
     case .welcome:
-      let controller = NSHostingController(rootView: WelcomeView())
-      // The view goes up to the top edge, so the title bar needs no room of its own.
-      controller.safeAreaRegions = []
-      window = NSWindow(contentViewController: controller)
-      window.title = "Welcome to XVP"
-      window.titleVisibility = .hidden
-      window.titlebarAppearsTransparent = true
-      window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
-      window.isMovableByWindowBackground = true
+      window = Self.welcomeWindow(history: .shared)
     case .address:
       window = NSWindow(contentViewController: NSHostingController(rootView: AddressView()))
-      window.title = "Open Location"
+      window.title = String(localized: .macOpenLocation)
       window.styleMask = [.titled, .closable]
     case .inspector:
       let panel = NSPanel(contentViewController: NSHostingController(rootView: InspectorView()))
@@ -220,11 +351,11 @@ import XVP
       panel.isFloatingPanel = true
       panel.hidesOnDeactivate = true
       panel.becomesKeyOnlyIfNeeded = true
-      panel.title = "Inspector"
+      panel.title = String(localized: .macInspector)
       window = panel
     case .shortcuts:
       window = NSWindow(contentViewController: NSHostingController(rootView: ShortcutsView()))
-      window.title = "Keyboard Shortcuts"
+      window.title = String(localized: .macKeyboardShortcuts)
       window.styleMask = [.titled, .closable]
     }
     window.isReleasedWhenClosed = false
@@ -232,7 +363,8 @@ import XVP
     window.tabbingMode = .disallowed
     // The view says its size only after a layout, and the middle needs the size.
     window.layoutIfNeeded()
-    if let size = window.contentViewController?.view.fittingSize, size.width > 0 {
+    if other != .welcome, let size = window.contentViewController?.view.fittingSize, size.width > 0
+    {
       window.setContentSize(size)
     }
     window.center()

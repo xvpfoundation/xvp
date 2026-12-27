@@ -8,6 +8,9 @@ struct LanguageItems: View {
   var body: some View {
     SubtitleItems(session: session)
     if session.player.audioTracks.count > 1 { SoundItems(player: session.player) }
+    Divider()
+    Button(String(localized: .macSubtitleSettings)) { session.panel = .subtitles }
+    Button(String(localized: .macAudioOutput)) { session.panel = .audio }
   }
 }
 
@@ -17,18 +20,22 @@ struct SubtitleItems: View {
   var body: some View {
     let player = session.player
     Picker(
-      "Subtitles",
+      String(localized: .macSubtitles),
       selection: Binding {
         player.selectedSubtitleTrack?.id
       } set: { id in
         session.choose(subtitles: player.subtitleTracks.first { $0.id == id }, quietly: true)
       }
     ) {
-      Text("Off").tag(MediaTrack.ID?.none)
-      ForEach(player.subtitleTracks) { Text($0.name).tag(Optional($0.id)) }
+      Text(String(localized: .macOff)).tag(MediaTrack.ID?.none)
+      ForEach(player.subtitleTracks) {
+        Text($0.title(in: player.subtitleTracks)).tag(Optional($0.id))
+      }
     }
     .pickerStyle(.inline)
-    Button("Add Subtitles…") { Task { await session.pickSubtitles() } }
+    Button(String(localized: .macAddSubtitles)) { Task { await session.pickSubtitles() } }
+    Button(String(localized: .macCaptionLink)) { session.asksForCaptionURL = true }
+      .disabled(session.downloadingCaptions)
   }
 }
 
@@ -37,14 +44,14 @@ struct SoundItems: View {
 
   var body: some View {
     Picker(
-      "Sound",
+      String(localized: .macSound),
       selection: Binding {
         player.selectedAudioTrack?.id
       } set: { id in
         player.selectedAudioTrack = player.audioTracks.first { $0.id == id }
       }
     ) {
-      ForEach(player.audioTracks) { Text($0.name).tag(Optional($0.id)) }
+      ForEach(player.audioTracks) { Text($0.title(in: player.audioTracks)).tag(Optional($0.id)) }
     }
     .pickerStyle(.inline)
   }
@@ -55,40 +62,44 @@ struct SpeedItems: View {
 
   var body: some View {
     Picker(
-      "Playback Speed",
+      String(localized: .macPlaybackSpeed),
       selection: Binding {
         session.player.rate
       } set: {
         session.setSpeed($0, quietly: true)
       }
     ) {
-      ForEach(Session.speeds.filter { $0 <= 2 }, id: \.self) {
+      ForEach(Session.speeds, id: \.self) {
         Text(Session.name(ofSpeed: $0)).tag($0)
       }
-      if !Session.speeds.filter({ $0 <= 2 }).contains(session.player.rate) {
+      if !Session.speeds.contains(session.player.rate) {
         Text(Session.name(ofSpeed: session.player.rate)).tag(session.player.rate)
       }
     }
     .pickerStyle(.inline).labelsHidden()
+    Button(String(localized: .macCustomSpeed)) { session.panel = .video }
+    Button(String(localized: .macNormalSpeed)) { session.setSpeed(1) }.disabled(
+      session.player.rate == 1)
   }
 }
 
 /// Starts or ends Picture in Picture. A small window that is there can always be ended, also
 /// while the next film has no picture yet.
 struct PictureInPictureButton: View {
-  let window: PictureInPicture?
+  let session: Session?
 
   var body: some View {
-    let isActive = window?.isActive == true
+    let pip = session?.player.pictureInPicture
+    let isActive = pip?.isActive == true
     Button(
-      isActive ? "Exit Picture in Picture" : "Picture in Picture",
+      isActive ? String(localized: .macReturnToWindow) : String(localized: .macPictureInPicture),
       systemImage: isActive ? "pip.exit" : "pip.enter"
-    ) { window?.toggle() }
-    .disabled(window?.isPossible != true && !isActive)
+    ) { pip?.toggle() }
+    .disabled(!isActive && pip?.isPossible != true)
     .help(
       isActive
-        ? "Bring the picture back into this window"
-        : "Show the picture in a small window above all others")
+        ? String(localized: .macBringThePictureBackIntoThisWindow)
+        : String(localized: .macShowThePictureInASmallWindow))
   }
 }
 
@@ -97,8 +108,9 @@ struct SharePicture: View {
 
   var body: some View {
     ShareLink(
-      "Share Picture…", item: SharedPicture { try await session.pictureToShare() },
-      preview: SharePreview("Picture of “\(session.title)”"))
+      String(localized: .macSharePicture),
+      item: SharedPicture { try await session.pictureToShare() },
+      preview: SharePreview(String(localized: .macPictureOf(session.title))))
   }
 }
 
@@ -110,38 +122,44 @@ struct ContextMenu: View {
   var body: some View {
     let player = session.player
     Button(
-      session.isPlaying ? "Pause" : "Play", systemImage: session.isPlaying ? "pause" : "play"
+      session.isPlaying ? String(localized: .macPause) : String(localized: .macPlay),
+      systemImage: session.isPlaying ? "pause" : "play"
     ) { session.togglePlayback() }
     if session.queue.hasNext {
-      Button("Play Next", systemImage: "forward.end") { session.playNext() }
+      Button(String(localized: .macPlayNext), systemImage: "forward.end") { session.playNext() }
     }
     Divider()
-    Menu("Subtitles") { SubtitleItems(session: session).labelsHidden() }
+    Menu(String(localized: .macSubtitles)) { SubtitleItems(session: session).labelsHidden() }
     if session.subtitleText != nil {
-      Button("Translate Subtitle") { session.translateSubtitles() }
+      Button(String(localized: .macTranslateSubtitle)) { session.translateSubtitles() }
     }
-    if player.audioTracks.count > 1 { Menu("Sound") { SoundItems(player: player).labelsHidden() } }
-    if !session.isBroadcast { Menu("Playback Speed") { SpeedItems(session: session) } }
+    if player.audioTracks.count > 1 {
+      Menu(String(localized: .macSound)) { SoundItems(player: player).labelsHidden() }
+    }
+    if !session.isBroadcast {
+      Menu(String(localized: .macPlaybackSpeed)) { SpeedItems(session: session) }
+    }
     Divider()
     if player.pictureSize != nil {
-      Button("Save Picture", systemImage: "square.and.arrow.down") {
+      Button(String(localized: .macSavePicture), systemImage: "square.and.arrow.down") {
         Task { await session.savePicture() }
       }
-      Button("Copy Picture", systemImage: "photo.on.rectangle") {
+      Button(String(localized: .macCopyPicture), systemImage: "photo.on.rectangle") {
         Task { await session.copyPicture() }
       }
       SharePicture(session: session)
     }
-    if player.pictureInPicture.isPossible || player.pictureInPicture.isActive {
-      PictureInPictureButton(window: player.pictureInPicture)
+    if player.pictureSize != nil || session.player.pictureInPicture.isActive {
+      PictureInPictureButton(session: session)
     }
     Button(
-      session.isFullScreen ? "Exit Full Screen" : "Enter Full Screen",
+      session.isFullScreen
+        ? String(localized: .macExitFullScreen) : String(localized: .macEnterFullScreen),
       systemImage: session.isFullScreen
         ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
     ) { session.window?.toggleFullScreen() }
     Toggle(
-      "Float on Top", systemImage: "pin",
+      String(localized: .macFloatOnTop), systemImage: "pin",
       isOn: Binding {
         session.floats
       } set: { _ in
@@ -149,7 +167,7 @@ struct ContextMenu: View {
       })
     if session.url?.isFileURL == true {
       Divider()
-      Button("Show in Finder", systemImage: "finder") { session.showInFinder() }
+      Button(String(localized: .macShowInFinder), systemImage: "finder") { session.showInFinder() }
     }
   }
 }

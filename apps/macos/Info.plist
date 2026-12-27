@@ -8,6 +8,10 @@
 	<string>com.xvpfoundation.xvp.macos</string>
 	<key>NSAccentColorName</key>
 	<string>AccentColor</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleIconName</key>
+	<string>XVP</string>
 	<key>CFBundleIconFile</key>
 	<string>XVP.icns</string>
 	<key>CFBundleName</key>
@@ -43,8 +47,40 @@
 	<string>XVP looks for subtitles and the next episode beside the film that you open.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
 	<string>XVP looks for subtitles and the next episode beside the film that you open.</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.xvpfoundation.xvp.session</string>
+			<key>UTTypeDescription</key>
+			<string>Playback Session</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.json</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>xvpsession</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 	<key>CFBundleDocumentTypes</key>
 	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Playback Session</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.xvpfoundation.xvp.session</string>
+			</array>
+		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
 			<string>Video</string>

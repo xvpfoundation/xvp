@@ -7,6 +7,14 @@ final class PlayerWindow: NSWindow {
   var onKey: (NSEvent) -> Bool = { _ in false }
   var onCopy: () -> Void = {}
   /// Somebody uses the controls with the keyboard.
+  var onFocusChanged: (Bool) -> Void = { _ in }
+
+  override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+    let accepted = super.makeFirstResponder(responder)
+    if accepted { onFocusChanged(firstResponder != nil && firstResponder !== self) }
+    return accepted
+  }
+
   var onControlKey: () -> Void = {}
   var onEnlarge: () -> Void = {}
   /// Where two fingers began to scroll. Controls that appear below the pointer meanwhile would

@@ -37,26 +37,54 @@ enum Layout {
   static let margin: CGFloat = 12
 }
 
+extension View {
+  /// Media time and the pointer use physical coordinates, even when the interface mirrors.
+  func playbackCoordinates() -> some View {
+    environment(\.layoutDirection, .leftToRight)
+  }
+}
+
 extension EnvironmentValues {
   /// How much of the top of the window its title bar covers. Nothing in full screen.
   @Entry var titleBarHeight: CGFloat = 0
 }
 
-/// Shows that the window takes what somebody drags over it.
-struct DropFrame: View {
-  private static let line: CGFloat = 3
-  private static let gap: CGFloat = 4
+/// Keep the action reachable when a short window leaves little space above the controls.
+struct PanePlaceholder<Actions: View>: View {
+  let title: LocalizedStringResource
+  let symbol: String
+  let detail: LocalizedStringResource
+  @ViewBuilder var actions: () -> Actions
 
   var body: some View {
-    Group {
-      if #available(macOS 26, *) {
-        ConcentricRectangle(corners: .concentric(minimum: 6), isUniform: true)
-          .stroke(.tint, lineWidth: Self.line)
-      } else {
-        RoundedRectangle(cornerRadius: 6).stroke(.tint, lineWidth: Self.line)
+    ViewThatFits(in: .vertical) {
+      VStack(spacing: 12) {
+        Image(systemName: symbol).font(.system(size: 32, weight: .regular))
+          .foregroundStyle(.secondary).accessibilityHidden(true)
+        message
+        actions()
+      }
+      .padding(.vertical, 16)
+      VStack(spacing: 8) {
+        message
+        actions()
+      }
+      VStack(spacing: 6) {
+        Text(title).font(.headline)
+        actions()
       }
     }
-    .padding(Self.gap + Self.line / 2)
-    .allowsHitTesting(false)
+    .multilineTextAlignment(.center)
+    .padding(.horizontal, 24)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+
+  private var message: some View {
+    VStack(spacing: 4) {
+      Text(title).font(.headline)
+      Text(detail).font(.callout).foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .accessibilityElement(children: .combine)
   }
 }

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import XVPMac
+@testable import MacUI
 
 struct MediaAddressTests {
   @Test(arguments: [
@@ -39,7 +39,7 @@ struct MediaAddressTests {
   }
 
   @Test func aTitleNamesTheFileOrTheServer() throws {
-    #expect(MediaAddress.title(URL(filePath: "/films/Night Signal.mp4")) == "Night Signal")
+    #expect(MediaAddress.title(URL(filePath: "/films/My Video.mp4")) == "My Video")
     let server = try #require(URL(string: "https://example.com/"))
     #expect(MediaAddress.title(server) == "example.com")
   }

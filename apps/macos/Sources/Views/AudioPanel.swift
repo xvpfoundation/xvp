@@ -5,30 +5,40 @@ struct AudioPanel: View {
   let session: Session
 
   var body: some View {
-    @Bindable var player = session.player
+    let player = session.player
     PanelForm {
-      PanelSection(title: "Sound") {
-        if player.audioTracks.isEmpty {
-          Text("There is no sound.").foregroundStyle(.secondary)
-        }
-        ForEach(player.audioTracks) { track in
-          ChoiceRow(
-            title: track.name, detail: detail(track),
-            isChosen: track.id == player.selectedAudioTrack?.id
-          ) { player.selectedAudioTrack = track }
+      if player.audioTracks.isEmpty {
+        Label(String(localized: .macNoAudioTrack), systemImage: "waveform.slash")
+          .foregroundStyle(.secondary)
+      } else {
+        PanelSection(title: String(localized: .macCaptionTracks)) {
+          ForEach(player.audioTracks) { track in
+            ChoiceRow(
+              title: track.title(in: player.audioTracks), detail: detail(track),
+              isChosen: track.id == player.selectedAudioTrack?.id
+            ) { player.selectedAudioTrack = track }
+          }
         }
       }
-      PanelSection(title: "Output") { OutputPicker(player: player) }
-      PanelSection(title: "Delay") {
-        PanelSlider(
-          title: "Play the sound later", value: $player.audioDelay, range: -0.2...0.2
-        ) { ($0 * 1000).formatted(.number.precision(.fractionLength(0))) + " ms" }
+      Divider()
+      OutputPicker(player: player)
+      PanelSlider(
+        title: String(localized: .macAudioTiming),
+        value: Binding(
+          get: { (player.audioDelay * 1000).rounded() },
+          set: { player.audioDelay = $0 / 1000 }),
+        range: session.isFile && player.canChangeSound ? -5000...5000 : -200...200,
+        fineAdjustment: (10, String(localized: .macAudioTimingHelp))
+      ) {
+        $0.formatted(.number.grouping(.never).sign(strategy: .always(includingZero: false)))
+          + String(localized: .macMillisecondsUnit)
       }
-      .disabled(!player.canDelayAudio)
-      PanelSection(title: "Equalizer") { EqualizerView(player: player) }
+      .disabled(!player.canDelayAudio || player.audioTracks.isEmpty)
+      Divider()
+      PanelSection(title: String(localized: .macEqualizer)) { EqualizerView(player: player) }
         .disabled(!player.canChangeSound)
       if !player.canChangeSound {
-        Text("The equalizer does not work for this source.").foregroundStyle(.secondary)
+        Text(String(localized: .macTheEqualizerDoesNotWorkForThis)).foregroundStyle(.secondary)
       }
     }
   }
@@ -42,28 +52,104 @@ struct AudioPanel: View {
 /// Where the sound goes. Only this window goes there.
 private struct OutputPicker: View {
   let player: Player
+  private enum Retry {
+    case list
+    case select(XVPMacAudioOutput?)
+  }
+  @State private var retry = Retry.list
+  @State private var issue: String?
+  @State private var isSwitching = false
   @State private var outputs: [XVPMacAudioOutput] = []
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      ChoiceRow(
-        title: "Same as the Mac", detail: outputs.first(where: \.isSystemDefault)?.name,
-        isChosen: player.audioOutput == nil
-      ) { choose(nil) }
-      ForEach(outputs) { output in
-        ChoiceRow(title: output.name, isChosen: player.audioOutput?.id == output.id) {
-          choose(output)
-        }
-      }
+    HStack(spacing: 8) {
+      Text(.macOutput).fixedSize().accessibilityHidden(true)
+      AudioOutputControl(
+        current: player.audioOutput, outputs: outputs, isSwitching: isSwitching, choose: choose
+      )
     }
-    .task { outputs = (try? await XVPMacAudioOutput.choices()) ?? [] }
+    .task { await loadDevices() }
+    if let issue {
+      Text(issue).foregroundStyle(.secondary)
+      Button(String(localized: .macTryAgain)) {
+        switch retry {
+        case .list: Task { await loadDevices() }
+        case .select(let output): choose(output)
+        }
+      }.disabled(isSwitching)
+    }
+  }
+
+  private func loadDevices() async {
+    do {
+      outputs = try await XVPMacAudioOutput.choices()
+      issue = nil
+    } catch {
+      retry = .list
+      issue = String(localized: .macCouldNotReadTheAudioDevices)
+    }
   }
 
   private func choose(_ output: XVPMacAudioOutput?) {
+    guard !isSwitching else { return }
+    isSwitching = true
     Task {
-      try? await player.selectAudioOutput(output)
-      outputs = (try? await XVPMacAudioOutput.choices()) ?? outputs
+      defer { isSwitching = false }
+      do {
+        try await player.selectAudioOutput(output)
+        await loadDevices()
+      } catch {
+        retry = .select(output)
+        issue = String(localized: .macCouldNotChangeTheAudioOutput)
+        if let issue { AccessibilityNotification.Announcement(issue).post() }
+      }
     }
+  }
+}
+
+struct AudioOutputControl: View {
+  let current: XVPMacAudioOutput?
+  let outputs: [XVPMacAudioOutput]
+  let isSwitching: Bool
+  let choose: (XVPMacAudioOutput?) -> Void
+
+  var selection: Binding<String?> {
+    Binding {
+      current?.id
+    } set: { id in
+      guard !isSwitching, id != current?.id else { return }
+      if let id {
+        if let output = outputs.first(where: { $0.id == id }) { choose(output) }
+      } else {
+        choose(nil)
+      }
+    }
+  }
+
+  var body: some View {
+    Picker(String(localized: .macOutput), selection: selection) {
+      Text(.macSameAsTheMac).tag(String?.none)
+      if let current, !outputs.contains(where: { $0.id == current.id }) {
+        Text(current.name).tag(Optional(current.id))
+      }
+      ForEach(outputs) { output in
+        Text(output.name).tag(Optional(output.id))
+      }
+    }
+    .labelsHidden()
+    .disabled(isSwitching)
+    .help(
+      current?.name ?? outputs.first(where: \.isSystemDefault)?.name
+        ?? String(localized: .macSameAsTheMac)
+    )
+    .frame(maxWidth: .infinity, alignment: .trailing)
+    .padding(.leading, 24)
+    .overlay(alignment: .leading) {
+      if isSwitching {
+        ProgressView().controlSize(.small).accessibilityLabel(String(localized: .macChangingOutput))
+      }
+    }
+    .frame(minHeight: 24)
   }
 }
 
@@ -71,15 +157,17 @@ private struct EqualizerView: View {
   let player: Player
 
   private static let presets: [(name: String, value: XVPEqualizer?)] = [
-    ("Off", nil), ("Clear voices", .dialogue), ("More bass", .bass),
+    (String(localized: .macOff), nil), (String(localized: .macClearVoices), .dialogue),
+    (String(localized: .macMoreBass), .bass),
   ]
 
   var body: some View {
     let gains = (player.equalizer ?? .flat).gains
-    let preset = Self.presets.first { $0.value == player.equalizer }?.name ?? "Custom"
-    PanelRow(title: "Preset") {
+    let preset =
+      Self.presets.first { $0.value == player.equalizer }?.name ?? String(localized: .macCustom)
+    PanelRow(title: String(localized: .macPreset)) {
       Picker(
-        "Preset",
+        String(localized: .macPreset),
         selection: Binding {
           preset
         } set: { name in
@@ -87,7 +175,9 @@ private struct EqualizerView: View {
         }
       ) {
         ForEach(Self.presets, id: \.name) { Text($0.name).tag($0.name) }
-        if preset == "Custom" { Text("Custom").tag("Custom") }
+        if preset == String(localized: .macCustom) {
+          Text(String(localized: .macCustom)).tag(String(localized: .macCustom))
+        }
       }
     }
     HStack(spacing: 0) {
@@ -141,9 +231,10 @@ private struct EqualizerBand: View {
             .onEnded { _ in detents = nil }
         )
       }
-      Text(label).font(.caption).foregroundStyle(.secondary).fixedSize()
+      Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
     }
     .frame(maxWidth: .infinity)
+    .help(spoken)
     // A click does not take the arrow keys away from the film.
     .focusable(interactions: .activate)
     .onMoveCommand { direction in
@@ -151,8 +242,8 @@ private struct EqualizerBand: View {
       if direction == .down { change(max(gain - 1, -12)) }
     }
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("\(spoken) band")
-    .accessibilityValue("\(gain) decibels")
+    .accessibilityLabel(String(localized: .macEqualizerBand(spoken)))
+    .accessibilityValue(String(localized: .macEqualizerGain(gain.formatted())))
     .accessibilityAdjustableAction { direction in
       switch direction {
       case .increment: change(min(gain + 1, 12))
@@ -163,10 +254,13 @@ private struct EqualizerBand: View {
   }
 
   private var label: String {
-    frequency < 1000 ? "\(Int(frequency))" : "\(Int(frequency / 1000))k"
+    frequency < 1000
+      ? Int(frequency).formatted() : String(localized: .macShortFrequency(Int(frequency / 1000)))
   }
 
   private var spoken: String {
-    frequency < 1000 ? "\(Int(frequency)) hertz" : "\(Int(frequency / 1000)) kilohertz"
+    frequency < 1000
+      ? String(localized: .macHertz(Int(frequency)))
+      : String(localized: .macKilohertz(Int(frequency / 1000)))
   }
 }

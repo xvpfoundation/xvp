@@ -38,7 +38,7 @@ private struct NoticeView: View {
       }
     }
     .padding(.horizontal, 14).padding(.vertical, 10)
-    .onGlass(cornerRadius: 14)
+    .onPane(cornerRadius: 14)
     .frame(maxWidth: 340, alignment: .leading)
     .allowsHitTesting(false)
     .accessibilityHidden(true)
@@ -57,15 +57,17 @@ private struct ResumeNote: View {
 
   var body: some View {
     HStack(spacing: 10) {
-      Text("Resumed at \(Timecode.text(time))").monospacedDigit()
-      Button("Start from Beginning") { session.startOver() }
-        .buttonStyle(.plain).foregroundStyle(.tint).fontWeight(.semibold)
+      Text(String(localized: .macResumedTime(Timecode.text(time)))).monospacedDigit()
+      Button(String(localized: .macStartFromBeginning)) { session.startOver() }
+        .buttonStyle(.borderless)
     }
     .padding(.horizontal, 14).padding(.vertical, 9)
     .fixedSize()
-    .onGlass(cornerRadius: 18)
+    .onPane(cornerRadius: 18)
     .task(id: time) {
-      AccessibilityNotification.Announcement("Resumed at \(Timecode.spoken(time))").post()
+      AccessibilityNotification.Announcement(
+        String(localized: .macResumedAnnouncement(Timecode.spoken(time)))
+      ).post()
       // It takes a while to reach the button without a pointer.
       if hasVoiceOver || hasSwitchControl { return }
       try? await Task.sleep(for: .seconds(6))
