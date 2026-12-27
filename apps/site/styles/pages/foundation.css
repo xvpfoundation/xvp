@@ -4,7 +4,7 @@
   .chapter-head:not(.split) {
     grid-template-columns: minmax(0, 1fr);
   }
-  :is(.who, .rows, .names) :is(a, strong, span) {
+  :is(.who, .rows) :is(a, strong, span) {
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -61,7 +61,7 @@
     justify-items: start;
   }
 
-  /* A person or a sponsor: picture and name, then who they are. */
+  /* A person: picture and name, then who they are. */
   .who {
     border-top: 1px solid var(--border-subtle);
   }
@@ -83,9 +83,6 @@
   .who img {
     width: 5.5rem;
     height: 5.5rem;
-    border-radius: 23%;
-  }
-  .who .face {
     border-radius: 50%;
   }
   .who strong {
@@ -97,9 +94,7 @@
     line-height: 1.2;
     color: var(--text-primary);
   }
-  .who a:hover strong,
-  .names a:hover,
-  .address:hover {
+  .who a:hover strong {
     color: var(--accent);
   }
   .who div {
@@ -113,84 +108,17 @@
     }
   }
 
-  /* Two short chapters side by side. Their rows and links line up. */
-  .halves {
-    display: grid;
-    gap: var(--chapter) var(--space-12);
-  }
-  .halves h2 {
-    font-size: var(--type-feature);
-    font-stretch: var(--stretch-display);
-    letter-spacing: -0.038em;
-  }
-  .halves > section {
+  /* The sponsors stand under the lead, with logos in the shape of an app. */
+  #sponsors {
     display: grid;
     gap: var(--space-6);
-    align-content: start;
+    margin-top: var(--space-10);
   }
-  .halves .who {
-    margin-top: var(--space-6);
-  }
-  .halves .who > li {
-    grid-template-columns: 1fr;
-  }
-  @media (min-width: 60rem) {
-    .halves {
-      grid-template: repeat(3, auto) / 1fr 1fr;
-      row-gap: var(--space-6);
-    }
-    .halves > section {
-      grid-row: span 3;
-      grid-template-rows: subgrid;
-    }
+  .logos img {
+    border-radius: 23%;
   }
 
-  /* Everyone else, as one text of names. Smaller type when there are many. */
-  .names {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.1em 0.8em;
-    font-size: clamp(1.375rem, 1rem + 1.9vw, 2.5rem);
-    font-weight: var(--weight-display);
-    font-stretch: var(--stretch-title);
-    letter-spacing: -0.03em;
-    line-height: 1.3;
-  }
-  .who + .names {
-    margin-top: var(--section-gap);
-  }
-  .names.many {
-    gap: 0.2em 1.1em;
-    font-size: var(--type-subtitle);
-    font-weight: var(--weight-medium);
-    letter-spacing: -0.012em;
-  }
-  .names span {
-    font-size: var(--type-label);
-    font-weight: var(--weight-body);
-    letter-spacing: 0;
-    color: var(--text-secondary);
-  }
-
-  .aside {
-    margin-top: var(--space-6);
-    color: var(--text-secondary);
-  }
   .chapter > :is(.actions, .go) {
     margin-top: var(--space-8);
-  }
-  .address {
-    display: inline-block;
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    font-size: clamp(1.5rem, 6.1vw, 5rem);
-    font-weight: var(--weight-display);
-    font-stretch: var(--stretch-display);
-    letter-spacing: var(--tracking-display);
-    line-height: 1.1;
-    text-decoration: underline;
-    text-decoration-thickness: 0.05em;
-    text-decoration-color: var(--border-control);
-    text-underline-offset: 0.16em;
   }
 }

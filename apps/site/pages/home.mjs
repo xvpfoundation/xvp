@@ -4,6 +4,7 @@ import { coverage, featureCount } from '../features.mjs'
 import { formatTest, untested } from '../formats.mjs'
 import { qualities } from '../media.mjs'
 import { platforms } from '../platforms.mjs'
+import { faces } from '../contributors.mjs'
 import { latest } from '../data/releases.mjs'
 import { code } from '../lib/code.mjs'
 import { bars, more, note, number, raceKey } from '../lib/ui.mjs'
@@ -60,10 +61,19 @@ const races = [
   const rows = standings(id, 'start')
   const ours = rows.find((row) => row.ours)
   const best = rows.filter((row) => !row.ours).toSorted((a, b) => a.value - b.value)[0]
-  return { id, name, what, rows, ours, best, times: (best.value / ours.value).toFixed(1) }
+  const other = best.name === 'Native video' ? 'native video' : best.name
+  // Too close to tell apart is level, as on the benchmark page.
+  const { verdict } = setups
+    .find((setup) => setup.id === id)
+    .outcomes.find((one) => one.id === 'start').best
+  const result =
+    verdict === 'tie'
+      ? ['Level', `with ${other}`]
+      : [(best.value / ours.value).toFixed(1) + '×', `faster than ${other}`]
+  return { name, what, rows, result }
 })
 const size = standings('web', 'size')
-const mac = { start: standings('apple', 'start'), memory: standings('apple', 'memory') }
+const memory = standings('apple', 'memory')
 const text = (rows, name) => rows.find((row) => row.name === name).text
 
 const samples = [
@@ -136,7 +146,7 @@ const home = {
   styles: ['/pages/home.css'],
   scripts: ['/sdk/player.js', '/home.js'],
   className: 'home',
-  body: `<section class="hero wrap">
+  body: ({ contributors }) => `<section class="hero wrap">
   <h1>The open source<br>video engine</h1>
   <div class="hero-words">
     <p>XVP plays files and live streams on the web, Apple devices and Android. Watch with it, or build on it.</p>
@@ -172,8 +182,8 @@ const home = {
   </div>
   <div class="results" data-chart>${races
     .map(
-      ({ name, times, best, rows }) =>
-        `<figure class="result"><figcaption><span>${name}</span><strong>${times}×</strong><span>as fast as ${best.name === 'Native video' ? 'native video' : best.name}</span></figcaption>${bars(rows)}</figure>`,
+      ({ name, result: [large, against], rows }) =>
+        `<figure class="result"><figcaption><span>${name}</span><strong>${large}</strong><span>${against}</span></figcaption>${bars(rows)}</figure>`,
     )
     .join('')}</div>
   ${raceKey}
@@ -181,7 +191,7 @@ const home = {
   ${more(
     'Where XVP is behind',
     `<p>XVP loads ${text(size, 'XVP')} of code on the web. Video.js loads ${text(size, 'Video.js')} and Shaka Player ${text(size, 'Shaka Player')}.</p>
-    <p>On macOS, XVP shows the first picture of a file after ${text(mac.start, 'XVP')}, and libVLC after ${text(mac.start, 'libVLC')}. It takes ${text(mac.memory, 'XVP')} of memory to play that file, and AVPlayer ${text(mac.memory, 'AVPlayer')}.</p>
+    <p>On macOS, XVP takes ${text(memory, 'XVP')} of memory to play a file, and AVPlayer ${text(memory, 'AVPlayer')}.</p>
     <p>On Android, more features are still to come than on any other platform. Protected video is one of them. XVP also adds more to the size of an app than ExoPlayer. We have compared the speed only in an emulator, which says nothing about phones.</p>`,
   )}
   </div>
@@ -227,6 +237,8 @@ const home = {
     <h2 id="foundation-title">The foundation</h2>
     <p>XVP Foundation looks after the engine and shares it with anyone who wants to build on it. It publishes the results it is proud of, and the ones it is not.</p>
   </div>
+  <h3>Contributors on GitHub</h3>
+  <ul class="people" data-contributors>${faces(contributors)}</ul>
   <div class="actions"><a class="go" href="/about/">About the foundation</a><a class="go" href="/news/">Read the news</a></div>
 </section>
 

@@ -219,6 +219,33 @@
     }
   }
 
+  /* ---- Contributors ---- ul.people[data-contributors] > li > a > img, and the name
+     The Worker fills it again with the people of today. */
+  .people {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
+    gap: var(--space-8) var(--space-6);
+  }
+  .people:empty {
+    display: none;
+  }
+  .people a {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+    overflow-wrap: anywhere;
+    font-weight: var(--weight-label);
+  }
+  .people a:hover {
+    color: var(--accent);
+  }
+  .people img {
+    width: 5rem;
+    height: 5rem;
+    border-radius: 50%;
+    background: var(--border-subtle);
+  }
+
   /* ---- Short facts: requirements, versions, machines ---- dl.facts > div > (dt + dd) */
   .facts {
     border-top: 1px solid var(--border-subtle);

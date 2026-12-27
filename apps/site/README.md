@@ -98,7 +98,7 @@ The modules beside `build.mjs` read the recorded results and feature data, or bu
 | `/docs/` and the SDK guides                  | `docs.mjs`         | How to use each SDK                                   |
 | `/news/`                                     | `news.mjs`         | Posts and the feed                                    |
 | `/articles/`                                 | `articles.mjs`     | Longer reading                                        |
-| `/about/`, `/sponsors/`, `/contributors/`    | `foundation.mjs`   | The foundation and the people                         |
+| `/about/`                                    | `foundation.mjs`   | The foundation, its contributors and sponsors         |
 | `/guide/`                                    | `guide.mjs`        | The brand kit                                         |
 
 A preview can go to another folder, so that it does not touch the site that is running, and can load only some of the page modules: `SITE_OUT=.cache/preview SITE_PAGES=news,home node build.mjs`.
@@ -108,6 +108,10 @@ The site treats every platform as equal. A page that shows evidence for only som
 ### Releases
 
 `data/releases.mjs` has the version, the install lines and the link to the releases on GitHub, where every app and SDK is.
+
+### Contributors
+
+`contributors.mjs` asks GitHub who has a commit on `main`. The build puts the list in the pages, and the Worker replaces it with the list of today, so a merge needs no deploy. The Worker asks at most every ten minutes in each data center, and keeps the last list when GitHub does not answer. GitHub answers 60 times an hour for each address without a token. A secret `GITHUB_TOKEN` raises that.
 
 ### News and articles
 
@@ -136,8 +140,10 @@ NETWORK_RESULTS=.cache/made-up.csv SITE_OUT=.cache/preview node build.mjs
 
 The feature table, the planned features and the counts on other pages come from `features.json`. Each row is a feature name followed by one status for each entry in `platforms`.
 
-- `Yes` means the SDK has the feature. `Planned` means it does not, and puts the feature on the roadmap for that platform.
-- Any other word is a limit, such as `Files`, `Partial` or the system component that does the work. `pages/features.mjs` explains each word, so add new ones there.
+- `Yes` means that an app can use the feature today and that it does what its name says. It does not matter whether XVP, the browser or the system does the work, or whether the app has to turn it on.
+- `Limited` means that an ordinary use of it can fail: a format is missing, only one of two player classes has it, it needs an add-on or a server, or nobody has proven it yet. `pages/features.mjs` says what the limit is, and the build fails without it.
+- `Planned` means that it is not there, and puts the feature on the roadmap for that platform.
+- The same gap gets the same status on every platform.
 - `{ "claim": "Yes" }` records a status that nobody has confirmed against the code. The page says so and leaves it out of the counts.
 
 Check a status against the code, tests or package README before changing it, and update `checked` to the date of the review. Filters keep their state in the address, so `/platforms/features/?platform=android&status=planned` links to one view.

@@ -18,7 +18,7 @@ const map = [
   ],
   ['XVP', ['downloads', 'platforms/features', 'formats', 'benchmarks', 'platforms/roadmap']],
   ['Developers', ['docs', 'docs/web', 'docs/apple', 'docs/android', 'docs/agents']],
-  ['Foundation', ['about', 'news', 'articles', 'sponsors', 'contributors', 'guide']],
+  ['Foundation', ['about', 'news', 'articles', 'guide']],
 ]
 const names = { downloads: 'Get XVP', docs: 'Getting started', about: 'About', guide: 'Brand' }
 
@@ -29,8 +29,6 @@ const label = (page) => page.breadcrumb ?? page.title
 
 // Pages whose address does not say which section they belong to.
 const homes = {
-  sponsors: 'about',
-  contributors: 'about',
   guide: 'about',
   articles: 'news',
   formats: 'platforms/features',

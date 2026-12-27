@@ -92,11 +92,33 @@ test('About holds the foundation statements, its lead and its sponsor', async ()
   // Each letter opens with its subject filled in.
   for (const [page, subject] of [
     [about, 'Joining the XVP Foundation team'],
-    [await html('/sponsors/'), 'Sponsoring the XVP Foundation'],
+    [about, 'Sponsoring the XVP Foundation'],
   ]) {
     const letters = [...page.matchAll(/href="(mailto:[^"]+\?[^"]+)"/g)].map(([, to]) => new URL(to))
     const letter = letters.find((one) => one.searchParams.get('subject') === subject)
     assert.equal(letter?.pathname, 'hello@xvpfoundation.com', subject)
+  }
+})
+
+test('contributors are links to GitHub with a picture from this site', async () => {
+  for (const path of ['/', '/about/']) {
+    const response = await fetch(origin + path)
+    // The list can change while the file does not.
+    assert.equal(response.headers.get('etag'), null, path)
+    const grid = (await response.text()).split('data-contributors>')[1].split('</ul>')[0]
+    assert.match(grid, /href="https:\/\/github\.com\/omaralbeik"/)
+    assert.doesNotMatch(grid, /githubusercontent|\[bot\]/)
+    const [, picture] = grid.match(/src="(\/people\/\d+)"/)
+    assert.match((await fetch(origin + picture)).headers.get('content-type'), /^image\//)
+  }
+  assert.equal((await fetch(origin + '/people/1')).status, 404)
+})
+
+test('the pages for sponsors and contributors lead to their parts of About', async () => {
+  for (const name of ['sponsors', 'contributors']) {
+    const response = await fetch(`${origin}/${name}/`, { redirect: 'manual' })
+    assert.equal(response.status, 301)
+    assert.equal(response.headers.get('location'), `/about/#${name}`)
   }
 })
 
@@ -295,8 +317,6 @@ test('all pages share one header, one footer and one stylesheet', () => {
     page.match(new RegExp(`<${tag} class="${name}">[^]*?</${tag}>`))?.[0]
   // These pages belong to a section that is not in their address.
   const elsewhere = {
-    sponsors: '/about/',
-    contributors: '/about/',
     guide: '/about/',
     articles: '/news/',
     formats: '/platforms/features/',

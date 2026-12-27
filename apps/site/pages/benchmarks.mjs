@@ -38,7 +38,7 @@ const scopes = [
 ]
 
 const warmUp =
-  'While it gets ready, XVP starts the browser’s video decoder with one built-in picture. That is part of its lead, and an app that creates the player early gets it too.'
+  'While it gets ready, XVP starts the browser’s video decoder with one built-in picture. That saves time in this test, and an app that creates the player early saves it too.'
 const link =
   'The test server adds 40 ms to every request and limits all of them together to 50 Mbps.'
 const questions = {
@@ -50,8 +50,8 @@ const questions = {
     text: 'We opened a video and timed its first picture, with each player loaded and ready.',
     wins: 'was faster',
     counts: '100 ms',
-    more: 'as fast to the first picture as',
-    less: 'as long to the first picture as',
+    more: 'faster to the first picture than',
+    less: 'slower to the first picture than',
     notes: {
       web: `The clip is opened from memory. ${warmUp}`,
       'web-hls': `One 1080p quality in segments of 0.8 seconds. ${link} ${warmUp}`,
@@ -67,8 +67,8 @@ const questions = {
     text: 'We jumped to four places in a paused video and timed each until the right picture was there.',
     wins: 'was faster',
     counts: '100 ms',
-    more: 'as fast to the right picture as',
-    less: 'as long to the right picture as',
+    more: 'faster to the right picture than',
+    less: 'slower to the right picture than',
     notes: {
       web: 'The clip is in memory. A run counts with the middle of its four jumps.',
       'web-hls': `Most jumps land where nothing is downloaded yet, so the time includes the network. ${link}`,
@@ -196,7 +196,7 @@ function finding(id, { ours, best, against, show, verdict, unclear, wins }) {
     if (best.median)
       return [
         times(high / low),
-        `${smaller ? 'less code than' : 'as much code as'} ${inside(best.name)}, the smallest of the others.`,
+        `${smaller ? 'less code than' : 'the code of'} ${inside(best.name)}, the smallest of the others.`,
       ]
     const rest = against.filter((one) => one.median).toSorted((a, b) => a.median - b.median)
     return [

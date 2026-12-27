@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { buildMedia, writeFilmSizes, writePreviews } from './media.mjs'
 import { restorePublishedAssets } from './published-assets.mjs'
+import { askGitHub } from './contributors.mjs'
 import { readNetwork } from './network.mjs'
 import { errors, pages } from './pages.mjs'
 import { discoveryFiles, metadata, skillFiles } from './seo.mjs'
@@ -105,10 +106,18 @@ const shortcuts = {
 for (const [from, to] of Object.entries(shortcuts)) {
   if (pages[from] || !pages[to]) throw new Error(`The shortcut /${from}/ to /${to}/ is wrong.`)
 }
+/** Pages that became a part of another one. */
+const moved = { sponsors: 'about/#sponsors', contributors: 'about/#contributors' }
 writeFileSync(
   `${out}/_redirects`,
   Object.entries(shortcuts)
     .flatMap(([from, to]) => [`/${from} /${to}/ 301`, `/${from}/ /${to}/ 301`])
+    .concat(
+      Object.entries(moved).flatMap(([from, to]) => [
+        `/${from} /${to} 301`,
+        `/${from}/ /${to} 301`,
+      ]),
+    )
     .concat(newest())
     .join('\n') + '\n',
 )
@@ -121,8 +130,15 @@ const profiles = [
   'https://instagram.com/xvpfoundation',
 ]
 
+// The Worker has this list too, for when GitHub does not answer it.
+const contributors = await askGitHub(process.env.GITHUB_TOKEN).catch((error) => {
+  console.warn(`No contributors in this build: ${error.message}. The Worker asks again.`)
+  return []
+})
+writeFileSync('.cache/contributors.js', `export default ${JSON.stringify(contributors)}\n`)
+
 // What a page can use when its body is a function: things that exist only now.
-const context = { out, notice, pages }
+const context = { out, notice, pages, contributors }
 
 /** The server error page has to work while no other file can be fetched. */
 const alone = (html) =>
