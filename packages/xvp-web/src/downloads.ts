@@ -20,6 +20,7 @@ import type {
 import { abortable, anySignal } from './signals'
 import { mediaURL } from './source'
 import type { Progress } from './transfer'
+import { Worker } from './worker'
 
 /** How many requests run at the same time. */
 const FETCHES = 4

@@ -4,6 +4,7 @@ import { serveAuthorization, type RequestPolicy } from './requests'
 import { stopWorker, superseded } from './shutdown'
 import type { Source, WorkerSource } from './source'
 import type { RemoteReader } from './remote'
+import { Worker } from './worker'
 import { ByteRead, TsFragment } from '../generated/xvp.js'
 
 export type Track = 'video' | 'audio'

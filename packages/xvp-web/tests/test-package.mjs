@@ -72,6 +72,7 @@ import { layoutSuite } from './test-layouts.mjs'
 import { steadySound } from './steady-sound.mjs'
 import { pictureSuite } from './test-pictures.mjs'
 import { withoutFFmpegSuite } from './test-without-ffmpeg.mjs'
+import { cdnSuite } from './test-cdn.mjs'
 
 const browserName = process.env.XVP_BROWSER ?? 'chrome'
 if (!['chrome', 'firefox', 'webkit'].includes(browserName))
@@ -1326,6 +1327,7 @@ try {
     { cwd: root },
   )
   compatibility(root, version)
+  const checkCdn = cdnSuite(media, cdn, root, dir)
   const sdk = join(root, 'node_modules', 'xvp-web')
   const notice = readFileSync(join(sdk, 'codec-notice.html'), 'utf8')
   const materials = readdirSync(join(sdk, 'codecs'))
@@ -1520,8 +1522,8 @@ try {
         ...groups,
         [checkStreams],
         [checkAdaptiveSubtitles],
-        // It plays the finished application, so one mode is enough.
-        ...(mode === 'production' ? [[checkWithoutFFmpeg]] : []),
+        // They play finished files, so one mode is enough.
+        ...(mode === 'production' ? [[checkWithoutFFmpeg], [checkCdn]] : []),
       ]
       for (const [index, group] of checks.entries()) {
         if (index % parts !== part - 1 || !only.test(group.join())) continue

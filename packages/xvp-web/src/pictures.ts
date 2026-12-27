@@ -4,6 +4,7 @@ import type { Media } from './media'
 import type { Reply, Request } from './picture-worker'
 import type { Source } from './source'
 import { Watchdog } from './watchdog'
+import { Worker } from './worker'
 
 /** How many packets and pictures may be on their way. A picture takes up to 14 MB. */
 const AHEAD = 4

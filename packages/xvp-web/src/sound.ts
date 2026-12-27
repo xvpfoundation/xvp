@@ -4,6 +4,7 @@ import type { Media } from './media'
 import type { Source } from './source'
 import type { Reply, Request } from './sound-worker'
 import { Watchdog } from './watchdog'
+import { Worker } from './worker'
 
 /** Whether XVP has a decoder of its own for a codec. */
 export const decodesSound = (codec: string) => codec === 'ac3' || codec === 'eac3'

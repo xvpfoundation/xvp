@@ -74,6 +74,8 @@ time. A late error from an aborted segment must never restart the new one.
   [codec-worker.ts](codec-worker.ts). The worker calls the
   [FFmpeg bridge](../../../codecs/worker.c). Keep reads and allocations bounded
   here, including when a file header is corrupt.
+- [worker.ts](worker.ts) starts every worker, also when the package comes from
+  another origin than the page.
 - [pictures.ts](pictures.ts) hands packets to [picture-worker.ts](picture-worker.ts),
   which has XVP's own decoder. At most four packets and pictures are on their
   way at a time, so a paused player stops the worker and loses nothing. On the way

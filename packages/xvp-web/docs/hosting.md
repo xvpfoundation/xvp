@@ -8,10 +8,9 @@ Use HTTPS or localhost with module workers, WebAssembly SIMD, VideoFrame and
 Web Audio support. Adaptive streams use Media Source and the browser's decoders.
 The media origin must allow cross-origin requests for all manifests, keys and
 media objects. A production Vite build can resolve the worker and WASM URLs
-from the module. For static hosting, serve the unpacked package from the
-app's origin so the worker can load. Import `index.js` directly and keep
-`assets/` beside it. Serve `.wasm`
-as `application/wasm` and `.mjs` as JavaScript. The browser requests the
+from the module. For static hosting, serve the unpacked package, import
+`index.js` directly and keep `assets/` beside it. Serve `.wasm` as
+`application/wasm` and `.mjs` as JavaScript. The browser requests the
 decoder module only when needed. While a player exists, XVP keeps a few idle
 workers ready so that files open quickly. They stop about a second after the
 last player is destroyed.
@@ -41,6 +40,15 @@ A worker follows the policy that comes with its own file, so send the workers th
 `media-src` needs the media servers as well where the browser itself plays an address: with
 `output: 'browser'`, and for HLS in a browser without Media Source. The styles and fonts of your
 page come on top.
+
+The package can also come from another origin, such as a CDN, if that server allows cross-origin
+requests. A browser starts a worker only from the origin of the page, so XVP then starts a small one
+from a `blob:` address, which imports the real one and follows the policy of the page. Name the
+server of the package in `script-src`, `worker-src` and `connect-src`, and add `blob:`:
+
+```http
+Content-Security-Policy: default-src 'none'; script-src https://cdn.example.org 'wasm-unsafe-eval'; worker-src blob: https://cdn.example.org; connect-src 'self' https://cdn.example.org https://media.example.org; media-src blob:; img-src 'self' blob: data:
+```
 
 During managed file playback, a failing track can switch to the next
 decoder that supports it at the current position: from WebCodecs to XVP's

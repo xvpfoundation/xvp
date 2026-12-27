@@ -1,3 +1,5 @@
+import { Worker } from './worker'
+
 const PERIOD = 16
 
 /** Ticks at the pace of a display, also in a page that is hidden or scrolled away. */
