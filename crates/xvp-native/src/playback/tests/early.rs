@@ -214,6 +214,36 @@ fn a_segment_with_a_damaged_end_plays_up_to_there() {
 }
 
 #[test]
+fn a_segment_that_is_damaged_in_the_middle_is_given_up_on_the_way() {
+    let service = Service {
+        pieces: 4,
+        ..few(6_000, 3)
+    };
+    let (server, tried) = (service.clone(), Rc::new(Cell::new(false)));
+    let world = through(&service, move |fetch: &Fetch, now| {
+        let first = fetch.address.contains("/v0/") && number(fetch, ".m4s") == Some(0);
+        (first && !tried.replace(true)).then(|| {
+            let mut reply = server.answer(fetch, now);
+            // The list of the second piece says that it has four billion pictures.
+            let lists = reply.body.windows(4).enumerate();
+            let mut lists = lists.filter(|(_, name)| name == b"trun");
+            let count = lists.nth(1).unwrap().0 + 8;
+            reply.body[count..count + 4].fill(0xff);
+            reply
+        })
+    });
+    let mut world = begin(world, 4.);
+    world.until("the end", |world| world.status() == Status::Ended);
+    let sent = world.sent.iter();
+    let tries = sent
+        .filter(|(fetch, _)| fetch.address.contains("/v0/") && number(fetch, ".m4s") == Some(0));
+    let tries: Vec<_> = tries.map(|(_, bytes)| *bytes).collect();
+    assert!(tries.len() == 2 && tries[0] < tries[1] * 3 / 4, "{tries:?}");
+    assert_eq!(world.gaps, [wait(0); 2], "{}", world.story());
+    assert_complete(&world, &service);
+}
+
+#[test]
 fn what_needs_its_end_first_waits_for_it() {
     // One that is encrypted, and one whose sound is behind all of its pictures.
     let locked = Service {
