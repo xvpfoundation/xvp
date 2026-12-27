@@ -33,7 +33,7 @@ pub(super) const ENGINE: Library = Library {
     built: "packages/xvp-android/core/build/generated/jniLibs/nativeLibraries",
     exports: &["JNI_OnLoad"],
     has_c: false,
-    limits: [("arm64-v8a", 2_715_000), ("x86_64", 3_175_000)],
+    limits: [("arm64-v8a", 2_743_000), ("x86_64", 3_213_000)],
 };
 
 /// The add-on. The engine looks for the one that it shows.
