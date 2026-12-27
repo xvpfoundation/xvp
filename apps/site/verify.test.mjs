@@ -681,6 +681,9 @@ test('feature tables, platform counts and the roadmap match the feature data', a
     (_, column) =>
       rows.filter((row) => ['works', 'limited'].includes(kind(row[column + 1]))).length,
   )
+  const mac = (await html('/platforms/macos/')).split('id="works"')[1].split('</section>')[0]
+  assert.ok(mac.includes('<h2 id="works-title">This is just the start</h2>'))
+  assert.ok(mac.includes(`${works[data.platforms.indexOf('macOS')]} of ${rows.length} features`))
   for (const page of [await html('/'), await html('/platforms/')])
     assert.deepEqual(
       Array.from(

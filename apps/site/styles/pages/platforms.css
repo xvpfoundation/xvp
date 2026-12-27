@@ -557,6 +557,12 @@
   .mac-platforms + .chapter {
     padding-top: var(--space-8);
   }
+  .macos #works .lead {
+    margin-top: var(--space-4);
+  }
+  .macos #works strong {
+    color: var(--text-primary);
+  }
   .mac-pair,
   .mac-utilities {
     display: grid;

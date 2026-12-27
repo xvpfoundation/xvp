@@ -109,12 +109,20 @@ function works(id) {
   const unsure = count.unchecked
     ? ` ${count.unchecked} more still ${count.unchecked === 1 ? 'waits' : 'wait'} for a check and ${count.unchecked === 1 ? 'is' : 'are'} not counted.`
     : ''
+  const total = `${count.works} of ${featureCount} features`
+  const details = `${count.full} work without limits. ${count.some} have limits. The rest is on the roadmap.${note('counts', 'About these counts', `Checked against the code on ${checked}.${unsure} A feature with limits works for some sources, formats or devices. The feature table says which.`)}`
+  const heading =
+    id === 'macos'
+      ? `<div class="chapter-head split">
+          <div>
+            <h2 id="works-title">This is just the start</h2>
+            <p class="lead">We’re building the best video player for Mac.</p>
+          </div>
+          <p><strong>${total}</strong><br>${details}</p>
+        </div>`
+      : head('works', total, details)
   return `<section class="chapter wrap" id="works" aria-labelledby="works-title">
-  ${head(
-    'works',
-    `${count.works} of ${featureCount} features`,
-    `${count.full} work without limits. ${count.some} have limits. The rest is on the roadmap.${note('counts', 'About these counts', `Checked against the code on ${checked}.${unsure} A feature with limits works for some sources, formats or devices. The feature table says which.`)}`,
-  )}
+  ${heading}
   <ul class="areas">${areas(name)
     .map(
       ({ id: area, title, total, full, some }) =>
