@@ -25,10 +25,11 @@ pub fn handoff_wait_ms(backoff_ms: u32, elapsed_ms: u64, unavailable: bool) -> u
 const REQUEST_DELAYS: [u64; 5] = [150, 400, 1000, 2000, 2500];
 
 /// Backoff for a single media resource while the existing decoder keeps playing.
-/// A missing status denotes a transport failure. Other HTTP errors, including
+/// A missing status denotes a transport failure. Delivery networks have numbers of
+/// their own above 505, which count like 500. Other HTTP errors, including
 /// access and range failures, go directly to the session's recovery policy.
 pub fn request_delay(status: Option<u16>, retries: u32) -> Option<Duration> {
-    if !matches!(status, None | Some(408 | 500 | 502..=504)) {
+    if !matches!(status, None | Some(408 | 500 | 502..=504 | 506..=599)) {
         return None;
     }
     let delay = REQUEST_DELAYS.get(usize::try_from(retries).ok()?)?;
@@ -242,7 +243,11 @@ mod tests {
 
     #[test]
     fn requests_retry_only_transient_failures_within_a_bounded_schedule() {
-        for status in [None, Some(408), Some(500), Some(502), Some(503), Some(504)] {
+        let unknown = (506..=599).map(Some);
+        for status in [None, Some(408), Some(500), Some(502), Some(503), Some(504)]
+            .into_iter()
+            .chain(unknown)
+        {
             let delays: Vec<_> = (0..8).map_while(|n| request_delay(status, n)).collect();
             assert_eq!(delays.len(), REQUEST_DELAYS.len());
             assert_eq!(delays[0], Duration::from_millis(150));
@@ -250,7 +255,7 @@ mod tests {
             assert!(delays.iter().sum::<Duration>() <= Duration::from_secs(7));
             assert_eq!(request_delay(status, u32::MAX), None);
         }
-        for status in [200, 206, 400, 401, 403, 404, 416, 429, 501] {
+        for status in [200, 206, 400, 401, 403, 404, 410, 416, 429, 501, 505, 600] {
             assert_eq!(request_delay(Some(status), 0), None);
         }
     }

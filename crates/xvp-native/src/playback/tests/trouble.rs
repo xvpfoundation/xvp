@@ -41,6 +41,22 @@ fn a_short_loss_of_the_network_is_not_noticed() {
 }
 
 #[test]
+fn a_short_failure_with_a_status_of_a_delivery_network_is_not_noticed() {
+    let service = Service {
+        count: 60,
+        ..Service::default()
+    };
+    let failing = START + wait(3_000)..START + wait(6_000);
+    let mut world = through(&service, move |_, now| {
+        failing.contains(&now).then(|| Reply::status(522))
+    });
+    world.send(Event::Play);
+    world.until("the end", |world| world.status() == Status::Ended);
+    world.assert_smooth();
+    assert_true_to(&world, &service);
+}
+
+#[test]
 fn a_viewer_sees_all_that_is_loaded_before_the_connection_counts_as_lost() {
     let film = Service {
         count: 60,
