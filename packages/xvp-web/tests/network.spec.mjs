@@ -1311,7 +1311,13 @@ test('an unbuffered HLS seek requests the target and can return to the start', a
 test('reject invalid streaming manifests without issuing segment requests', async ({ page }) => {
   const manifests = [
     ['/invalid.m3u8', '#EXTM3U\n#EXTINF:2,\nfile:///bad.ts\n#EXT-X-ENDLIST'],
-    ['/protected.mpd', '<MPD><Period><ContentProtection/></Period></MPD>'],
+    [
+      '/protected.mpd',
+      `<MPD mediaPresentationDuration="PT6S"><Period>
+        <AdaptationSet contentType="video" codecs="avc1.4d401e"><ContentProtection/>
+        <SegmentTemplate duration="2" media="$Number$.m4s"/><Representation id="video"/>
+        </AdaptationSet></Period></MPD>`,
+    ],
     // An answer that is no manifest can be a passing fault of a cache.
     ['/bad.mpd', '<!DOCTYPE MPD><MPD/>'],
     ['/bad.mpd'],
