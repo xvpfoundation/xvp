@@ -48,6 +48,18 @@
     display: inline-block;
     overflow-wrap: anywhere;
   }
+  .app-source {
+    max-width: var(--text-width);
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--border-subtle);
+  }
+  .app-source h2 {
+    font-size: var(--type-title);
+  }
+  .app-source p {
+    margin-top: var(--space-2);
+    color: var(--text-secondary);
+  }
   .platform h1 {
     max-width: 14ch;
   }

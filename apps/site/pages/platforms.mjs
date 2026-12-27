@@ -75,11 +75,18 @@ const switcher = (current) =>
     .join('')}</nav>`
 
 /** The main action, and what it needs. */
-function get(id, second) {
+function get(id, tool) {
   const player = latest.players[id]
   const needs = id === 'web' ? 'Works in a current browser' : player.detail
-  return `<div class="get"><div class="actions">${getButton(player)}${second}</div>
-    <p>Version ${latest.version}. ${needs}.${player.brew ? ` With Homebrew: <code class="whole">${player.brew}</code>` : ''}</p></div>`
+  const action = tool ? { ...player, label: 'View releases' } : player
+  const source = tool
+    ? `<section class="app-source" aria-labelledby="source-title">
+        <h2 id="source-title">The ${names[id]} app is still in development</h2>
+        <p>You can build it from source with ${tool}. <a href="${github}/blob/main/apps/${id}/README.md#run-it">See the steps on GitHub</a>.</p>
+      </section>`
+    : ''
+  return `<div class="get"><div class="actions">${getButton(action)}<a class="button quiet" href="#start">Get the SDK</a></div>
+    <p>Version ${latest.version}. ${needs}.${player.brew ? ` With Homebrew: <code class="whole">${player.brew}</code>` : ''}</p></div>${source}`
 }
 const guide = (id) => `/docs/${kits[id]}/`
 
@@ -294,7 +301,7 @@ const web = {
   ${switcher('web')}
   <h1>XVP for the web</h1>
   <p>Open a file, a stream or a channel list in a browser tab. A file from your device stays on your device.</p>
-  ${get('web', `<a class="button quiet" href="#start">Get the SDK</a>`)}
+  ${get('web')}
 </div>
 
 <section class="wrap run" id="use" aria-labelledby="use-title">
@@ -759,7 +766,7 @@ const ios = {
   ${switcher('ios')}
   <h1>XVP for iOS</h1>
   <p>Turn the phone and the video fills it. Put it in a corner while you answer a message. It keeps playing the whole time.</p>
-  ${get('ios', `<a class="button quiet" href="#start">Get the SDK</a>`)}
+  ${get('ios', 'Xcode')}
 </div>
 
 <div class="wrap sizes">
@@ -852,7 +859,7 @@ const tvos = {
     ${switcher('tvos')}
     <h1>XVP for tvOS</h1>
     <p>The big screen deserves a player that you can work without looking down.</p>
-    ${get('tvos', `<a class="button quiet" href="#start">Get the SDK</a>`)}
+    ${get('tvos', 'Xcode')}
   </div>
   <div class="wrap">${screen('tv', 'A television that plays a video')}</div>
 </section>
@@ -986,7 +993,7 @@ const android = {
   ${switcher('android')}
   <h1>XVP for Android</h1>
   <p>One app for your phone, your tablet and your TV. It opens files, streams and radio stations, and works with a finger, a keyboard or a remote.</p>
-  ${get('android', `<a class="button quiet" href="#start">Get the SDK</a>`)}
+  ${get('android', 'Android Studio')}
 </div>
 
 <div class="wrap sizes">

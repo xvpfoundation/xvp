@@ -177,6 +177,17 @@ test('every app and SDK comes from the releases page, and some from a registry t
   )
 })
 
+test('apps in development link to their build instructions before the SDK', async () => {
+  for (const id of ['ios', 'tvos', 'android']) {
+    const page = await html(`/platforms/${id}/`)
+    const intro = page.split('id="start"')[0]
+    const guide = `https://github.com/xvpfoundation/xvp/blob/main/apps/${id}/README.md#run-it`
+    assert.ok(intro.includes('still in development'), id)
+    assert.ok(intro.includes(`href="${guide}"`), id)
+    assert.ok(intro.includes('>View releases</a>'), id)
+  }
+})
+
 test('the Mac page downloads the latest disk image and keeps release notes available', async () => {
   const page = await html('/platforms/macos/')
   const releases = 'https://github.com/xvpfoundation/xvp/releases'
