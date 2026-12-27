@@ -173,6 +173,12 @@ impl Buffers {
         Some(sample)
     }
 
+    /// Core Audio can accept FLAC but reject the block size in its stream info.
+    /// That configuration applies to every packet on the track.
+    pub fn rejects_flac(&mut self, packet: &Packet) -> bool {
+        packet.format.track.codec == "flac" && self.know(packet).is_none()
+    }
+
     // Describe a track of sound, unless it is the last one.
     fn know(&mut self, packet: &Packet) -> Option<&Sound> {
         let number = packet.format.number;

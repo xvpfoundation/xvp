@@ -388,6 +388,12 @@ unsafe fn start(
     {
         return 0;
     }
+    if options.allows_extended_audio_delay
+        && matches!(&source, Source::Url(url) if url.scheme() == "file")
+        && matches!(options.mode, input::Mode::Automatic | input::Mode::Finite)
+    {
+        options.sync = Arc::new(crate::timing::AudioDelay::local());
+    }
     let sync = options.sync.clone();
     if !sync.set(options.audio_delay) {
         return 0;

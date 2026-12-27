@@ -794,6 +794,9 @@ impl Core {
     }
 
     fn deadline(&mut self) -> Option<Duration> {
+        if let Some(failure) = &self.failure {
+            return failure.as_ref().map(|_| self.now);
+        }
         let deadline = self.attempt(|core| core.player.deadline()).flatten();
         // The player has to hear of trouble, even if nothing else happens.
         let trouble = self.trouble.map(|_| self.now);
@@ -975,6 +978,10 @@ impl Core {
             Some(packet) => packet,
             None => self.next(Lane::Sound)?,
         };
+        if self.buffers.rejects_flac(&first) {
+            self.failure = Some(Some(News::Declined("a codec that this device lacks")));
+            return None;
+        }
         let mut packets = vec![first];
         while let Some(packet) = self.next(Lane::Sound) {
             if !self.buffers.joins(&packets, &packet) {

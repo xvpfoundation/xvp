@@ -109,6 +109,7 @@ pub(super) struct Options {
     pub external_audio: Option<String>,
     pub picture: Option<crate::picture::Adjustments>,
     pub audio_delay: f64,
+    pub allows_extended_audio_delay: bool,
     pub pitch_semitones: f64,
     pub equalizer: Option<crate::equalizer::Gains>,
     pub audio_mix: Option<AudioMix>,
@@ -537,6 +538,17 @@ enum Source {
 impl Input {
     pub fn is_file(&self) -> bool {
         matches!(self.source, Source::Local(_))
+    }
+
+    /// Both demuxers run on one worker. Each read seeks to its own absolute offset.
+    pub fn duplicate_file(&self) -> Result<Self> {
+        let Source::Local(file) = &self.source else {
+            return Err(INVALID);
+        };
+        Ok(Self {
+            source: Source::Local(file.try_clone().map_err(|_| INVALID)?),
+            length: self.length,
+        })
     }
 
     pub fn is_live(&self, mode: &Mode) -> bool {

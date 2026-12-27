@@ -511,6 +511,23 @@ fn a_player_takes_its_share_of_the_memory() {
 }
 
 #[test]
+fn a_flac_configuration_the_device_refuses_needs_another_reader() {
+    use crate::sample::tests::decoder::{as_track, first};
+    let packets = first(CLIP.to_vec(), xvp_core::file::Kind::Audio);
+    let mut core = Host::with(CLIP.to_vec()).core;
+    core.waiting = as_track(&packets[..1], |track| {
+        track.codec = "flac";
+        track.config = vec![0; 34];
+    })
+    .pop();
+    assert!(core.sample(Lane::Sound).is_none());
+    assert!(matches!(core.failure, Some(Some(News::Declined(_)))));
+    assert_eq!(core.deadline(), Some(core.now));
+    core.order();
+    assert_eq!(core.deadline(), None);
+}
+
+#[test]
 fn sound_can_come_later_or_earlier() {
     let hear = |delay: i64, rate: f64| {
         let mut host = Host::with(CLIP.to_vec());

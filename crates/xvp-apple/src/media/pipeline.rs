@@ -3,7 +3,7 @@
 //! their pending samples in presentation order.
 use super::{
     Event, Latest, READ_CANCELLED, Seek, SeekNotice, Source,
-    codec::{Decoder, EXTERNAL_TRACK, Role},
+    codec::{Decoder, EXTERNAL_TRACK, Role, ShortAudio},
     input::{self, Input, Media, Options, Result},
     json,
 };
@@ -78,7 +78,7 @@ pub(super) fn decode(
         let sound = url::Url::parse(address).map_err(|_| -1)?;
         let picture = Input::local_media(&url)?;
         let sound = Input::local_media(&sound)?;
-        let mut tracks = [
+        let tracks = vec![
             Decoder::open_role(picture, cancelled.clone(), target, &options, Role::Picture)?,
             Decoder::open_role(sound, cancelled.clone(), target, &options, Role::Sound)?,
         ];
@@ -94,7 +94,7 @@ pub(super) fn decode(
         if options.inspect {
             return Ok(Event::Metadata(inventory(&tracks, length, false, true)?));
         }
-        return play_seekable(&mut tracks, target, &cancelled, tx, requests);
+        return play_seekable(tracks, target, &cancelled, tx, requests, &options);
     }
     let media = match source {
         Source::Url(url) => input::open(url, options.clone(), cancelled.clone())?,
@@ -144,7 +144,7 @@ pub(super) fn decode(
                 if let Some(config) = options.silent_lead {
                     return decoder.silent_lead(target, config).map(Event::Silence);
                 }
-                return play_seekable(&mut [decoder], target, &cancelled, tx, requests);
+                return play_seekable(vec![decoder], target, &cancelled, tx, requests, &options);
             }
             play([*input], 0., live, target, &cancelled, tx, &options)?;
         }
@@ -310,21 +310,25 @@ fn finished(played: bool, position: f64, length: f64) -> bool {
 // Keep the decoder alive at EOF so a paused player can replay or seek.
 // Each seek replaces both ends of the event channel, isolating old samples.
 fn play_seekable(
-    tracks: &mut [Decoder],
+    mut tracks: Vec<Decoder>,
     mut position: f64,
     cancelled: &AtomicBool,
     tx: &SyncSender<Event>,
     requests: &Latest<Seek>,
+    options: &Options,
 ) -> Result<Event> {
     let length = tracks.first().ok_or(-1)?.duration;
-    let first = inventory(tracks, length, false, false)?;
+    let first = inventory(&tracks, length, false, false)?;
+    if let Some(sound) = tracks[0].separate_sound(options, position)? {
+        tracks.push(sound);
+    }
     tx.send(Event::SeekableMetadata(first)).map_err(|_| -5)?;
     let mut output = tx.clone();
     let mut notice = None;
     let mut played = false;
     loop {
         let result = deliver(
-            tracks,
+            &mut tracks,
             length,
             false,
             position,
@@ -332,6 +336,7 @@ fn play_seekable(
             Delivery {
                 tx: &output,
                 notice,
+                group_audio: !options.direct_file,
             },
             |_| Ok(false),
         );
@@ -365,6 +370,9 @@ fn play_seekable(
                 return Ok(false);
             }
             cache.clear();
+            if let Some(sound) = tracks[0].separate_sound(options, 0.)? {
+                tracks.push(sound);
+            }
             for track in tracks.iter_mut() {
                 track.seek(request.target)?;
             }
@@ -465,11 +473,16 @@ fn inventory(tracks: &[Decoder], length: f64, live: bool, inspect: bool) -> Resu
 struct Delivery<'a> {
     tx: &'a SyncSender<Event>,
     notice: Option<SeekNotice>,
+    group_audio: bool,
 }
 
 impl<'a> Delivery<'a> {
     fn new(tx: &'a SyncSender<Event>) -> Self {
-        Self { tx, notice: None }
+        Self {
+            tx,
+            notice: None,
+            group_audio: false,
+        }
     }
 
     fn send_sample(&mut self, event: Event) -> Result<()> {
@@ -493,6 +506,9 @@ fn deliver(
     mut suspend: impl FnMut(&mut [Decoder]) -> Result<bool>,
 ) -> Result<bool> {
     let tx = output.tx;
+    let group_audio = output.group_audio;
+    let mut send = |sample| output.send_sample(Event::Frame(sample, length, live));
+    let mut audio = ShortAudio::default();
     let mut started = false;
     while !cancelled.load(Ordering::Acquire) {
         let mut changed = false;
@@ -506,6 +522,7 @@ fn deliver(
             changed |= std::mem::take(&mut track.changed);
         }
         if changed {
+            audio.flush(&mut send)?;
             tx.send(Event::Metadata(inventory(tracks, length, live, false)?))
                 .map_err(|_| -5)?;
         }
@@ -517,8 +534,15 @@ fn deliver(
             break;
         };
         let sample = pending.take().ok_or(-4)?;
-        output.send_sample(Event::Frame(sample, length, live))?;
+        if group_audio {
+            audio.push(sample, &mut send)?;
+        } else {
+            send(sample)?;
+        }
         started = true;
+    }
+    if !cancelled.load(Ordering::Acquire) {
+        audio.flush(send)?;
     }
     Ok(started)
 }
@@ -538,6 +562,7 @@ mod tests {
         let (tx, rx) = sync_channel(2);
         let mut output = Delivery {
             tx: &tx,
+            group_audio: false,
             notice: Some(SeekNotice {
                 generation: 17,
                 notify: add,
