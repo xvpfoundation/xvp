@@ -377,11 +377,12 @@
           "Limited",
           "Limited"
         ],
+        ["External Blu-ray subtitles (.sup)", "Yes", "Yes", "Yes", "Yes", "Yes"],
         ["PGS, DVD and DVB bitmap subtitles", "Limited", "Yes", "Yes", "Yes", "Limited"],
         ["Subtitle delay", "Yes", "Yes", "Yes", "Yes", "Yes"],
         ["Active cues for custom rendering", "Yes", "Yes", "Yes", "Yes", "Yes"],
         ["Bold, italic, underline and strike-through", "Yes", "Yes", "Yes", "Yes", "Yes"],
-        ["Horizontal WebVTT cue positioning", "Yes", "Yes", "Yes", "Yes", "Limited"],
+        ["Horizontal WebVTT cue positioning", "Yes", "Yes", "Yes", "Yes", "Yes"],
         [
           "Vertical text, regions and collision handling",
           "Limited",

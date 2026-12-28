@@ -570,7 +570,7 @@ const types = [
   [
     'Subtitles',
     'Captions',
-    [...extensions(['subtitles-text', 'subtitles-legacy']), 'mpl2', 'mpsub'],
+    [...extensions(['subtitles-text', 'subtitles-broadcast', 'subtitles-legacy']), 'mpl2', 'mpsub'],
   ],
   ['Streams', 'Radio', extensions(['streams'])],
   ['Playlists', 'ListMusic', extensions(['playlists'], 'f')],

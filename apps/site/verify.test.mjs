@@ -262,6 +262,7 @@ test('the Mac page lists supported extensions and places accessibility with the 
     )
   const all = endings(false)
   const shown = new Set([...page.matchAll(/data-extension="([^"]+)"/g)].map((match) => match[1]))
+  assert.ok(shown.has('sup'), 'Blu-ray subtitle files')
   for (const end of all) assert.ok(shown.has(end), end)
   for (const end of endings(true)) if (!all.has(end)) assert.ok(!shown.has(end), end)
   const sections = [...page.matchAll(/<section [^>]*id="([^"]+)"/g)].map((match) => match[1])
@@ -723,6 +724,24 @@ test('format comparison counts and tables match the recorded runs', async () => 
       for (const platform of platforms)
         assert.equal(cells[column], seen(platform, file, 'XVP'), `${platform} ${file}`)
   }
+})
+
+test('the feature table distinguishes a Blu-ray file from embedded picture tracks', async () => {
+  const page = await html('/platforms/features/')
+  const rows = Array.from(page.matchAll(/<tr role="row" data-row[^]*?<\/tr>/g), ([row]) => row)
+  const find = (name) => {
+    const row = rows.find((row) => row.includes(name))
+    assert.ok(row, name)
+    return row
+  }
+  const file = find('External Blu-ray subtitles (.sup)')
+  assert.equal(file.match(/data-state="works"/g)?.length, 5)
+  const tracks = find('PGS, DVD and DVB bitmap subtitles')
+  assert.doesNotMatch(tracks, /separate files|separate subtitle files/)
+  assert.match(tracks, /Live MPEG-TS streams do not show picture subtitles/)
+  assert.match(find('Horizontal WebVTT cue positioning'), /data-on="android" data-state="works"/)
+  assert.match(find('Manual audio delay'), /5 seconds/)
+  assert.doesNotMatch(find('Simultaneous subtitle tracks'), /older XVPPlayer/)
 })
 
 test('feature tables, platform counts and the roadmap match the feature data', async () => {

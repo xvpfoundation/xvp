@@ -4038,7 +4038,7 @@
           "tier": "core",
           "support": "lfffl",
           "by": ["xvp-rust", "libass", "xvp-rust"],
-          "note": "Text everywhere. Full styling needs a file that XVP reads itself, on the web or on an Apple device."
+          "note": "Apple’s reader uses libass. Web supports outlines and shadows without animation or karaoke. Android keeps positions and basic text styles."
         },
         {
           "name": "MP4 timed text",
@@ -4090,31 +4090,41 @@
           "note": "Plain text in HLS streams that announce it."
         },
         {
+          "name": "Blu-ray subtitle files",
+          "short": "SUP",
+          "also": ["HDMV PGS", "Blu-ray picture subtitles"],
+          "ends": ["sup"],
+          "tier": "common",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "Open a separate .sup file alongside a video."
+        },
+        {
           "name": "Blu-ray subtitles",
           "short": "PGS",
-          "also": ["HDMV PGS", "SUP"],
+          "also": ["HDMV PGS"],
           "tier": "common",
-          "support": "lffff",
+          "support": "lfffl",
           "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
-          "note": "Tracks inside a file."
+          "note": "Tracks inside a file. Live MPEG-TS is excluded on Web and Android."
         },
         {
           "name": "DVD subtitles",
           "short": "VobSub",
           "also": ["SPU"],
           "tier": "common",
-          "support": "lffff",
+          "support": "lfffl",
           "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
-          "note": "Tracks inside a file."
+          "note": "Tracks inside a file. Separate .idx and .sub pairs are unsupported."
         },
         {
           "name": "DVB subtitles",
           "short": "DVB",
           "also": ["DVB-SUB", "European broadcast"],
           "tier": "common",
-          "support": "lffff",
+          "support": "lfffl",
           "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
-          "note": "Tracks inside a file."
+          "note": "Tracks inside a file. Live MPEG-TS is excluded on Web and Android."
         }
       ]
     },

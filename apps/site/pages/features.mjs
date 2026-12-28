@@ -338,7 +338,10 @@ const limits = {
   },
   'Manual audio delay': {
     web: 'For files, up to 200 ms either way.',
-    apple: 'Up to 200 ms earlier or later.',
+    apple:
+      'Up to 200 ms earlier or later. Apps can extend this to 5 seconds for local files. Unavailable with AVPlayer.',
+    macos:
+      'Up to 5 seconds earlier or later for local files in the Mac app. The SDK defaults to 200 ms. Unavailable with AVPlayer.',
   },
   'Ten-band EQ and presets': {
     web: 'For files, radio and live MPEG-TS. For HLS and DASH only in Safari.',
@@ -389,19 +392,18 @@ const limits = {
     apple:
       'For files that the app opens with XVP’s own reader. By default, ASS subtitles show as simple text.',
     android:
-      'The words, with bold, italic, underline and strike-through. No positions, colors, fonts or animation.',
+      'Alignment, position, bold, italic, underline and strike-through. No custom colors, embedded fonts or animation.',
   },
   'PGS, DVD and DVB bitmap subtitles': {
-    web: 'For tracks inside a file. Not in live TV streams or separate subtitle files.',
-    android: 'For tracks inside a file. Not in live MPEG-TS, and not as separate files.',
-  },
-  'Horizontal WebVTT cue positioning': {
-    android: 'For streams and separate files. Subtitles inside a file lose their positions.',
+    web: 'For tracks inside a file. Live MPEG-TS streams do not show picture subtitles.',
+    android: 'For tracks inside a file. Live MPEG-TS streams do not show picture subtitles.',
   },
   'Vertical text, regions and collision handling': {
     web: 'Vertical text works in WebVTT, not in TTML. In a crowded picture, captions can still overlap.',
-    apple: 'For WebVTT, in HLS and in files that the app adds. TTML has no vertical text.',
-    android: 'For WebVTT in streams and separate files. WebVTT inside a file loses its layout.',
+    apple:
+      'WebVTT supports vertical text. TTML does not. WebM and Matroska cues keep their positions but lose named regions.',
+    android:
+      'WebVTT supports vertical text. TTML does not. WebM and Matroska cues keep their positions but lose named regions.',
   },
   'TTML and IMSC subtitle rendering': {
     web: 'Text only. No pictures or animation.',
@@ -419,7 +421,7 @@ const limits = {
   },
   'Simultaneous subtitle tracks': {
     web: 'One separate file beside one track of the video.',
-    apple: 'In the older XVPPlayer. The app supplies the second track as a file.',
+    apple: 'The second track must be a separate text file. It has its own delay.',
     android: 'The second one has to be a separate file.',
   },
   'Accessible controls and focus validation': { web: review, apple: review, android: review },
@@ -547,6 +549,7 @@ const aliases = {
   'Quality of experience event export': 'QoE analytics',
   'Reconnect and stall statistics': 'analytics buffering',
   'Styled ASS / SSA with embedded fonts': 'libass',
+  'External Blu-ray subtitles (.sup)': 'PGS HDMV bitmap picture subtitles',
   'Playback rate from 0.25× to 3×': 'speed',
   'Hardware decode when available': 'GPU acceleration',
   'Watch parties and synchronized viewing': 'SharePlay',

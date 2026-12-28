@@ -208,7 +208,7 @@ await player.tracks.select('video', null) // automatic quality`,
       ),
     },
     subtitles: {
-      say: `<p>Show a track that came with the video, or load a document of your own: SRT, WebVTT, ASS, TTML and more.</p>`,
+      say: `<p>Show a track from the video or load a subtitle file such as SRT, WebVTT, ASS or TTML. For Blu-ray subtitles (<code>.sup</code>), pass the bytes to <code>load()</code> with <code>await file.arrayBuffer()</code>.</p>`,
       show: ts(
         'Subtitles',
         `const english = player.subtitles.list.find(
@@ -523,7 +523,8 @@ player.repeatedSection = 60...75 // in seconds`,
         ) +
         more(
           'Change the sound',
-          `<p>An equalizer and a delay work while the source plays, and stay for the next one. The delay works with HLS as well. Only the <a href="#routes">route</a> <code>.reader</code> has the equalizer, so it takes over at the same position. HLS and protected media cannot do that, and <code>canChangeSound</code> is <code>false</code> for them.</p>
+          `<p>The engine can equalize mono or stereo AAC-LC in MP4 and HLS. For other files, the <a href="#routes">reader</a> can take over at the same position. Check <code>canChangeSound</code> for the equalizer and <code>canDelayAudio</code> for the delay.</p>
+          <p>Shift audio by up to 200 ms either way. For up to 5 seconds on a local file, set <code>options.processing.allowsExtendedAudioDelay</code> before opening it.</p>
           ${code(
             'Sound.swift',
             `player.equalizer = .dialogue
@@ -600,7 +601,7 @@ player.currentVideoTrack?.name // the quality that plays now`,
       ),
     },
     subtitles: {
-      say: `<p>Show a track that came with the video, or add documents of your own: SRT, WebVTT, ASS or TTML. Each loads once a viewer wants to read it.</p>
+      say: `<p>Show a track from the video or add a file such as SRT, WebVTT, ASS, TTML or Blu-ray subtitles (<code>.sup</code>). Choose a second text file with <code>secondarySubtitleTrack</code> and adjust its timing with <code>secondarySubtitleDelay</code>.</p>
         <p>The first ones follow the caption settings of the device. Some viewers always want captions, others only for a language that they do not speak. Set <code>options.subtitleLanguages</code> before opening to decide it yourself.</p>
         <p>Subtitles look the way the viewer chose in the same settings. Put <code>.subtitleStyle()</code> on the view to set the font and the colors yourself, or only <code>.subtitleSize()</code>.</p>`,
       show:
@@ -780,7 +781,7 @@ let texts = MediaLibrary.subtitles(for: film, in: folder)`,
     },
     system: {
       say: `<p>Say what is playing, and it shows on the lock screen and in Control Center. Their buttons and those of headphones then control this player.</p>
-        <p>Picture in Picture starts from a <code>PlayerView</code> on the screen. The small window shows no subtitles, and its buttons are those of the system. Set <code>onReturn</code> to show your own window when the viewer goes back. On Apple TV it needs the <a href="#routes">route</a> <code>.system</code>.</p>`,
+        <p>Start Picture in Picture from a visible <code>PlayerView</code>. On Mac, iPhone and iPad, the engine and reader show text subtitles in the floating window. The engine also shows picture subtitles. Set <code>onReturn</code> to restore your window. On Apple TV, choose the <a href="#routes">route</a> <code>.system</code>.</p>`,
       show:
         swift(
           'What is playing',
@@ -1187,7 +1188,7 @@ tracks.currentVideo?.displayName(context)`,
       ),
     },
     subtitles: {
-      say: `<p>Show a track that came with the video, or add files of your own: SRT, WebVTT, ASS, TTML and older ones. An address from a file picker works too.</p>
+      say: `<p>Show a track from the video or add a file such as SRT, WebVTT, ASS, TTML or Blu-ray subtitles (<code>.sup</code>). You can use a URI from the file picker.</p>
         <p>At first, the caption settings of the device decide what shows, and in which size and colors. Set <code>PlaybackPreferences.subtitles</code> to decide the language yourself, and give <code>VideoSubtitles</code> a <code>SubtitleStyle</code> for a look of your own.</p>`,
       show: kotlin(
         'Subtitles',
