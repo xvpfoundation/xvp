@@ -199,15 +199,32 @@ impl CaptionTimeline {
     }
 
     /// Add a sample of a text track.
-    pub fn push(&mut self, start: f64, duration: f64, codec: &str, data: &[u8]) -> bool {
+    pub fn push(&mut self, start: f64, duration: f64, codec: &str, data: &[u8], lines: u8) -> bool {
         let end = start + duration;
         if !start.is_finite() || !end.is_finite() || end <= start {
             return false;
         }
-        let Some((cue, appearance)) = captions::sample(codec, data, &self.script, start, end)
+        // In WebM the identifier and settings precede the text. A separate
+        // reader can already have removed both, even for the same codec.
+        let mut body = data;
+        let mut placement = None;
+        for line in 0..lines {
+            let Some(at) = body.iter().position(|b| *b == b'\n') else {
+                return false;
+            };
+            if line == 1
+                && codec == "webvtt"
+                && let Ok(settings) = std::str::from_utf8(&body[..at])
+            {
+                placement = captions::webvtt_placement(settings);
+            }
+            body = &body[at + 1..];
+        }
+        let Some((mut cue, appearance)) = captions::sample(codec, body, &self.script, start, end)
         else {
             return false;
         };
+        cue.placement = placement.or(cue.placement);
         if self.cues.len() >= 2048 || self.bytes + cue.text.len() > 2 * 1024 * 1024 {
             return false;
         }
@@ -399,8 +416,8 @@ mod tests {
         assert_eq!(track.count(), 1);
         let mut packets = CaptionTimeline::embedded();
         packets.script_header(header.as_bytes());
-        assert!(packets.push(0., 1., "ass", b"0,0,Missing,,0,0,0,,Other"));
-        assert!(packets.push(0., 3., "ass", b"1,0,Main,,0,0,0,,Title"));
+        assert!(packets.push(0., 1., "ass", b"0,0,Missing,,0,0,0,,Other", 0));
+        assert!(packets.push(0., 3., "ass", b"1,0,Main,,0,0,0,,Title", 0));
         packets.discard_before(2.);
         assert!(packets.update(2.));
         assert_eq!(packets.family(0).as_deref(), Some("Title"));
@@ -412,12 +429,13 @@ mod tests {
         let header = "PlayResY: 400\n[V4+ Styles]\nFormat: Name, Outline, Shadow, OutlineColour, BackColour\nStyle: Main,2,1,&H000000FF,&H8000FF00";
         let mut packets = CaptionTimeline::embedded();
         packets.script_header(header.as_bytes());
-        assert!(packets.push(0., 1., "ass", b"0,0,Main,,0,0,0,,Title"));
+        assert!(packets.push(0., 1., "ass", b"0,0,Main,,0,0,0,,Title", 0));
         assert!(packets.push(
             1.,
             1.,
             "ass",
-            br"1,0,Main,,0,0,0,,{\bord0.5\shad0\3c&HFF0000&}Sign"
+            br"1,0,Main,,0,0,0,,{\bord0.5\shad0\3c&HFF0000&}Sign",
+            0,
         ));
         assert!(packets.update(0.));
         let style = packets.appearance(0).unwrap();
@@ -441,11 +459,34 @@ mod tests {
     }
 
     #[test]
+    fn webm_cues_have_the_same_place_as_the_file() {
+        let mut file = CaptionTimeline::parse(
+            "WEBVTT\n\n00:00.000 --> 00:01.000 line:0 align:start\nAbove",
+            None,
+        )
+        .unwrap();
+        let mut track = CaptionTimeline::embedded();
+        assert!(track.push(0., 1., "webvtt", b"first\nline:0 align:start\nAbove", 2));
+        file.update(0.);
+        track.update(0.);
+        assert!(file.layout(0).is_some());
+        assert_eq!(track.layout(0), file.layout(0));
+        assert_eq!(track.text(0), file.text(0));
+        assert!(track.push(1., 1., "webvtt", b"\ninvalid\nNext", 2));
+        track.update(1.);
+        assert_eq!(track.text(0).as_deref(), Some("Next"));
+        assert!(!track.push(2., 1., "webvtt", b"missing\nsettings", 2));
+        assert!(track.push(2., 1., "webvtt", b"One\nTwo", 0));
+        track.update(2.);
+        assert_eq!(track.text(0).as_deref(), Some("One\nTwo"));
+    }
+
+    #[test]
     fn packet_bounds_and_eviction() {
         let mut track = CaptionTimeline::embedded();
-        assert!(!track.push(1., 1., "mov_text", &[0, 3, 0]));
-        assert!(track.push(1., 1., "mov_text", b"\0\x02HiSTYLE"));
-        assert!(track.push(0., 3., "ass", b"0,0,x,x,0,0,0,,Hey"));
+        assert!(!track.push(1., 1., "mov_text", &[0, 3, 0], 0));
+        assert!(track.push(1., 1., "mov_text", b"\0\x02HiSTYLE", 0));
+        assert!(track.push(0., 3., "ass", b"0,0,x,x,0,0,0,,Hey", 0));
         track.update(1.);
         assert_eq!(track.text(1).as_deref(), Some("Hi"));
         track.discard_before(2.);

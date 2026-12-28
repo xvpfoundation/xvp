@@ -264,16 +264,14 @@ function join(parts: Uint8Array<ArrayBuffer>[]) {
 // The bytes of a sample as its decoder wants them.
 async function unpack(
   data: Uint8Array<ArrayBuffer>,
-  { prefix, zlib, lines }: FileTrackInfo,
+  { prefix, zlib }: FileTrackInfo,
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (prefix) return join([prefix, data])
   if (zlib) {
     const plain = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate'))
     return new Uint8Array(await new Response(plain).arrayBuffer())
   }
-  let from = 0
-  for (let line = 0; line < lines; line++) from = data.indexOf(10, from) + 1 || data.length
-  return from ? data.slice(from) : data
+  return data
 }
 
 // Samples in decoding order, from the one that decoding needs for `start`. In
@@ -422,7 +420,7 @@ export function textPackets(
   if (!known?.file) return reader.textPackets(file, signal, index, start, fullReader, embeddedFonts)
   const { origin, tracks, fonts } = known.info
   async function* cues(source: Known): AsyncGenerator<TextPacket, void, undefined> {
-    const { codec, extra } = tracks[index]!
+    const { codec, extra, lines } = tracks[index]!
     if (codec === 'ass' && extra && extra.length <= MAX_SCRIPT) {
       // The styles of a script come first, and with them the fonts they name.
       const input = source.bytes.reader()
@@ -437,7 +435,8 @@ export function textPackets(
     for await (const sample of samples(source, index, start + origin, signal, false)) {
       const until = 'reached' in sample ? sample.reached : sample.timestamp
       const at = until / 1e6 - origin
-      if ('data' in sample) yield { start: at, duration: sample.duration / 1e6, data: sample.data }
+      if ('data' in sample)
+        yield { start: at, duration: sample.duration / 1e6, data: sample.data, lines }
       yield { start: at, duration: 0, data: new Uint8Array() }
     }
   }

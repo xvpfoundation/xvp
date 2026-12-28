@@ -265,7 +265,7 @@ export class Captions {
           } else if (duration > 0) {
             if (
               start + duration > (this.reverseFrom ?? this.time) &&
-              timeline.push(start, duration, track.codec, data)
+              timeline.push(start, duration, track.codec, data, value.lines ?? 0)
             )
               this.wake()
           } else {
