@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-
-    <string name="xvp_download_channel">Downloads</string>
-    <string name="xvp_download_waiting">Wartet auf ein Netzwerk</string>
-    <string name="xvp_download_size">%1$s von %2$s</string>
-    <string name="xvp_download_pause">Pausieren</string>
-
-</resources>

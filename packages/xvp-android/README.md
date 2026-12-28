@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
 }
 ```
 
-It has a timeline with small pictures, chapters, subtitles, languages, qualities and speed, and works with a finger, a mouse, a keyboard, a remote control and TalkBack. It goes on through a rotation, comes back to the same place after the system has ended the app, pauses when the viewer leaves, and says what went wrong. Its words are in English, Arabic, French, German and Spanish.
+It has a timeline with small pictures, chapters, subtitles, languages, qualities and speed, and works with a finger, a mouse, a keyboard, a remote control and TalkBack. It goes on through a rotation, comes back to the same place after the system has ended the app, pauses when the viewer leaves, and says what went wrong. Its words are in English and Arabic.
 
 ## With views
 
