@@ -960,6 +960,7 @@ export class Interface {
     clearTimeout(this.later)
     clearTimeout(this.growing)
     cancelAnimationFrame(this.frame)
+    this.timeline.reset([])
     this.idle.close()
     this.tips.hide()
     this.menu.destroy()

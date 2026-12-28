@@ -297,6 +297,21 @@ test('the seek bar previews the picture, chapter and time under the pointer', as
     return new Set(Array.from({ length: 200 }, (_, i) => data[i * 4 * 97] >> 4)).size
   })
   expect(colors).toBeGreaterThan(3)
+  // Several pointer positions can name the same thumbnail. Keep its backing store.
+  const resets = await peek.locator('canvas').evaluate((canvas) => {
+    const observer = new MutationObserver(() => {})
+    observer.observe(canvas, { attributes: true, attributeFilter: ['width', 'height'] })
+    const rail = canvas.getRootNode().querySelector('#timeline')
+    const { left, width } = rail.getBoundingClientRect()
+    for (let at = 0; at < 12; at++)
+      rail.dispatchEvent(
+        new PointerEvent('pointermove', { pointerType: 'mouse', clientX: left + width / 2 }),
+      )
+    const changes = observer.takeRecords().length
+    observer.disconnect()
+    return changes
+  })
+  expect(resets).toBe(0)
   for (const x of [bar.x + 1, bar.x + bar.width - 1]) {
     await page.mouse.move(x, bar.y + bar.height / 2)
     const box = await peek.boundingBox()

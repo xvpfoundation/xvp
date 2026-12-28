@@ -14,11 +14,44 @@ const { clock } = await load('clock')
 const { Edge } = await load('edge')
 const { readCues } = await load('cues')
 const { Level } = await load('level')
+const { Pictures } = await load('pictures')
 const { fitting, heights, nameOf } = await load('media')
 const { languageName, noted, shortNames } = await load('subtitles')
 const { Words } = await load('words')
 const { translated } = await load('../labels')
 await server.close()
+
+test('a missing thumbnail sheet stops retrying and the next title starts clean', async (t) => {
+  const wait = () => new Promise((resolve) => setImmediate(resolve))
+  const shown = []
+  const pictures = new Pictures({}, (picture) => shown.push(picture))
+  const url = 'https://example.test/board.vtt'
+  const board = 'WEBVTT\n\n00:00.000 --> 00:10.000\nsheet.jpg#xywh=0,0,160,90\n'
+  t.mock.method(globalThis, 'fetch', async () => new Response(board))
+  let attempts = 0
+  globalThis.Image = class {
+    naturalWidth = 160
+    naturalHeight = 90
+    async decode() {
+      if (++attempts <= 10) throw Error('missing sheet')
+    }
+  }
+  t.after(() => delete globalThis.Image)
+  pictures.reset(url)
+  await wait()
+  pictures.at(1)
+  await wait()
+  assert.equal(attempts, 1)
+  assert.deepEqual(shown, [])
+  assert.equal(pictures.none, true)
+  attempts = 10
+  pictures.reset(url)
+  await wait()
+  pictures.at(1)
+  await wait()
+  assert.equal(shown.length, 1)
+  assert.equal(pictures.at(2), shown[0])
+})
 
 test('silence returns to the last level that could be heard', () => {
   const level = new Level(0.55)
