@@ -1,5 +1,5 @@
-// Builds the site into dist, or into SITE_OUT. With --frontend-only it takes the media and the SDK
-// that are published instead of building them.
+// Builds the site into dist, or into SITE_OUT. With --published-media it takes the videos that are
+// published instead of encoding them.
 import {
   cpSync,
   existsSync,
@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { buildMedia, writeFilmSizes, writePreviews } from './media.mjs'
-import { restorePublishedAssets } from './published-assets.mjs'
+import { restorePublishedMedia } from './published-media.mjs'
 import { askGitHub } from './contributors.mjs'
 import { readNetwork } from './network.mjs'
 import { platforms } from './platforms.mjs'
@@ -26,7 +26,6 @@ import { hasMarkdown, markdownPage } from './lib/plain.mjs'
 import { newest, searchFiles } from './lib/reference.mjs'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
-const frontendOnly = process.argv.includes('--frontend-only')
 rmSync(out, { recursive: true, force: true })
 cpSync('src', out, { recursive: true })
 // A preview has its results in another place.
@@ -53,26 +52,18 @@ buildSync({
   external: ['/fonts/*'],
   target: ['chrome123', 'edge123', 'firefox128', 'safari17.5'],
 })
-let noticeHtml
-if (frontendOnly) {
-  await restorePublishedAssets()
-  noticeHtml = readFileSync('../../packages/xvp-web/public/codec-notice.html', 'utf8')
-    .replaceAll('href="/codecs/', 'href="./codecs/')
-    .replace('/THIRD-PARTY-NOTICES.txt', './RUST-NOTICES.txt')
-} else {
-  const sdk = '../../dist-web'
-  if (!existsSync(sdk + '/index.js')) {
-    execFileSync('npm', ['run', 'pack:web'], { cwd: '../..', stdio: 'inherit' })
-  }
-  for (const name of ['index.js', 'player.js', 'assets', 'codecs', 'LICENSE', 'RUST-NOTICES.txt']) {
-    cpSync(sdk + '/' + name, `${out}/sdk/` + name, { recursive: true })
-  }
-  noticeHtml = readFileSync(sdk + '/codec-notice.html', 'utf8')
-  buildMedia()
+const sdk = '../../dist-web'
+if (!existsSync(sdk + '/index.js')) {
+  execFileSync('npm', ['run', 'pack:web'], { cwd: '../..', stdio: 'inherit' })
 }
+for (const name of ['index.js', 'player.js', 'assets', 'codecs', 'LICENSE', 'RUST-NOTICES.txt']) {
+  cpSync(sdk + '/' + name, `${out}/sdk/` + name, { recursive: true })
+}
+if (process.argv.includes('--published-media')) await restorePublishedMedia()
+else buildMedia()
 writeFilmSizes()
 writePreviews()
-const notice = noticeHtml
+const notice = readFileSync(sdk + '/codec-notice.html', 'utf8')
   .match(/<main>[^]*?(<h1>[^]*?)<\/main>/)[1]
   .replaceAll('href="./', 'href="/sdk/')
 cpSync('node_modules/lucide/LICENSE', `${out}/lucide-license.txt`)

@@ -4,16 +4,11 @@ import { dirname } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { out } from './lib/out.mjs'
 
-// The Worker deploy replaces the whole asset set. Carry the published player and
-// media forward only if every file matches the release pinned in the repository.
-export async function restorePublishedAssets() {
-  const assets = JSON.parse(readFileSync('published-assets.json', 'utf8'))
-  const files = Object.entries(assets)
-  if (!assets['sdk/player.js'])
-    throw new Error(
-      'The published SDK has no player.js, which the homepage needs. Deploy a full build once, then add its digests to published-assets.json.',
-    )
-  console.log(`Reusing ${files.length} published SDK and media files`)
+// The Worker deploy replaces the whole asset set. Carry the published videos forward only if every
+// file matches its digest in the repository.
+export async function restorePublishedMedia() {
+  const files = Object.entries(JSON.parse(readFileSync('published-media.json', 'utf8')))
+  console.log(`Reusing ${files.length} published media files`)
   async function download([path, digest]) {
     const url = 'https://xvpfoundation.com/' + path
     for (let attempt = 1; ; attempt++) {
@@ -22,7 +17,7 @@ export async function restorePublishedAssets() {
         if (!response.ok) throw new Error(`${url} returned ${response.status}`)
         const bytes = new Uint8Array(await response.arrayBuffer())
         if (createHash('sha256').update(bytes).digest('hex') !== digest)
-          throw new Error(`Unexpected content for ${path}. Check published-assets.json`)
+          throw new Error(`Unexpected content for ${path}. Check published-media.json`)
         mkdirSync(dirname(out + '/' + path), { recursive: true })
         writeFileSync(out + '/' + path, bytes)
         return
