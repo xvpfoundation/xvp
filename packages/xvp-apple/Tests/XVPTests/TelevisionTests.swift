@@ -72,14 +72,15 @@
           position: time, range: 100...120, spans: [106..<110, 117..<130],
           locale: Locale(identifier: region))
       }
-      #expect(label("fr-CA", 107).hasSuffix("3 secondes"))
-      #expect(label("fr-CA", 109.75).hasSuffix("moins d’une seconde"))
-      #expect(label("es-MX", 109).hasSuffix("1 segundo"))
-      #expect(label("es-MX", 115).hasSuffix("0 segundos"))
+      #expect(label("fr-CA", 107).hasSuffix("3 seconds buffered"))
+      #expect(label("fr-CA", 109.75).hasSuffix("less than 1 second buffered"))
+      #expect(label("es-MX", 109).hasSuffix("1 second buffered"))
+      #expect(label("es-MX", 115).hasSuffix("0 seconds buffered"))
       #expect(label("ar-EG", 109).hasSuffix("ثانية واحدة مؤقتًا"))
       #expect(label("ar-EG", 118).hasSuffix("ثانيتين مؤقتًا"))
       #expect(label("ar-EG", 107).hasSuffix("ثوانٍ مؤقتًا"))
       #expect(label("ar-EG", .infinity) == "غير متاح")
+      #expect(label("nl-NL", 107).hasSuffix("3 seconds buffered"))
       #expect(label("de-DE", 107).hasSuffix("3 seconds buffered"))
     }
 

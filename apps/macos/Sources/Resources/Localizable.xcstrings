@@ -16,12 +16,6 @@
             "state": "translated",
             "value": "نقرة على الصورة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Klick auf das Bild"
-          }
         }
       }
     },
@@ -39,12 +33,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الحجم الفعلي"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originalgröße"
           }
         }
       }
@@ -64,12 +52,6 @@
             "state": "translated",
             "value": "إضافة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hinzufügen"
-          }
         }
       }
     },
@@ -87,12 +69,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إضافة ملف…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datei hinzufügen …"
           }
         }
       }
@@ -112,12 +88,6 @@
             "state": "translated",
             "value": "إضافة ملفات إلى قائمة التشغيل"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dateien zur Wiedergabeliste hinzufügen"
-          }
         }
       }
     },
@@ -135,12 +105,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إضافة ترجمة…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitel hinzufügen …"
           }
         }
       }
@@ -160,12 +124,6 @@
             "state": "translated",
             "value": "إضافة مقاطع الفيديو الأخرى في المجلد إلى قائمة التشغيل"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Andere Videos im Ordner zur Wiedergabeliste hinzufügen"
-          }
         }
       }
     },
@@ -183,12 +141,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "عدد الملفات المضافة %lld"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Dateien hinzugefügt"
           }
         }
       }
@@ -208,12 +160,6 @@
             "state": "translated",
             "value": "تمت الإضافة إلى قائمة التشغيل"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zur Wiedergabeliste hinzugefügt"
-          }
         }
       }
     },
@@ -231,12 +177,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "العنوان"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adresse"
           }
         }
       }
@@ -256,12 +196,6 @@
             "state": "translated",
             "value": "عنوان بث أو ملف"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adresse eines Streams oder einer Datei"
-          }
         }
       }
     },
@@ -279,12 +213,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الألبوم"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Album"
           }
         }
       }
@@ -304,12 +232,6 @@
             "state": "translated",
             "value": "دائمًا في المقدمة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Immer im Vordergrund"
-          }
         }
       }
     },
@@ -327,12 +249,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "يجب أن يبدأ العنوان بـ http:// أو https://."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Adresse muss mit http:// oder https:// beginnen."
           }
         }
       }
@@ -352,12 +268,6 @@
             "state": "translated",
             "value": "لا يمكن فتح عنوان يتضمن كلمة مرور لأن النافذة تعرض العنوان."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eine Adresse mit Passwort wird nicht geöffnet, da sie im Fenster sichtbar ist."
-          }
         }
       }
     },
@@ -375,12 +285,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الفنان"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Interpret"
           }
         }
       }
@@ -400,12 +304,6 @@
             "state": "translated",
             "value": "ملاءمة الشاشة ثم العودة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "An Bildschirm anpassen und zurück"
-          }
         }
       }
     },
@@ -423,12 +321,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "حسب إعدادات الفيديو"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wie im Video vorgegeben"
           }
         }
       }
@@ -448,12 +340,6 @@
             "state": "translated",
             "value": "حسب إعدادات الماك"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wie auf dem Mac eingestellt"
-          }
         }
       }
     },
@@ -471,12 +357,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الصوت"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio"
           }
         }
       }
@@ -496,12 +376,6 @@
             "state": "translated",
             "value": "وصف صوتي"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audiodeskription"
-          }
         }
       }
     },
@@ -519,12 +393,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "مخرج الصوت…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audioausgabe …"
           }
         }
       }
@@ -544,12 +412,6 @@
             "state": "translated",
             "value": "الصوت والترجمة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio und Untertitel"
-          }
         }
       }
     },
@@ -568,12 +430,6 @@
             "state": "translated",
             "value": "تلقائي"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatisch"
-          }
         }
       }
     },
@@ -588,12 +444,6 @@
           }
         },
         "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AVPlayer"
-          }
-        },
-        "de": {
           "stringUnit": {
             "state": "translated",
             "value": "AVPlayer"
@@ -615,12 +465,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تراجع أو تقديم ٥ ثوانٍ"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "5 Sekunden zurück oder vor"
           }
         }
       }
@@ -676,12 +520,6 @@
               }
             }
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Sekunden zurück"
-          }
         }
       }
     },
@@ -699,12 +537,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "عودة إلى الموضع السابق"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zur letzten Position"
           }
         }
       }
@@ -724,12 +556,6 @@
             "state": "translated",
             "value": "البداية أو النهاية"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anfang oder Ende"
-          }
         }
       }
     },
@@ -747,12 +573,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "متأخر عن البث"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rückstand"
           }
         }
       }
@@ -772,12 +592,6 @@
             "state": "translated",
             "value": "متأخر عن البث المباشر بمقدار %@"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ hinter der Liveübertragung"
-          }
         }
       }
     },
@@ -795,12 +609,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "مربع"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kasten"
           }
         }
       }
@@ -820,12 +628,6 @@
             "state": "translated",
             "value": "السطوع"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Helligkeit"
-          }
         }
       }
     },
@@ -843,12 +645,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إعادة الصورة إلى هذه النافذة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild zurück in dieses Fenster holen"
           }
         }
       }
@@ -868,12 +664,6 @@
             "state": "translated",
             "value": "إلغاء"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abbrechen"
-          }
         }
       }
     },
@@ -891,12 +681,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تعذرت إضافة «%@»"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„%@“ konnte nicht hinzugefügt werden"
           }
         }
       }
@@ -916,12 +700,6 @@
             "state": "translated",
             "value": "تعذر العثور على «%@»"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„%@“ wurde nicht gefunden"
-          }
         }
       }
     },
@@ -939,12 +717,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تعذر تشغيل «%@»"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„%@“ kann nicht abgespielt werden"
           }
         }
       }
@@ -964,12 +736,6 @@
             "state": "translated",
             "value": "تعذر حفظ الصورة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild konnte nicht gesichert werden"
-          }
         }
       }
     },
@@ -987,12 +753,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "جارٍ تغيير الإخراج…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ausgabe wird geändert …"
           }
         }
       }
@@ -1012,12 +772,6 @@
             "state": "translated",
             "value": "عدد القنوات %lld"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Kanäle"
-          }
         }
       }
     },
@@ -1035,12 +789,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "القنوات"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kanäle"
           }
         }
       }
@@ -1060,12 +808,6 @@
             "state": "translated",
             "value": "الفصل %lld"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kapitel %lld"
-          }
         }
       }
     },
@@ -1083,12 +825,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الفصول"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kapitel"
           }
         }
       }
@@ -1108,12 +844,6 @@
             "state": "translated",
             "value": "اختر ملفات فيديو أو صوت أو مجلدًا."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle Videos, Musik oder einen Ordner."
-          }
         }
       }
     },
@@ -1131,12 +861,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "اختيار سرعة التشغيل"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabetempo wählen"
           }
         }
       }
@@ -1156,12 +880,6 @@
             "state": "translated",
             "value": "اختيار الترجمة والصوت"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitel und Ton wählen"
-          }
         }
       }
     },
@@ -1179,12 +897,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "اختر ترجمة لـ «%@»."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle Untertitel für „%@“."
           }
         }
       }
@@ -1204,12 +916,6 @@
             "state": "translated",
             "value": "اختر الفيديو لهذه الترجمة."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle das Video für diese Untertitel."
-          }
         }
       }
     },
@@ -1227,12 +933,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "مسح السجل"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verlauf löschen"
           }
         }
       }
@@ -1252,12 +952,6 @@
             "state": "translated",
             "value": "مسح السجل ومواضع التشغيل…"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verlauf und Wiedergabepositionen löschen …"
-          }
         }
       }
     },
@@ -1275,12 +969,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "مسح السجل ومواضع التشغيل والمعاينات؟"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verlauf, Wiedergabepositionen und Vorschauen löschen?"
           }
         }
       }
@@ -1300,12 +988,6 @@
             "state": "translated",
             "value": "إلغاء التكرار"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schleife löschen"
-          }
         }
       }
     },
@@ -1323,12 +1005,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "وضوح الأصوات"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Klare Stimmen"
           }
         }
       }
@@ -1348,12 +1024,6 @@
             "state": "translated",
             "value": "إغلاق"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schließen"
-          }
         }
       }
     },
@@ -1371,12 +1041,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إغلاق اللوحة أو إنهاء ملء الشاشة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seitenleiste schließen oder Vollbild beenden"
           }
         }
       }
@@ -1396,12 +1060,6 @@
             "state": "translated",
             "value": "إغلاق اللوحة الجانبية"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seitenleiste schließen"
-          }
         }
       }
     },
@@ -1419,12 +1077,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "اللون"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Farbe"
           }
         }
       }
@@ -1444,12 +1096,6 @@
             "state": "translated",
             "value": "التباين"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kontrast"
-          }
         }
       }
     },
@@ -1467,12 +1113,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "عناصر التحكم"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Steuerung"
           }
         }
       }
@@ -1492,12 +1132,6 @@
             "state": "translated",
             "value": "نسخ الصورة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild kopieren"
-          }
         }
       }
     },
@@ -1515,12 +1149,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تعذر تغيير مخرج الصوت."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audioausgabe konnte nicht geändert werden."
           }
         }
       }
@@ -1540,12 +1168,6 @@
             "state": "translated",
             "value": "تعذرت قراءة أجهزة الصوت."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audiogeräte konnten nicht geladen werden."
-          }
         }
       }
     },
@@ -1563,12 +1185,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "مخصص"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eigene"
           }
         }
       }
@@ -1588,12 +1204,6 @@
             "state": "translated",
             "value": "سرعة مخصصة…"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eigenes Tempo …"
-          }
         }
       }
     },
@@ -1611,12 +1221,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "سماوي"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cyan"
           }
         }
       }
@@ -1636,12 +1240,6 @@
             "state": "translated",
             "value": "معدل البيانات"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datenrate"
-          }
         }
       }
     },
@@ -1659,12 +1257,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تصغير"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verkleinern"
           }
         }
       }
@@ -1684,12 +1276,6 @@
             "state": "translated",
             "value": "التأخير"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verzögerung"
-          }
         }
       }
     },
@@ -1707,12 +1293,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تجاوز الفصول والأحجام القياسية"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kapitel und Standardgrößen überspringen"
           }
         }
       }
@@ -1732,12 +1312,6 @@
             "state": "translated",
             "value": "بلا إجراء"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine Aktion"
-          }
         }
       }
     },
@@ -1755,12 +1329,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ضعف الحجم"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Doppelte Größe"
           }
         }
       }
@@ -1780,12 +1348,6 @@
             "state": "translated",
             "value": "الضغط مرتين بإصبعين"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mit zwei Fingern doppeltippen"
-          }
         }
       }
     },
@@ -1803,12 +1365,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "أفلت فيديو أو ملفًا صوتيًا أو مجلدًا هنا"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Video, Audiodatei oder Ordner hier ablegen"
           }
         }
       }
@@ -1828,12 +1384,6 @@
             "state": "translated",
             "value": "أفلت ثم اختر فيديو"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ablegen und dann ein Video wählen"
-          }
         }
       }
     },
@@ -1851,12 +1401,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "أفلت لإضافة الترجمة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zum Hinzufügen von Untertiteln ablegen"
           }
         }
       }
@@ -1876,12 +1420,6 @@
             "state": "translated",
             "value": "أفلت للفتح"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zum Öffnen ablegen"
-          }
         }
       }
     },
@@ -1899,12 +1437,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الإطارات المفقودة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ausgelassen"
           }
         }
       }
@@ -1924,12 +1456,6 @@
             "state": "translated",
             "value": "الحافة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rand"
-          }
         }
       }
     },
@@ -1947,12 +1473,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ملء الشاشة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vollbild aktivieren"
           }
         }
       }
@@ -1972,12 +1492,6 @@
             "state": "translated",
             "value": "موازن الصوت"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Equalizer"
-          }
         }
       }
     },
@@ -1995,12 +1509,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "موازن الصوت والإخراج…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Equalizer und Ausgabe …"
           }
         }
       }
@@ -2020,12 +1528,6 @@
             "state": "translated",
             "value": "نطاق %@"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Band %@"
-          }
         }
       }
     },
@@ -2044,12 +1546,6 @@
             "state": "translated",
             "value": "%@ ديسيبل"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ Dezibel"
-          }
         }
       }
     },
@@ -2064,12 +1560,6 @@
           }
         },
         "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "https://example.com/film.m3u8"
-          }
-        },
-        "de": {
           "stringUnit": {
             "state": "translated",
             "value": "https://example.com/film.m3u8"
@@ -2092,12 +1582,6 @@
             "state": "translated",
             "value": "1:23:45"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1:23:45"
-          }
         }
       }
     },
@@ -2115,12 +1599,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إنهاء ملء الشاشة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vollbild beenden"
           }
         }
       }
@@ -2140,12 +1618,6 @@
             "state": "translated",
             "value": "أسرع"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schneller"
-          }
         }
       }
     },
@@ -2163,12 +1635,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "اشعر ببداية الفصل ونهايتي الفيديو والقيم الافتراضية."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kapitelanfang, Videoanfang und -ende sowie Standardwerte spüren."
           }
         }
       }
@@ -2188,12 +1654,6 @@
             "state": "translated",
             "value": "تُشغّل الملفات المجاورة تلقائيًا إذا كانت أغانٍ أو حلقات متتابعة."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Im selben Ordner gefundene Titel und Folgen werden automatisch nacheinander abgespielt."
-          }
         }
       }
     },
@@ -2211,12 +1671,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ملء النافذة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fenster ausfüllen"
           }
         }
       }
@@ -2236,12 +1690,6 @@
             "state": "translated",
             "value": "ملء النافذة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fensterfüllend"
-          }
         }
       }
     },
@@ -2259,12 +1707,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "بحث عن عبارة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Textstelle finden"
           }
         }
       }
@@ -2284,12 +1726,6 @@
             "state": "translated",
             "value": "بحث عن اختصار أو إيماءة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kurzbefehl oder Geste suchen"
-          }
         }
       }
     },
@@ -2307,12 +1743,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "بحث في العناصر الأخيرة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In „Zuletzt geöffnet“ suchen"
           }
         }
       }
@@ -2332,12 +1762,6 @@
             "state": "translated",
             "value": "البحث عن ملفات الترجمة بجوار الفيديو"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertiteldateien neben dem Video suchen"
-          }
         }
       }
     },
@@ -2355,12 +1779,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ملاءمة الشاشة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "An Bildschirm anpassen"
           }
         }
       }
@@ -2380,12 +1798,6 @@
             "state": "translated",
             "value": "ملاءمة الشاشة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "An Bildschirm angepasst"
-          }
         }
       }
     },
@@ -2403,12 +1815,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إبقاء في المقدمة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Immer im Vordergrund"
           }
         }
       }
@@ -2428,12 +1834,6 @@
             "state": "translated",
             "value": "إجباري"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erzwungen"
-          }
         }
       }
     },
@@ -2451,12 +1851,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "التنسيق"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Format"
           }
         }
       }
@@ -2512,12 +1906,6 @@
               }
             }
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Sekunden vor"
-          }
         }
       }
     },
@@ -2535,12 +1923,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "معدل الإطارات"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bildrate"
           }
         }
       }
@@ -2560,12 +1942,6 @@
             "state": "translated",
             "value": "الإطارات"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einzelbilder"
-          }
         }
       }
     },
@@ -2583,12 +1959,6 @@
           "stringUnit": {
             "state": "translated",
             "value": " إطار/ث"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " Bilder/s"
           }
         }
       }
@@ -2608,12 +1978,6 @@
             "state": "translated",
             "value": "ملء الشاشة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vollbild"
-          }
         }
       }
     },
@@ -2631,12 +1995,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "عام"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allgemein"
           }
         }
       }
@@ -2656,12 +2014,6 @@
             "state": "translated",
             "value": "مولّد تلقائيًا"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatisch erstellt"
-          }
         }
       }
     },
@@ -2679,12 +2031,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "انتقال"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los"
           }
         }
       }
@@ -2740,12 +2086,6 @@
               }
             }
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Sekunden zurückspringen"
-          }
         }
       }
     },
@@ -2800,12 +2140,6 @@
               }
             }
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Sekunden vorspringen oder für schnellen Vorlauf gedrückt halten"
-          }
         }
       }
     },
@@ -2823,12 +2157,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "انتقال إلى البث المباشر"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zum Livestream"
           }
         }
       }
@@ -2848,12 +2176,6 @@
             "state": "translated",
             "value": "استئناف الفيديو من موضع التوقف"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabe an der letzten Position fortsetzen"
-          }
         }
       }
     },
@@ -2871,12 +2193,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "انتقال إلى البداية"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zum Anfang"
           }
         }
       }
@@ -2896,12 +2212,6 @@
             "state": "translated",
             "value": "الانتقال إلى ذلك العُشر"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zum entsprechenden Zehntel springen"
-          }
         }
       }
     },
@@ -2919,12 +2229,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "انتقال إلى وقت"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zu Zeitpunkt springen"
           }
         }
       }
@@ -2944,12 +2248,6 @@
             "state": "translated",
             "value": "انتقال إلى البث المباشر"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zur Liveübertragung wechseln"
-          }
         }
       }
     },
@@ -2967,12 +2265,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "أخضر"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grün"
           }
         }
       }
@@ -2992,12 +2284,6 @@
             "state": "translated",
             "value": "نصف الحجم"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Halbe Größe"
-          }
         }
       }
     },
@@ -3012,12 +2298,6 @@
           }
         },
         "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HDR (HLG)"
-          }
-        },
-        "de": {
           "stringUnit": {
             "state": "translated",
             "value": "HDR (HLG)"
@@ -3040,12 +2320,6 @@
             "state": "translated",
             "value": "HDR (PQ)"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HDR (PQ)"
-          }
         }
       }
     },
@@ -3063,12 +2337,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الارتفاع"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Höhe"
           }
         }
       }
@@ -3088,12 +2356,6 @@
             "state": "translated",
             "value": "%lld هرتز"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Hertz"
-          }
         }
       }
     },
@@ -3111,12 +2373,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إخفاء لوحة %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seitenleiste „%@“ ausblenden"
           }
         }
       }
@@ -3136,12 +2392,6 @@
             "state": "translated",
             "value": "إخفاء اللوحة الجانبية"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seitenleiste ausblenden"
-          }
         }
       }
     },
@@ -3159,12 +2409,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "السجل متوقف"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verlauf deaktiviert"
           }
         }
       }
@@ -3184,12 +2428,6 @@
             "state": "translated",
             "value": "بث HLS وDASH وSmooth Streaming والملفات"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "HLS, DASH, Smooth Streaming und Dateien"
-          }
         }
       }
     },
@@ -3207,12 +2445,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الضغط مطولًا على زر التقديم"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorlauftaste halten"
           }
         }
       }
@@ -3232,12 +2464,6 @@
             "state": "translated",
             "value": "ساعات ودقائق وثوانٍ مثل 1:23:45 أو 12:30."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stunden, Minuten und Sekunden, z. B. 1:23:45 oder 12:30."
-          }
         }
       }
     },
@@ -3255,12 +2481,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "في الذاكرة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Im Speicher"
           }
         }
       }
@@ -3280,12 +2500,6 @@
             "state": "translated",
             "value": "تكبير"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vergrößern"
-          }
         }
       }
     },
@@ -3303,12 +2517,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "معلومات الوسائط"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Informationen"
           }
         }
       }
@@ -3328,12 +2536,6 @@
             "state": "translated",
             "value": "ربما نُقل الملف أو حُذف أو تغير اسمه أو فُصل القرص."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Datei wurde verschoben, umbenannt oder gelöscht oder ihr Laufwerk ist getrennt."
-          }
         }
       }
     },
@@ -3351,12 +2553,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "اختصارات لوحة المفاتيح"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tastaturkurzbefehle"
           }
         }
       }
@@ -3376,12 +2572,6 @@
             "state": "translated",
             "value": " كيلوبت/ث"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " kbit/s"
-          }
         }
       }
     },
@@ -3399,12 +2589,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld كيلوهرتز"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Kilohertz"
           }
         }
       }
@@ -3424,12 +2608,6 @@
             "state": "translated",
             "value": "النوع"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Art"
-          }
         }
       }
     },
@@ -3447,12 +2625,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "اللغة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sprache"
           }
         }
       }
@@ -3472,12 +2644,6 @@
             "state": "translated",
             "value": "لغة الصوت"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audiosprache"
-          }
         }
       }
     },
@@ -3495,12 +2661,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "أكبر"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Größer"
           }
         }
       }
@@ -3520,12 +2680,6 @@
             "state": "translated",
             "value": "التمرير أفقيًا يتنقل في الفيديو"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Horizontal streichen spult im Video"
-          }
         }
       }
     },
@@ -3543,12 +2697,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "المدة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dauer"
           }
         }
       }
@@ -3568,12 +2716,6 @@
             "state": "translated",
             "value": "مباشر"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live"
-          }
         }
       }
     },
@@ -3591,12 +2733,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "المحمّل مسبقًا"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorgeladen"
           }
         }
       }
@@ -3616,12 +2752,6 @@
             "state": "translated",
             "value": "جارٍ التحميل"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Laden"
-          }
         }
       }
     },
@@ -3639,12 +2769,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تحديد الموقع…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suchen …"
           }
         }
       }
@@ -3664,12 +2788,6 @@
             "state": "translated",
             "value": "حدّد الملف الأصلي للاحتفاظ بموضع التشغيل."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suche die Originaldatei, um die Wiedergabeposition zu behalten."
-          }
         }
       }
     },
@@ -3687,12 +2805,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "فتح رابط…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adresse öffnen …"
           }
         }
       }
@@ -3712,12 +2824,6 @@
             "state": "translated",
             "value": "المظهر"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Darstellung"
-          }
         }
       }
     },
@@ -3735,12 +2841,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تكرار من %@ إلى %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schleife von %@ bis %@"
           }
         }
       }
@@ -3760,12 +2860,6 @@
             "state": "translated",
             "value": "التكرار متوقف"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schleife aus"
-          }
         }
       }
     },
@@ -3783,12 +2877,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "يبدأ التكرار عند %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schleifenanfang bei %@"
           }
         }
       }
@@ -3808,12 +2896,6 @@
             "state": "translated",
             "value": "رفع الصوت"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lauter"
-          }
         }
       }
     },
@@ -3831,12 +2913,6 @@
           "stringUnit": {
             "state": "translated",
             "value": " ميغابت/ث"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " Mbit/s"
           }
         }
       }
@@ -3856,12 +2932,6 @@
             "state": "translated",
             "value": " مللي ث"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " ms"
-          }
         }
       }
     },
@@ -3879,12 +2949,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "عكس أفقي"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spiegeln"
           }
         }
       }
@@ -3904,12 +2968,6 @@
             "state": "translated",
             "value": "خلط العناصر التالية"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nachfolgende Einträge mischen"
-          }
         }
       }
     },
@@ -3927,12 +2985,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "أحادي"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mono"
           }
         }
       }
@@ -3952,12 +3004,6 @@
             "state": "translated",
             "value": "المزيد"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mehr"
-          }
         }
       }
     },
@@ -3975,12 +3021,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تعزيز الجهير"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mehr Bass"
           }
         }
       }
@@ -4000,12 +3040,6 @@
             "state": "translated",
             "value": "التنقل في الفيديو"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Im Video spulen"
-          }
         }
       }
     },
@@ -4023,12 +3057,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "كتم الصوت"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stummschalten"
           }
         }
       }
@@ -4048,12 +3076,6 @@
             "state": "translated",
             "value": "الصوت مكتوم"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stumm"
-          }
         }
       }
     },
@@ -4071,12 +3093,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الشبكة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Netzwerk"
           }
         }
       }
@@ -4096,12 +3112,6 @@
             "state": "translated",
             "value": "أبدًا"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nie"
-          }
         }
       }
     },
@@ -4119,12 +3129,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "نافذة خاصة جديدة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neues privates Fenster"
           }
         }
       }
@@ -4144,12 +3148,6 @@
             "state": "translated",
             "value": "التالي"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Weiter"
-          }
         }
       }
     },
@@ -4167,12 +3165,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الفصل التالي"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nächstes Kapitel"
           }
         }
       }
@@ -4192,12 +3184,6 @@
             "state": "translated",
             "value": "الإطار التالي"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nächstes Einzelbild"
-          }
         }
       }
     },
@@ -4215,12 +3201,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا توجد فصول"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine Kapitel"
           }
         }
       }
@@ -4240,12 +3220,6 @@
             "state": "translated",
             "value": "لا يوجد فيديو"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kein Video"
-          }
         }
       }
     },
@@ -4263,12 +3237,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا توجد ملفات حديثة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine zuletzt geöffneten Dateien"
           }
         }
       }
@@ -4288,12 +3256,6 @@
             "state": "translated",
             "value": "لا توجد ترجمة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine Untertitel"
-          }
         }
       }
     },
@@ -4311,12 +3273,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "السرعة العادية"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Normales Tempo"
           }
         }
       }
@@ -4336,12 +3292,6 @@
             "state": "translated",
             "value": "إلغاء البقاء في المقدمة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nicht im Vordergrund"
-          }
         }
       }
     },
@@ -4359,12 +3309,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا توجد وسائط للتشغيل"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine Medien gefunden"
           }
         }
       }
@@ -4384,12 +3328,6 @@
             "state": "translated",
             "value": "إيقاف"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aus"
-          }
         }
       }
     },
@@ -4407,12 +3345,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "موافق"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK"
           }
         }
       }
@@ -4432,12 +3364,6 @@
             "state": "translated",
             "value": "فتح"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffnen"
-          }
         }
       }
     },
@@ -4455,12 +3381,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "فتح رابط شبكة (⌘L)"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Netzwerkadresse öffnen (⌘L)"
           }
         }
       }
@@ -4480,12 +3400,6 @@
             "state": "translated",
             "value": "فتح ملف آخر…"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Andere Datei öffnen …"
-          }
         }
       }
     },
@@ -4503,12 +3417,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "فتح…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffnen …"
           }
         }
       }
@@ -4528,12 +3436,6 @@
             "state": "translated",
             "value": "فتح كل فيديو في نافذة جديدة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jedes Video in einem neuen Fenster öffnen"
-          }
         }
       }
     },
@@ -4551,12 +3453,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "فتح ملف أو مجلد…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datei oder Ordner öffnen …"
           }
         }
       }
@@ -4576,12 +3472,6 @@
             "state": "translated",
             "value": "فتح ملفات أو مجلد (⌘O)"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dateien oder Ordner öffnen (⌘O)"
-          }
         }
       }
     },
@@ -4599,12 +3489,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "فتح رابط"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adresse öffnen"
           }
         }
       }
@@ -4624,12 +3508,6 @@
             "state": "translated",
             "value": "فتح نافذة خاصة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Privates Fenster öffnen"
-          }
         }
       }
     },
@@ -4647,12 +3525,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "فتح عنصر حديث"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zuletzt geöffnet"
           }
         }
       }
@@ -4672,12 +3544,6 @@
             "state": "translated",
             "value": "افتح الفيديو أولًا"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zuerst das Video öffnen"
-          }
         }
       }
     },
@@ -4695,12 +3561,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "فتح مع الترجمة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mit Untertiteln öffnen"
           }
         }
       }
@@ -4720,12 +3580,6 @@
             "state": "translated",
             "value": "أصلي"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Original"
-          }
         }
       }
     },
@@ -4743,12 +3597,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "حد خارجي"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Umriss"
           }
         }
       }
@@ -4768,12 +3616,6 @@
             "state": "translated",
             "value": "الإخراج"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ausgabe"
-          }
         }
       }
     },
@@ -4791,12 +3633,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "صفحة لأسفل"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild ab"
           }
         }
       }
@@ -4816,12 +3652,6 @@
             "state": "translated",
             "value": "صفحة لأعلى"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild auf"
-          }
         }
       }
     },
@@ -4839,12 +3669,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "لصق"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einsetzen"
           }
         }
       }
@@ -4864,12 +3688,6 @@
             "state": "translated",
             "value": "إيقاف مؤقت"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pause"
-          }
         }
       }
     },
@@ -4887,12 +3705,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إيقاف الفيديو مؤقتًا عند إسبات الشاشة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bei Bildschirmruhezustand pausieren"
           }
         }
       }
@@ -4912,12 +3724,6 @@
             "state": "translated",
             "value": "إيقاف مؤقت عند تصغير النافذة إلى الـ Dock"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beim Minimieren ins Dock pausieren"
-          }
         }
       }
     },
@@ -4935,12 +3741,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تم تشغيل %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ abgespielt"
           }
         }
       }
@@ -4960,12 +3760,6 @@
             "state": "translated",
             "value": "الصورة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild"
-          }
         }
       }
     },
@@ -4983,12 +3777,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تم نسخ الصورة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild kopiert"
           }
         }
       }
@@ -5008,12 +3796,6 @@
             "state": "translated",
             "value": "صورة داخل صورة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild-in-Bild"
-          }
         }
       }
     },
@@ -5031,12 +3813,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "صورة داخل صورة غير متاحة حاليًا"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild-in-Bild ist derzeit nicht verfügbar"
           }
         }
       }
@@ -5056,12 +3832,6 @@
             "state": "translated",
             "value": "صورة من «%@»"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild aus „%@“"
-          }
         }
       }
     },
@@ -5079,12 +3849,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ضم الإصبعين أو إبعادهما"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auf- oder zuziehen"
           }
         }
       }
@@ -5104,12 +3868,6 @@
             "state": "translated",
             "value": "البكسلات"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pixel"
-          }
         }
       }
     },
@@ -5127,12 +3885,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "موضع عناصر التحكم"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Position der Steuerung"
           }
         }
       }
@@ -5152,12 +3904,6 @@
             "state": "translated",
             "value": "تشغيل"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabe"
-          }
         }
       }
     },
@@ -5175,12 +3921,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تشغيل سريع يزداد بالضغط بقوة أكبر"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bei stärkerem Druck schneller vorspulen"
           }
         }
       }
@@ -5200,12 +3940,6 @@
             "state": "translated",
             "value": "تشغيل التالي"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Als Nächstes abspielen"
-          }
         }
       }
     },
@@ -5223,12 +3957,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تشغيل أو إيقاف مؤقت"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergeben oder pausieren"
           }
         }
       }
@@ -5248,12 +3976,6 @@
             "state": "translated",
             "value": "تشغيل السابق"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorherigen Titel abspielen"
-          }
         }
       }
     },
@@ -5271,12 +3993,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تشغيل الفيديو التالي في القائمة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nächstes Video der Wiedergabeliste abspielen"
           }
         }
       }
@@ -5296,12 +4012,6 @@
             "state": "translated",
             "value": "تشغيل العنصر التالي في قائمة التشغيل"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nächsten Eintrag der Wiedergabeliste abspielen"
-          }
         }
       }
     },
@@ -5319,12 +4029,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تشغيل العنصر السابق في قائمة التشغيل"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorherigen Eintrag der Wiedergabeliste abspielen"
           }
         }
       }
@@ -5344,12 +4048,6 @@
             "state": "translated",
             "value": "تأخير الصوت"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ton später abspielen"
-          }
         }
       }
     },
@@ -5367,12 +4065,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "التشغيل"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabe"
           }
         }
       }
@@ -5392,12 +4084,6 @@
             "state": "translated",
             "value": "سرعة التشغيل"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabetempo"
-          }
         }
       }
     },
@@ -5415,12 +4101,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تم إيقاف التشغيل."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Wiedergabe wurde gestoppt."
           }
         }
       }
@@ -5440,12 +4120,6 @@
             "state": "translated",
             "value": "المشغّل"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabe mit"
-          }
         }
       }
     },
@@ -5463,12 +4137,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "قيد التشغيل"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabe läuft"
           }
         }
       }
@@ -5488,12 +4156,6 @@
             "state": "translated",
             "value": "جارٍ تشغيل بث مباشر"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Livewiedergabe"
-          }
         }
       }
     },
@@ -5511,12 +4173,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "قائمة التشغيل"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabeliste"
           }
         }
       }
@@ -5538,24 +4194,6 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld items"
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Eintrag"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Einträge"
                 }
               }
             }
@@ -5620,12 +4258,6 @@
             "state": "translated",
             "value": "تشغيل أو إيقاف مؤقت"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergeben oder pausieren"
-          }
         }
       }
     },
@@ -5643,12 +4275,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الموضع"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Position"
           }
         }
       }
@@ -5668,12 +4294,6 @@
             "state": "translated",
             "value": "إعداد مسبق"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voreinstellung"
-          }
         }
       }
     },
@@ -5691,12 +4311,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "السابق"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zurück"
           }
         }
       }
@@ -5716,12 +4330,6 @@
             "state": "translated",
             "value": "الفصل السابق"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorheriges Kapitel"
-          }
         }
       }
     },
@@ -5739,12 +4347,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الإطار السابق"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorheriges Einzelbild"
           }
         }
       }
@@ -5764,12 +4366,6 @@
             "state": "translated",
             "value": "الملف السابق أو التالي"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorherige oder nächste Datei"
-          }
         }
       }
     },
@@ -5787,12 +4383,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الإطار السابق أو التالي"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorheriges oder nächstes Einzelbild"
           }
         }
       }
@@ -5812,12 +4402,6 @@
             "state": "translated",
             "value": "الخصوصية"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datenschutz"
-          }
         }
       }
     },
@@ -5835,12 +4419,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "نافذة خاصة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Privates Fenster"
           }
         }
       }
@@ -5860,12 +4438,6 @@
             "state": "translated",
             "value": "استعادة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zurücksetzen"
-          }
         }
       }
     },
@@ -5883,12 +4455,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إعادة إلى الوضع الافتراضي"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zurücksetzen"
           }
         }
       }
@@ -5908,12 +4474,6 @@
             "state": "translated",
             "value": "إعادة هذا الإعداد إلى قيمته الافتراضية"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auf Standardwert zurücksetzen"
-          }
         }
       }
     },
@@ -5931,12 +4491,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الجودة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qualität"
           }
         }
       }
@@ -5956,12 +4510,6 @@
             "state": "translated",
             "value": "خفض الصوت"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leiser"
-          }
         }
       }
     },
@@ -5979,12 +4527,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إنهاء التطبيق عند إغلاق آخر نافذة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beim Schließen des letzten Fensters beenden"
           }
         }
       }
@@ -6004,12 +4546,6 @@
             "state": "translated",
             "value": "النطاق"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dynamikbereich"
-          }
         }
       }
     },
@@ -6027,12 +4563,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "لن تُحفظ العناصر الأخيرة ومواضع التشغيل."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verlauf und Wiedergabepositionen werden nicht gesichert."
           }
         }
       }
@@ -6052,12 +4582,6 @@
             "state": "translated",
             "value": "العناصر الأخيرة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zuletzt geöffnet"
-          }
         }
       }
     },
@@ -6075,12 +4599,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "جارٍ إعادة الاتصال…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verbindung wird wiederhergestellt …"
           }
         }
       }
@@ -6100,12 +4618,6 @@
             "state": "translated",
             "value": "جارٍ إعادة الاتصال"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verbindung wird wiederhergestellt"
-          }
         }
       }
     },
@@ -6123,12 +4635,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تذكّر العناصر الأخيرة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zuletzt geöffnete Dateien merken"
           }
         }
       }
@@ -6148,12 +4654,6 @@
             "state": "translated",
             "value": "إزالة من قائمة التشغيل"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aus Wiedergabeliste entfernen"
-          }
         }
       }
     },
@@ -6171,12 +4671,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إزالة من العناصر الأخيرة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aus „Zuletzt geöffnet“ entfernen"
           }
         }
       }
@@ -6196,12 +4690,6 @@
             "state": "translated",
             "value": "التكرار متوقف"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiederholung aus"
-          }
         }
       }
     },
@@ -6219,12 +4707,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تكرار قائمة التشغيل"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabeliste wiederholen"
           }
         }
       }
@@ -6244,12 +4726,6 @@
             "state": "translated",
             "value": "تكرار هذا الملف"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diese Datei wiederholen"
-          }
         }
       }
     },
@@ -6267,12 +4743,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إعادة ضبط الصورة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild zurücksetzen"
           }
         }
       }
@@ -6292,12 +4762,6 @@
             "state": "translated",
             "value": "استئناف"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fortsetzen"
-          }
         }
       }
     },
@@ -6315,12 +4779,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ من %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ von %@"
           }
         }
       }
@@ -6340,12 +4798,6 @@
             "state": "translated",
             "value": "تم الاستئناف عند %@"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bei %@ fortgesetzt"
-          }
         }
       }
     },
@@ -6363,12 +4815,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تم الاستئناف عند %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bei %@ fortgesetzt"
           }
         }
       }
@@ -6388,12 +4834,6 @@
             "state": "translated",
             "value": "عودة إلى النافذة العادية"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zurück zum normalen Fenster"
-          }
         }
       }
     },
@@ -6411,12 +4851,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "عودة إلى النافذة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zurück zum Fenster"
           }
         }
       }
@@ -6436,12 +4870,6 @@
             "state": "translated",
             "value": "حسب إعدادات الماك"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wie auf dem Mac"
-          }
         }
       }
     },
@@ -6459,12 +4887,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "التشبّع"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sättigung"
           }
         }
       }
@@ -6484,12 +4906,6 @@
             "state": "translated",
             "value": "حفظ الصورة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild sichern"
-          }
         }
       }
     },
@@ -6507,12 +4923,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "حفظ الصور في"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bilder sichern in"
           }
         }
       }
@@ -6532,12 +4942,6 @@
             "state": "translated",
             "value": "تم حفظ «%@»"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„%@“ gesichert"
-          }
         }
       }
     },
@@ -6552,12 +4956,6 @@
           }
         },
         "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SDR"
-          }
-        },
-        "de": {
           "stringUnit": {
             "state": "translated",
             "value": "SDR"
@@ -6580,12 +4978,6 @@
             "state": "translated",
             "value": "بحث في العناصر الأخيرة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zuletzt geöffnete durchsuchen"
-          }
         }
       }
     },
@@ -6603,12 +4995,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "بحث في هذه الترجمة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diese Untertitel durchsuchen"
           }
         }
       }
@@ -6628,12 +5014,6 @@
             "state": "translated",
             "value": " ث"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " s"
-          }
         }
       }
     },
@@ -6651,12 +5031,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تحديد النص عند إيقاف الصورة مؤقتًا"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Text im pausierten Bild auswählen"
           }
         }
       }
@@ -6676,12 +5050,6 @@
             "state": "translated",
             "value": "تحديد نهاية التكرار"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schleifenende festlegen"
-          }
         }
       }
     },
@@ -6699,12 +5067,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تحديد بداية التكرار"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schleifenanfang festlegen"
           }
         }
       }
@@ -6724,12 +5086,6 @@
             "state": "translated",
             "value": "ظل"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schatten"
-          }
         }
       }
     },
@@ -6747,12 +5103,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "نسبة العرض إلى الارتفاع"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seitenverhältnis"
           }
         }
       }
@@ -6772,12 +5122,6 @@
             "state": "translated",
             "value": "مشاركة…"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Teilen …"
-          }
         }
       }
     },
@@ -6795,12 +5139,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "مشاركة الصورة…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild teilen …"
           }
         }
       }
@@ -6820,12 +5158,6 @@
             "state": "translated",
             "value": "%lld ك"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld k"
-          }
         }
       }
     },
@@ -6843,12 +5175,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تقديم العرض"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Früher anzeigen"
           }
         }
       }
@@ -6868,12 +5194,6 @@
             "state": "translated",
             "value": "إظهار مدة الفيديو"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Videodauer anzeigen"
-          }
         }
       }
     },
@@ -6891,12 +5211,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إظهار الوقت المتبقي"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restzeit anzeigen"
           }
         }
       }
@@ -6916,12 +5230,6 @@
             "state": "translated",
             "value": "إظهار في فايندر"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Im Finder anzeigen"
-          }
         }
       }
     },
@@ -6939,12 +5247,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تأخير العرض"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Später anzeigen"
           }
         }
       }
@@ -6964,12 +5266,6 @@
             "state": "translated",
             "value": "إظهار لوحة %@"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seitenleiste „%@“ einblenden"
-          }
         }
       }
     },
@@ -6987,12 +5283,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إظهار المعاينات في العناصر الأخيرة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorschauen in „Zuletzt geöffnet“ anzeigen"
           }
         }
       }
@@ -7012,12 +5302,6 @@
             "state": "translated",
             "value": "إظهار اللوحة الجانبية"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seitenleiste einblenden"
-          }
         }
       }
     },
@@ -7035,12 +5319,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إظهار الترجمة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitel anzeigen"
           }
         }
       }
@@ -7060,12 +5338,6 @@
             "state": "translated",
             "value": "عرض الصورة في نافذة صغيرة فوق النوافذ الأخرى"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild in einem kleinen Fenster im Vordergrund anzeigen"
-          }
         }
       }
     },
@@ -7083,12 +5355,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تأخير ظهور الترجمة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Später anzeigen"
           }
         }
       }
@@ -7108,12 +5374,6 @@
             "state": "translated",
             "value": "عرض الفيديو التالي قبل انتهاء التشغيل"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vor dem Ende das nächste Video anzeigen"
-          }
         }
       }
     },
@@ -7131,12 +5391,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "عرض أول ٤٠ نتيجة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die ersten 40 Treffer werden angezeigt"
           }
         }
       }
@@ -7156,12 +5410,6 @@
             "state": "translated",
             "value": "إظهار عناصر التحكم أو إخفاؤها"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Steuerung ein- oder ausblenden"
-          }
         }
       }
     },
@@ -7179,12 +5427,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "خلط"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zufällig"
           }
         }
       }
@@ -7204,12 +5446,6 @@
             "state": "translated",
             "value": "اللوحة الجانبية"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seitenleiste"
-          }
         }
       }
     },
@@ -7227,12 +5463,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الحجم"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Größe"
           }
         }
       }
@@ -7252,12 +5482,6 @@
             "state": "translated",
             "value": "حجم النافذة أو حجم الصورة في ملء الشاشة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fenstergröße oder im Vollbild die Bildgröße ändern"
-          }
         }
       }
     },
@@ -7275,12 +5499,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "التخطي"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sprungweite"
           }
         }
       }
@@ -7336,12 +5554,6 @@
               }
             }
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Sekunden zurück"
-          }
         }
       }
     },
@@ -7396,12 +5608,6 @@
               }
             }
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Sekunden vor"
-          }
         }
       }
     },
@@ -7419,12 +5625,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تخطٍ مثل أزرار المشغّل"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wie mit den Tasten springen"
           }
         }
       }
@@ -7480,12 +5680,6 @@
               }
             }
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Sekunden"
-          }
         }
       }
     },
@@ -7503,12 +5697,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "أبطأ"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Langsamer"
           }
         }
       }
@@ -7528,12 +5716,6 @@
             "state": "translated",
             "value": "أبطأ أو أسرع"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Langsamer oder schneller"
-          }
         }
       }
     },
@@ -7551,12 +5733,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "أصغر"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kleiner"
           }
         }
       }
@@ -7576,12 +5752,6 @@
             "state": "translated",
             "value": "الصوت"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ton"
-          }
         }
       }
     },
@@ -7599,12 +5769,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "المسافة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leertaste"
           }
         }
       }
@@ -7624,12 +5788,6 @@
             "state": "translated",
             "value": "السرعة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tempo"
-          }
         }
       }
     },
@@ -7647,12 +5805,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ من %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ von %@"
           }
         }
       }
@@ -7672,12 +5824,6 @@
             "state": "translated",
             "value": "تشغيل من البداية"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Von Anfang an wiedergeben"
-          }
         }
       }
     },
@@ -7695,12 +5841,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "البدء بملء الشاشة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Im Vollbild starten"
           }
         }
       }
@@ -7720,12 +5860,6 @@
             "state": "translated",
             "value": "من البداية"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neu starten"
-          }
         }
       }
     },
@@ -7743,12 +5877,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ستيريو"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stereo"
           }
         }
       }
@@ -7768,12 +5896,6 @@
             "state": "translated",
             "value": "إيقاف بعد هذا الفيديو"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nach diesem Video stoppen"
-          }
         }
       }
     },
@@ -7791,12 +5913,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تأخير الترجمة %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitelverzögerung %@"
           }
         }
       }
@@ -7816,12 +5932,6 @@
             "state": "translated",
             "value": "إعدادات الترجمة…"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertiteleinstellungen …"
-          }
         }
       }
     },
@@ -7839,12 +5949,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الترجمة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitel"
           }
         }
       }
@@ -7864,12 +5968,6 @@
             "state": "translated",
             "value": "تمت إضافة الترجمة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitel hinzugefügt"
-          }
         }
       }
     },
@@ -7887,12 +5985,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الترجمة متوقفة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitel aus"
           }
         }
       }
@@ -7912,12 +6004,6 @@
             "state": "translated",
             "value": "الاستجابة اللمسية للوحة التعقب"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Haptisches Feedback"
-          }
         }
       }
     },
@@ -7935,12 +6021,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "موازن الصوت غير متاح لهذا المصدر."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Equalizer ist für diese Quelle nicht verfügbar."
           }
         }
       }
@@ -7960,12 +6040,6 @@
             "state": "translated",
             "value": "لم يعد الملف في هذا الموقع."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Datei ist nicht mehr vorhanden."
-          }
         }
       }
     },
@@ -7983,12 +6057,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الوسائط تالفة أو غير مكتملة."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Mediendatei ist beschädigt oder unvollständig."
           }
         }
       }
@@ -8008,12 +6076,6 @@
             "state": "translated",
             "value": "تظهر الاختصارات الأخرى في القوائم."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Weitere Kurzbefehle stehen in den Menüs."
-          }
         }
       }
     },
@@ -8031,12 +6093,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تعذر الاتصال بالخادم."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Server ist nicht erreichbar."
           }
         }
       }
@@ -8056,12 +6112,6 @@
             "state": "translated",
             "value": "هذا الملف غير متاح على الخادم (%lld)."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Datei ist auf dem Server nicht verfügbar (%lld)."
-          }
         }
       }
     },
@@ -8079,12 +6129,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "رفض الخادم الطلب (%lld)."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Server hat die Anfrage abgelehnt (%lld)."
           }
         }
       }
@@ -8104,12 +6148,6 @@
             "state": "translated",
             "value": "تأخر الخادم في الرد."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Server hat nicht rechtzeitig geantwortet."
-          }
         }
       }
     },
@@ -8127,12 +6165,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "أضف الترجمة أو أفلتها في نافذة الفيديو."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Füge Untertitel hinzu oder ziehe sie in das Videofenster."
           }
         }
       }
@@ -8152,12 +6184,6 @@
             "state": "translated",
             "value": "لا توجد ملفات فيديو أو صوت في «%@»."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„%@“ enthält weder Videos noch Musik."
-          }
         }
       }
     },
@@ -8175,12 +6201,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا يوجد صوت."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kein Ton vorhanden."
           }
         }
       }
@@ -8200,12 +6220,6 @@
             "state": "translated",
             "value": "هذا العنوان لا يعمل."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diese Adresse funktioniert nicht."
-          }
         }
       }
     },
@@ -8223,12 +6237,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا يمكن تشغيل هذا التنسيق هنا."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieses Format kann hier nicht abgespielt werden."
           }
         }
       }
@@ -8248,12 +6256,6 @@
             "state": "translated",
             "value": "هذا العنوان غير صالح."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diese Adresse ist ungültig."
-          }
         }
       }
     },
@@ -8271,12 +6273,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "هذا هو البث المباشر"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du siehst die Liveübertragung"
           }
         }
       }
@@ -8296,12 +6292,6 @@
             "state": "translated",
             "value": "لا يمكن نسخ هذه الصورة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieses Bild kann nicht kopiert werden"
-          }
         }
       }
     },
@@ -8319,12 +6309,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الوقت"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeit"
           }
         }
       }
@@ -8344,12 +6328,6 @@
             "state": "translated",
             "value": "انتقال إلى وقت…"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zu Zeitpunkt springen …"
-          }
         }
       }
     },
@@ -8367,12 +6345,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الوقت المتبقي"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restzeit"
           }
         }
       }
@@ -8392,12 +6364,6 @@
             "state": "translated",
             "value": "المخطط الزمني"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeitleiste"
-          }
         }
       }
     },
@@ -8416,12 +6382,6 @@
             "state": "translated",
             "value": "العنوان"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Titel"
-          }
         }
       }
     },
@@ -8436,12 +6396,6 @@
           }
         },
         "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lldp"
-          }
-        },
-        "de": {
           "stringUnit": {
             "state": "translated",
             "value": "%lldp"
@@ -8464,12 +6418,6 @@
             "state": "translated",
             "value": "%@ (%@)"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (%@)"
-          }
         }
       }
     },
@@ -8487,12 +6435,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "المسار %lld"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spur %lld"
           }
         }
       }
@@ -8512,12 +6454,6 @@
             "state": "translated",
             "value": "ترجمة النص"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitel übersetzen"
-          }
         }
       }
     },
@@ -8535,12 +6471,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "مترجم"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Übersetzt"
           }
         }
       }
@@ -8560,12 +6490,6 @@
             "state": "translated",
             "value": "إعادة المحاولة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erneut versuchen"
-          }
         }
       }
     },
@@ -8583,12 +6507,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تدوير"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drehen"
           }
         }
       }
@@ -8608,12 +6526,6 @@
             "state": "translated",
             "value": "تدوير لليسار"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nach links drehen"
-          }
         }
       }
     },
@@ -8631,12 +6543,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تدوير لليمين"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nach rechts drehen"
           }
         }
       }
@@ -8656,12 +6562,6 @@
             "state": "translated",
             "value": "تشغيل الصوت"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ton einschalten"
-          }
         }
       }
     },
@@ -8679,12 +6579,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تدوير الصورة لليسار"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild nach links drehen"
           }
         }
       }
@@ -8704,12 +6598,6 @@
             "state": "translated",
             "value": "تدوير الصورة لليمين"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bild nach rechts drehen"
-          }
         }
       }
     },
@@ -8727,12 +6615,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إيقاف الصوت"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ton ausschalten"
           }
         }
       }
@@ -8752,12 +6634,6 @@
             "state": "translated",
             "value": "تشغيل الصوت"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ton einschalten"
-          }
         }
       }
     },
@@ -8775,12 +6651,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "التمرير أفقيًا بإصبعين"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mit zwei Fingern nach links oder rechts"
           }
         }
       }
@@ -8800,12 +6670,6 @@
             "state": "translated",
             "value": "إصبعان على لوحة التعقب"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zwei Finger auf dem Trackpad"
-          }
         }
       }
     },
@@ -8823,12 +6687,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "التمرير رأسيًا بإصبعين"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mit zwei Fingern nach oben oder unten"
           }
         }
       }
@@ -8848,12 +6706,6 @@
             "state": "translated",
             "value": "التمرير رأسيًا يغيّر مستوى الصوت"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vertikal streichen ändert die Lautstärke"
-          }
         }
       }
     },
@@ -8871,12 +6723,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "التالي"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Als Nächstes"
           }
         }
       }
@@ -8896,12 +6742,6 @@
             "state": "translated",
             "value": "استخدام الملف"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datei verwenden"
-          }
         }
       }
     },
@@ -8919,12 +6759,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "استخدام نمط الترجمة في الماك"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitelstil des Mac verwenden"
           }
         }
       }
@@ -8944,12 +6778,6 @@
             "state": "translated",
             "value": "استخدام هذا الملف بدلًا منه؟"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diese Datei stattdessen verwenden?"
-          }
         }
       }
     },
@@ -8967,12 +6795,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الإصدار %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version %@"
           }
         }
       }
@@ -8992,12 +6814,6 @@
             "state": "translated",
             "value": "الفيديو"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Video"
-          }
         }
       }
     },
@@ -9015,12 +6831,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "مستوى الصوت %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lautstärke %@"
           }
         }
       }
@@ -9040,12 +6850,6 @@
             "state": "translated",
             "value": "مستوى الصوت"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lautstärke"
-          }
         }
       }
     },
@@ -9063,12 +6867,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "مرات الانتظار"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wartevorgänge"
           }
         }
       }
@@ -9088,12 +6886,6 @@
             "state": "translated",
             "value": "مرحبًا بك في XVP"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Willkommen bei XVP"
-          }
         }
       }
     },
@@ -9111,12 +6903,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الموقع"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ort"
           }
         }
       }
@@ -9136,12 +6922,6 @@
             "state": "translated",
             "value": "⌘ أثناء السحب"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "⌘ beim Ziehen"
-          }
         }
       }
     },
@@ -9159,12 +6939,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "أبيض"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Weiß"
           }
         }
       }
@@ -9184,12 +6958,6 @@
             "state": "translated",
             "value": "الصورة كاملة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ganzes Bild"
-          }
         }
       }
     },
@@ -9208,12 +6976,6 @@
             "state": "translated",
             "value": "باستخدام لوحة التعقب"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mit dem Trackpad"
-          }
         }
       }
     },
@@ -9228,12 +6990,6 @@
           }
         },
         "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "XVP"
-          }
-        },
-        "de": {
           "stringUnit": {
             "state": "translated",
             "value": "XVP"
@@ -9256,12 +7012,6 @@
             "state": "translated",
             "value": "محرك XVP"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "XVP-Engine"
-          }
         }
       }
     },
@@ -9279,12 +7029,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "قارئ XVP"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "XVP-Reader"
           }
         }
       }
@@ -9304,12 +7048,6 @@
             "state": "translated",
             "value": "أصفر"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gelb"
-          }
         }
       }
     },
@@ -9327,12 +7065,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تكبير %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zoom %@"
           }
         }
       }
@@ -9352,12 +7084,6 @@
             "state": "translated",
             "value": "تكبير"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zoom"
-          }
         }
       }
     },
@@ -9375,12 +7101,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تخصيص عناصر التحكم بالتشغيل"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabesteuerung anpassen"
           }
         }
       }
@@ -9400,12 +7120,6 @@
             "state": "translated",
             "value": "تتوفر عناصر التحكم المخفية في قائمة «المزيد»."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ausgeblendete Steuerelemente findest du unter „Mehr“."
-          }
         }
       }
     },
@@ -9423,12 +7137,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "اختر فيلمًا أو ملفًا صوتيًا أو قائمة تشغيل أو مجلدًا أو ملف ترجمة."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle einen Film, eine Audiodatei, eine Wiedergabeliste, einen Ordner oder Untertitel."
           }
         }
       }
@@ -9448,12 +7156,6 @@
             "state": "translated",
             "value": "يتعذر فتح التحديد"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auswahl kann nicht geöffnet werden"
-          }
         }
       }
     },
@@ -9471,12 +7173,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "هذا الملف موجود في «الأخيرة». هل تريد دمج الإدخالين والاحتفاظ بأبعد موضع تشغيل؟"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diese Datei ist bereits in „Zuletzt benutzt“. Beide Einträge zusammenführen und die weiter fortgeschrittene Position behalten?"
           }
         }
       }
@@ -9496,12 +7192,6 @@
             "state": "translated",
             "value": "دمج"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zusammenführen"
-          }
         }
       }
     },
@@ -9519,12 +7209,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إخفاء معاينات المشاهد التي لم تشاهدها"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorschau ungesehener Szenen ausblenden"
           }
         }
       }
@@ -9544,12 +7228,6 @@
             "state": "translated",
             "value": "الإشارات المرجعية"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lesezeichen"
-          }
         }
       }
     },
@@ -9567,12 +7245,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إضافة إشارة مرجعية…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lesezeichen hinzufügen …"
           }
         }
       }
@@ -9592,12 +7264,6 @@
             "state": "translated",
             "value": "اسم الإشارة المرجعية"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name des Lesezeichens"
-          }
         }
       }
     },
@@ -9615,12 +7281,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "حذف الإشارة المرجعية"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lesezeichen löschen"
           }
         }
       }
@@ -9640,12 +7300,6 @@
             "state": "translated",
             "value": "حفظ جلسة التشغيل…"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabesitzung sichern …"
-          }
         }
       }
     },
@@ -9663,12 +7317,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تصدير قائمة التشغيل…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabeliste exportieren …"
           }
         }
       }
@@ -9688,12 +7336,6 @@
             "state": "translated",
             "value": "جلسة تشغيل"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabesitzung"
-          }
         }
       }
     },
@@ -9711,12 +7353,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "يتعذر فتح هذه الجلسة. اختر جلسة محفوظة تحتوي على ملفات فيديو أو صوت محلية."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diese Sitzung kann nicht geöffnet werden. Wähle eine Sitzung mit lokalen Video- oder Audiodateien."
           }
         }
       }
@@ -9736,12 +7372,6 @@
             "state": "translated",
             "value": "تعذر حفظ الملف"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datei konnte nicht gesichert werden"
-          }
         }
       }
     },
@@ -9759,12 +7389,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "يحفظ قائمة التشغيل المحلية والعنصر الحالي وموضع التشغيل. افتح الملف المحفوظ للمتابعة."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sichert die lokale Wiedergabeliste, das aktuelle Objekt und die Position. Öffne die gesicherte Datei zum Fortsetzen."
           }
         }
       }
@@ -9784,12 +7408,6 @@
             "state": "translated",
             "value": "اختصارات التشغيل"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabekürzel"
-          }
         }
       }
     },
@@ -9807,12 +7425,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "استعادة الإعدادات الافتراضية"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Standard wiederherstellen"
           }
         }
       }
@@ -9832,12 +7444,6 @@
             "state": "translated",
             "value": "اختر حرفًا لكل إجراء. يظل مفتاح المسافة للتشغيل والإيقاف المؤقت."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle für jede Aktion einen Buchstaben. Die Leertaste startet und pausiert weiterhin."
-          }
         }
       }
     },
@@ -9855,12 +7461,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إضافة ترجمة من رابط…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitel von URL hinzufügen …"
           }
         }
       }
@@ -9880,12 +7480,6 @@
             "state": "translated",
             "value": "أدخل رابط HTTPS مباشرًا لملف ترجمة لا يتجاوز حجمه ٢ م.ب."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gib einen direkten HTTPS-Link zu einer Untertiteldatei mit bis zu 2 MB ein."
-          }
         }
       }
     },
@@ -9903,12 +7497,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تعذر تنزيل الترجمة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitel konnten nicht geladen werden"
           }
         }
       }
@@ -9928,12 +7516,6 @@
             "state": "translated",
             "value": "تنزيل"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Laden"
-          }
         }
       }
     },
@@ -9951,12 +7533,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "اللغة الثانية"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zweite Sprache"
           }
         }
       }
@@ -9976,12 +7552,6 @@
             "state": "translated",
             "value": "تأخير اللغة الثانية"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verzögerung der zweiten Sprache"
-          }
         }
       }
     },
@@ -9999,12 +7569,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "المسارات"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spuren"
           }
         }
       }
@@ -10024,12 +7588,6 @@
             "state": "translated",
             "value": "إعادة تشغيل السطر"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeile wiederholen"
-          }
         }
       }
     },
@@ -10047,12 +7605,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تكرار السطر باستمرار"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeile in Schleife abspielen"
           }
         }
       }
@@ -10072,12 +7624,6 @@
             "state": "translated",
             "value": "مزامنة السطر مع الموضع الحالي"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeile mit aktueller Zeit synchronisieren"
-          }
         }
       }
     },
@@ -10095,12 +7641,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "البحث في السطور التي عُرضت حتى الآن"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bisher angezeigte Zeilen durchsuchen"
           }
         }
       }
@@ -10120,12 +7660,6 @@
             "state": "translated",
             "value": "لا توجد سطور مطابقة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine passenden Zeilen"
-          }
         }
       }
     },
@@ -10143,12 +7677,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "عرض قبل ٠٫١ ثانية"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,1 Sekunden früher anzeigen"
           }
         }
       }
@@ -10168,12 +7696,6 @@
             "state": "translated",
             "value": "عرض بعد ٠٫١ ثانية"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0,1 Sekunden später anzeigen"
-          }
         }
       }
     },
@@ -10191,12 +7713,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إعادة ضبط التأخير"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verzögerung zurücksetzen"
           }
         }
       }
@@ -10216,12 +7732,6 @@
             "state": "translated",
             "value": "تبقى الترجمة الخارجية في النافذة الرئيسية أثناء تشغيل «صورة داخل صورة»."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Externe Untertitel bleiben bei Bild-in-Bild im Hauptfenster."
-          }
         }
       }
     },
@@ -10239,12 +7749,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تحديد موقع الملف…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datei suchen …"
           }
         }
       }
@@ -10264,12 +7768,6 @@
             "state": "translated",
             "value": "فتح رابط آخر…"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Andere Adresse öffnen …"
-          }
         }
       }
     },
@@ -10287,12 +7785,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "أدخل وقتًا بين %1$@ و%2$@."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gib eine Zeit zwischen %1$@ und %2$@ ein."
           }
         }
       }
@@ -10312,12 +7804,6 @@
             "state": "translated",
             "value": "تتوفر الإشارات المرجعية لمقاطع الفيديو في «الأخيرة»."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lesezeichen sind für Videos in „Zuletzt benutzt“ verfügbar."
-          }
         }
       }
     },
@@ -10335,12 +7821,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "احفظ إشارة مرجعية للعودة إلى هذه اللحظة."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mit einem Lesezeichen kannst du zu dieser Stelle zurückkehren."
           }
         }
       }
@@ -10360,12 +7840,6 @@
             "state": "translated",
             "value": "تظهر علامات الفصول هنا إذا كانت مضمّنة في الملف."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enthält die Datei Kapitelmarken, werden sie hier angezeigt."
-          }
         }
       }
     },
@@ -10383,12 +7857,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "أفلت ملف ترجمة على الفيديو أو أضفه من هنا."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ziehe eine Untertiteldatei auf das Video oder füge sie unten hinzu."
           }
         }
       }
@@ -10408,12 +7876,6 @@
             "state": "translated",
             "value": "من رابط…"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Von URL …"
-          }
         }
       }
     },
@@ -10431,12 +7893,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "افتح ملفًا لعرض تنسيقه ومساراته وتفاصيل تشغيله."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffne eine Datei, um Format, Spuren und Wiedergabedetails zu sehen."
           }
         }
       }
@@ -10456,12 +7912,6 @@
             "state": "translated",
             "value": "أضف ملفات لتشغيلها بالترتيب."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Füge Dateien hinzu, um sie der Reihe nach abzuspielen."
-          }
         }
       }
     },
@@ -10479,12 +7929,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "قائمة التشغيل فارغة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leere Wiedergabeliste"
           }
         }
       }
@@ -10504,12 +7948,6 @@
             "state": "translated",
             "value": "المظهر"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Darstellung"
-          }
         }
       }
     },
@@ -10527,12 +7965,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تأخير الصوت"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audioverzögerung"
           }
         }
       }
@@ -10552,12 +7984,6 @@
             "state": "translated",
             "value": "تُقدّم القيم السالبة الصوت وتؤخّره القيم الموجبة. استخدم السهمين للضبط بمقدار ١٠ مللي ثانية."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Negative Werte spielen den Ton früher ab, positive später. Mit den Pfeiltasten lässt sich der Ton in Schritten von 10 ms anpassen."
-          }
         }
       }
     },
@@ -10575,12 +8001,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "تأخير الترجمة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitelverzögerung"
           }
         }
       }
@@ -10600,12 +8020,6 @@
             "state": "translated",
             "value": "لا يوجد مسار صوتي"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine Audiospur"
-          }
         }
       }
     },
@@ -10623,12 +8037,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "نسبة العرض إلى الارتفاع"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seitenverhältnis"
           }
         }
       }
@@ -10648,12 +8056,6 @@
             "state": "translated",
             "value": "التدوير"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drehung"
-          }
         }
       }
     },
@@ -10671,12 +8073,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "حجم النص"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Textgröße"
           }
         }
       }
@@ -10696,12 +8092,6 @@
             "state": "translated",
             "value": "الموضع الرأسي"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vertikale Position"
-          }
         }
       }
     },
@@ -10719,12 +8109,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "حواف النص"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Textumriss"
           }
         }
       }
@@ -10744,12 +8128,6 @@
             "state": "translated",
             "value": "لا يوجد ملف وسائط مفتوح"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine Medien geöffnet"
-          }
         }
       }
     },
@@ -10767,12 +8145,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "افتح ملفًا أو أفلته هنا للبدء."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffne eine Datei oder lege sie hier ab."
           }
         }
       }

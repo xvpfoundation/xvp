@@ -22,7 +22,8 @@ struct PlayerScreen: View {
         Group {
           if isGone {
             ProblemView(
-              title: "This file is gone", reason: "It was deleted, or its disk is not connected."
+              title: String(localized: "This file is gone"),
+              reason: String(localized: "It was deleted, or its disk is not connected.")
             ) {
               Button("Remove from Recent", role: .destructive) {
                 library.remove(entry.id)
@@ -31,7 +32,10 @@ struct PlayerScreen: View {
               Button("Close", action: close)
             }
           } else if case .failed(let error) = player.status {
-            ProblemView(title: "Cannot play this", reason: error.localizedDescription) {
+            ProblemView(
+              title: String(localized: "Cannot play this"), reason: error.localizedDescription
+            ) {
+              Button("Try again") { player.play() }
               Button("Close", action: close)
             }
           } else {

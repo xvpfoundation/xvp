@@ -12,9 +12,7 @@ struct LocalizationTests {
     #expect(!catalog.isEmpty)
     for (name, entry) in catalog {
       let languages = try #require(entry["localizations"] as? [String: Any])
-      for locale in ["en", "ar", "de"] {
-        #expect(languages[locale] != nil, "Missing \(locale) version of \(name)")
-      }
+      #expect(Set(languages.keys) == ["en", "ar"], "Unexpected translations for \(name)")
     }
   }
 

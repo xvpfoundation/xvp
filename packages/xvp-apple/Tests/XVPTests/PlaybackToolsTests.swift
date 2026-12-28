@@ -21,10 +21,10 @@ struct PlaybackToolsTests {
     #expect(!player.isPlaying)
   }
 
-  @Test func germanErrorsAndMenus() {
+  @Test func fallbackErrorsAndMenus() {
     let locale = Locale(identifier: "de-CH")
-    #expect(MenuLabels(locale).subtitles == "Untertitel")
-    #expect(ErrorLabels.text(.missing, locale).contains("Datei"))
+    #expect(MenuLabels(locale).subtitles == "Subtitles")
+    #expect(ErrorLabels.text(.missing, locale).contains("file"))
     #expect(ErrorLabels.text(.refused(status: 410), locale).contains("410"))
   }
 

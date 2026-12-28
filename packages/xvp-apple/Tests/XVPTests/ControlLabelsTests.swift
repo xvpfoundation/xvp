@@ -8,21 +8,38 @@ import Testing
 #endif
 
 struct ControlLabelsTests {
+  @Test(arguments: ["fr-CA", "es-MX", "de-DE", "nl-NL"])
+  func unsupportedLanguagesUseEnglish(_ region: String) {
+    let locale = Locale(identifier: region)
+    let labels = ControlLabels(locale)
+    #expect(labels.play == "Play")
+    #expect(labels.position("0:02", "1:00") == "0:02 of 1:00")
+    #expect(labels.failure("Unavailable") == "Unavailable")
+    #expect(MenuLabels(locale).subtitles == "Subtitles")
+    #expect(
+      ErrorLabels.text(.network, locale) == ErrorLabels.text(.network, Locale(identifier: "en")))
+  }
+
+  @Test(arguments: [
+    ("en", "Track 1", "described"), ("de", "Track 1", "described"),
+    ("ar-EG", "المسار ١", "وصف صوتي"), ("nl", "Track 1", "described"),
+  ])
+  func trackNames(language: String, title: String, note: String) {
+    var track = MediaTrack(id: .init(kind: .audio, index: 0))
+    let locale = Locale(identifier: language)
+    #expect(track.name(in: locale) == title)
+    track.language = "fr"
+    track.describesVideo = true
+    #expect(track.name(in: locale).hasSuffix("(\(note))"))
+  }
+
   @Test func regionalLanguageAndFallback() {
     for (region, play, pause, replay, mute, unmute, seek, time) in [
-      (
-        "fr-CA", "Lire", "Pause", "Relire", "Couper le son", "Rétablir le son",
-        "Position de lecture", "0:02 sur 1:00"
-      ),
-      (
-        "es-MX", "Reproducir", "Pausar", "Volver a reproducir", "Silenciar", "Activar sonido",
-        "Posición de reproducción", "0:02 de 1:00"
-      ),
       (
         "ar-EG", "تشغيل", "إيقاف مؤقت", "إعادة التشغيل", "كتم الصوت", "إلغاء كتم الصوت",
         "موضع التشغيل", "0:02 من 1:00"
       ),
-      ("de-DE", "Play", "Pause", "Replay", "Mute", "Unmute", "Playback position", "0:02 of 1:00"),
+      ("en-US", "Play", "Pause", "Replay", "Mute", "Unmute", "Playback position", "0:02 of 1:00"),
     ] {
       let labels = ControlLabels(Locale(identifier: region))
       #expect(labels.transport(playing: false, ended: false) == play)
@@ -30,7 +47,7 @@ struct ControlLabelsTests {
       #expect(labels.transport(playing: false, ended: true) == replay)
       #expect(labels.mute == mute && labels.unmute == unmute && labels.seek == seek)
       #expect(labels.position("0:02", "1:00") == time)
-      #expect((labels.failure("Unavailable") == "Unavailable") == (region == "de-DE"))
+      #expect((labels.failure("Unavailable") == "Unavailable") == (region == "en-US"))
       #expect(labels.enterPip != labels.exitPip && labels.goLive != labels.live)
       #expect(labels.showControls != labels.hideControls && !labels.dismiss.isEmpty)
     }
@@ -38,9 +55,10 @@ struct ControlLabelsTests {
 
   @Test(arguments: [
     ("en", -10, "Back 10 seconds"), ("en", 30, "Forward 30 seconds"),
-    ("en", 1, "Forward 1 second"), ("de", 2.5, "Forward 2,5 seconds"),
-    ("fr", -15, "Reculer de 15 secondes"), ("fr", 1, "Avancer de 1 seconde"),
-    ("es", -1, "Retroceder 1 segundo"), ("es", 90, "Avanzar 90 segundos"),
+    ("en", 1, "Forward 1 second"), ("nl", 2.5, "Forward 2,5 seconds"),
+    ("de", 2.5, "Forward 2,5 seconds"), ("en", -1, "Back 1 second"),
+    ("fr", -15, "Back 15 seconds"), ("fr", 1, "Forward 1 second"),
+    ("es", -1, "Back 1 second"), ("es", 90, "Forward 90 seconds"),
     ("ar-EG", -10, "رجوع ١٠ ثوانٍ"), ("ar-EG", 15, "تقديم ١٥ ثانية"), ("ar", 2, "تقديم ثانيتين"),
   ])
   func aSkipButtonSaysHowFarItGoes(language: String, seconds: Double, text: String) {
@@ -49,8 +67,8 @@ struct ControlLabelsTests {
 
   @Test(arguments: [
     ("en", "0:35 from live", "LIVE", "Loading…"),
-    ("fr-CA", "0:35 par rapport au direct", "DIRECT", "Chargement…"),
-    ("es", "0:35 respecto al directo", "DIRECTO", "Cargando…"),
+    ("fr-CA", "0:35 from live", "LIVE", "Loading…"),
+    ("es", "0:35 from live", "LIVE", "Loading…"),
     ("ar", "متأخر عن البث المباشر بـ 0:35", "مباشر", "جارٍ التحميل…"),
   ])
   func aLiveStreamSaysHowFarBehindItIs(

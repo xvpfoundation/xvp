@@ -16,12 +16,6 @@
             "state": "translated",
             "value": "الصوت"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio"
-          }
         }
       }
     },
@@ -36,12 +30,6 @@
           }
         },
         "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "XVP"
-          }
-        },
-        "de": {
           "stringUnit": {
             "state": "translated",
             "value": "XVP"
@@ -64,12 +52,6 @@
             "state": "translated",
             "value": "XVP"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "XVP"
-          }
         }
       }
     },
@@ -87,12 +69,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "يبحث XVP عن الترجمة والحلقة التالية في مجلد الفيديو الذي تفتحه."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "XVP sucht im Videoordner nach Untertiteln und der nächsten Folge."
           }
         }
       }
@@ -112,12 +88,6 @@
             "state": "translated",
             "value": "يبحث XVP عن الترجمة والحلقة التالية في مجلد الفيديو الذي تفتحه."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "XVP sucht im Videoordner nach Untertiteln und der nächsten Folge."
-          }
         }
       }
     },
@@ -135,12 +105,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "يبحث XVP عن الترجمة والحلقة التالية في مجلد الفيديو الذي تفتحه."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "XVP sucht im Videoordner nach Untertiteln und der nächsten Folge."
           }
         }
       }
@@ -160,12 +124,6 @@
             "state": "translated",
             "value": "يُشغّل XVP الوسائط من خوادم شبكتك عند فتح عنوانها."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "XVP spielt Medien von Servern in deinem Netzwerk ab, wenn du deren Adresse öffnest."
-          }
         }
       }
     },
@@ -183,12 +141,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "يبحث XVP عن الترجمة والحلقة التالية في مجلد الفيديو الذي تفتحه."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "XVP sucht im Videoordner nach Untertiteln und der nächsten Folge."
           }
         }
       }
@@ -208,12 +160,6 @@
             "state": "translated",
             "value": "يبحث XVP عن الترجمة والحلقة التالية في مجلد الفيديو الذي تفتحه."
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "XVP sucht im Videoordner nach Untertiteln und der nächsten Folge."
-          }
         }
       }
     },
@@ -231,12 +177,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "قائمة التشغيل"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabeliste"
           }
         }
       }
@@ -256,12 +196,6 @@
             "state": "translated",
             "value": "الترجمة"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitel"
-          }
         }
       }
     },
@@ -279,12 +213,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الفيديو"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Video"
           }
         }
       }
@@ -304,12 +232,6 @@
             "state": "translated",
             "value": "مجلد"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ordner"
-          }
         }
       }
     },
@@ -327,12 +249,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "جلسة تشغيل"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wiedergabesitzung"
           }
         }
       }
@@ -352,12 +268,6 @@
             "state": "translated",
             "value": "فيديو Matroska"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Matroska-Video"
-          }
         }
       }
     },
@@ -375,12 +285,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "صوت Matroska"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Matroska-Audio"
           }
         }
       }
@@ -400,12 +304,6 @@
             "state": "translated",
             "value": "فيديو WebM"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "WebM-Video"
-          }
         }
       }
     },
@@ -423,12 +321,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "فيديو Flash"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flash-Video"
           }
         }
       }
@@ -448,12 +340,6 @@
             "state": "translated",
             "value": "فيديو Ogg"
           }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ogg-Video"
-          }
         }
       }
     },
@@ -471,12 +357,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "صوت Ogg"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ogg-Audio"
           }
         }
       }

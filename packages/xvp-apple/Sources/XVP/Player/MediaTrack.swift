@@ -76,23 +76,26 @@ public struct MediaTrack: Identifiable, Hashable, Sendable {
   }
 
   /// A name to show in a menu.
-  public var name: String {
+  public var name: String { name(in: .current) }
+
+  func name(in locale: Locale) -> String {
+    func noted(_ name: String) -> String {
+      let labels = MenuLabels(locale)
+      let notes = [
+        isMachineGenerated ? labels.generated : nil, isTranslation ? labels.translation : nil,
+      ]
+      let new = notes.compactMap(\.self).filter { !name.localizedCaseInsensitiveContains($0) }
+      let list = new.formatted(.list(type: .and, width: .narrow).locale(locale))
+      return new.isEmpty ? name : "\(name) (\(list))"
+    }
     if !label.isEmpty { return noted(label) }
-    if !language.isEmpty, let name = Locale.current.localizedString(forIdentifier: language) {
-      return noted(describesVideo ? "\(name) (described)" : name)
+    if !language.isEmpty, let name = locale.localizedString(forIdentifier: language) {
+      return noted(
+        describesVideo ? String(format: PlaybackStrings(locale)("menu.described"), name) : name)
     }
     if let size { return "\(Int(size.height))p" }
-    return noted("Track \(id.index + 1)")
-  }
-
-  /// A name with who made the track, unless it says so.
-  private func noted(_ name: String) -> String {
-    let labels = MenuLabels(.current)
-    let notes = [
-      isMachineGenerated ? labels.generated : nil, isTranslation ? labels.translation : nil,
-    ]
-    let new = notes.compactMap(\.self).filter { !name.localizedCaseInsensitiveContains($0) }
-    return new.isEmpty ? name : "\(name) (\(new.formatted(.list(type: .and, width: .narrow))))"
+    let number = (id.index + 1).formatted(.number.locale(locale))
+    return noted(String(format: PlaybackStrings(locale)("menu.track"), number))
   }
 }
 

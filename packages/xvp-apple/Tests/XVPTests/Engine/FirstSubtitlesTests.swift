@@ -86,8 +86,8 @@ import Testing
   }
 
   @Test func viewersReadErrorsInTheirLanguage() {
-    let (french, english) = (Locale(identifier: "fr"), Locale(identifier: "en"))
-    #expect(ErrorLabels.text(.refused(status: 404), french).contains("404"))
-    #expect(ErrorLabels.text(.network, french) != ErrorLabels.text(.network, english))
+    let (arabic, english) = (Locale(identifier: "ar"), Locale(identifier: "en"))
+    #expect(ErrorLabels.text(.refused(status: 404), arabic).contains("404"))
+    #expect(ErrorLabels.text(.network, arabic) != ErrorLabels.text(.network, english))
   }
 }

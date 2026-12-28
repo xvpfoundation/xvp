@@ -164,8 +164,6 @@
 				Base,
 				en,
 				ar,
-				es,
-				fr,
 			);
 			mainGroup = 8D40445A9D80470CF03A564F;
 			minimizedProjectReferenceProxies = 1;

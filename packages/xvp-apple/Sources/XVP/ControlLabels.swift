@@ -16,9 +16,7 @@ struct ControlLabels {
   init(_ locale: Locale) {
     self.locale = locale
     language = locale.language.languageCode?.identifier ?? "en"
-    // Preserve the transport's original fallback for callers using other locales.
-    strings = PlaybackStrings(
-      ["fr", "es", "ar"].contains(language) ? locale : Locale(identifier: "en"))
+    strings = PlaybackStrings(locale)
     unavailable = strings("transport.unavailable")
     play = strings("transport.play")
     pause = strings("transport.pause")
@@ -54,7 +52,7 @@ struct ControlLabels {
       if value == 2 { return "two" }
       if (3...10).contains(value.truncatingRemainder(dividingBy: 100)) { return "few" }
     }
-    return value == 1 || (language == "fr" && value < 2) ? "one" : "other"
+    return value == 1 ? "one" : "other"
   }
 
   func position(_ elapsed: String, _ duration: String) -> String {
@@ -76,7 +74,7 @@ struct ControlLabels {
   }
 
   func failure(_ reason: String) -> String {
-    ["fr", "es", "ar"].contains(language) ? strings("transport.pipUnavailable") : reason
+    strings.usesTranslation ? strings("transport.pipUnavailable") : reason
   }
 
   #if os(tvOS)

@@ -29,8 +29,8 @@ struct DownloadRow: View {
 
   private var note: String? {
     switch item.state {
-    case .waiting: "Waits for Wi-Fi"
-    case .paused: "Paused"
+    case .waiting: String(localized: "Waits for Wi-Fi")
+    case .paused: String(localized: "Paused")
     case .failed(let error): error.localizedDescription
     case .finished: item.receivedBytes.formatted(.byteCount(style: .file))
     case .running: nil
