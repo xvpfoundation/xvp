@@ -264,6 +264,7 @@ pub struct Player {
     distrust: bool,
     /// Whether nobody else plays what this one declines.
     alone: bool,
+    music: bool,
     /// Whether the platform tells when the picture of a seek is there.
     lands: bool,
     /// Whether it did so.
@@ -352,6 +353,7 @@ impl Player {
             distrusted: false,
             distrust: false,
             alone: false,
+            music: false,
             lands: false,
             landed: false,
             readers: None,
@@ -372,6 +374,11 @@ impl Player {
     /// player would do better with, and formats that every such player knows.
     pub fn alone(&mut self) {
         self.alone = true;
+    }
+
+    /// Try sound files too, but leave a film with undecodable sound to the other player.
+    pub fn music(&mut self) {
+        self.music = true;
     }
 
     /// The platform sends [`Event::Landed`] for every seek whose place was here already.
@@ -481,6 +488,15 @@ impl Player {
         }
         let cues = self.cues.list(at - self.choices.delay).into_iter();
         cues.filter_map(|cue| cue.picture).collect()
+    }
+
+    /// Text for a picture that the system shows without a view for subtitles.
+    pub fn text_at(&self, at: Time) -> String {
+        let cues = self.cues.list(at - self.choices.delay);
+        let text = cues.iter().filter(|cue| cue.picture.is_none());
+        text.map(|cue| cue.text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     /// The next packet for an output. None until there is an [`Order::Supply`] for it.
@@ -1031,6 +1047,8 @@ impl Player {
                     film.yields();
                 } else if self.alone {
                     film.alone();
+                } else if self.music {
+                    film.music();
                 }
                 Show::Film(Box::new(film))
             }

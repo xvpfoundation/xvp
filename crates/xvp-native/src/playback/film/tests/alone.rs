@@ -278,3 +278,31 @@ fn a_frame_that_arrives_in_two_parts_is_not_loaded_twice() {
         }
     }
 }
+
+#[test]
+fn music_can_play_without_giving_up_the_other_reader() {
+    for (codec, bytes, strip) in all(6) {
+        let mut stage = open(bytes.clone());
+        stage.feed.music();
+        start(&mut stage);
+        play_to_the_end(&mut stage);
+        assert_eq!(
+            check(&stage, Lane::Sound, &strip),
+            strip.shots.len(),
+            "{codec}"
+        );
+
+        let mut stage = open(bytes);
+        stage.feed.music();
+        stage.decodes = |_| false;
+        start(&mut stage);
+        stage.run(1.);
+        assert!(declined(&stage), "{codec} {}", stage.story());
+    }
+    let mut stage = open(movie(&film(6), FRONT, &[]));
+    stage.feed.music();
+    stage.decodes = |mime| mime.starts_with("video");
+    start(&mut stage);
+    stage.run(1.);
+    assert!(declined(&stage), "{}", stage.story());
+}

@@ -131,6 +131,7 @@ const OTHERS: [(&str, &[u8]); 20] = [
 
 fn opening(size: usize, host: Host) -> Opening {
     Opening {
+        music: false,
         size: size as u64,
         host,
         search: Search::New,
