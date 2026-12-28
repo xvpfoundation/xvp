@@ -753,10 +753,117 @@ const setStyle = (page, style) =>
 // Exercise the Safari handoff with a real system window where automation supports it.
 const safariMovie = (page) =>
   ask(page, ({ player }) => {
-    Object.defineProperty(navigator, 'vendor', { value: 'Apple Computer, Inc.' })
-    HTMLVideoElement.prototype.webkitSetPresentationMode = () => {}
+    const video = HTMLVideoElement.prototype
+    Object.defineProperty(video, 'webkitPresentationMode', { value: 'inline', configurable: true })
+    video.webkitSupportsPresentationMode = (mode) => mode === 'picture-in-picture'
+    video.webkitSetPresentationMode = () => {
+      throw new Error('The standard request takes precedence.')
+    }
     player.subtitles.select(null)
   })
+
+test('a document that blocks Picture in Picture never switches the movie to another reader', async ({
+  page,
+}) => {
+  await safariMovie(page)
+  const result = await ask(page, async ({ player, shadowRoot }) => {
+    Object.defineProperty(document, 'pictureInPictureEnabled', { value: false })
+    const opening = player.setPictureInPicture(true).catch((error) => error.message)
+    const videos = shadowRoot.querySelectorAll('#screen video').length
+    return [player.canPictureInPicture, videos, await opening]
+  })
+  expect(result).toEqual([false, 0, 'Picture in Picture is unavailable.'])
+})
+
+test('a refused Picture in Picture exit leaves the window and its buttons working', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(await windowless(page, browserName), 'This browser has no floating window.')
+  for (const browser of [true, false]) {
+    await ask(
+      page,
+      ({ player }, native) => (native ? player.output.useBrowser() : player.output.useManaged()),
+      browser,
+    )
+    await toggle(page)
+    await float(page, true)
+    const result = await ask(page, async ({ player, shadowRoot }) => {
+      document.exitPictureInPicture = async () => {
+        throw new DOMException('Denied', 'NotAllowedError')
+      }
+      try {
+        const name = await player.setPictureInPicture(false).catch((error) => error.name)
+        shadowRoot.pictureInPictureElement.pause()
+        return [name, player.playback.pictureInPicture]
+      } finally {
+        delete document.exitPictureInPicture
+      }
+    })
+    expect(result).toEqual(['NotAllowedError', true])
+    await expect(page.locator('#state')).toHaveText('paused')
+    await float(page, false)
+    await expect(page.locator('#away')).toBeHidden()
+  }
+})
+
+test('WebKit presentation can be unavailable for one video in an enabled document', async ({
+  page,
+}) => {
+  const result = await ask(page, async ({ player }) => {
+    await player.output.useBrowser()
+    Object.defineProperty(document, 'pictureInPictureEnabled', { value: true })
+    const video = part('#screen video')
+    video.webkitSupportsPresentationMode = () => false
+    let requests = 0
+    video.requestPictureInPicture = async () => requests++
+    await player.setPictureInPicture(true).catch(() => {})
+    return [player.canPictureInPicture, requests]
+  })
+  expect(result).toEqual([false, 0])
+})
+
+test('WebKit presentation changes follow the video even when the browser opens it', async ({
+  page,
+}) => {
+  await ask(page, async ({ player }) => {
+    await player.output.useBrowser()
+    const video = part('#screen video')
+    Object.defineProperty(video, 'webkitPresentationMode', { value: 'inline', writable: true })
+    video.disablePictureInPicture = true
+    video.webkitSetPresentationMode = (mode) => {
+      setTimeout(() => {
+        video.webkitPresentationMode = mode
+        video.dispatchEvent(new Event('webkitpresentationmodechanged'))
+      }, 20)
+    }
+    video.webkitSetPresentationMode('picture-in-picture')
+  })
+  await expect(page.locator('#away')).toBeVisible()
+  await expect(page.locator('#pip')).toHaveAccessibleName('Exit Picture in Picture')
+  await expect(page.locator('#pip')).toBeVisible()
+  await float(page, false)
+  expect(await page.evaluate(() => part('#screen video').webkitPresentationMode)).toBe('inline')
+  await expect(page.locator('#away')).toBeHidden()
+  await expect(page.locator('#state')).toHaveText('paused')
+
+  const allowed = await ask(page, ({ player }) => {
+    delete Document.prototype.pictureInPictureEnabled
+    delete Document.prototype.exitPictureInPicture
+    delete HTMLVideoElement.prototype.requestPictureInPicture
+    const video = part('#screen video')
+    video.disablePictureInPicture = false
+    video.webkitSupportsPresentationMode = () => false
+    const blocked = player.canPictureInPicture
+    video.webkitSupportsPresentationMode = (mode) => mode === 'picture-in-picture'
+    return [blocked, player.canPictureInPicture]
+  })
+  expect(allowed).toEqual([false, true])
+  await float(page, true)
+  await expect(page.locator('#away')).toBeVisible()
+  await page.evaluate(() => part('#screen video').webkitSetPresentationMode('inline'))
+  await expect(page.locator('#away')).toBeHidden()
+})
 
 test('a finite movie keeps its timeline in Safari Picture in Picture', async ({
   page,

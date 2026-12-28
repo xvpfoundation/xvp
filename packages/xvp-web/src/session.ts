@@ -43,6 +43,7 @@ import { drawPicture } from './preview'
 import { Display, encodePicture, paintFrame, type Refresh } from './display'
 import { Elements, NEEDS_GESTURE } from './elements'
 import { FloatingWindow, type Floor } from './floating'
+import { hasPresentationModes } from './presentation'
 import { Captions } from './captions'
 import { fileInfo, formatLine } from './file-info'
 import { inspect, type Media } from './media'
@@ -1126,8 +1127,7 @@ export class Session implements XvpPlayer, Floor {
     const { files, managed } = this
     const { media } = files
     if (
-      navigator.vendor !== 'Apple Computer, Inc.' ||
-      !('webkitSetPresentationMode' in HTMLVideoElement.prototype) ||
+      !hasPresentationModes() ||
       this.active !== files ||
       !managed ||
       managed.software ||
@@ -1223,8 +1223,10 @@ export class Session implements XvpPlayer, Floor {
       return this.floating.exit()
     }
     if (this.audioOnly || !this.active?.ready) throw new Error('No current picture.')
+    if (this.floating.open) return
+    if (!this.floating.supports(this.video)) throw new Error('Picture in Picture is unavailable.')
     const source = this.movieSource()
-    if (source && this.request && !this.floating.open) return this.floatMovie(source, this.request)
+    if (source && this.request) return this.floatMovie(source, this.request)
     await this.floating.enter()
   }
   floated(open: boolean) {

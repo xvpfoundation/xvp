@@ -234,6 +234,7 @@ export class StreamPlayer {
     })
     on('enterpictureinpicture', this.wake)
     on('leavepictureinpicture', this.wake)
+    on('webkitpresentationmodechanged', this.wake)
     on('progress', this.wake)
     on('seeked', this.wake)
     on('resize', () => this.describe())

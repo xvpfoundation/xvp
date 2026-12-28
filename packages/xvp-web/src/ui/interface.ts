@@ -898,7 +898,7 @@ export class Interface {
     hide(view.unmute, !this.silenced || !started || stage === 'failed')
     view.stage.style.setProperty('--unmute', view.unmute.offsetWidth + 'px')
 
-    hide(view.pip, !ready || !media.player!.canPictureInPicture)
+    hide(view.pip, !ready || (!floating && !media.player!.canPictureInPicture))
     face(view.pip, 'pip', floating ? transport.exitPip : transport.enterPip)
     hide(view.away, !floating)
     hide(view.full, !this.full.available)
