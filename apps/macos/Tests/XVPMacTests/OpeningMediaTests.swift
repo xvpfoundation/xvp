@@ -20,6 +20,9 @@ struct OpeningMediaTests {
   @Test func detectsDropIntent() {
     let video = URL(filePath: "/media/file.mp4")
     let captions = URL(filePath: "/media/subtitles.SRT")
+    let pictures = URL(filePath: "/media/file.ar.SUP")
+    #expect(DropKind.intent([pictures]) == .captions)
+    #expect(DropKind.intent([pictures, video]) == .pair)
     #expect(DropKind.intent([video]) == .media)
     #expect(DropKind.intent([captions]) == .captions)
     #expect(DropKind.intent([captions, video]) == .pair)
@@ -62,6 +65,28 @@ struct OpeningMediaTests {
     #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "history.json").path))
   }
 
+  @Test func droppingSubtitlesAgainKeepsTheMovieAndTrack() async throws {
+    let film = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .appending(path: "../../../../testdata/Clip.mp4").standardizedFileURL
+    let file = URL.temporaryDirectory.appending(path: UUID().uuidString + ".sup")
+    defer { try? FileManager.default.removeItem(at: file) }
+    try discSubtitles().write(to: file)
+    let session = Session(
+      history: History(file: file.appendingPathExtension("json")), isPrivate: true)
+    defer { session.close() }
+    session.open([film, file])
+    for _ in 0..<120 where session.player.selectedSubtitleTrack?.codec != "hdmv_pgs_subtitle" {
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    let track = try #require(session.player.selectedSubtitleTrack)
+    #expect(track.codec == "hdmv_pgs_subtitle")
+    session.player.selectedSubtitleTrack = nil
+    await session.addSubtitles([file], selects: true)
+    #expect(session.player.selectedSubtitleTrack == track)
+    #expect(session.url == film)
+    #expect(session.player.subtitleTracks.filter { $0.codec == track.codec }.count == 1)
+  }
+
   @Test func locateDoesNotLoseProgress() {
     let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: file) }
@@ -92,4 +117,19 @@ struct OpeningMediaTests {
     #expect(!preferences.remembersHistory && !preferences.showsPosters)
     #expect(store.string(forKey: "history") == "NO")
   }
+}
+
+/// A white rectangle in the lower half of a 128 by 72 picture.
+func discSubtitles() -> Data {
+  var data = Data()
+  func segment(_ kind: UInt8, _ body: [UInt8]) {
+    data += [80, 71, 0, 0, 0, 0, 0, 0, 0, 0, kind, 0, UInt8(body.count)] + body
+  }
+  segment(22, [0, 128, 0, 72, 16, 0, 0, 128, 0, 0, 1, 0, 0, 0, 0, 0, 48, 0, 55])
+  segment(20, [0, 0, 1, 235, 128, 128, 255])
+  let row: [UInt8] = [0, 160, 1, 0, 0]
+  segment(
+    21, [0, 0, 0, 192, 0, 0, 34, 0, 32, 0, 6] + Array(repeating: row, count: 6).flatMap { $0 })
+  segment(128, [])
+  return data
 }

@@ -11,10 +11,11 @@ use crate::memory::{self, Seat};
 use crate::sample::{self, Buffers, Next, SampleBuffer, Trouble, Upright};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
+use std::sync::Mutex;
 use std::{collections::VecDeque, ffi::c_void, ptr, slice, str, sync::Arc, time::Duration, vec};
 use xvp_core::{
     breaks,
-    captions::{Cue, Direction, Picture},
+    captions::{Cue, Direction, Picture, pictures::Sup},
     client_data::ClientData,
     engine::{Error, Preferences, Quality, Subtitle},
     history::History,
@@ -1456,6 +1457,56 @@ pub unsafe extern "C" fn xvp_apple_v1_player_sample(player: *mut Core, output: u
     sample.map_or(ptr::null_mut(), SampleBuffer::into_raw)
 }
 
+/// Shared by the old and new output queues during a change of route.
+pub struct Sidecar(Mutex<Sup>);
+
+/// # Safety
+/// The caller lends `size` bytes for this call and owns the returned track.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_sup_open(bytes: *const u8, size: usize) -> *mut Sidecar {
+    if bytes.is_null() || size > 32 << 20 {
+        return ptr::null_mut();
+    }
+    // SAFETY: The caller lends these bytes until parsing has finished.
+    let file = unsafe { slice::from_raw_parts(bytes, size) };
+    contain(|| Sup::parse(file))
+        .flatten()
+        .map_or(ptr::null_mut(), |track| {
+            Box::into_raw(Box::new(Sidecar(Mutex::new(track))))
+        })
+}
+
+/// # Safety
+/// The caller keeps the track alive until this call returns.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_sup_visible(track: *const Sidecar, seconds: f64) -> i32 {
+    // SAFETY: The caller lends the track for this call.
+    let Some(track) = (unsafe { track.as_ref() }) else {
+        return 0;
+    };
+    contain(|| {
+        let Ok(mut track) = track.0.lock() else {
+            return 0;
+        };
+        track.update(seconds);
+        i32::from(!track.pictures().is_empty())
+    })
+    .unwrap_or(0)
+}
+
+/// # Safety
+/// The track came from `sup_open` and is no longer in use.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_sup_close(track: *mut Sidecar) {
+    if !track.is_null() {
+        // SAFETY: This is the last owner.
+        drop(unsafe { Box::from_raw(track) });
+    }
+}
+
 /// A mask of text from the host, in the colors of the viewer.
 #[repr(C)]
 pub struct CaptionMask {
@@ -1464,6 +1515,8 @@ pub struct CaptionMask {
     height: u32,
     ink: u32,
     background: u32,
+    pictures: *const Sidecar,
+    seconds: f64,
 }
 
 type Draw = extern "C" fn(*mut c_void, f64, Text) -> CaptionMask;
@@ -1485,6 +1538,13 @@ impl CaptionDrawer {
 impl CaptionMask {
     #[expect(unsafe_code, reason = "the caller lends the mask")]
     unsafe fn paint(&self, sample: &mut SampleBuffer) {
+        // SAFETY: The host holds the track as long as the text mask.
+        if let Some(track) = unsafe { self.pictures.as_ref() }
+            && let Ok(mut track) = track.0.lock()
+        {
+            track.update(self.seconds);
+            sample.draw(track.pictures().iter().map(AsRef::as_ref));
+        }
         let mask = self;
         if mask.pixels.is_null() || mask.width > 640 || mask.height > 320 {
             return;

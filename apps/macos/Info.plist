@@ -128,6 +128,7 @@
 			<key>CFBundleTypeExtensions</key>
 			<array>
 				<string>srt</string>
+				<string>sup</string>
 				<string>vtt</string>
 				<string>ass</string>
 				<string>ssa</string>

@@ -15,6 +15,12 @@ extension Session {
     if selects { ownSubtitles += files.filter { !ownSubtitles.contains($0) } }
     var added: [MediaTrack] = []
     for file in files {
+      if let id = fromFiles[file],
+        let existing = player.subtitleTracks.first(where: { $0.id == id })
+      {
+        added.append(existing)
+        continue
+      }
       do {
         let data = try await MediaFiles.read(file)
         guard item == queue.currentItem?.id else { return }

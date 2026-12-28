@@ -697,7 +697,7 @@ final class SoftwareOutput {
           let pixels = buffer.imageBuffer
         {
           let size = CVPixelBufferGetDataSize(pixels)
-          if composited && (1...(64 * 1024 * 1024)).contains(size) {
+          if (composited || windowCaptions != nil) && (1...(64 * 1024 * 1024)).contains(size) {
             preview = buffer
           }
           #if os(macOS) || os(tvOS)

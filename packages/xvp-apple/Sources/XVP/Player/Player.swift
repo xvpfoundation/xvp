@@ -309,22 +309,22 @@ public final class Player {
     externalChoice == nil ? route?.cues ?? [] : externalCues
   }
 
-  /// Add subtitles in SubRip, WebVTT or another text format, such as a file next to a film.
+  /// Add a Blu-ray picture file (.sup) or text such as SubRip or WebVTT.
   /// They stay until the player closes.
   @discardableResult
   public func addSubtitles(
     _ data: Data, label: String, language: String = ""
   ) async throws(PlaybackError) -> MediaTrack {
     let session = isReady
-    let cues: [XVPCue]
-    do { cues = try await XVPCue.parse(data) } catch { throw PlaybackError(error) }
+    let document = try await SubtitleDocument.read(data)
     // Another source may have opened in the meantime.
     guard session === isReady else { throw .cancelled }
     var track = MediaTrack(id: .external(externalSubtitles.count))
     track.label = label
     track.language = language
-    externalSubtitles.append(ExternalSubtitles(track: track, cues: cues))
-    return track
+    let subtitles = ExternalSubtitles(track: track, document: document)
+    externalSubtitles.append(subtitles)
+    return subtitles.track
   }
 
   // MARK: The system
@@ -1612,12 +1612,14 @@ public final class Player {
   /// Get the file that the viewer chose, unless it is here.
   private func loadExternalCues() {
     externalLoad?.cancel()
-    guard let external, external.cues == nil, let file = external.file, let opening else { return }
+    guard let external, external.document == nil, let file = external.file, let opening else {
+      return
+    }
     let track = external.track
     externalLoad = Task { [weak self] in
-      let found: Result<[XVPCue], PlaybackError>
+      let found: Result<SubtitleDocument, PlaybackError>
       do throws(PlaybackError) {
-        found = .success(try await file.cues(for: opening.source))
+        found = .success(try await file.read(for: opening.source))
       } catch {
         found = .failure(error)
       }
@@ -1625,11 +1627,13 @@ public final class Player {
     }
   }
 
-  private func receive(_ found: Result<[XVPCue], PlaybackError>, for track: MediaTrack) {
+  private func receive(_ found: Result<SubtitleDocument, PlaybackError>, for track: MediaTrack) {
     switch found {
-    case .success(let cues):
-      let index = externalSubtitles.firstIndex { $0.track.id == track.id }
-      if let index { externalSubtitles[index].cues = cues }
+    case .success(let document):
+      if let index = externalSubtitles.firstIndex(where: { $0.track.id == track.id }) {
+        externalSubtitles[index].document = document
+        if case .pictures = document { externalSubtitles[index].track.codec = "hdmv_pgs_subtitle" }
+      }
       showExternalCues()
     case .failure(let error):
       externalChoice = nil
@@ -1684,12 +1688,13 @@ public final class Player {
   @ObservationIgnored var windowStyle = WindowText()
 
   var hasWindowText: Bool {
-    (route as? EngineRoute)?.hasWindowText == true || classic?.software?.windowCaptions != nil
+    (route as? EngineRoute)?.hasWindowText == true || classic?.windowCaptions != nil
   }
 
   func setWindowText(_ text: WindowText?) {
     if let engine = route as? EngineRoute { return engine.setWindowText(text) }
-    guard let output = classic?.software, text != nil || output.windowCaptions != nil else {
+    guard let output = classic, output.software != nil, text != nil || output.windowCaptions != nil
+    else {
       return
     }
     output.windowCaptions = text.map(WindowCaptions.init)
@@ -1704,14 +1709,16 @@ public final class Player {
     let track = selectedSubtitleTrack
     let bitmap = ["hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle"]
     let text = track.map { !bitmap.contains($0.codec) } ?? false
-    guard pictureInPicture.isActive, text || secondary != nil else {
+    let small = pictureInPicture.isActive
+    guard external?.pictures != nil || (small && (text || secondary != nil)) else {
       setWindowText(nil)
       return
     }
     var lines = windowStyle
+    lines.pictures = external?.pictures
     lines.primary = external?.timeline
     lines.delay = subtitleDelay
-    lines.secondary = secondary?.timeline
+    lines.secondary = small ? secondary?.timeline : nil
     lines.secondaryDelay = secondarySubtitleDelay
     setWindowText(lines)
   }

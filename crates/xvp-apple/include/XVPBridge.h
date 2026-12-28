@@ -468,11 +468,19 @@ XVPOrder xvp_apple_v1_player_order(XVPPlayerCore *player);
 // the last one: a picture can wait for its decoder or for room on the screen.
 void *xvp_apple_v1_player_sample(XVPPlayerCore *player, XVPLane lane);
 
-// A small window has only the picture. The callback lends one byte of coverage
+// An indexed Blu-ray subtitle file. The caller owns it until sup_close.
+typedef struct XVPSup XVPSup;
+XVPSup *xvp_apple_v1_sup_open(const uint8_t *bytes, uintptr_t size);
+int32_t xvp_apple_v1_sup_visible(const XVPSup *track, double seconds);
+void xvp_apple_v1_sup_close(XVPSup *track);
+
+// The callback lends the subtitle file and one byte of text coverage
 // per pixel, in rows from the top, until the call for this picture returns.
 typedef struct {
     const uint8_t *pixels;
     uint32_t width, height, ink, background;
+    const XVPSup *pictures;
+    double seconds;
 } XVPCaptionMask;
 typedef XVPCaptionMask (*XVPCaptionDraw)(void *owner, double seconds, XVPText text);
 void *xvp_apple_v1_player_captioned_picture(XVPPlayerCore *player, void *owner,

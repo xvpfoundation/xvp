@@ -145,6 +145,16 @@ import Testing
     #expect(unchanged)
     player.subtitleDelay = 0
     _ = try await waitForPicture("subtitles after reset") { $0 == shown }
+    player.selectedSubtitleTrack = try await player.addSubtitles(discSubtitles(), label: "Pictures")
+    let pictures = try await waitForPicture("Blu-ray subtitles in the small window") {
+      $0 != shown && $0 != before
+    }
+    player.subtitleDelay = 2
+    _ = try await waitForPicture("before the Blu-ray subtitles") { $0 == before }
+    player.subtitleDelay = 0
+    _ = try await waitForPicture("the same Blu-ray picture after reset") { $0 == pictures }
+    player.selectedSubtitleTrack = track
+    _ = try await waitForPicture("back to text") { $0 == shown }
     try await checkReturn(of: session, source: source)
     try await Task.sleep(for: .seconds(1))
     _ = try await waitForPicture("original picture on return") { $0 == before }

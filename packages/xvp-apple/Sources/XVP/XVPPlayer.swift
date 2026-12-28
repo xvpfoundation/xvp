@@ -337,6 +337,10 @@ public final class XVPPlayer {
   /// True for the Rust reader, including when it uses VideoToolbox for video.
   public var usesSoftwareDecoding: Bool { software != nil }
   private(set) var software: SoftwareOutput?
+  // Selecting a track restarts the reader, even when it turns embedded text off.
+  var windowCaptions: WindowCaptions? {
+    didSet { software?.windowCaptions = windowCaptions }
+  }
   @ObservationIgnored private var displayPump: DisplayPump?
   /// For future HTTP(S) retries, wait up to five extra seconds when
   /// the system reports no path. Never skips the normal retry delay.
@@ -1475,6 +1479,7 @@ public final class XVPPlayer {
 
   /// Stop playback and request cancellation. Use shutdown to await worker exit.
   public func close() {
+    windowCaptions = nil
     gatewayRequest?.cancel()
     gatewayRequest = nil
     network?.cancel()
@@ -1687,6 +1692,7 @@ extension XVPPlayer {
         prepare: prepareRequest)
       renderer.bearer = bearer
       renderer.pictureOutput = secondaryPictures
+      renderer.windowCaptions = windowCaptions
       software = renderer
       wakeRenderer(id)
       return

@@ -148,7 +148,9 @@ let track = try await player.addSubtitles(data, label: "My subtitles")
 player.selectedSubtitleTrack = track
 ```
 
-For an external file, `player.searchableCues` gives the selected track's entire timeline. Choose another loaded file from `player.availableSecondarySubtitles` and assign it to `player.secondarySubtitleTrack`. Draw `player.secondaryCues` in your own view and adjust `player.secondarySubtitleDelay` in seconds. A positive delay moves the second language later. Choosing that track as the primary one removes it from the second position. Set both selections to `nil` to hide both languages.
+For Blu-ray picture subtitles, pass the bytes of a `.sup` file to `addSubtitles` or provide its URL in a `SubtitleFile`. XVP accepts up to 32 MiB and draws the images on the engine and reader playback paths, including in Picture in Picture. The system player cannot draw these external images.
+
+For an external text file, `player.searchableCues` gives the selected track's entire timeline. Choose another loaded text file from `player.availableSecondarySubtitles` and assign it to `player.secondarySubtitleTrack`. Draw `player.secondaryCues` in your own view and adjust `player.secondarySubtitleDelay` in seconds. A positive delay moves the second language later. Choosing that track as the primary one removes it from the second position. Set both selections to `nil` to hide both languages.
 
 The first subtitles follow the caption settings of the device: some viewers always want them, others only for a language that they do not speak. Set `options.subtitleLanguages` to decide it yourself.
 

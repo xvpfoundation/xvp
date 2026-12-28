@@ -88,6 +88,37 @@ import Testing
     _ = try await picture(of: player, "without them again") { distance($0, plain) == 0 }
   }
 
+  @Test(arguments: [PlaybackRoute.engine, .reader])
+  func aBluRaySidecarFollowsThePicture(route: PlaybackRoute) async throws {
+    let player = try await open("sup", on: route)
+    defer { player.close() }
+    let theater = try Theater(player)
+    defer { theater.close() }
+    try await player.seek(to: 1)
+    try await Task.sleep(for: .milliseconds(200))
+    let plain = try await picture(of: player, "before the sidecar")
+    // A white 32 by 6 rectangle on the 128 by 72 film.
+    func segment(_ kind: UInt8, _ body: [UInt8]) -> [UInt8] {
+      [80, 71, 0, 0, 0, 0, 0, 0, 0, 0, kind, 0, UInt8(body.count)] + body
+    }
+    var data = Data(segment(22, [0, 128, 0, 72, 16, 0, 0, 128, 0, 0, 1, 0, 0, 0, 0, 0, 48, 0, 55]))
+    data += segment(20, [0, 0, 1, 235, 128, 128, 255])
+    let rows = Array(repeating: [UInt8](arrayLiteral: 0, 160, 1, 0, 0), count: 6).flatMap { $0 }
+    data += segment(21, [0, 0, 0, 192, 0, 0, 34, 0, 32, 0, 6] + rows)
+    data += segment(128, [])
+    let track = try await player.addSubtitles(data, label: "Pictures")
+    #expect(track.codec == "hdmv_pgs_subtitle")
+    player.selectedSubtitleTrack = track
+    _ = try await picture(of: player, "with the sidecar") { distance($0, plain) > 20 }
+    #expect(player.searchableCues.isEmpty && player.cues.isEmpty)
+    player.subtitleDelay = 2
+    _ = try await picture(of: player, "before the delayed sidecar") { distance($0, plain) == 0 }
+    player.subtitleDelay = 0
+    _ = try await picture(of: player, "after resetting the delay") { distance($0, plain) > 20 }
+    player.selectedSubtitleTrack = nil
+    _ = try await picture(of: player, "after removing the sidecar") { distance($0, plain) == 0 }
+  }
+
   @Test func theFilmGoesOnWhenTheyCome() async throws {
     let player = try await open("sup")
     defer { player.close() }
