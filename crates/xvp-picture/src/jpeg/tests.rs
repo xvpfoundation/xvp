@@ -671,13 +671,13 @@ fn pictures_that_somebody_looks_at_stay_as_they_are() {
     // Later ones use the same memory again.
     let places = |decoder: &mut Decoder| {
         let shown = show(decoder, &pen.draw(&[[0; 3]]));
-        Arc::as_ptr(&shown.picture) as usize
+        shown.picture.planes[0].samples.as_ptr() as usize
     };
     let mut all: Vec<_> = (0..100).map(|_| places(&mut decoder)).collect();
     assert!(decoder.made.len() <= MADE);
     all.sort_unstable();
     all.dedup();
-    assert!(all.len() <= 2 * MADE, "{}", all.len());
+    assert!(all.len() <= MADE, "{}", all.len());
 }
 
 #[test]
