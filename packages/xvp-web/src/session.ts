@@ -268,6 +268,7 @@ export class Session implements XvpPlayer, Floor {
   private readonly system = new SystemControls(
     this,
     () => {
+      if (this.floating.presentingPaused) return
       // A seek can be priming while the OS sends play.
       if (this.pending || (!this.ready && this.active?.ready)) this.play()
     },

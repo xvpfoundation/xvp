@@ -53,6 +53,7 @@ export class FloatingWindow {
   private returned?: () => void
   private retire?: () => void
   private opening?: AbortController
+  private presenting?: AbortSignal
   /** Whether the element of the drawn picture is in the window. */
   private out = false
   /** What XVP last asked of that element. Anything else came from the window's button. */
@@ -60,6 +61,7 @@ export class FloatingWindow {
   /** The page closes the window. Safari can pause a silent element then. */
   private leaving = false
   private nudged = 0
+  private idle?: number
   /** The stream's element while it is in the window, and the subtitles that it shows. */
   private streamed?: HTMLVideoElement
   private shown?: readonly CaptionCue[]
@@ -76,6 +78,20 @@ export class FloatingWindow {
     return this.out || Boolean(this.streamed)
   }
 
+  /** Dia can send a media session Play command before the window has opened. */
+  get presentingPaused() {
+    return this.presenting !== undefined && !this.presenting.aborted
+  }
+
+  private async present(video: HTMLVideoElement, signal: AbortSignal) {
+    if (!this.floor.active?.playing) this.presenting = signal
+    try {
+      return await video.requestPictureInPicture()
+    } finally {
+      if (this.presenting === signal) this.presenting = undefined
+    }
+  }
+
   async enter() {
     if (this.open) return
     this.retire?.()
@@ -85,7 +101,7 @@ export class FloatingWindow {
     const { signal } = (this.opening = new AbortController())
     try {
       if (video) {
-        await video.requestPictureInPicture()
+        await this.present(video, signal)
         if (signal.aborted) await leave(video)
         else this.follow(video)
       } else await this.enterDrawn(signal)
@@ -128,10 +144,10 @@ export class FloatingWindow {
     on('leavepictureinpicture', back)
     try {
       await drawn.open(signal)
-      const window = await element.requestPictureInPicture()
+      const window = await this.present(element, signal)
       if (signal.aborted) await leave(element)
       signal.throwIfAborted()
-      if (returned || document.pictureInPictureElement === null) return
+      if (returned || !floating(element)) return
       const resize = () => {
         if (drawn.fit(window)) this.floor.wake()
       }
@@ -145,7 +161,7 @@ export class FloatingWindow {
       on('play', () => this.pressed(true))
       // Paused playback has no next frame to notice a missed leave event.
       const restored = () => {
-        if (document.pictureInPictureElement === null) back()
+        if (!floating(element)) back()
       }
       addEventListener('focus', restored, { signal: events.signal })
       document.addEventListener('visibilitychange', restored, { signal: events.signal })
@@ -195,24 +211,42 @@ export class FloatingWindow {
       }
       const timer = setTimeout(this.retire, 200)
     }
+    this.watch(false)
     this.floor.floated(false)
+  }
+
+  // A paused tab can miss both the leave event and a change of focus.
+  // Check ownership without rendering until the window actually goes away.
+  private watch(paused: boolean) {
+    if (paused === (this.idle !== undefined)) return
+    clearInterval(this.idle)
+    this.idle = undefined
+    if (!paused) return
+    this.idle = window.setInterval(() => {
+      const video = this.streamed ?? this.drawn?.element
+      if (video && !floating(video)) this.floor.wake()
+    }, 500)
   }
 
   /** Bring the window up to date, once for each refresh of the player. */
   update() {
     const { video, files, active, audioOnly, look } = this.floor
     this.follow(video)
+    if (this.open) this.watch(!active?.playing)
     const { drawn } = this
     if (!drawn || !this.out) return
     if (video || audioOnly || files.state === 'error') return void this.exit()
     const { element } = drawn
     // The browser can restore the tab without delivering the leave event.
-    if (document.pictureInPictureElement === null) return this.returned?.()
+    if (!floating(element)) return this.returned?.()
     const playing = active?.playing ?? false
     if (playing !== this.running) {
       this.running = playing
-      if (playing) element.play().catch(() => {})
-      else element.pause()
+      if (playing) {
+        clearTimeout(this.nudged)
+        this.nudged = 0
+        element.play().catch(() => {})
+      } else element.pause()
     }
     drawn.style = look
     // Between two titles the last picture stays.
@@ -243,9 +277,8 @@ export class FloatingWindow {
 
   /** A stream's own element can also float by a button of the browser. */
   private follow(video?: HTMLVideoElement) {
-    const { captions, mount } = this.floor
-    const root = mount.getRootNode() as Document | ShadowRoot
-    const streamed = video && root.pictureInPictureElement === video ? video : undefined
+    const { captions } = this.floor
+    const streamed = video && floating(video) ? video : undefined
     if (streamed !== this.streamed) {
       if (this.streamed) hideText(this.streamed)
       this.streamed = streamed
@@ -254,7 +287,10 @@ export class FloatingWindow {
       captions.overlay.style.opacity = streamed ? '0' : ''
       this.floor.display.elsewhere = Boolean(streamed)
       if (streamed) addEventListener('pagehide', this.exit)
-      else removeEventListener('pagehide', this.exit)
+      else {
+        removeEventListener('pagehide', this.exit)
+        this.watch(false)
+      }
       this.floor.floated(Boolean(streamed))
     }
     if (!streamed || this.shown === captions.active) return
@@ -273,8 +309,7 @@ export class FloatingWindow {
     // A stream's element belongs to a source that can be gone in a moment.
     if (this.streamed) this.follow()
     await gone
-    if (this.drawn?.element === element && document.pictureInPictureElement === null)
-      this.returned?.()
+    if (this.drawn?.element === element && !floating(element)) this.returned?.()
   }
 }
 
@@ -285,7 +320,11 @@ function contains(outer: Element, inner: Node): boolean {
   return root instanceof ShadowRoot && contains(outer, root.host)
 }
 
-async function leave(video: HTMLVideoElement) {
+function floating(video: HTMLVideoElement) {
   const root = video.getRootNode() as Document | ShadowRoot
-  if (root.pictureInPictureElement === video) await document.exitPictureInPicture()
+  return root.pictureInPictureElement === video
+}
+
+async function leave(video: HTMLVideoElement) {
+  if (floating(video)) await document.exitPictureInPicture()
 }

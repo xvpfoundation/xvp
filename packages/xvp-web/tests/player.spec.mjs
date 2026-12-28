@@ -905,6 +905,82 @@ test('a previous floating video cannot pause the next one', async ({ page, brows
   expect(state).toBe('playing')
 })
 
+test('opening a paused floating window ignores a browser play command only during entry', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(await windowless(page, browserName), 'This browser has no floating window.')
+  const paused = await ask(page, async ({ player }) => {
+    const session = navigator.mediaSession
+    const bind = session.setActionHandler.bind(session)
+    const video = HTMLVideoElement.prototype
+    const request = video.requestPictureInPicture
+    let play
+    player.setMediaSession(null)
+    session.setActionHandler = (action, handler) => {
+      if (action === 'play') play = handler
+      bind(action, handler)
+    }
+    try {
+      player.setMediaSession({ title: document.title })
+      video.requestPictureInPicture = function () {
+        // Dia sends Play before it has presented the window.
+        play({ action: 'play' })
+        return request.call(this)
+      }
+      await player.setPictureInPicture(true)
+      const pausedAtEntry = !player.playback.playing
+      await play({ action: 'play' })
+      return pausedAtEntry
+    } finally {
+      video.requestPictureInPicture = request
+      delete session.setActionHandler
+    }
+  })
+  expect(paused).toBe(true)
+  await expect(page.locator('#state')).toHaveText('playing')
+})
+
+test('closing the floating window can pause a movie just resumed after a seek', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(await windowless(page, browserName), 'This browser has no floating window.')
+  await float(page, true)
+  await page.waitForFunction(() => part('video').paused)
+  await ask(page, async ({ player, shadowRoot }) => {
+    const video = shadowRoot.pictureInPictureElement
+    // A paused seek briefly plays the video to show the new frame.
+    const frame = new Promise((resolve) => video.addEventListener('play', resolve, { once: true }))
+    player.seek(5)
+    await frame
+    await player.play()
+    video.pause()
+    await document.exitPictureInPicture()
+  })
+  await expect(page.locator('#away')).toBeHidden()
+  await expect(page.locator('#state')).toHaveText('paused')
+})
+
+test('a paused return in the active tab needs no focus change', async ({ page, browserName }) => {
+  test.skip(await windowless(page, browserName), 'This browser has no floating window.')
+  for (const browser of [false, true]) {
+    if (browser) await ask(page, ({ player }) => player.output.useBrowser())
+    await float(page, true)
+    await ask(page, async ({ shadowRoot }) => {
+      const video = shadowRoot.pictureInPictureElement
+      video.addEventListener('leavepictureinpicture', (event) => event.stopImmediatePropagation(), {
+        capture: true,
+      })
+      // Let the paused player go idle before the window disappears.
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      await document.exitPictureInPicture()
+    })
+    await expect(page.locator('#away')).toBeHidden()
+    await expect(page.locator('#state')).toHaveText('paused')
+  }
+})
+
 test('a paused floating window shows and clears disc subtitles', async ({ page, browserName }) => {
   test.skip(await windowless(page, browserName), 'This browser has no floating window.')
   await float(page, true)
