@@ -1,12 +1,10 @@
 // The feature matrix. States and counts come from features.json. The words that
 // explain a limit live here, because the data only says that there is one.
 import { strict as assert } from 'node:assert'
-import { readFileSync } from 'node:fs'
-import { checked, coverage, featureCount } from '../features.mjs'
+import { checked, coverage, featureCount, featureTable as data } from '../features.mjs'
 import { latest } from '../data/releases.mjs'
 import { note } from '../lib/ui.mjs'
 
-const data = JSON.parse(readFileSync(new URL('../features.json', import.meta.url), 'utf8'))
 export const ids = data.platforms.map((name) => name.toLowerCase())
 
 const stateOf = (value) =>
@@ -25,7 +23,7 @@ const gateway = 'Needs a gateway, run by your service, that turns the feed into 
 const review =
   'Labels, order and keys are in place. A full review with screen readers is still to come.'
 const pinned = `Version ${latest.version}. Interfaces can still change before 1.0, so pin the exact version.`
-// Exact limits, from the SDK guides and the code. `apple` stands for iOS, macOS
+// Exact limits, from the SDK guides and the code. `apple` stands for macOS, iOS
 // and tvOS where they share one answer.
 const limits = {
   'Servers without range support': {
@@ -653,7 +651,7 @@ export const platformChoices = (label = 'Platform') =>
 
 const page = {
   title: 'Features',
-  description: `All ${featureCount} features of XVP on the web, iOS, macOS, tvOS and Android: what works, what works with limits, and what is planned.`,
+  description: `All ${featureCount} features of XVP on the web, macOS, iOS, tvOS and Android: what works, what works with limits, and what is planned.`,
   styles: ['/pages/features.css'],
   scripts: ['/matrix.js'],
   className: 'features',

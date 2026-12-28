@@ -30,9 +30,8 @@ const player = `<div class="theater">
 </div>`
 
 const languages = { web: 'TypeScript', apple: 'Swift', android: 'Kotlin' }
-const order = ['web', 'ios', 'macos', 'tvos', 'android']
-const screens = order
-  .map((id) => platforms.find((platform) => platform.id === id))
+const screens = platforms
+  .filter(({ sdk }) => sdk)
   .map(({ id, name, sdk, minimum }) => {
     const count = coverage.find((entry) => entry.name === name)
     return `<li><a href="/platforms/${id}/"><strong>${name}</strong><span>${languages[sdk]}</span><span>${minimum}</span><span>${count.full + count.some} of ${featureCount} features</span></a></li>`
@@ -142,7 +141,7 @@ const trace = session()
 const home = {
   title: 'XVP: the open source video engine',
   description:
-    'XVP plays files and live streams on every screen. One engine written in Rust, with players and SDKs for the web, iOS, macOS, tvOS and Android. Free and open source.',
+    'XVP plays files and live streams on every screen. One engine written in Rust, with players and SDKs for the web, macOS, iOS, tvOS and Android. Free and open source.',
   styles: ['/pages/home.css'],
   scripts: ['/sdk/player.js', '/home.js'],
   className: 'home',
@@ -198,7 +197,7 @@ const home = {
   <a class="go" href="/benchmarks/">See all benchmarks</a>
 </section>
 
-<section class="band lights-down" aria-labelledby="trust-title"><div class="wrap">
+<section class="band" aria-labelledby="trust-title"><div class="wrap">
   <div class="chapter-head split">
     <h2 id="trust-title">Tested on bad networks</h2>
     <p>One minute of video, from our test lab. The connection slows to a crawl, then it is gone for ${trace.lost} seconds. The picture gets softer. It never stops.${note('session', 'About this recording', 'The real engine plays a DASH stream in the lab’s simulator, where we decide what the connection does. The last two numbers come from real browsers, which load the video from a test server that fails on purpose.')}</p>

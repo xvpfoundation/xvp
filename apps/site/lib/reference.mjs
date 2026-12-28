@@ -377,7 +377,7 @@ function symbolPage(book, all, page) {
     ...(book.sdk === 'apple' ? [] : [['Import', imports(book, page)]]),
     ...(book.sdk === 'android' ? [['Artifact', `<code>${first.module}</code>`]] : []),
     ...(book.sdk === 'apple'
-      ? [['Platforms', first.platforms ? first.platforms.join(' and ') : 'iOS, macOS and tvOS']]
+      ? [['Platforms', first.platforms ? first.platforms.join(' and ') : 'macOS, iOS and tvOS']]
       : []),
     ...(first.conforms
       ? [['Conforms to', first.conforms.map((name) => `<code>${name}</code>`).join(', ')]]

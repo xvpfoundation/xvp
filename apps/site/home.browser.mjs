@@ -859,8 +859,12 @@ test('error pages offer working recovery links', async (t) => {
 test('platforms show requirements and link to the right player, guide and results without scripts', async (t) => {
   const page = await open(t, { javaScriptEnabled: false })
   await page.goto(origin + 'platforms/')
-  const ids = ['web', 'ios', 'macos', 'tvos', 'android', 'windows', 'linux']
+  const ids = ['web', 'macos', 'ios', 'tvos', 'android', 'windows', 'linux']
   const rows = page.locator('.lineup tbody tr')
+  const mac = page.locator('.lineup #macos .button')
+  assert.equal(await mac.count(), 1)
+  assert.equal(await mac.textContent(), 'Download for Mac')
+  assert.equal(await mac.getAttribute('href'), latest.players.macos.url)
   for (const width of [320, 390, 650, 768, 940, 1031, 1280]) {
     await page.setViewportSize({ width, height: 820 })
     await fits(page, String(width))
@@ -897,17 +901,16 @@ test('platforms show requirements and link to the right player, guide and result
         { url: `https://github.com/xvpfoundation/xvp/blob/main/apps/${id}/README.md#run-it` },
         id,
       )
-      await offers(
-        page.locator('.page-top').getByRole('link', { name: 'View releases' }),
-        { url },
-        id,
-      )
+      await offers(page.locator('#use').getByRole('link', { name: 'View releases' }), { url }, id)
     } else await offers(action, { url }, id)
+    const sdk = page.locator('.page-top .button + .go')
+    assert.equal(await sdk.count(), 1, id)
+    assert.equal(await sdk.textContent(), player ? 'Get the SDK' : 'Get the Web SDK')
+    assert.equal(await sdk.getAttribute('href'), player ? '#start' : '/platforms/web/#start')
     const measured = page.locator('#measured')
     const speed = page.locator('main a[href^="/benchmarks/#bench-"]')
     if (player) {
-      const sdk = page.locator('main a[href="#start"]')
-      assert.equal(await sdk.textContent(), 'Get the SDK')
+      assert.equal(await page.locator('main a[href="#start"]').count(), 1)
       await sdk.click()
       const start = await box(page, '#start-title')
       assert.ok(start.y >= 0 && start.y < page.viewportSize().height, id)
@@ -942,6 +945,135 @@ test('platforms show requirements and link to the right player, guide and result
   assert.equal(await table.locator('thead th:visible').count(), 7)
   assert.ok(await table.evaluate(({ parentElement: el }) => el.scrollWidth > el.clientWidth))
   await fits(page)
+})
+
+test('section backgrounds follow the page appearance outside the player', async (t) => {
+  const page = await open(t, { colorScheme: 'light', reducedMotion: 'reduce' })
+  for (const path of ['', 'about/', 'benchmarks/', 'platforms/web/', 'platforms/macos/']) {
+    await page.goto(origin + path)
+    const band = page.locator('.band')
+    const colors = () =>
+      band.evaluate((el) => {
+        const { backgroundColor, color } = getComputedStyle(el)
+        const rgb = (paint) => paint.match(/\d+/g).slice(0, 3).map(Number)
+        return [rgb(backgroundColor), rgb(color)]
+      })
+    const [paper, ink] = await colors()
+    assert.ok(paper.every((channel) => channel >= 230) && paper[0] > paper[2], path)
+    if (!path) {
+      const label = band.getByText('Gone', { exact: true })
+      assert.equal(
+        await label.evaluate((el) => getComputedStyle(el).backgroundColor),
+        await band.evaluate((el) => getComputedStyle(el).backgroundColor),
+      )
+    }
+    assert.ok(
+      ink.every((channel) => channel < 60),
+      path,
+    )
+    await page.emulateMedia({ colorScheme: 'dark' })
+    const [night, text] = await colors()
+    assert.ok(
+      night.every((channel) => channel < 60),
+      path,
+    )
+    assert.ok(
+      text.every((channel) => channel >= 230),
+      path,
+    )
+    await page.emulateMedia({ colorScheme: 'light' })
+  }
+})
+
+test('the web player shows local playback before the SDK on phones and laptops', async (t) => {
+  const page = await open(t)
+  await page.goto(origin + 'platforms/web/')
+  const intro = page.locator('.page-top')
+  assert.match(await intro.textContent(), /nothing to install/i)
+  assert.equal(await intro.locator('.button').getAttribute('href'), latest.players.web.url)
+  assert.ok((await texts(page, '#keys .visually-hidden')).includes('Question mark'))
+  const sections = await page.locator('main section').evaluateAll((all) => all.map((s) => s.id))
+  for (const id of ['open', 'extensions', 'panel', 'touch', 'keys', 'accessibility']) {
+    assert.ok(sections.includes(id) && sections.indexOf(id) < sections.indexOf('use'), id)
+  }
+  const hero = page.locator('.web-hero img')
+  await page.evaluate(() => document.fonts.ready)
+  await hero.evaluate((image) => image.decode())
+  for (const [width, height] of [
+    [1280, 720],
+    [1440, 900],
+    [390, 844],
+    [320, 740],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await fits(page, String(width))
+    const image = await hero.boundingBox()
+    assert.ok(image.width > 0 && image.y + image.height <= height, String(width))
+    assert.ok(Math.abs(image.width / image.height - 16 / 9) < 0.01)
+    const display = await box(page, '.web-touch img')
+    assert.ok(Math.abs(display.width / display.height - 844 / 390) < 0.01)
+    const tabs = page.getByRole('tab')
+    assert.equal(await tabs.count(), 4)
+    for (const name of ['Playlist', 'Subtitles', 'Chapters', 'Speed']) {
+      await page.getByRole('tab', { name }).click()
+      const panel = page.getByRole('tabpanel', { name })
+      const src = await panel.locator('img').evaluate(async (img) => {
+        await img.decode()
+        return new URL(img.currentSrc).pathname
+      })
+      assert.ok(src.startsWith('/web/' + name.toLowerCase() + '-'))
+      assert.equal(src.endsWith('-720.avif'), width < 768)
+    }
+  }
+})
+
+test('the browser keeps room for the web address with large text', async (t) => {
+  const page = await open(t, phone)
+  await page.goto(origin + 'platforms/web/')
+  await page.addStyleTag({ content: 'html {font-size:200%}' })
+  await page.evaluate(() => document.fonts.ready)
+  const clear = await page.locator('.browser-window > div').evaluate((bar) => {
+    const dots = getComputedStyle(bar, '::before')
+    const last = parseFloat(dots.boxShadow.split(') ').at(-1))
+    const edge = parseFloat(dots.left) + last + parseFloat(dots.width)
+    return bar.querySelector('span').offsetLeft - edge
+  })
+  assert.ok(clear > 0, String(clear))
+})
+
+test('the web and Mac players keep a readable size in short windows', async (t) => {
+  const page = await open(t, { viewport: { width: 820, height: 512 } })
+  for (const id of ['macos', 'web']) {
+    await page.goto(origin + 'platforms/' + id + '/')
+    await page.evaluate(() => document.fonts.ready)
+    const image = await box(page, '.app-overview img')
+    assert.ok(image.width >= 320, id)
+    assert.ok(Math.abs(image.width / image.height - 16 / 9) < 0.01)
+  }
+})
+
+test('the web file drop opens a video and stays still with reduced motion', async (t) => {
+  const page = await open(t, { reducedMotion: 'no-preference' })
+  await page.goto(origin + 'platforms/web/')
+  const scene = page.locator('.web-drop')
+  const playback = scene.locator('img[src*="/web/opened-"]')
+  assert.equal(await playback.count(), 1)
+  const frame = (block) =>
+    scene.evaluate(async (element, block) => {
+      element.scrollIntoView({ block, behavior: 'instant' })
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      return getComputedStyle(element.querySelector('picture:last-of-type')).opacity
+    }, block)
+  for (const viewport of [phone.viewport, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport)
+    assert.equal(await frame('center'), '1')
+    await playback.evaluate((img) => img.decode())
+    assert.equal(await frame('end'), '0')
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.ok(await playback.isHidden())
+  assert.ok(await scene.locator('img').first().isVisible())
+  assert.equal(await scene.evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
 })
 
 test('the web page runs the code that it shows, and the Mac page lights the key that is down', async (t) => {
@@ -1013,6 +1145,64 @@ test('the Mac install button copies the Homebrew command on its own', async (t) 
   assert.equal(await page.evaluate(() => getSelection().toString()), latest.players.macos.brew)
 })
 
+test('the TV sits on the same background as the rest of the page', async (t) => {
+  const page = await open(t)
+  await page.goto(origin + 'platforms/tvos/')
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme })
+    const backgrounds = await page
+      .locator('.page-top, .theater')
+      .evaluateAll((parts) => parts.map((part) => getComputedStyle(part).backgroundColor))
+    assert.equal(backgrounds.length, 2)
+    assert.equal(backgrounds[0], backgrounds[1], colorScheme)
+  }
+})
+
+test('platforms have two even rows of full-height links on phones', async (t) => {
+  const page = await open(t, phone)
+  await page.goto(origin + 'platforms/web/')
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [320, 390, 430, 480, 530]) {
+    await page.setViewportSize({ width, height: 800 })
+    if (width === 530) await page.addStyleTag({ content: '.switch a {letter-spacing:.12em}' })
+    const links = await page
+      .locator('.switch a')
+      .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()))
+    const rows = Object.values(Object.groupBy(links, (link) => link.y))
+    assert.deepEqual(
+      rows.map((row) => row.length),
+      [4, 4],
+      String(width),
+    )
+    assert.ok(links.every((link) => link.height >= 44))
+    assert.ok((await box(page, '.page-top .go')).height >= 44)
+    await fits(page)
+  }
+})
+
+test('the Foundation story follows the introduction with one section gap', async (t) => {
+  const page = await open(t)
+  await page.goto(origin + 'about/')
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 850 })
+    const intro = await box(page, '.page-top')
+    assert.equal((await box(page, '#why-title')).y, intro.y + intro.height)
+  }
+})
+
+test('the time on the missing page fits its track on wide screens and with extra spacing', async (t) => {
+  const page = await open(t, { viewport: { width: 1920, height: 1080 } })
+  await page.goto(origin + 'missing-page/')
+  await page.evaluate(() => document.fonts.ready)
+  const fitsTrack = () => page.locator('.past p').evaluate((p) => p.scrollWidth <= p.clientWidth)
+  assert.ok(await fitsTrack())
+  await page.addStyleTag({ content: '.past * {letter-spacing:.12em;word-spacing:.16em}' })
+  for (const width of [320, 390, 1920]) {
+    await page.setViewportSize({ width, height: 800 })
+    assert.ok(await fitsTrack(), String(width))
+  }
+})
+
 test('switching platforms keeps the links, title and main action in place', async (t) => {
   const page = await open(t)
   const positions = async (id) => {
@@ -1028,7 +1218,7 @@ test('switching platforms keeps the links, title and main action in place', asyn
   for (const width of [320, 390, 960, 1024, 1280, 1512]) {
     await page.setViewportSize({ width, height: 800 })
     const web = await positions('web')
-    for (const id of ['ios', 'macos', 'tvos', 'android', 'windows', 'linux'])
+    for (const id of ['macos', 'ios', 'tvos', 'android', 'windows', 'linux'])
       assert.deepEqual(await positions(id), web, `${id} at ${width}`)
   }
 })
@@ -1332,7 +1522,7 @@ test('feature and roadmap filters narrow by platform, state and text, and work f
   assert.ok(await plain.getByRole('search').isHidden())
   assert.equal(await plain.locator('.matrix tbody tr:visible').count(), rows.length)
   const head = await texts(plain, '.matrix >> nth=0 >> thead th:visible')
-  assert.deepEqual(head, ['Feature', ...data.platforms])
+  assert.deepEqual(head, ['Feature', 'Web', 'macOS', 'iOS', 'tvOS', 'Android'])
   assert.ok(await plain.locator('#meanings-title').isVisible())
   // The names of the platforms stay in view above a long table.
   await plain

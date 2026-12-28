@@ -3,32 +3,32 @@
 // talks about, and the build stops when one of them no longer has that state.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { platforms } from '../platforms.mjs'
 import { setups, standings } from '../benchmark.mjs'
 import { downloadGroups } from '../downloads.mjs'
-import { areas, checked, coverage, featureCount } from '../features.mjs'
+import { areas, checked, coverage, featureCount, featureTable as data } from '../features.mjs'
 import { formatTest } from '../formats.mjs'
 import { parseRuns, readTable } from '../results.mjs'
 import { latest, releases } from '../data/releases.mjs'
 import { code } from '../lib/code.mjs'
 import { github } from '../lib/layout.mjs'
 import { bars, link, more, note, number } from '../lib/ui.mjs'
-import { appWindow, fileIcons, poster, screen, streams } from '../lib/visuals.mjs'
+import {
+  appWindow,
+  browserWindow,
+  fileIcons,
+  poster,
+  screen,
+  streams,
+  webDrop,
+} from '../lib/visuals.mjs'
 
-const order = [
-  ['web', 'Web'],
-  ['ios', 'iOS'],
-  ['macos', 'macOS'],
-  ['tvos', 'tvOS'],
-  ['android', 'Android'],
-  ['windows', 'Windows'],
-  ['linux', 'Linux'],
-]
-const kits = { web: 'web', ios: 'apple', macos: 'apple', tvos: 'apple', android: 'android' }
+const order = platforms.map(({ id, name }) => [id, name])
+const kits = Object.fromEntries(platforms.map(({ id, sdk }) => [id, sdk]))
 const kit = (id) => latest.sdks[kits[id]]
 const names = Object.fromEntries(order)
 
 // What features.json says about one feature on one platform.
-const data = JSON.parse(readFileSync(new URL('../features.json', import.meta.url), 'utf8'))
 const statuses = new Map(
   data.sections.flatMap(({ rows }) => rows.map(([name, ...all]) => [name, all])),
 )
@@ -74,24 +74,27 @@ const switcher = (current) =>
     )
     .join('')}</nav>`
 
-const getSDK = '<a class="go" href="#start">Get the SDK</a>'
+const viewReleases = `<a class="go" href="${releases}">View releases</a>`
+const macDownload = { ...latest.players.macos, label: 'Download for Mac' }
+const actionButton = (action) => `<a class="button quiet" ${link(action)}>${action.label}</a>`
 
-function intro(id, text, action, related = '') {
+function intro(id, text, action) {
+  const sdk = kits[id]
+    ? '<a class="go" href="#start">Get the SDK</a>'
+    : '<a class="go" href="/platforms/web/#start">Get the Web SDK</a>'
   return `<div class="wrap page-top">
     ${switcher(id)}
     <h1>XVP for ${id === 'web' ? 'the web' : names[id]}</h1>
     <p>${text}</p>
-    <div class="actions"><a class="button quiet" ${link(action)}>${action.label}</a>${related}</div>
+    <div class="actions">${actionButton(action)}${sdk}</div>
   </div>`
 }
 
 function inDevelopment(id, devices, tool) {
-  return intro(
-    id,
-    `XVP is still in development for ${devices}.`,
-    { label: `Build with ${tool}`, url: `${github}/blob/main/apps/${id}/README.md#run-it` },
-    `<a class="go" href="${latest.players[id].url}">View releases</a>`,
-  )
+  return intro(id, `XVP is still in development for ${devices}.`, {
+    label: `Build with ${tool}`,
+    url: `${github}/blob/main/apps/${id}/README.md#run-it`,
+  })
 }
 
 const guide = (id) => `/docs/${kits[id]}/`
@@ -106,9 +109,9 @@ const moves = (list) =>
 /** One mark for each test file. */
 const marks = ({ name, outcomes, played }, ours) =>
   `<div class="tally${ours ? ' ours' : ''}"><span>${name}</span><span class="files" aria-hidden="true">${outcomes.map((one) => `<i${one === 'Both' ? ' class="on"' : ''}></i>`).join('')}</span><b>${played}<span class="visually-hidden"> of ${files.length}</span></b></div>`
-const formats = (id, text) => `<figure class="tallies">
+const formats = (id, text, other = tested[id].best) => `<figure class="tallies">
     <figcaption>${text}</figcaption>
-    ${marks(tested[id].ours, true)}${marks(tested[id].best)}
+    ${marks(tested[id].ours, true)}${marks(other)}
     <p>Each mark is one file. A lit mark played with picture and sound. <a href="/benchmarks/#formats-title">See every file</a></p>
   </figure>`
 
@@ -172,22 +175,25 @@ function next(id, title, list) {
 
 /* All of them, side by side. */
 
-const short = (id) => {
-  if (id === 'web') return ['Web player', '']
-  return ['On GitHub', `, XVP for ${names[id]}`]
+const rowAction = (id) => {
+  if (id === 'macos') return actionButton(macDownload)
+  const label =
+    id === 'web'
+      ? 'Web player'
+      : `On GitHub<span class="visually-hidden">, XVP for ${names[id]}</span>`
+  return `<a class="go" ${link(latest.players[id])}>${label}</a>`
 }
 const line = ([id, name]) => {
   const title = `<th scope="row" role="rowheader"><a id="${id}-title" href="/platforms/${id}/">${name}</a></th>`
   if (!kits[id])
     return `<tr id="${id}" role="row">${title}<td role="cell" class="later" colspan="3">Planned. Until then, the web player works there.</td><td role="cell" class="act"><a class="go" ${link(latest.players.web)}>Web player<span class="visually-hidden"> on ${name}</span></a></td></tr>`
   const { works: sum, full, some } = counts[id]
-  const [verb, rest] = short(id)
   const needs = id === 'web' ? 'A current browser' : latest.players[id].detail.split(',')[0]
   return `<tr id="${id}" role="row">${title}
     <td role="cell" data-label="Runs on">${needs}</td>
     <td role="cell" data-label="SDK">${kit(id).language}</td>
     <td role="cell" data-label="Features">${sum} of ${featureCount}<span class="share" aria-hidden="true"><i style="--share:${full / featureCount}"></i><i class="some" style="--share:${some / featureCount}"></i></span></td>
-    <td role="cell" class="act"><a class="go" ${link(latest.players[id])}>${verb}<span class="visually-hidden">${rest}</span></a></td></tr>`
+    <td role="cell" class="act">${rowAction(id)}</td></tr>`
 }
 
 // Rows of the comparison: what to call it, and its name in features.json.
@@ -273,7 +279,110 @@ const hub = {
 </section>`,
 }
 
-/* Web: the SDK runs on the page. */
+const wide = '(min-width: 77rem) 70rem, 91vw'
+const half = '(min-width: 77rem) 41rem, (min-width: 60rem) 54vw, 91vw'
+
+const spoken = {
+  '⌘': 'Command',
+  '←': 'Left arrow',
+  '→': 'Right arrow',
+  '↑': 'Up arrow',
+  '↓': 'Down arrow',
+  ',': 'Comma',
+  '.': 'Period',
+  '?': 'Question mark',
+  '[': 'Left bracket',
+  ']': 'Right bracket',
+  '=': 'Equals',
+}
+function shortcut([all, what]) {
+  const command = all[0] === '⌘'
+  const label = all.map((key) => spoken[key] ?? key).join(command ? ' plus ' : ' or ')
+  const caps = all
+    .map((key) => `<kbd aria-hidden="true" data-key="${command ? all.join('') : key}">${key}</kbd>`)
+    .join(command ? '<span aria-hidden="true">+</span>' : '<span aria-hidden="true">or</span>')
+  return `<div><dt><span class="visually-hidden">${label}</span>${caps}</dt><dd>${what}</dd></div>`
+}
+
+function fileSamples(examples, other = []) {
+  return `${fileIcons(new Set([...examples, ...other].map(([, symbol]) => symbol)))}
+  <ul class="file-samples">${examples
+    .map(
+      ([end, symbol]) =>
+        `<li><a href="/formats/?q=.${end}"><svg aria-hidden="true"><use href="#file-${symbol}"/></svg>.${end}</a></li>`,
+    )
+    .join('')}</ul>`
+}
+
+function tour(app, label, panels) {
+  return `<div class="tour" data-tabs>
+      <div class="segments" role="tablist" aria-label="${label}" hidden>${panels.map(([id, name]) => `<button type="button" role="tab" id="tab-${id}" aria-controls="part-${id}">${name}</button>`).join('')}</div>
+      ${panels
+        .map(
+          ([id, , text, alt]) =>
+            `<div id="part-${id}" role="tabpanel" tabindex="0" aria-labelledby="tab-${id}"><p class="lead">${text}</p>${appWindow(id, wide, alt, { app, panel: true })}</div>`,
+        )
+        .join('\n      ')}
+    </div>`
+}
+
+/* The web player and the SDK behind it. */
+
+const webFiles = [
+  ['mkv', 'Film'],
+  ['mp4', 'Play'],
+  ['mov', 'Clapperboard'],
+  ['webm', 'Film'],
+  ['avi', 'Clapperboard'],
+  ['flac', 'AudioLines'],
+  ['mp3', 'Music2'],
+  ['srt', 'Captions'],
+]
+const nativeVideo = formatTest.results
+  .find(({ id }) => id === 'web')
+  .players.find(({ name }) => name === 'Native video')
+
+const webPanels = [
+  [
+    'playlist',
+    'Playlist',
+    'Drop a folder to play its files in order. Part 2 comes before Part 10.',
+    'Six videos in a playlist with the current one checked.',
+  ],
+  [
+    'subtitles',
+    'Subtitles',
+    'Drop a subtitle file onto a playing video, or open both together. Adjust the timing in the menu.',
+    'Two subtitle files and controls for size, color, background, delay and screen readers.',
+  ],
+  [
+    'chapters',
+    'Chapters',
+    'Jump to a chapter by name. The marks on the timeline show where each one starts.',
+    'Six chapters with start times and a matching set of marks on the timeline.',
+  ],
+  [
+    'speed',
+    'Speed',
+    'Slow down a difficult passage or catch up at twice the speed.',
+    'Playback speed set to 1.25×, with presets from 0.5× to 2×.',
+  ],
+]
+
+const webKeys = [
+  [['Space', 'K'], 'Play or pause'],
+  [['←', '→'], 'Back or forward 5 seconds'],
+  [['J', 'L'], 'Back or forward 10 seconds'],
+  [[',', '.'], 'Previous or next frame'],
+  [['↑', '↓'], 'Volume up or down'],
+  [['M'], 'Mute or unmute'],
+  [['C'], 'Show or hide subtitles'],
+  [['F'], 'Full screen'],
+  [['I'], 'Picture in Picture when available'],
+  [['P', 'N'], 'Previous or next video'],
+  [['O'], 'Open another file'],
+  [['?'], 'Show keyboard shortcuts'],
+]
 
 const own = downloadGroups(parseRuns(readTable('downloads.csv'))).filter(
   ({ player }) => player === 'XVP',
@@ -293,21 +402,72 @@ const rival = (test) =>
 const seek = (name) => row('web-hls', 'seek', name).text
 
 check('web', {
-  works: ['Local files and bundled media', 'HLS on demand and live', 'M3U and PLS channel lists'],
+  works: [
+    'Local files and bundled media',
+    'HLS on demand and live',
+    'M3U and PLS channel lists',
+    'Matroska and WebM',
+    'AVI, ASF, WMV and FLV',
+    'External SRT, WebVTT and ASS',
+    'Chapter list and chapter jumps',
+    'Playback rate from 0.5× to 2×',
+    'Queue edits, next and previous',
+  ],
   planned: ['Bitstream passthrough to receivers'],
 })
 const web = {
   title: 'XVP for the web',
   breadcrumb: 'Web',
-  description: `XVP plays files, HLS, DASH and live streams in the browser, with nothing to install. ${counts.web.works} of ${featureCount} features work, and the SDK is one package.`,
+  description: `Play MKV, MP4, AVI and FLAC in your browser. Nothing to install or upload. Add the same player to your site with the XVP Web SDK.`,
   styles: ['/pages/platforms.css'],
   scripts: ['/platforms.js'],
   className: 'platform web',
-  body: `${intro('web', 'Play a file or stream in your browser. Local files stay on your device.', latest.players.web, getSDK)}
+  body: `<div class="app-overview">
+  ${intro('web', 'Play MKV, MP4 and FLAC files. Nothing to install or upload.', latest.players.web)}
+  <div class="wrap web-hero">
+    ${browserWindow(appWindow('player', wide, 'An MKV playing on xvp.app with a timeline, volume, Picture in Picture and full screen controls.', { app: 'web', first: true }))}
+  </div>
+</div>
 
-<section class="wrap run" id="use" aria-labelledby="use-title">
+<section class="chapter wrap app-pair" id="open" aria-labelledby="open-title">
+  ${head('open', 'Your files stay on your device.', 'Drop a video on xvp.app or choose a file from your phone. It plays right in the tab, without an account.', false)}
+  ${webDrop(half)}
+</section>
+
+<section class="chapter wrap" id="extensions" aria-labelledby="extensions-title">
+  ${head('extensions', 'Beyond MP4', 'Watch an old AVI or listen to a lossless album without converting it. If the browser needs help, XVP loads a decoder for that file.')}
+  ${fileSamples(webFiles)}
+  <a class="go" href="/formats/">Check a format or codec</a>
+  ${formats('web', 'XVP and the built-in player in Chrome', nativeVideo)}
+</section>
+
+<section class="band" id="panel" aria-labelledby="panel-title">
+  <div class="wrap">
+    ${head('panel', 'While you watch', 'Open Settings to see the tracks, chapters and playback controls available for your video.')}
+    ${tour('web', 'Web player settings', webPanels)}
+  </div>
+</section>
+
+<section class="chapter wrap app-pair reverse" id="touch" aria-labelledby="touch-title">
+  ${head('touch', 'From laptop to phone', 'Open xvp.app in Chrome, Edge, Firefox or Safari. On a touch screen, double-tap either side to skip ten seconds. Press and hold to watch at twice the speed.', false)}
+  <div class="web-touch">
+    ${appWindow('touch', half, 'The touch controls place pause and skip buttons in the middle of the video.', { app: 'web' })}
+  </div>
+</section>
+
+<section class="chapter wrap" id="keys" aria-labelledby="keys-title">
+  ${head('keys', 'Keyboard shortcuts', 'Press the question mark key while a video is open to see the shortcuts in the player.')}
+  <dl class="keys">${webKeys.map(shortcut).join('')}</dl>
+</section>
+
+<section class="chapter wrap" id="accessibility" aria-labelledby="accessibility-title">
+  ${head('accessibility', 'Accessibility', 'Adjust the size, color and background of subtitles. Turn on “Read by screen readers” in the Subtitles menu to hear text captions as they appear.')}
+</section>
+
+<section class="chapter wrap run" id="use" aria-labelledby="use-title">
   <div>
-    <h2 id="use-title">Add it to a page</h2>
+    <h2 id="use-title">Powered by the Web SDK</h2>
+    <p class="lead">Use the same player as xvp.app on your site, or build your own controls. The SDK also plays HLS and DASH streams.</p>
     ${code(
       'JavaScript',
       `import { createPlayer } from 'xvp-web'
@@ -335,14 +495,13 @@ player.play() // after a click`,
     'When a page loads more',
     `<p>The first ${megabytes(core.gzip)} hold the engine and the readers for MP4, MKV and WebM. Sound and picture decoders arrive only when a file needs them. ${files.length - light} of our ${files.length} test files need FFmpeg, which brings the total to as much as ${megabytes(heaviest.gzip)}.</p><p>An app can leave FFmpeg out and still play the other ${light}, with picture and sound.</p>`,
   )}</div>
-  ${formats('web', 'Test files that play, against the best of the others')}
 </section>
 
 ${works('web')}
 
 ${build('web', {
-  title: 'The web package',
-  text: 'The finished player is one element. The code at the top of this page runs the engine alone, for controls of your own.',
+  title: 'Get the Web SDK',
+  text: 'Add one HTML element for the player, its controls and a subtitle track. The JavaScript example above uses the engine on its own.',
   needs: 'A bundler, or a folder on your server',
   written: 'HTML',
   sample: `<script type="module">
@@ -378,27 +537,6 @@ const keys = [
   [['⌘', 'O'], 'Open files or a folder'],
   [['⌘', 'L'], 'Open Location'],
 ]
-const spoken = {
-  '⌘': 'Command',
-  '←': 'Left arrow',
-  '→': 'Right arrow',
-  '↑': 'Up arrow',
-  '↓': 'Down arrow',
-  ',': 'Comma',
-  '.': 'Period',
-  '[': 'Left bracket',
-  ']': 'Right bracket',
-  '=': 'Equals',
-}
-function shortcut([all, what]) {
-  const command = all[0] === '⌘'
-  const label = all.map((key) => spoken[key] ?? key).join(command ? ' plus ' : ' or ')
-  const caps = all
-    .map((key) => `<kbd aria-hidden="true" data-key="${command ? all.join('') : key}">${key}</kbd>`)
-    .join(command ? '<span aria-hidden="true">+</span>' : '<span aria-hidden="true">or</span>')
-  return `<div><dt><span class="visually-hidden">${label}</span>${caps}</dt><dd>${what}</dd></div>`
-}
-
 // Match the Mac column in the format guide. A file can have more than one reader.
 const extensions = (ids, states = 'fl') =>
   groups
@@ -455,8 +593,6 @@ const directory = types
   )
   .join('')
 
-const wide = '(min-width: 77rem) 70rem, 91vw'
-const half = '(min-width: 77rem) 41rem, (min-width: 60rem) 54vw, 91vw'
 const panels = [
   [
     'picture',
@@ -541,19 +677,19 @@ const macos = {
   styles: ['/pages/platforms.css'],
   scripts: ['/platforms.js'],
   className: 'platform macos',
-  body: `<div class="mac-overview">
-  ${intro('macos', 'Play files and streams on a Mac with Apple silicon and macOS 15 or later.', { ...latest.players.macos, label: 'Download for Mac' })}
+  body: `<div class="app-overview">
+  ${intro('macos', 'Play files and streams on a Mac with Apple silicon and macOS 15 or later.', macDownload)}
   <div class="wrap mac-hero">
     ${appWindow('player', wide, 'Playback controls and chapter markers along the bottom of the video.', { first: true })}
   </div>
 </div>
 
-<section class="chapter wrap mac-pair" id="windows" aria-labelledby="windows-title">
+<section class="chapter wrap app-pair" id="windows" aria-labelledby="windows-title">
   ${head('windows', 'Pick up where you left off', 'Search Recents and press Return to resume. Open a private window to watch without saving your history.', false)}
   ${appWindow('welcome', half, 'The Welcome window shows thumbnails and progress bars for three recent videos.')}
 </section>
 
-<section class="chapter wrap mac-pair reverse" id="open" aria-labelledby="open-title">
+<section class="chapter wrap app-pair reverse" id="open" aria-labelledby="open-title">
   ${head('open', 'Drop in your subtitles', 'Drag a subtitle file onto a video as it plays. If both files share a name and a folder, XVP pairs them automatically.', false)}
   <div class="mac-drop">
     ${appWindow('drop', half, 'A dotted outline marks the drop area for subtitles.')}
@@ -562,22 +698,14 @@ const macos = {
   </div>
 </section>
 
-<section class="band lights-down" id="panel" aria-labelledby="panel-title">
+<section class="band" id="panel" aria-labelledby="panel-title">
   <div class="wrap">
     ${head('panel', 'One panel, five views', 'Fine-tune the sound or choose what plays next. The panel floats over the video, so the picture stays the same size.')}
-    <div class="tour" data-tabs>
-      <div class="segments" role="tablist" aria-label="Parts of the panel" hidden>${panels.map(([id, name]) => `<button type="button" role="tab" id="tab-${id}" aria-controls="part-${id}">${name}</button>`).join('')}</div>
-      ${panels
-        .map(
-          ([id, , text, alt]) =>
-            `<div id="part-${id}" role="tabpanel" tabindex="0" aria-labelledby="tab-${id}"><p class="lead">${text}</p>${appWindow(id, wide, alt, { panel: true })}</div>`,
-        )
-        .join('\n      ')}
-    </div>
+    ${tour('macos', 'Parts of the panel', panels)}
   </div>
 </section>
 
-<section class="chapter wrap mac-pair" id="pip" aria-labelledby="pip-title">
+<section class="chapter wrap app-pair" id="pip" aria-labelledby="pip-title">
   ${head('pip', 'Picture in Picture', 'Keep watching while you take notes or browse the web. Play, pause or skip ahead in the floating window.', false)}
   <div class="mac-pip">
     ${appWindow('inline', half, 'The main player shows the Return to Window button.')}
@@ -585,12 +713,12 @@ const macos = {
   </div>
 </section>
 
-<section class="chapter wrap mac-pair reverse" id="languages" aria-labelledby="languages-title">
+<section class="chapter wrap app-pair reverse" id="languages" aria-labelledby="languages-title">
   ${head('languages', 'Subtitles in two languages', 'Read the original dialogue and a translation together. Load two text subtitle files and sync each one separately.', false)}
   ${appWindow('dialogue', half, 'Spanish subtitles at the top of the video and English at the bottom.')}
 </section>
 
-<section class="chapter wrap mac-pair" id="timeline" aria-labelledby="timeline-title">
+<section class="chapter wrap app-pair" id="timeline" aria-labelledby="timeline-title">
   ${head('timeline', 'Customize the controls', 'Drag the controls clear of subtitles or a scoreboard. Control-click the bar to choose which buttons stay in view.', false)}
   <div class="mac-controls">
     ${appWindow('compact', half, '')}
@@ -617,13 +745,7 @@ const macos = {
 
 <section class="chapter wrap" id="extensions" aria-labelledby="extensions-title">
   ${head('extensions', 'Supported file types', 'Select an extension to check format support. Playback also depends on the codecs inside the file.')}
-  ${fileIcons(new Set([...examples, ...types].map(([, symbol]) => symbol)))}
-  <ul class="mac-files">${examples
-    .map(
-      ([end, symbol]) =>
-        `<li><a href="/formats/?q=.${end}"><svg aria-hidden="true"><use href="#file-${symbol}"/></svg>.${end}</a></li>`,
-    )
-    .join('')}</ul>
+  ${fileSamples(examples, types)}
   ${more(
     `All ${endings.size} extensions`,
     `<dl class="mac-extensions">${directory}</dl>
@@ -677,7 +799,6 @@ const macos = {
     <div class="chapter-head">
       <h2 id="measured-title">Powered by the XVP SDK</h2>
       <p>In our tests, XVP showed the first frame sooner than AVPlayer for both local files and HLS streams.${note('speed', 'How we measured', `Median time to the first frame over six runs on ${host('apple')}. Each player opened the same H.264 file in a new process. We used a build based on XVP Apple 0.1.1. For HLS, we used a 50 Mbps connection with 40 ms added per request. The libVLC 3.0.24 size includes all plugins.`)}</p>
-      ${getSDK}
     </div>
     ${dial}
   </div>
@@ -773,7 +894,7 @@ const ios = {
     ['Choose where to listen', 'Headphones, a speaker or a TV.'],
     ['Come back later', 'A video goes on where you stopped.'],
   ])}
-  ${getSDK}
+  ${viewReleases}
 </section>
 
 <section class="chapter wrap" id="measured" aria-labelledby="measured-title">
@@ -844,9 +965,7 @@ const tvos = {
   className: 'platform tvos',
   body: `${inDevelopment('tvos', 'Apple TV with tvOS 18 or later', 'Xcode')}
 
-<section class="theater lights-down">
-  <div class="wrap">${screen('tv', 'A television that plays a video')}</div>
-</section>
+<div class="wrap theater">${screen('tv', 'A television that plays a video')}</div>
 
 <section class="chapter wrap" id="use" aria-labelledby="use-title">
   ${head('use', 'Longer jumps with each press', `One press moves ten seconds. Keep pressing and the steps grow, first to thirty seconds and then to a minute. Stop or turn around, and they are small again.${note('scan', 'When the steps grow', 'The fourth quick press jumps 30 seconds in anything longer than 5 minutes. The eighth jumps a minute in anything longer than 10. Quick means less than 0.4 seconds apart. For your own timeline, the SDK has the same steps as a small type, which can also start with 5, 15 or 30 seconds.')}`)}
@@ -861,7 +980,7 @@ const tvos = {
     ['Down', 'Goes to the menu with subtitles, sound, quality, chapters and speed.'],
     ['Back', 'Takes the controls away first, and leaves the video with the next press.'],
   ])}
-  ${getSDK}
+  ${viewReleases}
 </section>
 
 <section class="chapter wrap" aria-labelledby="match-title">
@@ -1005,7 +1124,7 @@ const android = {
       'The remote does everything. The TV needs a 64-&NoBreak;bit system, and many still have a 32-&NoBreak;bit one.',
     ],
   ])}
-  ${getSDK}
+  ${viewReleases}
 </section>
 
 <section class="chapter wrap" id="decoders" aria-labelledby="decoders-title">
@@ -1058,10 +1177,10 @@ const windows = {
   title: 'XVP for Windows',
   breadcrumb: 'Windows',
   description:
-    'A native XVP player for Windows is planned. See what comes first, and play files and streams on Windows today with the web player.',
+    'A native XVP player for Windows is planned. See what comes first, and play local files on Windows today with the web player.',
   styles: ['/pages/platforms.css'],
   className: 'platform windows',
-  body: `${intro('windows', 'A native Windows app is planned. For now, watch in your browser.', latest.players.web, '<a class="go" href="/platforms/roadmap/">See the roadmap</a>')}
+  body: `${intro('windows', 'A native Windows app is planned. For now, watch in your browser.', latest.players.web)}
 
 <section class="wrap" id="next" aria-labelledby="next-title">
   <h2 id="next-title" class="visually-hidden">What comes first</h2>
@@ -1092,13 +1211,14 @@ const linux = {
     'A native XVP player for Linux is planned. The engine already runs on Linux, and you can test it yourself. Until the player is here, use the web player.',
   styles: ['/pages/platforms.css'],
   className: 'platform linux',
-  body: `${intro('linux', 'The engine runs on Linux. A native player is planned.', latest.players.web, `<a class="go" href="${github}">See the source</a>`)}
+  body: `${intro('linux', 'The engine runs on Linux. A native player is planned.', latest.players.web)}
 
 <section class="wrap run" aria-labelledby="try-title">
   <div>
     <h2 id="try-title">Run the engine’s tests</h2>
     <p class="lead">These lines hand the engine thousands of damaged playlists, subtitles and videos. It has to read each one or refuse it. A crash or a hang fails the test.</p>
     <p class="lead">On ${number(1500)} random sessions, the engine made the same decisions on Linux, Windows and macOS.</p>
+    <a class="go" href="${github}">See the source</a>
   </div>
   ${code('Terminal', `git clone "${github}"\ncd xvp\ncargo test -p xvp-core`)}
 </section>
@@ -1121,7 +1241,7 @@ const linux = {
   ${screen('laptop', 'A browser that plays a video')}
   <div>
     <h2 id="today-title">Watch in a browser today</h2>
-    <p class="lead">The web player opens files and streams in your browser, with ${counts.web.works} of ${featureCount} features. Your files stay on your machine.</p>
+    <p class="lead">The web player opens files in your browser, with ${counts.web.works} of ${featureCount} features. Your files stay on your machine.</p>
     <a class="go" href="/platforms/web/">See XVP for the web</a>
   </div>
 </section>`,

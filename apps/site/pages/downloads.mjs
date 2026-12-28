@@ -1,5 +1,6 @@
 // Get XVP: the app for the visitor's device, every other player and the SDKs. The files are on
 // GitHub, and data/releases.mjs says where.
+import { platforms } from '../platforms.mjs'
 import { latest, releases } from '../data/releases.mjs'
 import { code } from '../lib/code.mjs'
 import { github } from '../lib/layout.mjs'
@@ -9,22 +10,15 @@ const web = latest.players.web
 
 // In the order of the home page. A platform without a player of its own offers
 // the web player and says what comes next.
-const screens = [
-  ['macos', 'macOS', 'Mac with '],
-  ['ios', 'iOS', 'iPhone or iPad with '],
-  ['tvos', 'tvOS', 'Apple TV with '],
-  ['android', 'Android', ''],
-  ['web', 'Web', ''],
-  ['windows', 'Windows'],
-  ['linux', 'Linux'],
-].map(([id, name, device]) => {
+const devices = { macos: 'Mac with ', ios: 'iPhone or iPad with ', tvos: 'Apple TV with ' }
+const screens = platforms.map(({ id, name }) => {
   const player = latest.players[id]
   return {
     id,
     name,
     label: player?.label ?? web.label,
     url: player?.url ?? web.url,
-    detail: player ? device + player.detail : 'Planned. Works on the web today.',
+    detail: player ? (devices[id] ?? '') + player.detail : 'Planned. Works on the web today.',
     planned: !player,
   }
 })
@@ -49,7 +43,7 @@ const row = ({ id, name, label, url, detail }) => `<li id="${id}">
 const downloads = {
   title: 'Get XVP',
   description:
-    'Get the XVP apps and SDKs for macOS, iOS, tvOS, Android and the web from GitHub, or open the web player. Free and open source.',
+    'Get the XVP apps and SDKs for the web, macOS, iOS, tvOS and Android from GitHub, or open the web player. Free and open source.',
   styles: ['/pages/downloads.css'],
   scripts: ['/downloads.js'],
   className: 'downloads',

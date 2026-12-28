@@ -430,7 +430,7 @@ test('the index beside a long page and the one above it have the same entries', 
 })
 
 test('all seven platforms have the same order and requirements everywhere', async () => {
-  const ids = ['web', 'ios', 'macos', 'tvos', 'android', 'windows', 'linux']
+  const ids = ['web', 'macos', 'ios', 'tvos', 'android', 'windows', 'linux']
   const home = await html('/')
   const platforms = await html('/platforms/')
   const downloads = await html('/downloads/')
@@ -445,10 +445,21 @@ test('all seven platforms have the same order and requirements everywhere', asyn
     ids,
   )
   const offered = [...downloads.matchAll(/<li id="(\w+)">\s*<h3>/g)].map((m) => m[1])
-  assert.deepEqual([...offered].sort(), [...ids].sort())
+  assert.deepEqual(offered, ids)
   for (const id of ids) {
     const page = await html('/platforms/' + id + '/')
     assert.ok(page.includes(`href="/platforms/${id}/" aria-current="page"`), id)
+    for (const links of [
+      page.split('<nav class="switch"')[1].split('</nav>')[0],
+      page.split('<footer')[1],
+    ])
+      assert.deepEqual(
+        [...links.matchAll(/href="\/platforms\/(\w+)\/"/g)]
+          .map((m) => m[1])
+          .filter((name) => ids.includes(name)),
+        ids,
+        id,
+      )
     for (const list of [platforms, downloads])
       assert.ok(list.includes('href="/platforms/' + id + '/"'), id)
     // A number such as 17.4 or 8 is the oldest system that a player runs on.
@@ -655,6 +666,9 @@ test('format comparison counts and tables match the recorded runs', async () => 
 
 test('feature tables, platform counts and the roadmap match the feature data', async () => {
   const data = JSON.parse(readFileSync('features.json', 'utf8'))
+  const names = ['Web', 'macOS', 'iOS', 'tvOS', 'Android']
+  assert.deepEqual(names.toSorted(), data.platforms.toSorted())
+  const cell = (row, name) => row[data.platforms.indexOf(name) + 1]
   const rows = data.sections.flatMap((section) => section.rows)
   const kind = (status) =>
     typeof status !== 'string'
@@ -683,18 +697,17 @@ test('feature tables, platform counts and the roadmap match the feature data', a
     // An unconfirmed status is never shown as if it had been checked.
     assert.deepEqual(
       Array.from(table.matchAll(/<td [^>]*data-state="(\w+)">/g), (m) => m[1]),
-      section.rows.flatMap((row) => row.slice(1).map(kind)),
+      section.rows.flatMap((row) => names.map((name) => kind(cell(row, name)))),
       section.id,
     )
   }
   // Count again from the data, apart from the pages' own arithmetic.
-  const works = data.platforms.map(
-    (_, column) =>
-      rows.filter((row) => ['works', 'limited'].includes(kind(row[column + 1]))).length,
+  const works = names.map(
+    (name) => rows.filter((row) => ['works', 'limited'].includes(kind(cell(row, name)))).length,
   )
   const mac = (await html('/platforms/macos/')).split('id="works"')[1].split('</section>')[0]
   assert.ok(mac.includes('<h2 id="works-title">This is just the start</h2>'))
-  assert.ok(mac.includes(`${works[data.platforms.indexOf('macOS')]} of ${rows.length} features`))
+  assert.ok(mac.includes(`${works[names.indexOf('macOS')]} of ${rows.length} features`))
   for (const page of [await html('/'), await html('/platforms/')])
     assert.deepEqual(
       Array.from(
@@ -715,7 +728,7 @@ test('feature tables, platform counts and the roadmap match the feature data', a
   for (const [index, row] of planned.entries())
     assert.deepEqual(
       Array.from(items[index][2].matchAll(/class="where">([^<]+)</g), (m) => m[1]),
-      data.platforms.filter((_, column) => row[column + 1] === 'Planned'),
+      names.filter((name) => cell(row, name) === 'Planned'),
       row[0],
     )
   assert.ok(roadmap.includes(`${planned.length} features planned`))

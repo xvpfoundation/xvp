@@ -38,9 +38,6 @@
       max-width: 100%;
       white-space: normal;
     }
-    .past p {
-      font-size: 17vw;
-    }
     h3,
     a > strong,
     .prose li {
@@ -81,11 +78,6 @@
     .duel {
       display: block;
       overflow-x: auto;
-    }
-    .past p {
-      max-width: 100%;
-      font-size: min(15vw, 9em);
-      overflow: hidden;
     }
     h1 {
       overflow-wrap: anywhere;

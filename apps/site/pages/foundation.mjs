@@ -33,7 +33,7 @@ const about = {
   <p>We look after a video engine, the players built on it and the tools that bring it into other apps.</p>
 </div>
 
-<section class="chapter wrap story" id="why" aria-labelledby="why-title">
+<section class="wrap story" id="why" aria-labelledby="why-title">
   <h2 id="why-title">Why we do this</h2>
   <div>
     <p>A family video can outlast the phone that recorded it. Years later you see the candles go out, and nobody sings. The sound is still in the file. The new device just has nothing that can play it.</p>
@@ -41,7 +41,7 @@ const about = {
   </div>
 </section>
 
-<section class="band lights-down" aria-label="Mission and vision">
+<section class="band" aria-label="Mission and vision">
   ${backdrop()}
   <div class="wrap"><dl class="brand-purpose" id="purpose">
     <div id="vision"><dt>Our vision</dt><dd>A video you save today should still play years from now, on a device no one has designed yet.</dd></div>

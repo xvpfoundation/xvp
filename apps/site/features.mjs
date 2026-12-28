@@ -2,10 +2,20 @@
 // each area. Each cell is a status, or
 // { claim } for a status that was carried over from older notes and not
 // confirmed against the code.
+import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { platforms as screens } from './platforms.mjs'
 
 const data = JSON.parse(readFileSync(new URL('features.json', import.meta.url), 'utf8'))
-const { platforms, sections } = data
+// The stored columns keep their original order when the site changes its navigation.
+const platforms = screens.filter(({ sdk }) => sdk).map(({ name }) => name)
+const columns = platforms.map((name) => data.platforms.indexOf(name) + 1)
+assert.deepEqual(platforms.toSorted(), data.platforms.toSorted())
+const sections = data.sections.map((section) => ({
+  ...section,
+  rows: section.rows.map((row) => [row[0], ...columns.map((at) => row[at])]),
+}))
+export const featureTable = { platforms, sections }
 export const checked = new Date(data.checked + 'T00:00:00Z').toLocaleDateString('en-US', {
   day: 'numeric',
   month: 'long',

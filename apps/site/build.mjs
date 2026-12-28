@@ -16,6 +16,7 @@ import { buildMedia, writeFilmSizes, writePreviews } from './media.mjs'
 import { restorePublishedAssets } from './published-assets.mjs'
 import { askGitHub } from './contributors.mjs'
 import { readNetwork } from './network.mjs'
+import { platforms } from './platforms.mjs'
 import { errors, pages } from './pages.mjs'
 import { discoveryFiles, metadata, skillFiles } from './seo.mjs'
 import { buildSync } from 'esbuild'
@@ -96,12 +97,7 @@ const shortcuts = {
   download: 'downloads',
   codecs: 'formats',
   brand: 'guide',
-  ...Object.fromEntries(
-    ['web', 'ios', 'macos', 'tvos', 'android', 'windows', 'linux'].map((id) => [
-      id,
-      `platforms/${id}`,
-    ]),
-  ),
+  ...Object.fromEntries(platforms.map(({ id }) => [id, `platforms/${id}`])),
 }
 for (const [from, to] of Object.entries(shortcuts)) {
   if (pages[from] || !pages[to]) throw new Error(`The shortcut /${from}/ to /${to}/ is wrong.`)

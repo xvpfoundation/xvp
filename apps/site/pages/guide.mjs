@@ -1,5 +1,6 @@
 // The brand guide. Its content is brand/index.html, which also works without the site.
 // This page puts it into the frame of the site and into the site's own parts.
+import { platforms } from '../platforms.mjs'
 import { buildGuide } from '../guide.mjs'
 
 const chapters = [
@@ -14,19 +15,7 @@ const chapters = [
       ['naming', 'Name and partners'],
     ],
   ],
-  [
-    'platforms',
-    'Platforms',
-    [
-      ['web', 'Web'],
-      ['ios', 'iOS'],
-      ['macos', 'macOS'],
-      ['tvos', 'tvOS'],
-      ['android', 'Android'],
-      ['windows', 'Windows'],
-      ['linux', 'Linux'],
-    ],
-  ],
+  ['platforms', 'Platforms', platforms.map(({ id, name }) => [id, name])],
   ['palette', 'Color and type'],
 ]
 const index = (all) =>

@@ -853,7 +853,7 @@ function stamped(value) {
   return `<figure><svg viewBox="0 0 320 180" aria-hidden="true"><rect width="320" height="180" fill="#2a4c46"/> <circle cx="${124 + 24 * (value % 4)}" cy="82" r="26" fill="#67f9d1"/><rect y="165" width="320" height="15" fill="#000"/>${cells.map((on, index) => (on ? `<rect x="${index * 20}" y="165" width="20" height="15" fill="#fff"/>` : '')).join('')}</svg><figcaption>${value}</figcaption></figure>`
 }
 
-const lab = `<section class="band lab lights-down" id="lab" aria-labelledby="lab-title">
+const lab = `<section class="band lab" id="lab" aria-labelledby="lab-title">
   <div class="wrap">
     <div class="chapter-head split">
       <h2 id="lab-title">The test lab</h2>
@@ -924,7 +924,7 @@ const features = [
     '<a href="https://legacy.videojs.org/api/player#error">Player error events</a>',
   ],
 ]
-const sources = `<p>We compared the built-in features of each SDK for media that it can play. Apple covers iOS, macOS and tvOS. Mobile browsers count as web. A dash means that we could not verify direct support. Apps and plugins can extend an SDK.</p>
+const sources = `<p>We compared the built-in features of each SDK for media that it can play. Apple covers macOS, iOS and tvOS. Mobile browsers count as web. A dash means that we could not verify direct support. Apps and plugins can extend an SDK.</p>
   <p>XVP plays DASH streams without DRM on Apple devices and on Android. On the web it can also play protected ones, through the browser. We tested that with Clear Key, not with a commercial DRM service. XVP can step through a supported file frame by frame on every platform. It can shift the audio by up to 200 ms on the web and on Apple devices, and by up to 500 ms on Android. On the web and on Apple devices, it can also play a file backward without sound, and skip silence jumps over one quiet passage at a time.</p>
   <ul>
     <li>libVLC: <a href="https://github.com/videolan/vlc/blob/master/modules/demux/adaptive/adaptive.cpp">adaptive streaming</a>, <a href="https://videolan.videolan.me/vlc/master/group__libvlc__media__player.html">next frame</a>, <a href="https://videolan.videolan.me/vlc/master/group__libvlc__audio.html">audio delay</a></li>

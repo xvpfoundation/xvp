@@ -119,7 +119,7 @@ const table = (kind) =>
     .map(
       (group) => `<h4 id="${group.id}">${group.title}</h4>
   <div class="table-frame" tabindex="0" role="region" aria-labelledby="${group.id}"><table class="table catalog" data-kind="${kind.id}">
-    <thead><tr><th scope="col">Format</th><th scope="col">Web</th><th scope="col">iOS, macOS, tvOS</th><th scope="col">Android</th><th scope="col">In our test</th></tr></thead>
+    <thead><tr><th scope="col">Format</th><th scope="col">Web</th><th scope="col">macOS, iOS, tvOS</th><th scope="col">Android</th><th scope="col">In our test</th></tr></thead>
     <tbody>${items
       .filter((item) => item.group === group.id)
       .map(row)
@@ -243,14 +243,14 @@ const tries = ['.mkv', '.wmv', 'HEVC', 'DTS', 'ProRes', 'HLS']
 const page = {
   title: 'Formats',
   description:
-    'Look up a file ending or a codec and see where XVP plays it and what decodes it: containers, video, sound, subtitles and streaming on the web, iOS, macOS, tvOS and Android.',
+    'Look up a file ending or a codec and see where XVP plays it and what decodes it: containers, video, sound, subtitles and streaming on the web, macOS, iOS, tvOS and Android.',
   styles: ['/pages/formats.css'],
   scripts: ['/matrix.js'],
   className: 'formats-page',
   body: `<div class="page-top wrap">
   <h1>Formats</h1>
   <p>Look up a file ending or a codec. See where it plays, and what decodes it.</p>
-  <form class="lookup" role="search" data-lookup data-files="${files.length}" data-tested="${android ? 'on all five platforms' : 'on the web, iOS, macOS and tvOS'}">
+  <form class="lookup" role="search" data-lookup data-files="${files.length}" data-tested="${android ? 'on all five platforms' : 'on the web, macOS, iOS and tvOS'}">
     <input class="field large" type="search" name="q" aria-label="File ending or format" placeholder="Try .mkv or HEVC" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
     <p class="tries">${tries.map((one) => `<a href="?q=${encodeURIComponent(one)}">${one}</a>`).join(' ')}</p>
     <p class="visually-hidden" role="status"></p>
@@ -261,7 +261,7 @@ const page = {
 <section class="wrap" aria-labelledby="wall-title">
   <div class="chapter-head split">
     <h2 id="wall-title">All formats</h2>
-    <p>What was in our test files played ${android ? 'on all five platforms' : 'on the web, iOS, macOS and tvOS'}, with picture and sound. ${android ? 'The rest is supported too, but not yet tested on each of them.' : 'The rest is supported too, but not yet tested on each of them. On Android, this test is still to come.'}</p>
+    <p>What was in our test files played ${android ? 'on all five platforms' : 'on the web, macOS, iOS and tvOS'}, with picture and sound. ${android ? 'The rest is supported too, but not yet tested on each of them.' : 'The rest is supported too, but not yet tested on each of them. On Android, this test is still to come.'}</p>
   </div>
   ${kinds.map(block).join('\n')}
 </section>

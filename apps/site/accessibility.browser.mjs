@@ -319,10 +319,37 @@ describe('accessibility', { concurrency: 3 }, () => {
       }
     })
 
+  test('SVG references resolve and draw their artwork', async () => {
+    const drawings = files
+      .filter((file) => readFileSync(dist + '/' + file, 'utf8').includes('<use '))
+      .map(address)
+    for (const options of [desktop, touch])
+      await everyPage(
+        options,
+        (page) =>
+          page.evaluate(() => {
+            const issues = []
+            for (const details of document.querySelectorAll('main details')) details.open = true
+            for (const use of document.querySelectorAll('svg use')) {
+              const href = use.getAttribute('href')
+              if (!(document.getElementById(href.slice(1)) instanceof SVGElement))
+                issues.push(`has no artwork for ${href}`)
+              // A symbol has bounds only where the page places a copy of it.
+              if (use.closest('defs') || !use.ownerSVGElement.checkVisibility()) continue
+              const { width, height } = use.getBoundingClientRect()
+              if (!width || !height) issues.push(`${href} draws at ${width} by ${height}`)
+            }
+            return issues
+          }),
+        drawings,
+      )
+  })
+
   test('linked sections start below the header and the bars under it', async () => {
-    // Every address with a # that a page of the site links to.
+    // Fragment links navigate to a section. SVG references above only draw artwork.
+    const fragment = /<(?:a|area|link)\s[^>]*?\bhref="([^"]*#[^"]+)"/gi
     const links = files.flatMap((file) =>
-      [...readFileSync(dist + '/' + file, 'utf8').matchAll(/ href="([^"]*#[^"]+)"/g)]
+      [...readFileSync(dist + '/' + file, 'utf8').matchAll(fragment)]
         .map(([, link]) => new URL(link, origin + address(file)))
         .filter(({ href }) => href.startsWith(origin)),
     )

@@ -1,6 +1,6 @@
 // The platform pages. All of it is extra: the pages read the same without them.
 
-// macOS: a key of the list lights up while the visitor holds it.
+// A shortcut lights up while the visitor holds its key.
 const keys = document.querySelector('.keys')
 if (keys) {
   const names = { ' ': 'Space', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' }
@@ -17,7 +17,7 @@ if (keys) {
   addEventListener('blur', clear)
 }
 
-// macOS: the pictures behind the other tabs load when the first one comes near.
+// The pictures behind the other tabs load when the first one comes near.
 const tour = document.querySelector('.tour')
 if (tour)
   new IntersectionObserver(

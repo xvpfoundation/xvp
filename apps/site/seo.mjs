@@ -67,7 +67,7 @@ ${slugs.map((slug) => '  <url><loc>' + escape(url(slug)) + '</loc></url>').join(
     `${out}/llms.txt`,
     `# XVP Foundation
 
-> XVP is an open source video engine written in Rust, with players and SDKs for the web, iOS, macOS, tvOS and Android. Windows and Linux are next on the roadmap.
+> XVP is an open source video engine written in Rust, with players and SDKs for the web, macOS, iOS, tvOS and Android. Windows and Linux are next on the roadmap.
 
 To build with an SDK, read the guide of its platform, and then its reference, where every public name has a page. The web SDK is on npm as xvp-web, the Android SDK on Maven Central as com.xvpfoundation.xvp, and all of the SDKs are on GitHub.
 

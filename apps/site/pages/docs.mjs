@@ -408,13 +408,13 @@ const apple = {
     install: {
       say: `<p>In Xcode, choose <b>File</b>, then <b>Add Package Dependencies</b>, and enter <code>${github}</code>. In a package of your own, add the address to the dependencies, and the product to your target.</p>
         <p>To keep a copy in your project, take <code>${latest.sdks.apple.file}</code> from the <a href="${releases}">releases</a>, unpack it and choose <b>Add Local</b>.</p>
-        <p>The one package serves iPhone, iPad, Mac and Apple TV. An app gets only the part for its device.</p>`,
+        <p>The one package serves Mac, iPhone, iPad and Apple TV. An app gets only the part for its device.</p>`,
       show:
         code(latest.sdks.apple.shell, latest.sdks.apple.install) +
         code('Package.swift, in your target', `.product(name: "XVP", package: "xvp")`) +
         `<div id="requirements">${facts([
-          ['iPhone and iPad', 'iOS 18 or later', 'ios'],
           ['Mac', 'macOS 15 or later, Apple silicon', 'macos'],
+          ['iPhone and iPad', 'iOS 18 or later', 'ios'],
           ['Apple TV', 'tvOS 18 or later', 'tvos'],
           ['Xcode', 'With Swift 6.2 or later'],
         ])}</div>`,
@@ -910,15 +910,15 @@ statistics.droppedFrames`,
       say: `<p>${source}</p>
         <p>You need Xcode with Swift 6.2, Rust with rustup, Meson, Ninja, pkg-config and NASM. Building for tvOS takes a Mac with Apple silicon.</p>
         <p>If Xcode cannot find <code>XVPBridge.xcframework</code>, run the command for that platform again.</p>`,
-      show: `<div id="commands-ios">${shell(
+      show: `<div id="commands-macos">${shell(
+        'Mac',
+        './script/build_and_run.sh',
+      )}</div><div id="commands-ios">${shell(
         'iPhone and iPad',
         `rustup target add aarch64-apple-ios \\
   aarch64-apple-ios-sim
 cargo xtask ios
 open apps/ios/XVPIOS.xcodeproj`,
-      )}</div><div id="commands-macos">${shell(
-        'Mac',
-        './script/build_and_run.sh',
       )}</div><div id="commands-tvos">${shell(
         'Apple TV',
         `rustup target add aarch64-apple-tvos \\
@@ -1584,7 +1584,7 @@ const guide = (id) => {
 // The landing page: choose an SDK, then see how alike they are.
 const minimum = {
   web: 'A current browser',
-  apple: 'iOS 18, macOS 15 on Apple silicon, tvOS 18 or later',
+  apple: 'macOS 15 on Apple silicon, iOS 18, tvOS 18 or later',
   android: 'Android 8 or later',
 }
 const task = {

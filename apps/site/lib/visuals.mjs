@@ -52,9 +52,9 @@ export const fileIcons = (symbols) =>
       .join('')}
   </defs></svg>`
 
-// Windows of the Mac app: their size in pixels, two for each point, and the widths we serve.
+// Windows of the apps: their size in pixels, two for each point, and the widths we serve.
 const player = [2240, 1260, [828, 1440, 2240]]
-const windows = {
+const macos = {
   player,
   picture: player,
   sound: player,
@@ -71,21 +71,53 @@ const windows = {
   inspector: [720, 1008, [720], 'themed'],
 }
 
-/** A window of the Mac app as it looks on the screen. Some come in light and in dark.
+const panelShot = [2240, 1260, [1440, 2240]]
+const web = {
+  player,
+  welcome: [1344, 840, [1344], 'themed'],
+  opened: [1344, 840, [720, 1344]],
+  touch: [1688, 780, [844, 1688]],
+  playlist: panelShot,
+  chapters: panelShot,
+  speed: panelShot,
+  subtitles: panelShot,
+}
+const windows = { macos, web }
+
+export const browserWindow = (picture) =>
+  `<div class="browser-window"><div aria-hidden="true"><span>xvp.app</span></div>${picture}</div>`
+
+/** An app window as it looks on the screen. Some come in light and in dark.
     `first` is for the one at the top of a page, which must not wait for the others. */
-export const appWindow = (name, sizes, alt, { first = false, panel = false } = {}) => {
-  const [width, height, widths, themed] = windows[name]
+export const appWindow = (
+  name,
+  sizes,
+  alt,
+  { app = 'macos', first = false, panel = false } = {},
+) => {
+  const [width, height, widths, themed] = windows[app][name]
   const files = (look) =>
-    widths.map((one) => `/macos/${name}${look}-${one}.avif ${one}w`).join(', ')
+    widths.map((one) => `/${app}/${name}${look}-${one}.avif ${one}w`).join(', ')
   const usual = themed ? '-light' : ''
   const dark = themed
     ? `<source media="(prefers-color-scheme: dark)" srcset="${files('-dark')}" sizes="${sizes}">`
     : ''
   const closeup = panel
-    ? `<source media="(max-width: 47.99rem)" srcset="/macos/${name}-720.avif" width="360" height="630">`
+    ? `<source media="(max-width: 47.99rem)" srcset="/${app}/${name}-720.avif" width="360" height="630">`
     : ''
-  return `<picture class="app-window">${closeup}${dark}<img draggable="false" src="/macos/${name}${usual}-${widths[0]}.avif" srcset="${files(usual)}" sizes="${sizes}" width="${width / 2}" height="${height / 2}" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} alt="${escape(alt)}"></picture>`
+  return `<picture class="app-window">${closeup}${dark}<img draggable="false" src="/${app}/${name}${usual}-${widths[0]}.avif" srcset="${files(usual)}" sizes="${sizes}" width="${width / 2}" height="${height / 2}" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} alt="${escape(alt)}"></picture>`
 }
+
+/** The two halves of the mark part for a file, as on xvp.app. */
+export const webDrop = (sizes) =>
+  `<div class="web-drop">
+    ${appWindow('welcome', sizes, 'On xvp.app, drop a video or choose a file to play it in the tab.', { app: 'web' })}
+    ${appWindow('opened', sizes, '', { app: 'web' })}
+    <div class="web-gate" aria-hidden="true">
+      ${art}${art}<span>Let go to play</span>
+      <svg viewBox="0 0 64 80"><use href="#file-paper" fill="#102e2a"/><use href="#file-Film"/></svg>
+    </div>
+  </div>`
 
 /** Pictures in a row, each with its number, like the ones that the test lab reads back. */
 export const frames = (first, count, rate, from) =>
@@ -131,7 +163,7 @@ export function session() {
     lost: Math.round(to - from),
     least: Math.floor(least),
     html: `<figure class="session" role="img" aria-label="A recorded session of one minute. The connection slows down after ${Math.round(slow[0])} seconds and is gone for ${Math.round(to - from)}. The picture starts after ${starts.toFixed(1)} seconds, changes its quality ${picture.length - 1} times and never stops.">
-  <div class="lane"><p>Connection</p><div>${chart(area(1, 92), 'offered')}<span class="mark" style="${place(slow[0], from)}">Slow</span><span class="mark fault" style="${place(from, to)}">Gone</span></div></div>
+  <div class="lane"><p>Connection</p><div>${chart(area(1, 92), 'offered')}<span class="mark" style="${place(slow[0], from)}">Slow</span><span class="mark fault" style="${place(from, to)}"><span>Gone</span></span></div></div>
   <div class="lane"><p>Stored ahead</p><div>${chart(area(2, 92), 'stored')}</div></div>
   <div class="lane shown"><p>Picture</p><div>${parts.join('')}</div></div>
   <i class="sweep"></i>
