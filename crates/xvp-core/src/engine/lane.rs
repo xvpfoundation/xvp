@@ -796,8 +796,9 @@ impl Lane {
                 let (path, more) = playlist.request(reading.attempt.retries > 0, now);
                 reading.more = more;
                 let resource = Resource { path, range: None };
-                // It answers only once there is news.
-                let patience = patience.filter(|_| !more);
+                // Only a blocking reload may wait for news. A silent variant
+                // playlist would otherwise hold up even a seek.
+                let patience = (!more).then_some(SILENCE);
                 out.fetch(&mut reading.attempt, resource, Purpose::Playlist, patience);
             }
         }
@@ -899,7 +900,8 @@ impl Lane {
                 mime: work.item.mime.clone(),
                 lock: setup_lock,
             };
-            need.fetch(purpose, patience, out);
+            // The segment can already be here while the decoder waits for its setup.
+            need.fetch(purpose, Some(SILENCE), out);
         }
         if ready(&work.media) {
             let setup = work.setup.as_ref();

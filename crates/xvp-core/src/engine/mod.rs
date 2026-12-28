@@ -1424,7 +1424,11 @@ impl Engine {
         let lacks = |lane: &Lane| lane.is_lacking() || lane.has_kept(soon);
         let film = self.timeline.length.is_some() && !self.lanes.iter().any(lacks);
         let credit = film && !self.begun;
-        let ready = self.lanes.iter().all(holds) || credit && self.can_begin(least);
+        // The end of a lane can lie beyond a gap. Wait for step_over to move both
+        // tracks together before starting the clock there.
+        let missing = |lane: &Lane| lane.hole_at(self.position, Time::ZERO).is_some();
+        let ready = !self.lanes.iter().any(missing)
+            && (self.lanes.iter().all(holds) || credit && self.can_begin(least));
         let length = self.timeline.length;
         let over = length.is_some_and(|length| self.position >= length);
         self.primed |= ready;
