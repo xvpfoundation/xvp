@@ -379,6 +379,14 @@ impl Film {
         }
     }
 
+    /// The end of the uninterrupted part of an indexed file.
+    pub fn edge(&self) -> Option<Time> {
+        match &self.stage {
+            Stage::Playing(playing) => playing.edge(),
+            _ => None,
+        }
+    }
+
     /// Go on with what is here.
     fn advance(&mut self, out: &mut Outbox) -> Result<(), Stop> {
         let holds = matches!(&self.stage, Stage::Playing(playing) if playing.holds(START));

@@ -419,7 +419,12 @@ impl Player {
             Event::Responded { .. } | Event::Received { .. } | Event::Finished(_)
         );
         let matters = self.moment.is_some_and(|at| self.position >= at);
-        if !arrives || matters || now >= self.reported + REPORT {
+        let report = !arrives || matters || now >= self.reported + REPORT;
+        // Bytes received at the film's deadline count before it decides to stop the clock.
+        let fills = self.running > 0.
+            && matches!(event, Event::Received { .. })
+            && matches!(self.show, Some(Show::Film(_)));
+        if report && !fills {
             self.report();
             // What goes now is no longer there for a seek.
             self.carry_out();
@@ -430,6 +435,9 @@ impl Player {
             }
         }
         self.apply(event);
+        if report && fills {
+            self.report();
+        }
         if first {
             self.open();
         }
@@ -605,8 +613,15 @@ impl Player {
     /// How things are going. [`Health::buffered`] counts from the position.
     pub fn health(&self) -> Health {
         let stalled = self.stalled.map(|since| self.now.saturating_sub(since));
+        let mut buffered = self.ahead();
+        // A shelf can hold a later picture while the film still needs the ones before it.
+        if let Some(Show::Film(film)) = &self.show
+            && let Some(edge) = film.edge()
+        {
+            buffered = buffered.min((edge - self.position).max(Time::ZERO));
+        }
         Health {
-            buffered: self.ahead(),
+            buffered,
             speed: self.show.as_ref().map_or(0.0, Show::speed),
             received: self.received,
             kept: self.outputs.iter().map(|output| output.shelf.bytes()).sum(),
