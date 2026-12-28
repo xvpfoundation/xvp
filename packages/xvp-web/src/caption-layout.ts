@@ -119,6 +119,7 @@ export function renderCues(
       box.style.fontSize = 'clamp(8px, ' + style.size * 100 + 'cqh, 120px)'
       box.style.color = style.color
       if (style.outline) {
+        if (style.outline.radius) box.style.background = 'var(--caption-outlined-background)'
         box.style.paintOrder = 'stroke fill'
         box.style.webkitTextStroke = `${200 * style.outline.radius}cqh ${style.outline.color}`
       }

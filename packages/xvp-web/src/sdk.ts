@@ -335,7 +335,7 @@ export interface CaptionStyle {
   size?: number | string
   /** CSS color of the text. Defaults to `white`. */
   color?: string
-  /** CSS color behind the text. Defaults to `rgba(0,0,0,.8)`. */
+  /** CSS color behind the text. Transparent for authored outlines, `rgba(0,0,0,.8)` otherwise. */
   background?: string
   /** Politely announce newly active text, including when visual captions are hidden. */
   announce?: boolean

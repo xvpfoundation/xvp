@@ -66,6 +66,10 @@ export class Captions {
     this.overlay.style.fontSize = typeof size === 'string' ? size : size + 'px'
     this.overlay.style.color = color
     this.overlay.style.setProperty('--caption-background', background)
+    this.overlay.style.setProperty(
+      '--caption-outlined-background',
+      options.background ?? 'transparent',
+    )
     const switching = Boolean(this.announcements) !== announce
     if (switching) {
       this.overlay.setAttribute('aria-live', 'off')

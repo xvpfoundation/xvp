@@ -118,15 +118,18 @@ export class PaintedCaptions {
       const align = cue.align ?? 'center'
       const side = align === 'center' ? 0 : align === 'left' || (align === 'start') !== rtl ? -1 : 1
       ctx.textAlign = side ? (side < 0 ? 'left' : 'right') : 'center'
+      const { outline, shadow } = cue.appearance ?? {}
+      const background = look.getPropertyValue(
+        outline?.radius ? '--caption-outlined-background' : '--caption-background',
+      )
       for (const [n, line] of lines.entries()) {
         const long = ctx.measureText(line).width + step * 0.5
         const start = left + ((side + 1) / 2) * (w - long)
-        ctx.fillStyle = look.getPropertyValue('--caption-background')
+        ctx.fillStyle = background
         ctx.fillRect(start, top + n * step, long, step + 0.5)
         ctx.fillStyle = color
         const at = side ? (side < 0 ? start + step / 4 : start + long - step / 4) : start + long / 2
         const y = top + (n + 0.53) * step
-        const { outline, shadow } = cue.appearance ?? {}
         if (shadow?.offset) {
           const shift = shadow.offset * height
           ctx.fillStyle = shadow.color
