@@ -9,13 +9,13 @@ struct ForwardButton: View {
 
   var body: some View {
     let skip = session.preferences.skip
-    let title = "Forward \(skip) seconds"
+    let title = String(localized: .macForwardSeconds(skip))
     ControlFace(size: .large, isPressed: isPressed) {
       Label(title, systemImage: "goforward.\(skip)")
     }
     .accessibilityHidden(true)
     .overlay {
-      PressureButton(title: title, help: "Go forward \(skip) seconds, or hold to go fast") {
+      PressureButton(title: title, help: String(localized: .macGoForwardSeconds(skip))) {
         session.skip(forward: true, quietly: true)
       } hold: {
         session.goFast($0)

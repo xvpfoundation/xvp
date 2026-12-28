@@ -7,12 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		4BEE795266AF4CB3AE0179DB /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 724AAC045A6843FA9E3126A1 /* Localizable.xcstrings */; };
 		F10F10F10F10F10F10F10F10 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F10F10F10F10F10F10F10F11 /* Brand.xcassets */; };
 		101C77F715FE4D8B9D99A11B /* night-signal.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = A000A5BB7BA7E955AF6169D1 /* night-signal.mp4 */; };
 		17EA32ACDADD23D9681DB138 /* XVP in Frameworks */ = {isa = PBXBuildFile; productRef = 62519ECDFB1A5684A62E2662 /* XVP */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		724AAC045A6843FA9E3126A1 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		F10F10F10F10F10F10F10F11 /* Brand.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Brand.xcassets; sourceTree = "<group>"; };
 		3127BE3D40320F4EB98BCE96 /* xvp-apple */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "xvp-apple"; path = "../../packages/xvp-apple"; sourceTree = SOURCE_ROOT; };
 		4A55EB6254A7552BB844E929 /* XVPIOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = XVPIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -70,6 +72,7 @@
 				72AEC3F8A1AB6C919EBD160E /* Packages */,
 				3C97315965E109EBA49537A9 /* Samples */,
 				29EC242C76DBE5ECEEADFE21 /* Sources */,
+				724AAC045A6843FA9E3126A1 /* Localizable.xcstrings */,
 				F10F10F10F10F10F10F10F11 /* Brand.xcassets */,
 				D15007B44CE659B1BDEDF16F /* Products */,
 			);
@@ -119,6 +122,7 @@
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				ar,
 				Base,
 				en,
 			);
@@ -142,6 +146,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4BEE795266AF4CB3AE0179DB /* Localizable.xcstrings in Resources */,
 				101C77F715FE4D8B9D99A11B /* night-signal.mp4 in Resources */,
 				F10F10F10F10F10F10F10F10 /* Brand.xcassets in Resources */,
 			);
@@ -224,7 +229,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = Info.plist;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -308,7 +313,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = Info.plist;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

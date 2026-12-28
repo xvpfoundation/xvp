@@ -278,7 +278,13 @@
       #expect(try await queue.next())
       try await player.seek(to: 9)
       #expect(requests(ofGone: false) == count)
-      #expect(player.canChangeSound == (name == "film.mp4"))
+      // Both downloads have AAC. Changing its sound must keep using the stored bytes.
+      #expect(player.canChangeSound)
+      player.equalizer = .dialogue
+      try await player.seek(to: 10)
+      #expect(player.activeRoute == .engine && player.handover == nil)
+      #expect(requests(ofGone: false) == count)
+      player.equalizer = nil
       // This one is on the server only.
       #expect(try await queue.next())
       #expect(requests(ofGone: true) > countOfGone)

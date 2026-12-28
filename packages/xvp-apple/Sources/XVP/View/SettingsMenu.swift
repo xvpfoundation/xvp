@@ -45,7 +45,7 @@ private struct MenuContent: View {
       ChapterMenu(title: labels.chapters, chapters: player.info.chapters) { player.seek(to: $0) }
     }
     Picker(selection: $player.rate) {
-      ForEach([0.5, 0.75, 1, 1.25, 1.5, 2], id: \.self) { rate in
+      ForEach([0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3], id: \.self) { rate in
         Text(verbatim: rate.formatted(.number.precision(.fractionLength(0...2))) + "×").tag(rate)
       }
     } label: {

@@ -506,6 +506,51 @@ fn a_backup_takes_over_from_a_server_that_fails() {
 }
 
 #[test]
+fn a_silent_variant_or_setup_does_not_hold_up_a_seek() {
+    for name in ["v0.m3u8", "init.mp4"] {
+        let service = Service::default();
+        let missed = Cell::new(false);
+        let mut world = through(&service, move |fetch, _| {
+            (fetch.address.ends_with(name) && !missed.replace(true)).then(|| Reply {
+                silent: true,
+                ..Reply::default()
+            })
+        });
+        world.send(Event::Play);
+        // A seek can abandon the setup. Wait for it before moving the playhead.
+        if name == "init.mp4" {
+            world.run(5.);
+            assert!(world.is_playing(), "{}", world.story());
+        } else {
+            world.run(0.5);
+        }
+        world.send(Event::Seek(ms(3_300)));
+        world.run(9.);
+        assert!(world.is_playing(), "{}", world.story());
+        assert!(world.position() > ms(3_300));
+    }
+}
+
+#[test]
+fn a_server_that_takes_long_to_answer_still_plays() {
+    for name in ["v0.m3u8", "init.mp4"] {
+        let service = Service::default();
+        let server = service.clone();
+        let mut world = through(&service, move |fetch, now| {
+            let slow = fetch.address.ends_with(name);
+            slow.then(|| {
+                let mut answer = server.answer(fetch, now);
+                answer.grows = vec![(now + wait(6_000), answer.body.len())];
+                answer
+            })
+        });
+        world.send(Event::Play);
+        world.run(15.);
+        assert!(world.is_playing(), "{name}: {}", world.story());
+    }
+}
+
+#[test]
 fn a_server_that_never_answers_is_an_error() {
     let mut world = through(&Service::default(), |_, _| {
         Some(Reply {
@@ -803,6 +848,30 @@ fn damaged_media_ends_in_an_error_and_not_in_a_loop() {
         }
         assert!(world.requests.len() < 400, "{at}: {}", world.requests.len());
     }
+}
+
+#[test]
+fn a_film_missing_its_first_segment_starts_at_the_first_picture() {
+    let service = Service {
+        sound: Sound::Apart,
+        length: 2_000,
+        ..Service::default()
+    };
+    let server = service.clone();
+    let mut world = through(&service, move |fetch, now| {
+        if fetch.address.ends_with("v0/0.m4s") {
+            return Some(Reply::ok(vec![0; 3200]));
+        }
+        if fetch.address.ends_with("a0/1.m4s") {
+            let mut answer = server.answer(fetch, now);
+            answer.grows = vec![(now + wait(800), answer.body.len())];
+            return Some(answer);
+        }
+        None
+    });
+    world.send(Event::Play);
+    world.until("a picture", |world| world.is_playing());
+    assert!(world.position() >= ms(1_950), "{}", world.story());
 }
 
 #[test]

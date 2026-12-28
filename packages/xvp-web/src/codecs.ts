@@ -50,6 +50,8 @@ export function listTrack(list: FileTrack[], track: Omit<FileTrack, 'label'> & {
 export const cleanTag = (value: string) => value.replace(/[\p{Cc}\p{Bidi_Control}]/gu, ' ').trim()
 
 export type TextPacket = {
+  /** Lines before the text, including the settings of WebVTT in WebM. */
+  lines?: number
   fonts?: Uint8Array<ArrayBuffer>[]
   bitmap?: true
   start: number

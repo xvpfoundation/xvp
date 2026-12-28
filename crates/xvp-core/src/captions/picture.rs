@@ -209,7 +209,7 @@ pub(super) fn shape(film: Option<&Track>) -> Option<f64> {
 }
 
 /// Whether this is the size of television before HD.
-fn is_standard(width: u32, height: u32) -> bool {
+pub(super) fn is_standard(width: u32, height: u32) -> bool {
     (640..=720).contains(&width) && matches!(height, 480 | 576)
 }
 

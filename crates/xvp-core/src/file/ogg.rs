@@ -41,6 +41,8 @@ mod tests;
 mod tests_long;
 mod vorbis;
 
+pub use vorbis::Blocks as VorbisBlocks;
+
 use super::window::{Need, READ, Window};
 use super::{Kind, Sample, Step, Track};
 use clock::{Clock, Timed};

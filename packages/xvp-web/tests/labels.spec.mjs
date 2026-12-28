@@ -2,29 +2,19 @@ import { expect, loaded, test, toggle } from './browser.mjs'
 
 const languages = [
   [
-    'fr-CA',
-    'fr',
-    'Lire',
-    'Pause',
-    'Couper le son',
-    'Rétablir le son',
-    'Position de lecture',
-    'sur',
-    'Lire la vidéo',
-    '1,25×',
+    'ar-EG',
+    'ar',
+    'تشغيل',
+    'إيقاف مؤقت',
+    'كتم الصوت',
+    'إلغاء كتم الصوت',
+    'موضع التشغيل',
+    'من',
+    'تشغيل الفيديو',
+    new Intl.NumberFormat('ar').format(1.25) + '×',
   ],
-  [
-    'es-MX',
-    'es',
-    'Reproducir',
-    'Pausar',
-    'Silenciar',
-    'Activar sonido',
-    'Posición de reproducción',
-    'de',
-    'Reproducir el vídeo',
-    '1,25×',
-  ],
+  ['fr-CA', 'en', 'Play', 'Pause', 'Mute', 'Unmute', 'Seek', 'of', 'Play video', '1.25×'],
+  ['es-MX', 'en', 'Play', 'Pause', 'Mute', 'Unmute', 'Seek', 'of', 'Play video', '1.25×'],
   ['not a tag', 'en', 'Play', 'Pause', 'Mute', 'Unmute', 'Seek', 'of', 'Play video', '1.25×'],
 ]
 for (const [locale, lang, play, pause, mute, restore, seek, of, start, rate] of languages) {
@@ -38,6 +28,8 @@ for (const [locale, lang, play, pause, mute, restore, seek, of, start, rate] of 
     await expect(button).toBeEnabled()
     await expect(button).toHaveAccessibleName(play)
     await expect(page.locator('#stage')).toHaveAttribute('lang', lang)
+    await expect(page.locator('#stage')).toHaveCSS('direction', lang === 'ar' ? 'rtl' : 'ltr')
+    await expect(slider).toHaveCSS('direction', 'ltr')
     await expect(page.locator('#start')).toHaveAccessibleName(start)
     await expect(slider).toHaveAttribute('max', '60')
     await page.keyboard.press('Shift+>')

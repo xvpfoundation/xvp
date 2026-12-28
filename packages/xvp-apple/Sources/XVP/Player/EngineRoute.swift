@@ -70,10 +70,14 @@ import VideoToolbox
   @ObservationIgnored private var startDate: Date?
   @ObservationIgnored private var landing = Gate()
   @ObservationIgnored private var seekNumber = 0
-  /// Whether a seek is on its way, and whether the source ended in the meantime. That can be
-  /// from before the seek, so it counts only if nothing else comes until the seek is done.
-  @ObservationIgnored private var isSeeking = false
-  @ObservationIgnored private var hasEnded = false
+  private enum Seek {
+    case waiting
+    /// The end can be from before the seek. It counts only if nothing else comes.
+    case ended
+    /// On a change of route the clock can arrive before the first playback status.
+    case landed
+  }
+  @ObservationIgnored private var seekState: Seek?
   @ObservationIgnored private var stepped: TimeInterval?
   /// Asking for it takes a moment, so it is kept.
   @ObservationIgnored private var decoder:
@@ -130,7 +134,13 @@ import VideoToolbox
     case .buffered(let buffered): self.buffered = buffered
     case .picture(let format): pictureFormat = format
     // An older seek can arrive while a newer one is on its way.
-    case .landed(let number): if number == seekNumber { land() }
+    case .landed(let number):
+      guard number == seekNumber else { return }
+      if status == .loading, seekState == .waiting {
+        seekState = .landed
+      } else {
+        land()
+      }
     case .missed(let number):
       let error = PlaybackError(.network, "The media at this position cannot be loaded.")
       if number == seekNumber { land(.failure(error)) }
@@ -157,8 +167,12 @@ import VideoToolbox
     case .status(let status):
       // The reason comes by itself, right after this.
       guard status != .failed else { return }
-      hasEnded = isSeeking && status == .ended
-      if !hasEnded { change(PlaybackStatus(status)) }
+      if seekState == .waiting || seekState == .ended {
+        seekState = status == .ended ? .ended : .waiting
+        if seekState == .ended { return }
+      }
+      change(PlaybackStatus(status))
+      if seekState == .landed, self.status != .loading { land() }
     case .timeline(let timeline): self.timeline = MediaTimeline(timeline, startDate: startDate)
     case .date(let date):
       startDate = date
@@ -214,8 +228,8 @@ import VideoToolbox
   }
 
   private func land(_ outcome: Gate.Outcome = .success(())) {
-    if hasEnded { change(.ended) }
-    (isSeeking, hasEnded) = (false, false)
+    if seekState == .ended { change(.ended) }
+    seekState = nil
     landing.open(outcome)
   }
 
@@ -266,7 +280,7 @@ import VideoToolbox
     // A newer seek takes the place of the last one, which nobody has to wait for.
     landing.open()
     seekNumber += 1
-    isSeeking = true
+    seekState = .waiting
     let number = seekNumber
     let isSeen = stage.layer.isSeen
     perform { $0.seek(to: target, number: number, isSeen: isSeen, of: $1) }
@@ -278,7 +292,7 @@ import VideoToolbox
   func step(_ direction: Player.StepDirection) async throws(PlaybackError) -> TimeInterval? {
     landing.open()
     seekNumber += 1
-    isSeeking = true
+    seekState = .waiting
     let number = seekNumber
     perform { $0.step(forward: direction == .forward, number: number, of: $1) }
     try await landing.wait()
@@ -286,6 +300,14 @@ import VideoToolbox
   }
 
   func setRate(_ rate: Double) { perform { $0.setRate(rate, $1) } }
+
+  private var equalizer: XVPEqualizer?
+
+  func setEqualizer(_ change: XVPEqualizer?) {
+    guard change != equalizer else { return }
+    equalizer = change
+    perform { $0.setEqualizer(change, $1) }
+  }
 
   /// Play the sound this many seconds later than the pictures.
   func setAudioDelay(_ delay: TimeInterval) {
@@ -324,6 +346,14 @@ import VideoToolbox
       case .subtitles: $0.selectSubtitle(index, delay: delay, $1)
       }
     }
+  }
+
+  private(set) var hasWindowText = false
+
+  func setWindowText(_ text: WindowText?) {
+    guard text != nil || hasWindowText else { return }
+    hasWindowText = text != nil
+    perform { $0.setWindowText(text, $1) }
   }
 
   func setSubtitleDelay(_ delay: TimeInterval) {

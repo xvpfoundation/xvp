@@ -261,12 +261,23 @@ actor Pipeline {
     tell(number) { $0.core.setRate(rate, $1) }
   }
 
+  func setEqualizer(_ equalizer: XVPEqualizer?, _ number: Int) {
+    tell(number) { source, _ in source.core.setEqualizer(equalizer) }
+  }
+
   func setAudioDelay(_ delay: MediaTime, _ number: Int) {
     tell(number) { $0.core.setAudioDelay(delay, $1) }
   }
 
   func select(_ choice: Int?, for lane: Lane, _ number: Int) {
     tell(number) { $0.core.select(choice, for: lane, $1) }
+  }
+
+  /// Refill only the picture queue, keeping the displayed picture and the sound clock.
+  func setWindowText(_ text: WindowText?, _ number: Int) {
+    guard let source, source.number == number else { return }
+    source.captions = text.map(WindowCaptions.init)
+    restore(.picture)
   }
 
   func selectSubtitle(_ choice: Int?, delay: MediaTime, _ number: Int) {
@@ -585,7 +596,9 @@ actor Pipeline {
   /// The samples of the next source come when this one has no more.
   private func nextSample(for lane: Lane) -> (CMSampleBuffer, PipelineItem)? {
     guard let source else { return nil }
-    if let sample = source.core.nextSample(for: lane) { return (sample, source) }
+    if let sample = source.core.nextSample(for: lane, captions: source.captions) {
+      return (sample, source)
+    }
     guard border != nil, source.core.isThrough(with: lane), source.core.exit != nil, let next,
       let sample = next.core.nextSample(for: lane)
     else { return nil }
@@ -675,6 +688,7 @@ actor Pipeline {
 private final class PipelineItem {
   let number: Int
   let core: PlayerCore
+  var captions: WindowCaptions?
   let downloader: any Downloader
   var downloads: [UInt32: any Download] = [:]
   /// Why the last request was refused, if it was not the address.

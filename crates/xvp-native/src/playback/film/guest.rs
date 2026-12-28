@@ -88,6 +88,7 @@ impl Guest {
         Film {
             nearby: self.nearby,
             alone: true,
+            music: false,
             yields: false,
             reads: self.reads,
             stage: Opening::Sizing,

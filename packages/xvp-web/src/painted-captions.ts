@@ -45,12 +45,15 @@ export class PaintedCaptions {
   render(cues: readonly CaptionCue[], width: number, height: number) {
     const { ctx, canvas, overlay } = this
     if (!ctx) return
-    canvas.width = width
-    canvas.height = height
     this.empty = true
+    const pictures = overlay.querySelectorAll<HTMLCanvasElement>('canvas[data-xvp-bitmap]')
+    if (!cues.length && !pictures.length) return
     const look = getComputedStyle(overlay)
     if (look.display === 'none' || overlay.style.clipPath) return
-    const pictures = overlay.querySelectorAll<HTMLCanvasElement>('canvas[data-xvp-bitmap]')
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width
+      canvas.height = height
+    } else ctx.clearRect(0, 0, width, height)
     for (const picture of pictures) {
       const { left, top, width: w, height: h } = picture.style
       const [x, y, dx, dy] = [left, top, w, h].map((part) => parseFloat(part) / 100)
@@ -118,14 +121,31 @@ export class PaintedCaptions {
       const align = cue.align ?? 'center'
       const side = align === 'center' ? 0 : align === 'left' || (align === 'start') !== rtl ? -1 : 1
       ctx.textAlign = side ? (side < 0 ? 'left' : 'right') : 'center'
+      const { outline, shadow } = cue.appearance ?? {}
+      const background = look.getPropertyValue(
+        outline?.radius ? '--caption-outlined-background' : '--caption-background',
+      )
       for (const [n, line] of lines.entries()) {
         const long = ctx.measureText(line).width + step * 0.5
         const start = left + ((side + 1) / 2) * (w - long)
-        ctx.fillStyle = look.getPropertyValue('--caption-background')
+        ctx.fillStyle = background
         ctx.fillRect(start, top + n * step, long, step + 0.5)
         ctx.fillStyle = color
         const at = side ? (side < 0 ? start + step / 4 : start + long - step / 4) : start + long / 2
-        ctx.fillText(line, at, top + (n + 0.53) * step)
+        const y = top + (n + 0.53) * step
+        if (shadow?.offset) {
+          const shift = shadow.offset * height
+          ctx.fillStyle = shadow.color
+          ctx.fillText(line, at + shift, y + shift)
+          ctx.fillStyle = color
+        }
+        if (outline?.radius) {
+          ctx.lineJoin = 'round'
+          ctx.lineWidth = 2 * outline.radius * height
+          ctx.strokeStyle = outline.color
+          ctx.strokeText(line, at, y)
+        }
+        ctx.fillText(line, at, y)
       }
     }
   }

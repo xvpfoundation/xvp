@@ -51,7 +51,8 @@ Picture in Picture is the floating window of the system, for every source. That
 window shows only a video element. A stream has one. For what XVP draws itself,
 the player makes one as long as the window is open and gives it the pictures and
 the subtitles. The window's own button plays and pauses. Another `open()` closes
-the window, and the next title of a [queue](controls.md#queues) keeps it.
+the window. A [queue](controls.md#queues) can keep the window between titles
+when the same element shows both.
 
 Offer it only while `canPictureInPicture` is true. That needs an open source with
 a picture, and a browser with such a window for pages. Firefox has one since
@@ -59,11 +60,16 @@ version 153, but not on Android. Follow `playback.pictureInPicture`, because
 viewers also close the window themselves. Subtitles of a stream appear in it in
 Safari and Firefox, but not in Chromium.
 
-In Safari, the window of a stream has a timeline and skips. What XVP draws is a
-live broadcast to Safari. That window plays and pauses, shows no timeline, and its
-two buttons that skip do nothing. It also keeps the shape that it opened with. If you
-turn the picture, or the next title has another shape, the picture gets black bars
-until the window opens again. A stream's next title of another shape can be cut off.
+Safari can show a timeline and skip through a movie it plays directly. For a
+compatible local movie or public MP4 URL, XVP pauses its file reader and gives
+Safari the movie while the window is open. The reader resumes at the position
+you leave in the window, even if you paused or skipped there.
+
+Some pictures need XVP to draw them, for example when you turn the picture or
+add Blu-ray subtitles. Safari treats a captured picture as a live broadcast.
+The window then says Live and supports play and pause only. It also keeps its
+original shape. If you turn the picture or the next title has another shape,
+XVP fits the picture inside that window with black bars.
 
 The screen stays on while a picture plays and can turn off again on pause, at
 the end and for audio-only sources. A video element does this by itself. For a

@@ -398,3 +398,13 @@ fn damaged_songs_do_no_harm() {
         }
     }
 }
+
+#[test]
+fn music_can_play_mp3_without_giving_up_the_other_reader() {
+    let (bytes, strip) = steady(6);
+    let mut stage = open(bytes);
+    stage.feed.music();
+    start(&mut stage);
+    play_to_the_end(&mut stage);
+    assert_eq!(check(&stage, Lane::Sound, &strip), strip.shots.len());
+}

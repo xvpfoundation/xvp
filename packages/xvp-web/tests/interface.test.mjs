@@ -14,11 +14,69 @@ const { clock } = await load('clock')
 const { Edge } = await load('edge')
 const { readCues } = await load('cues')
 const { Level } = await load('level')
+const { Pictures } = await load('pictures')
 const { fitting, heights, nameOf } = await load('media')
 const { languageName, noted, shortNames } = await load('subtitles')
 const { Words } = await load('words')
 const { translated } = await load('../labels')
 await server.close()
+
+test('a missing thumbnail sheet stops retrying and the next title starts clean', async (t) => {
+  const wait = () => new Promise((resolve) => setImmediate(resolve))
+  const shown = []
+  const pictures = new Pictures({}, (picture) => shown.push(picture))
+  const url = 'https://example.test/board.vtt'
+  const board = 'WEBVTT\n\n00:00.000 --> 00:10.000\nsheet.jpg#xywh=0,0,160,90\n'
+  t.mock.method(globalThis, 'fetch', async () => new Response(board))
+  let attempts = 0
+  globalThis.Image = class {
+    naturalWidth = 160
+    naturalHeight = 90
+    async decode() {
+      if (++attempts <= 10) throw Error('missing sheet')
+    }
+  }
+  t.after(() => delete globalThis.Image)
+  pictures.reset(url)
+  await wait()
+  pictures.at(1)
+  await wait()
+  assert.equal(attempts, 1)
+  assert.deepEqual(shown, [])
+  assert.equal(pictures.none, true)
+  attempts = 10
+  pictures.reset(url)
+  await wait()
+  pictures.at(1)
+  await wait()
+  assert.equal(shown.length, 1)
+  assert.equal(pictures.at(2), shown[0])
+})
+
+test('a thumbnail at the edge of its sheet keeps the part that is there', async (t) => {
+  const wait = () => new Promise((resolve) => setImmediate(resolve))
+  const shown = []
+  const pictures = new Pictures({}, (picture) => shown.push(picture))
+  const board =
+    'WEBVTT\n\n00:00.000 --> 00:10.000\nsheet.jpg#xywh=0,0,160,90\n\n' +
+    '00:10.000 --> 00:20.000\nsheet.jpg#xywh=160,0,160,90\n'
+  t.mock.method(globalThis, 'fetch', async () => new Response(board))
+  globalThis.Image = class {
+    naturalWidth = 318
+    naturalHeight = 90
+    async decode() {}
+  }
+  t.after(() => delete globalThis.Image)
+  pictures.reset('https://example.test/board.vtt')
+  await wait()
+  pictures.at(12)
+  await wait()
+  const { x, y, width, height } = shown[0]
+  assert.deepEqual([x, y, width, height], [160, 0, 158, 90])
+  pictures.at(1)
+  await wait()
+  assert.equal(shown[1].width, 160)
+})
 
 test('silence returns to the last level that could be heard', () => {
   const level = new Level(0.55)
@@ -175,28 +233,29 @@ test('files and tracks have names that people know', () => {
 })
 
 test('a track is named with what is special about it, unless its name says so', () => {
-  const words = new Words('fr')
-  assert.equal(noted('Anglais', {}, words), 'Anglais')
+  const words = new Words('ar')
+  assert.equal(noted('الإنجليزية', {}, words), 'الإنجليزية')
   const all = { description: true, machineGenerated: true, translation: true }
+  assert.equal(noted('الإنجليزية', all, words), 'الإنجليزية (الوصف الصوتي، مولّد تلقائيًا، ترجمة)')
+  assert.equal(noted('الإنجليزية، ترجمة', { translation: true }, words), 'الإنجليزية، ترجمة')
   assert.equal(
-    noted('Anglais', all, words),
-    'Anglais (Audiodescription, Généré automatiquement, Traduction)',
+    noted('English', all, new Words('fr')),
+    'English (Audio description, Auto-generated, Translation)',
   )
-  assert.equal(noted('Anglais, traduction', { translation: true }, words), 'Anglais, traduction')
 })
 
 test('a word that is undefined is as if it was never there', () => {
-  const missing = new Words('fr', { retry: undefined, play: undefined, language: undefined })
-  const plain = new Words('fr')
+  const missing = new Words('ar', { retry: undefined, play: undefined, language: undefined })
+  const plain = new Words('ar')
   assert.equal(missing.say('retry'), plain.say('retry'))
   assert.deepEqual({ ...missing.transport }, { ...plain.transport })
-  assert.equal(translated('es', { play: undefined }).play, translated('es', {}).play)
-  const given = new Words('fr', { retry: 'Encore', play: 'Lancer' })
-  assert.equal(given.say('retry'), 'Encore')
-  assert.equal(given.transport.play, 'Lancer')
+  assert.equal(translated('ar', { play: undefined }).play, translated('ar', {}).play)
+  const given = new Words('ar', { retry: 'إعادة', play: 'ابدأ' })
+  assert.equal(given.say('retry'), 'إعادة')
+  assert.equal(given.transport.play, 'ابدأ')
   for (const wrong of [{ play: ' ' }, { play: null }, { position: 'x' }, { nothing: 'x' }]) {
-    assert.throws(() => new Words('fr', wrong), TypeError)
-    assert.throws(() => translated('fr', wrong), TypeError)
+    assert.throws(() => new Words('ar', wrong), TypeError)
+    assert.throws(() => translated('ar', wrong), TypeError)
   }
 })
 

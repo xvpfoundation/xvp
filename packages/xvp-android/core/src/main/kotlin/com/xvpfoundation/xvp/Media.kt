@@ -197,7 +197,10 @@ public class Media(
     }
 }
 
-/** Subtitles in a file of their own: SRT, WebVTT, ASS, TTML, SAMI, SCC, MPL2 or MicroDVD, with up to 2 MB of text. */
+/**
+ * Subtitles in a file of their own. Up to 2 MiB of text (SRT, WebVTT, ASS, TTML, SAMI, SCC, MPL2 or MicroDVD) or
+ * 32 MiB of Blu-ray pictures (.sup).
+ */
 @Immutable
 public class SubtitleFile(
     /** The address of the file, such as `https`, `content` or `file`. A path on the disk needs `file://` in front. */

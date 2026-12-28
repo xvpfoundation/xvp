@@ -60,7 +60,7 @@ typedef struct {
     const uint8_t *text;
     int measured_pts;
     double previous_video_pts;
-    uint32_t pcm_rate, pcm_frames;
+    uint32_t pcm_rate, pcm_frames, pcm_channels;
 } Sample;
 
 typedef struct {
@@ -632,6 +632,20 @@ static int track_open(Decoder *d, Track *track, enum AVMediaType type, int reque
     return requested < 0 ? 0 : -1;
 }
 
+int xvp_decoder_needs_separate_sound(const Decoder *d, int shifted) {
+    // Chunks, packs and pages can put a long run of one track before the other.
+    // Avoid a second demuxer for well interleaved formats at normal sync.
+    const char *name = d->format->iformat->name;
+    return d->video.context && d->audio.context &&
+           (shifted || av_match_name("mov", name) || !strcmp(name, "mpeg") || !strcmp(name, "ogg"));
+}
+
+// Called at open or just before a seek, once a separate sound decoder is ready.
+void xvp_decoder_keep_picture(Decoder *d) {
+    d->audio.index = -1;
+    avcodec_free_context(&d->audio.context);
+}
+
 int xvp_decoder_seek(Decoder *d, double start, double preroll, double picture_start,
                      double picture_end, VerifyRpza verify) {
     int index = -1;
@@ -1060,7 +1074,14 @@ static int picture(Decoder *d, Sample *s, AVFrame *frame) {
     return result;
 }
 
-static int sound(Decoder *d, Sample *s, int frames) {
+static int common_timescale(int scale, int ticks) {
+    if (ticks <= 0)
+        return scale;
+    int64_t common = scale / av_gcd(scale, ticks) * ticks;
+    return common <= INT32_MAX ? (int)common : scale;
+}
+
+static int sound(Decoder *d, Sample *s, int frames, double delay) {
     AVFrame *f = d->frame;
     if (f->sample_rate < 4000 || f->sample_rate > 384000 || f->nb_samples < 1 ||
         f->nb_samples > 262144 || f->ch_layout.nb_channels < 1 || f->ch_layout.nb_channels > 32)
@@ -1122,20 +1143,15 @@ static int sound(Decoder *d, Sample *s, int frames) {
             if ((stride == input_stride && frames == count) ||
                 !CMBlockBufferCreateWithBufferReference(NULL, data, 0, stride * frames, 0,
                                                         &compact)) {
-                if (stride == 4) {
-                    s->pcm_rate = d->rate;
-                    s->pcm_frames = frames;
-                }
-                // A 1 ms packet clock can place a 44.1 kHz PCM block halfway
-                // between sample ticks. Preserve both grids when their common
-                // timescale fits Core Media. PCM durations still use d->rate.
+                s->pcm_rate = d->rate;
+                s->pcm_frames = frames;
+                s->pcm_channels = stride / 2;
+                // A packet tick or a millisecond delay can fall halfway between
+                // samples at 44.1 kHz. Keep those clocks exact across blocks.
                 const int ticks = d->format->streams[d->audio.index]->time_base.den;
-                int scale = d->rate;
-                if (ticks > 0) {
-                    int64_t common = d->rate / av_gcd(d->rate, ticks) * ticks;
-                    if (common <= INT32_MAX)
-                        scale = (int)common;
-                }
+                int scale = common_timescale(d->rate, ticks);
+                if (delay != 0)
+                    scale = common_timescale(scale, 1000);
                 result = CMAudioSampleBufferCreateReadyWithPacketDescriptions(
                     NULL, compact ? compact : data, desc, frames, sample_time(s->pts, scale), NULL,
                     &s->buffer);
@@ -1149,10 +1165,47 @@ static int sound(Decoder *d, Sample *s, int frames) {
     return result;
 }
 
+// Join only completed, interleaved PCM. The first buffer supplies the exact
+// presentation time and layout, including the 5.1 channel order.
+CMSampleBufferRef xvp_join_pcm(const Sample *parts, size_t count, uint32_t frames) {
+    if (!count || !frames || frames > 65536)
+        return NULL;
+    unsigned stride = 2 * parts[0].pcm_channels;
+    if (stride != 4 && stride != 12)
+        return NULL;
+    size_t bytes = (size_t)stride * frames;
+    CMBlockBufferRef data = NULL;
+    if (CMBlockBufferCreateWithMemoryBlock(NULL, NULL, bytes, NULL, NULL, 0, bytes,
+                                           kCMBlockBufferAssureMemoryNowFlag, &data))
+        return NULL;
+    CMSampleBufferRef joined = NULL;
+    char *memory = NULL;
+    if (CMBlockBufferGetDataPointer(data, 0, NULL, NULL, &memory))
+        goto done;
+    size_t used = 0;
+    for (size_t i = 0; i < count; i++) {
+        CMBlockBufferRef block = CMSampleBufferGetDataBuffer(parts[i].buffer);
+        size_t size = (size_t)stride * parts[i].pcm_frames;
+        if (!block || size > bytes - used || CMBlockBufferGetDataLength(block) != size ||
+            CMBlockBufferCopyDataBytes(block, 0, size, memory + used))
+            goto done;
+        used += size;
+    }
+    CMSampleBufferRef first = parts[0].buffer;
+    if (used == bytes && CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+                             NULL, data, CMSampleBufferGetFormatDescription(first), frames,
+                             CMSampleBufferGetPresentationTimeStamp(first), NULL, &joined))
+        joined = NULL;
+done:
+    CFRelease(data);
+    return joined;
+}
+
 // Only sound() produces the private stereo blocks passed here. Keep the
 // sample timing and format description intact when the filter drains.
 int xvp_stereo_pcm(const Sample *sample, int16_t *pcm, size_t count, int replace) {
-    if (!sample->buffer || !pcm || !count || count > 131072 || count != sample->pcm_frames * 2u)
+    if (!sample->buffer || sample->pcm_channels != 2 || !pcm || !count || count > 131072 ||
+        count != sample->pcm_frames * 2u)
         return 0;
     CMBlockBufferRef block = CMSampleBufferGetDataBuffer(sample->buffer);
     size_t bytes = count * sizeof(*pcm);
@@ -1375,8 +1428,16 @@ int xvp_decoder_next(Decoder *d, Sample *sample, double target, double delay, do
                     timed ? f->best_effort_timestamp * av_q2d(st->time_base) - d->origin : t->next;
                 sample->timestamp = sample->pts + d->origin;
                 sample->duration = f->duration * av_q2d(st->time_base);
-                if (!sample->video && f->sample_rate > 0)
+                if (!sample->video && f->sample_rate > 0) {
+                    // Matroska can round each audio block to milliseconds. Join consecutive
+                    // blocks on the sample clock, before the output delay. A seek clears
+                    // the resampler, so its first block keeps the new source time.
+                    const double tick = av_q2d(st->time_base);
+                    if (d->resample && d->rate == f->sample_rate && tick * d->rate > 1 &&
+                        fabs(sample->pts - t->next) < fmin(tick, 0.001))
+                        sample->pts = t->next;
                     sample->duration = f->nb_samples / (double)f->sample_rate;
+                }
                 if (!(sample->duration > 0 && sample->duration <= 10)) {
                     double fps = av_q2d(st->avg_frame_rate);
                     sample->duration = fps >= 1 && fps <= 240 ? 1 / fps : 1. / 30;
@@ -1466,7 +1527,7 @@ int xvp_decoder_next(Decoder *d, Sample *sample, double target, double delay, do
                 }
                 if (sample->video && d->rpza.verify)
                     return -1; // The requested picture still contains unknown pixels.
-                int code = sample->video ? picture(d, sample, f) : sound(d, sample, frames);
+                int code = sample->video ? picture(d, sample, f) : sound(d, sample, frames, delay);
                 av_frame_unref(f);
                 // A requested channel layout or mix cannot be silently bypassed.
                 if ((sample->video && d->map && code != 0) ||

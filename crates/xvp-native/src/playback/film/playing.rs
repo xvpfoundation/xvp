@@ -596,6 +596,12 @@ impl Playing {
         self.busy
     }
 
+    /// Up to where all samples have arrived, including pictures shown before one already here.
+    pub fn edge(&self) -> Option<Time> {
+        let reels = self.reels.iter().flatten();
+        reels.filter(|reel| !reel.is_done()).map(Reel::edge).min()
+    }
+
     /// When the clock comes to a hole of the film, or has to wait if nothing comes before
     /// that. The shelves know neither: a picture stays, and one that is still to come looks
     /// like a small gap.
@@ -606,8 +612,7 @@ impl Playing {
         let reels = self.reels.iter().flatten();
         let pause = reels.clone().map(|reel| reel.lasts(self.position)).max();
         let pause = pause.filter(|pause| self.resumes(*pause).is_some());
-        let edge = reels.filter(|reel| !reel.is_done()).map(Reel::edge).min();
-        let edge = edge.map(|edge| edge - wishes.cushion(true));
+        let edge = self.edge().map(|edge| edge - wishes.cushion(true));
         let at = pause.into_iter().chain(edge).min()?;
         let left = (at - self.position).as_seconds() / wishes.rate;
         Some(self.since + Duration::try_from_secs_f64(left).ok()? + SOON)

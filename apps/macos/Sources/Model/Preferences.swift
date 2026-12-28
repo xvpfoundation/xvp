@@ -10,6 +10,13 @@ import XVP
 
   static let shared = Preferences()
 
+  var remembersHistory: Bool { didSet { store.set(remembersHistory, forKey: "history") } }
+  var showsPosters: Bool { didSet { store.set(showsPosters, forKey: "posters") } }
+  var keys: KeyBindings { didSet { save(keys, "keys") } }
+  var tools: Set<PlaybackTool> { didSet { save(tools, "playbackTools") } }
+  var hidesSpoilers: Bool { didSet { store.set(hidesSpoilers, forKey: "hidesSpoilers") } }
+  var showsUpNext: Bool { didSet { store.set(showsUpNext, forKey: "upNext") } }
+
   // MARK: General
 
   var opensInNewWindow: Bool { didSet { store.set(opensInNewWindow, forKey: "newWindow") } }
@@ -67,12 +74,19 @@ import XVP
   init(store: UserDefaults = .standard) {
     self.store = store
     store.register(defaults: [
+      "history": true, "posters": true, "upNext": true,
       "newWindow": true, "neighbors": true, "resumes": true,
       "playsNext": true, "pausesUnwatched": true, "readsText": true, "skip": 10,
       "findsSubtitles": true,
       "scrollsVolume": true,
       "scrollsTime": true, "givesTaps": true, "volume": 1.0, "showsRemaining": true,
     ])
+    remembersHistory = store.bool(forKey: "history")
+    showsPosters = store.bool(forKey: "posters")
+    keys = Self.read("keys", from: store) ?? KeyBindings()
+    tools = Self.read("playbackTools", from: store) ?? Set(PlaybackTool.allCases)
+    hidesSpoilers = store.bool(forKey: "hidesSpoilers")
+    showsUpNext = store.bool(forKey: "upNext")
     opensInNewWindow = store.bool(forKey: "newWindow")
     addsNeighbors = store.bool(forKey: "neighbors")
     resumes = store.bool(forKey: "resumes")

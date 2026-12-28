@@ -91,6 +91,10 @@ fn number(value: &str) -> Option<f64> {
     decimal::number(value.trim()).filter(|v| v.is_finite() && (1.0..=16384.).contains(v))
 }
 
+fn depth(input: &str) -> Option<f64> {
+    decimal::number(input.trim()).filter(|v| (0.0..=100.).contains(v))
+}
+
 #[derive(Clone, Debug)]
 struct Style {
     family: Option<String>,
@@ -98,6 +102,10 @@ struct Style {
     rgba: u32,
     align: u8,
     flags: u8,
+    outline: Option<f64>,
+    shadow: Option<f64>,
+    edge: u32,
+    back: u32,
 }
 
 /// Static properties of a single event. Dimensions are fractions of the picture.
@@ -115,6 +123,9 @@ pub struct Appearance {
     pub position: Option<[f64; 2]>,
     /// Bold, italic, underline and strike-through.
     pub flags: u8,
+    /// Outline radius and shadow offset in fractions of the picture height, with RGBA colors.
+    pub outline: Option<(f64, u32)>,
+    pub shadow: Option<(f64, u32)>,
 }
 
 /// Styles and script geometry shared by events in one track.
@@ -197,6 +208,10 @@ impl Script {
                     size: number(field("Fontsize")).unwrap_or(20.),
                     rgba: color(field("PrimaryColour")).unwrap_or(u32::MAX),
                     align: align.clamp(1, 9),
+                    outline: depth(field("Outline")),
+                    shadow: depth(field("Shadow")),
+                    edge: color(field("OutlineColour")).unwrap_or(255),
+                    back: color(field("BackColour")).unwrap_or(255),
                     flags,
                 },
             );
@@ -206,7 +221,30 @@ impl Script {
 
     /// Apply supported leading overrides to a copy of the named style.
     pub fn event(&self, id: &str, text: &str) -> Option<Appearance> {
-        let mut style = self.styles.get(id.trim())?.clone();
+        self.resolve(id, text).1
+    }
+
+    /// Keep the position even when a viewer chooses their own font and colors.
+    pub(super) fn resolve(
+        &self,
+        id: &str,
+        text: &str,
+    ) -> (Option<super::Placement>, Option<Appearance>) {
+        let known = self.styles.get(id.trim());
+        if known.is_none() && !text.trim_start().starts_with('{') {
+            return (None, None);
+        }
+        let mut style = known.cloned().unwrap_or(Style {
+            align: 2,
+            family: None,
+            size: 20.,
+            rgba: u32::MAX,
+            flags: 0,
+            outline: None,
+            shadow: None,
+            edge: 255,
+            back: 255,
+        });
         let height = self.height.unwrap_or(288.);
         let width = self.width.unwrap_or(height * 4. / 3.);
         let mut position = None;
@@ -230,6 +268,15 @@ impl Script {
                         Some("1" | "-1") => style.flags |= 1 << i,
                         _ => {}
                     }
+                }
+                if let Some(v) = command.strip_prefix("bord").and_then(depth) {
+                    style.outline = Some(v);
+                }
+                if let Some(v) = command.strip_prefix("shad").and_then(depth) {
+                    style.shadow = Some(v);
+                }
+                if let Some(v) = command.strip_prefix("3c").and_then(color) {
+                    style.edge = (v & !255) | (style.edge & 255);
                 }
                 if let Some(v) = command.strip_prefix("fs").and_then(number) {
                     style.size = v;
@@ -257,15 +304,42 @@ impl Script {
                 }
             }
         }
-        Some(Appearance {
+        let placement = keypad(style.align, position);
+        let appearance = known.map(|_| Appearance {
             family: style.family,
             size: (style.size / height).clamp(0.005, 0.5),
             rgba: style.rgba,
             align: style.align,
             position,
             flags: style.flags,
-        })
+            outline: style.outline.map(|n| ((n / height).min(0.1), style.edge)),
+            shadow: style.shadow.map(|n| ((n / height).min(0.1), style.back)),
+        });
+        (placement, appearance)
     }
+}
+
+/// ASS numbers the anchors like a numeric keypad, independent of the text direction.
+fn keypad(key: u8, position: Option<[f64; 2]>) -> Option<super::Placement> {
+    if key == 2 && position.is_none() {
+        return None;
+    }
+    let anchor_x = f64::from((key - 1) % 3) / 2.;
+    let anchor_y = 1. - f64::from((key - 1) / 3) / 2.;
+    let [x, y] = position.unwrap_or([anchor_x, anchor_y].map(|a| 0.05 + a * 0.9));
+    Some(super::Placement {
+        x,
+        y,
+        anchor_x,
+        anchor_y,
+        align: anchor_x,
+        physical: true,
+        logical_anchor: false,
+        size: None,
+        line: None,
+        region: None,
+        direction: super::Direction::Horizontal,
+    })
 }
 
 #[cfg(test)]

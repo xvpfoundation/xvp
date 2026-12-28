@@ -337,6 +337,10 @@ public final class XVPPlayer {
   /// True for the Rust reader, including when it uses VideoToolbox for video.
   public var usesSoftwareDecoding: Bool { software != nil }
   private(set) var software: SoftwareOutput?
+  // Selecting a track restarts the reader, even when it turns embedded text off.
+  var windowCaptions: WindowCaptions? {
+    didSet { software?.windowCaptions = windowCaptions }
+  }
   @ObservationIgnored private var displayPump: DisplayPump?
   /// For future HTTP(S) retries, wait up to five extra seconds when
   /// the system reports no path. Never skips the normal retry delay.
@@ -661,7 +665,9 @@ public final class XVPPlayer {
       !options.surround || (options.audioMix == nil && options.pitchSemitones == 0),
       options.pitchSemitones == 0 || (options.mode != .live && options.mode != .progressive)
     else { throw XVPError.invalidSource }
-    guard (-0.2...0.2).contains(options.audioDelay) else { throw XVPError.audioDelayUnavailable }
+    guard abs(options.audioDelay) <= options.audioDelayLimit(for: input.url) else {
+      throw XVPError.audioDelayUnavailable
+    }
     close()
     // The queue follows the active source, including while its output is loading.
     onReplacement()
@@ -741,11 +747,13 @@ public final class XVPPlayer {
     return accepted
   }
 
-  /// Adjust the current reader's audio by up to 200 ms. Finite items
+  /// Adjust the current reader's audio within its configured range. Finite items
   /// refill at the current position. Broadcasts keep their connection.
   public func setAudioDelay(_ seconds: TimeInterval) async throws {
     try Task.checkCancellation()
-    guard (-0.2...0.2).contains(seconds), let software, requestedPosition == nil,
+    let limit = options.audioDelayLimit(for: source?.url)
+    guard abs(seconds) <= limit, abs(correctedDelay(seconds)) <= limit,
+      let software, requestedPosition == nil,
       software.setAudioDelay(correctedDelay(seconds))
     else { throw XVPError.audioDelayUnavailable }
     guard seconds != options.audioDelay else { return }
@@ -757,7 +765,7 @@ public final class XVPPlayer {
 
   /// Advance PCM by the measured residual sound latency after system synchronization.
   /// Use zero to clear. Finite, seekable reader output only. The manual delay
-  /// minus this correction must stay within ±200 ms.
+  /// minus this correction must stay within the configured range.
   public func setRouteLatency(_ seconds: TimeInterval) async throws {
     try Task.checkCancellation()
     guard (0...0.2).contains(seconds), !isLive, seekableRange != nil,
@@ -774,7 +782,9 @@ public final class XVPPlayer {
         seconds == 0
         ? nil : RouteCalibration(seconds, player: self, observeReset: audioNotifications == nil)
     #endif
-    guard software.setAudioDelay(options.audioDelay - seconds) else {
+    guard abs(options.audioDelay - seconds) <= options.audioDelayLimit(for: source?.url),
+      software.setAudioDelay(options.audioDelay - seconds)
+    else {
       throw XVPError.audioDelayUnavailable
     }
     calibration = next
@@ -1208,7 +1218,7 @@ public final class XVPPlayer {
 
   /// Set a persistent playback speed. Invalid speeds leave playback unchanged.
   @discardableResult public func setRate(_ rate: Float) -> Bool {
-    guard (0.5...2).contains(rate) else { return false }
+    guard (0.25...3).contains(rate) else { return false }
     setAnyRate(rate)
     return true
   }
@@ -1469,6 +1479,7 @@ public final class XVPPlayer {
 
   /// Stop playback and request cancellation. Use shutdown to await worker exit.
   public func close() {
+    windowCaptions = nil
     gatewayRequest?.cancel()
     gatewayRequest = nil
     network?.cancel()
@@ -1681,6 +1692,7 @@ extension XVPPlayer {
         prepare: prepareRequest)
       renderer.bearer = bearer
       renderer.pictureOutput = secondaryPictures
+      renderer.windowCaptions = windowCaptions
       software = renderer
       wakeRenderer(id)
       return
@@ -1909,19 +1921,24 @@ extension XVPPlayer {
         }
       }
       displayPump?.setHint(source: software.sourceFPS, preferred: hint)
-      #if os(tvOS) || os(iOS)
-        // A 60 Hz display callback can starve the four-sample handoff with
-        // 100/120 fps video plus audio. Drain it between callbacks as well.
-        if software.highFrameRate && software.frameInterval < 1 / 90 {
-          guard let delay = pump(id) else { return nil }
-          return min(delay, .milliseconds(5))
-        }
-      #endif
-      if let last = displayPump?.lastTick, last.duration(to: .now) < .milliseconds(24) {
-        return .milliseconds(24)
-      }
     } else {
       stopDisplayPump()
+    }
+    // A 60 Hz callback or a 10 ms timer can starve the four-sample
+    // handoff at 120 fps, including a 60 fps movie played at twice speed.
+    #if os(macOS)
+      let fast =
+        wantsPlayback && software.highFrameRate
+        && software.frameInterval < Double(preferredRate) / 90
+    #else
+      let fast = displayPump != nil && software.highFrameRate && software.frameInterval < 1 / 90
+    #endif
+    if fast {
+      guard let delay = pump(id) else { return nil }
+      return min(delay, .milliseconds(5))
+    }
+    if let last = displayPump?.lastTick, last.duration(to: .now) < .milliseconds(24) {
+      return .milliseconds(24)
     }
     return pump(id)
   }

@@ -13,7 +13,7 @@ public struct PlayerControls: View {
   /// The controls of this platform, or what is wrong after a failure.
   public var body: some View {
     if case .failed(let error) = player.status {
-      FailureMessage(error: error)
+      FailureMessage(error: error, retry: player.play)
     } else {
       #if os(tvOS)
         RemoteControls(player: player)
@@ -32,12 +32,18 @@ public struct PlayerControls: View {
 /// Why nothing plays, in the language of the viewer.
 private struct FailureMessage: View {
   let error: PlaybackError
+  let retry: () -> Void
+  @Environment(\.locale) private var locale
 
   var body: some View {
     VStack(spacing: 12) {
       Image(systemName: "play.slash").font(.largeTitle).foregroundStyle(.secondary)
         .accessibilityHidden(true)
-      Text(verbatim: error.localizedDescription).multilineTextAlignment(.center)
+      Text(verbatim: ErrorLabels.text(error.reason, locale)).multilineTextAlignment(.center)
+      Button(PlaybackStrings(locale)("transport.retry"), action: retry)
+        #if os(macOS)
+          .keyboardShortcut(.defaultAction)
+        #endif
     }
     .foregroundStyle(.white)
     .padding()

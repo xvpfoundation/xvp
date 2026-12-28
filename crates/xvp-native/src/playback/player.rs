@@ -264,6 +264,7 @@ pub struct Player {
     distrust: bool,
     /// Whether nobody else plays what this one declines.
     alone: bool,
+    music: bool,
     /// Whether the platform tells when the picture of a seek is there.
     lands: bool,
     /// Whether it did so.
@@ -352,6 +353,7 @@ impl Player {
             distrusted: false,
             distrust: false,
             alone: false,
+            music: false,
             lands: false,
             landed: false,
             readers: None,
@@ -372,6 +374,11 @@ impl Player {
     /// player would do better with, and formats that every such player knows.
     pub fn alone(&mut self) {
         self.alone = true;
+    }
+
+    /// Try sound files too, but leave a film with undecodable sound to the other player.
+    pub fn music(&mut self) {
+        self.music = true;
     }
 
     /// The platform sends [`Event::Landed`] for every seek whose place was here already.
@@ -412,7 +419,12 @@ impl Player {
             Event::Responded { .. } | Event::Received { .. } | Event::Finished(_)
         );
         let matters = self.moment.is_some_and(|at| self.position >= at);
-        if !arrives || matters || now >= self.reported + REPORT {
+        let report = !arrives || matters || now >= self.reported + REPORT;
+        // Bytes received at the film's deadline count before it decides to stop the clock.
+        let fills = self.running > 0.
+            && matches!(event, Event::Received { .. })
+            && matches!(self.show, Some(Show::Film(_)));
+        if report && !fills {
             self.report();
             // What goes now is no longer there for a seek.
             self.carry_out();
@@ -423,6 +435,9 @@ impl Player {
             }
         }
         self.apply(event);
+        if report && fills {
+            self.report();
+        }
         if first {
             self.open();
         }
@@ -481,6 +496,15 @@ impl Player {
         }
         let cues = self.cues.list(at - self.choices.delay).into_iter();
         cues.filter_map(|cue| cue.picture).collect()
+    }
+
+    /// Text for a picture that the system shows without a view for subtitles.
+    pub fn text_at(&self, at: Time) -> String {
+        let cues = self.cues.list(at - self.choices.delay);
+        let text = cues.iter().filter(|cue| cue.picture.is_none());
+        text.map(|cue| cue.text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     /// The next packet for an output. None until there is an [`Order::Supply`] for it.
@@ -589,8 +613,15 @@ impl Player {
     /// How things are going. [`Health::buffered`] counts from the position.
     pub fn health(&self) -> Health {
         let stalled = self.stalled.map(|since| self.now.saturating_sub(since));
+        let mut buffered = self.ahead();
+        // A shelf can hold a later picture while the film still needs the ones before it.
+        if let Some(Show::Film(film)) = &self.show
+            && let Some(edge) = film.edge()
+        {
+            buffered = buffered.min((edge - self.position).max(Time::ZERO));
+        }
         Health {
-            buffered: self.ahead(),
+            buffered,
             speed: self.show.as_ref().map_or(0.0, Show::speed),
             received: self.received,
             kept: self.outputs.iter().map(|output| output.shelf.bytes()).sum(),
@@ -1031,6 +1062,8 @@ impl Player {
                     film.yields();
                 } else if self.alone {
                     film.alone();
+                } else if self.music {
+                    film.music();
                 }
                 Show::Film(Box::new(film))
             }

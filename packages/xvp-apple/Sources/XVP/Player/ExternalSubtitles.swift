@@ -1,8 +1,10 @@
 import Foundation
+import XVPBridge
 
 /// Subtitles in a file of their own, next to a film or on a server.
 ///
-/// They can be in SubRip, WebVTT, ASS, TTML or another text format, and have up to 2 MB.
+/// Text files such as SubRip, WebVTT, ASS and TTML can have up to 2 MiB.
+/// Blu-ray picture subtitles (.sup) can have up to 32 MiB.
 public struct SubtitleFile: Sendable, Hashable {
   /// Where the file is, on this device or on a server.
   public var url: URL
@@ -22,17 +24,59 @@ public struct SubtitleFile: Sendable, Hashable {
   }
 }
 
-/// Subtitles that are no part of the source, such as a file next to a film.
-struct ExternalSubtitles {
-  let track: MediaTrack
-  /// Where they come from, unless the application had them already.
-  var file: SubtitleFile?
-  /// Nil until somebody wants to read them.
-  var cues: [XVPCue]?
+/// Rust owns the index and serializes access to its current picture.
+final class DiscSubtitles: @unchecked Sendable {
+  let track: OpaquePointer
 
-  init(track: MediaTrack, cues: [XVPCue]) {
+  init?(_ data: Data) {
+    let result = data.withUnsafeBytes { bytes in
+      xvp_apple_v1_sup_open(bytes.bindMemory(to: UInt8.self).baseAddress, UInt(bytes.count))
+    }
+    guard let result else { return nil }
+    track = result
+  }
+
+  deinit { xvp_apple_v1_sup_close(track) }
+}
+
+enum SubtitleDocument: Sendable {
+  case text(CaptionTimeline)
+  case pictures(DiscSubtitles)
+
+  @concurrent static func read(_ data: Data) async throws(PlaybackError) -> Self {
+    if data.starts(with: [0x50, 0x47]),
+      data.dropFirst(10).first == 0x16 || data.prefix(10).contains(0)
+    {
+      guard let pictures = DiscSubtitles(data) else {
+        throw PlaybackError(.unsupported, "The file has no subtitles that XVP can read.")
+      }
+      return .pictures(pictures)
+    }
+    do { return .text(CaptionTimeline(try await XVPCue.parse(data))) } catch {
+      throw PlaybackError(error)
+    }
+  }
+}
+
+/// Subtitles in a file of their own, such as a file next to a film.
+struct ExternalSubtitles {
+  var track: MediaTrack
+  var file: SubtitleFile?
+  var document: SubtitleDocument?
+  var timeline: CaptionTimeline? {
+    guard case .text(let timeline) = document else { return nil }
+    return timeline
+  }
+  var pictures: DiscSubtitles? {
+    guard case .pictures(let pictures) = document else { return nil }
+    return pictures
+  }
+  var cues: [XVPCue]? { timeline?.cues }
+
+  init(track: MediaTrack, document: SubtitleDocument) {
     self.track = track
-    self.cues = cues
+    self.document = document
+    if pictures != nil { self.track.codec = "hdmv_pgs_subtitle" }
   }
 
   init(_ file: SubtitleFile, number: Int) {
@@ -68,12 +112,13 @@ extension [XVPCue] {
 
 extension SubtitleFile {
   /// Get them in the way in which the requests of the source are made.
-  func cues(for source: MediaSource) async throws(PlaybackError) -> [XVPCue] {
-    let data = try await Loader(source, for: url).file(at: url, limit: 2 << 20)
-    guard let cues = try? await XVPCue.parse(data) else {
+  func read(for source: MediaSource) async throws(PlaybackError) -> SubtitleDocument {
+    let limit = url.pathExtension.lowercased() == "sup" ? 32 << 20 : 2 << 20
+    let data = try await Loader(source, for: url).file(at: url, limit: limit)
+    guard let document = try? await SubtitleDocument.read(data) else {
       throw PlaybackError(.unsupported, "The file has no subtitles that XVP can read.")
     }
-    return cues
+    return document
   }
 }
 

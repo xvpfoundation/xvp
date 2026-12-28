@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Texts of the controls come with the SDK, in five languages. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <string name="app_name" translatable="false">XVP</string>
     <!-- Next to the icon when another app asks where to open a film. -->

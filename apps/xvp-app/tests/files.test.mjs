@@ -15,6 +15,15 @@ test('only what can play counts, and subtitles stay apart', () => {
   assert.ok(accept.includes('video/*') && accept.includes('.mkv') && accept.includes('.srt'))
 })
 
+test('a Blu-ray subtitle drop accompanies its movie and never replaces it', () => {
+  const film = file('Film.mkv')
+  const track = file('Film.en.SUP', 'video/mp2t')
+  assert.ok(accept.includes('.sup'))
+  assert.deepEqual(sort([track]), { media: [], subtitles: [track] })
+  assert.deepEqual(sort([track, film]), { media: [film], subtitles: [track] })
+  assert.deepEqual(subtitlesOf(film, [track], false), [track])
+})
+
 test('part 2 comes before part 10', () => {
   assert.deepEqual(names(inOrder([file('Part 10.mkv'), file('Part 2.mkv')])), [
     'Part 2.mkv',

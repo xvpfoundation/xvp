@@ -82,7 +82,7 @@ function make(name, folder) {
   return path
 }
 
-function build(sdk, name) {
+export function build(sdk, name) {
   const source = resolve(import.meta.dirname, 'mac-films')
   const out = resolve('.lab/mac-films/build', name)
   const args = [

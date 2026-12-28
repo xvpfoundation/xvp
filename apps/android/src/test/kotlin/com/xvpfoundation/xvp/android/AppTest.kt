@@ -2,6 +2,7 @@ package com.xvpfoundation.xvp.android
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.view.View
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
@@ -89,6 +90,16 @@ class AppTest {
     }
 
     private fun scrollTo(text: String) = rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+
+    @Test
+    @Config(qualifiers = "ar-$Phone")
+    fun theHomeScreenFollowsArabic() {
+        show()
+        rule.onNodeWithText("فتح ملف").assertExists()
+        rule.onNodeWithText("فتح رابط").performClick()
+        rule.onNodeWithText("إلغاء").performClick()
+        assertEquals(View.LAYOUT_DIRECTION_RTL, rule.activity.resources.configuration.layoutDirection)
+    }
 
     @Test
     fun theFilmInTheAppPlaysAfterOneTap() {

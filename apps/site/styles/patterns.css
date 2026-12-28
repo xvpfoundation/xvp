@@ -1,22 +1,26 @@
 /* Patterns: larger parts that give every page the same voice. DESIGN.md shows the
    markup of each. A page styles only what no pattern here covers. */
 @layer components {
-  /* ---- A band in the logo's green ---- section.band.lights-down > .wrap
+  /* ---- A band across the page ---- section.band > .wrap
      At most one on a page, for the part that has to stay in mind. */
   .band {
-    --surface-page: #102e2a;
-    --text-secondary: #bcd3cd;
-    --text-muted: #9dbab3;
-    --border-control: #5d8078;
-    --border-subtle: #2a4c46;
-    --chart-ours: #67f9d1;
-    --chart-others: #54776f;
+    --surface-page: var(--surface-band);
+    --chart-ours: var(--accent);
     position: relative;
     isolation: isolate;
     margin-top: var(--chapter);
     padding-block: clamp(3.5rem, 8vw, 7.5rem);
     background: var(--surface-page);
     color: var(--text-primary);
+  }
+  @media (prefers-color-scheme: dark) {
+    .band {
+      --text-secondary: #bcd3cd;
+      --text-muted: #9dbab3;
+      --border-control: #5d8078;
+      --border-subtle: #2a4c46;
+      --chart-others: #54776f;
+    }
   }
   .band + .site-footer,
   main:has(> .band:last-child) + .site-footer {
@@ -219,8 +223,7 @@
     }
   }
 
-  /* ---- Contributors ---- ul.people[data-contributors] > li > a > img, and the name
-     The Worker fills it again with the people of today. */
+  /* ---- Contributors and sponsors ---- Portraits are round. Logos keep their corners. */
   .people {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
@@ -244,6 +247,9 @@
     height: 5rem;
     border-radius: 50%;
     background: var(--border-subtle);
+  }
+  .logos img {
+    border-radius: 23%;
   }
 
   /* ---- Short facts: requirements, versions, machines ---- dl.facts > div > (dt + dd) */

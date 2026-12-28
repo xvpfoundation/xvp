@@ -8,7 +8,7 @@
  */
 export const withoutFFmpeg = [
   { name: 'Web', whole: 12, silent: 3, none: 9 },
-  { name: 'Mac', whole: 12, silent: 0, none: 12 },
+  { name: 'Mac', whole: 14, silent: 0, none: 10 },
 ]
 
 export const goals = [

@@ -278,6 +278,10 @@ export interface CaptionCue {
   readonly appearance?: {
     readonly color: string
     readonly size: number
+    /** Stroke radius as a fraction of picture height, with its RGBA color. */
+    readonly outline?: { readonly radius: number; readonly color: string }
+    /** Horizontal and vertical offset as a fraction of picture height, with its RGBA color. */
+    readonly shadow?: { readonly offset: number; readonly color: string }
     readonly family?: string
     readonly embedded: boolean
     readonly bold: boolean
@@ -331,7 +335,7 @@ export interface CaptionStyle {
   size?: number | string
   /** CSS color of the text. Defaults to `white`. */
   color?: string
-  /** CSS color behind the text. Defaults to `rgba(0,0,0,.8)`. */
+  /** CSS color behind the text. Transparent for authored outlines, `rgba(0,0,0,.8)` otherwise. */
   background?: string
   /** Politely announce newly active text, including when visual captions are hidden. */
   announce?: boolean
@@ -1186,9 +1190,10 @@ export interface PlayerSubtitles {
   /** Select a unique HLS INSTREAM-ID. Use `select(index)` for ambiguous groups. */
   selectService(instreamId: string | null): void
   /**
-   * Supply a subtitle document of up to 2 MiB: SRT, WebVTT, ASS, SSA, text-only
+   * Supply Blu-ray picture subtitles (.sup) as bytes up to 32 MiB, or a text
+   * document of up to 2 MiB: SRT, WebVTT, ASS, SSA, text-only
    * media-time TTML, MicroDVD, SubViewer, SAMI, Scenarist (SCC), MPL2, VPlayer,
-   * JacoSub, MPSub, AQTitle, RealText, SBV and similar. Null clears it. Bytes
+   * JacoSub, MPSub, AQTitle, RealText, SBV and similar. Null clears it. Text bytes
    * are decoded by their byte order mark, as UTF-8, or else in the code page
    * of the browser language. Name an encoding to override that.
    */
@@ -1330,7 +1335,7 @@ export interface XvpPlayer extends Disposable, AsyncDisposable {
   volume: number
   /** Silence the sound and keep `volume`. */
   muted: boolean
-  /** From 0.5 to 2. The pitch stays the same unless `sound.setPitch(null)`. */
+  /** From 0.25 to 3. The pitch stays the same unless `sound.setPitch(null)`. */
   playbackRate: number
   /** Everything there is to know about playback right now. */
   readonly playback: Playback

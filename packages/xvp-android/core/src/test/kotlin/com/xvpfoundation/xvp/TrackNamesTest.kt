@@ -98,7 +98,7 @@ class TrackNamesTest {
     fun aLanguageThatNobodyKnowsDoesNotShow() {
         for (language in listOf(null, "", "und", "mul", "mis", "zxx", "UND", "und-Latn", "?")) {
             assertEquals("Unknown language", name(Track.Audio("1", language = language)), "$language")
-            assertEquals("Unbekannte Sprache", name(Track.Subtitles("1", language = language), "de"), "$language")
+            assertEquals("لغة غير معروفة", name(Track.Subtitles("1", language = language), "ar"), "$language")
             assertEquals("Commentary", name(Track.Audio("1", "Commentary", language = language)), "$language")
             assertEquals("5.1", name(Track.Audio("1", language = language, channels = 6)), "$language")
         }
@@ -133,11 +133,11 @@ class TrackNamesTest {
 
     @Test
     fun whatIsSpecialStandsInBrackets() {
-        assertEquals("Deutsch (erzwungen)", name(Track.Subtitles("1", language = "de", isForced = true), "de"))
+        assertEquals("الألمانية (إجبارية)", name(Track.Subtitles("1", language = "de", isForced = true), "ar"))
         assertEquals("English (CC)", name(Track.Subtitles("1", language = "en", isCaptions = true)))
         assertEquals("Unknown language (forced)", name(Track.Subtitles("1", isForced = true)))
         val description = Track.Audio("1", language = "de", channels = 6, isDescription = true)
-        assertEquals("Deutsch (Audiodeskription), 5.1", name(description, "de"))
+        assertEquals("الألمانية (وصف صوتي)، 5.1", name(description, "ar"))
     }
 
     @Test
@@ -146,7 +146,7 @@ class TrackNamesTest {
             Track.Audio("1", language = "de", channels = 6, isDescription = true, isMachineGenerated = true)
         assertEquals("German (audio description, auto-generated), 5.1", name(voice))
         val captions = Track.Subtitles("1", language = "en", isCaptions = true, isTranslation = true)
-        assertEquals("Englisch (CC, Übersetzung)", name(captions, "de"))
+        assertEquals("الإنجليزية (CC، مترجم)", name(captions, "ar"))
         assertEquals("Unknown language (translation)", name(Track.Subtitles("1", isTranslation = true)))
         val said = Track.Subtitles("1", "English (auto-generated)", language = "en", isMachineGenerated = true)
         assertEquals("English (auto-generated)", name(said))

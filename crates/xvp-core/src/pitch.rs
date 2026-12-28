@@ -31,16 +31,17 @@ impl Pitch {
         if !(8000..=192_000).contains(&rate)
             || !(1..=8).contains(&channels)
             || !(-12.0..=12.0).contains(&semitones)
-            || !(0.5..=2.0).contains(&speed)
+            || !(0.25..=3.0).contains(&speed)
         {
             return None;
         }
         let ratio = (semitones / 12. * LN_2).exp() / speed;
         let hop = (rate as usize * 12 + 500) / 1000;
-        // A two-hop grain centered on the next hop boundary at up to
-        // four times the input rate, plus half a hop of search and FIR taps.
-        let past = 4 * hop + TAPS;
-        let ahead = 6 * hop + TAPS;
+        // A grain extends one scaled hop either side of the next boundary.
+        // Leave half a hop for alignment and keep the usual lookahead up to 4:1.
+        let reach = (ratio.ceil() as usize).max(4);
+        let past = reach * hop + TAPS;
+        let ahead = (reach + 2) * hop + TAPS;
         let fade = (0..hop)
             .map(|i| (0.5 - 0.5 * cosine(0.5 * i as f64 / hop as f64)) as f32)
             .collect();
@@ -336,6 +337,10 @@ mod tests {
             (-12., 1.),
             (0., 2.),
             (0., 0.5),
+            (0., 0.25),
+            (0., 3.),
+            (12., 0.25),
+            (-12., 3.),
             (7., 1.25),
             (0., 1.5),
             (-12., 2.),
@@ -408,12 +413,33 @@ mod tests {
     }
 
     #[test]
+    fn extreme_speeds_preserve_every_frame_across_short_packets() {
+        for rate in [8000, 44100, 48000, 192000] {
+            for (shift, speed) in [(12., 0.25), (-12., 3.)] {
+                let mut pitch = Pitch::new(rate, 2, shift, speed).unwrap();
+                let mut frames = 0;
+                for chunk in [3, 555, 2, 1024, 24017, 7] {
+                    let block = tone(rate as usize, chunk * 2, 220.);
+                    let out = pitch.process(&block, false).unwrap();
+                    assert!(out.iter().all(|sample| sample.is_finite()));
+                    frames += out.len() / 2;
+                }
+                frames += pitch.process(&[], true).unwrap().len() / 2;
+                assert_eq!(frames, 25608);
+            }
+        }
+    }
+
+    #[test]
     fn bounds_short_input_and_exact_drain() {
         for (rate, channels, shift, speed) in [
             (0, 1, 0., 1.),
             (48000, 9, 0., 1.),
             (8000, 2, f64::NAN, 1.),
             (96000, 1, 0., 0.),
+            (48000, 1, 0., 0.249),
+            (48000, 1, 0., 3.001),
+            (48000, 1, 0., f64::NAN),
         ] {
             assert!(Pitch::new(rate, channels, shift, speed).is_none());
         }

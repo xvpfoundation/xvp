@@ -18,6 +18,7 @@ type Choice = {
 const SIZES = [0.75, 1, 1.25, 1.5, 2]
 const SHADES = { strong: 0.8, light: 0.45, none: 0 }
 const COLORS = { white: '#fff', yellow: '#ffe45c' }
+const MAX_BYTES = 32 * 1024 * 1024
 
 /** How the viewer likes to read. */
 export interface Look {
@@ -59,7 +60,7 @@ export function noted(
     track.machineGenerated && words.say('generated'),
     track.translation && words.say('translation'),
   ].filter((note) => note && !name.toLowerCase().includes(note.toLowerCase()))
-  return name + (notes.length ? ` (${notes.join(', ')})` : '')
+  return name + (notes.length ? ` (${notes.join(words.rtl ? '، ' : ', ')})` : '')
 }
 
 /** Whether a file of the page is in this language. The SDK knows it for the tracks. */
@@ -83,6 +84,7 @@ export class Subtitles {
    * everybody. */
   private wish?: string | null
   private asked = 0
+  private reading?: AbortController
 
   constructor(
     private readonly view: View,
@@ -134,6 +136,7 @@ export class Subtitles {
 
   /** Another title has its turn, with these files beside it. */
   offer(files: readonly PlayerText[]) {
+    this.reading?.abort()
     this.asked++
     this.files = [...files]
     this.chosen = this.last = undefined
@@ -180,9 +183,13 @@ export class Subtitles {
   }
 
   private async select(choice: Choice | undefined) {
+    this.reading?.abort()
     const asked = ++this.asked
     const { player, ready } = this.media
-    if (!player || !ready) return
+    if (!player || !ready) {
+      this.chosen = choice ?? null
+      return
+    }
     const { subtitles } = player
     this.last = [choice, this.current].find((one) => one && !one.forced) ?? this.last
     try {
@@ -204,15 +211,39 @@ export class Subtitles {
     this.changed()
   }
   private async read({ source }: PlayerText) {
-    if (!address(source)) return source.arrayBuffer()
-    const answer = await fetch(source)
-    if (!answer.ok) throw new Error('No subtitles there.')
-    return answer.arrayBuffer()
+    if (!address(source)) {
+      if (source.size > MAX_BYTES) throw new RangeError('Subtitles exceed 32 MiB.')
+      return source.arrayBuffer()
+    }
+    this.reading = new AbortController()
+    const answer = await fetch(source, { signal: this.reading.signal })
+    if (!answer.ok || !answer.body) throw new Error('No subtitles there.')
+    // A server can omit the length or give the size before decompression.
+    let bytes = 0
+    const limited = new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        bytes += chunk.byteLength
+        if (bytes > MAX_BYTES) throw new RangeError('Subtitles exceed 32 MiB.')
+        controller.enqueue(chunk)
+      },
+    })
+    return new Response(answer.body.pipeThrough(limited)).arrayBuffer()
   }
 
   /** Show another file. */
   async add(text: PlayerText) {
-    this.files.push(text)
+    const file = text.source
+    const existing = this.files.find(
+      ({ source }) =>
+        source === file ||
+        (file instanceof File &&
+          source instanceof File &&
+          source.name === file.name &&
+          source.size === file.size &&
+          source.lastModified === file.lastModified),
+    )
+    if (existing) text = existing
+    else this.files.push(text)
     await this.choose(this.list.find((choice) => choice.file === text))
   }
 

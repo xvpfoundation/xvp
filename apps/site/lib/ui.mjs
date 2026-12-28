@@ -1,10 +1,23 @@
 // Small pieces of markup that several pages share.
+import { sponsors } from '../data/people.mjs'
+
 export const escape = (text) =>
   String(text)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
+
+export const sponsorList = `<ul class="people logos">${sponsors
+  .map(
+    ({ name, url, image }) =>
+      `<li><a href="${url}" rel="sponsored noopener"><img draggable="false" src="${image}" width="96" height="96" alt="">${escape(name)}</a></li>`,
+  )
+  .join('')}</ul>`
+
+export const write = (subject) =>
+  `mailto:hello@xvpfoundation.com?subject=${encodeURIComponent(subject)}`
+export const sponsorButton = `<a class="button quiet" href="${write('Sponsoring the XVP Foundation')}">Become a sponsor</a>`
 
 // Fine print behind a small i. The browser opens and closes it, so it works
 // without scripts. Each note on a page needs its own id and says what it is about.

@@ -64,6 +64,19 @@ fn subtitles_come_and_go_at_their_time() {
 }
 
 #[test]
+fn a_picture_that_is_prepared_early_has_its_own_line() {
+    let service = Service {
+        texts: true,
+        ..Service::default()
+    };
+    let mut world = playing(&service, 4.0);
+    read(&mut world, 0, ms(700));
+    world.run(0.2);
+    let texts = [5_100, 5_300, 6_300].map(|at| world.player.text_at(ms(at)));
+    assert_eq!(texts, ["", "Line 2", ""]);
+}
+
+#[test]
 fn a_seek_shows_the_subtitles_of_the_new_place() {
     let service = Service {
         texts: true,

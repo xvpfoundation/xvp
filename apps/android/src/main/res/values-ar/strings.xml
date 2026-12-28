@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_here">تشغيل باستخدام XVP</string>
+
+    <string name="open_file">فتح ملف</string>
+    <string name="open_address">فتح رابط</string>
+    <string name="go_on">متابعة المشاهدة</string>
+    <string name="downloads">التنزيلات</string>
+    <string name="try_it">جرّب المشغّل</string>
+    <string name="night_signal_about">فيلم رسوم متحركة من إنتاج XVP</string>
+    <string name="address_about">رابط فيلم أو أغنية أو بث بصيغة MP4 أو Matroska أو HLS أو DASH أو غيرها.</string>
+    <string name="address_invalid">الرابط غير صالح.</string>
+    <string name="address_scheme">يجب أن يبدأ الرابط بـ \u2066https://\u2069 أو \u2066http://\u2069.</string>
+    <string name="address_password">يتعذّر فتح رابط يحتوي على كلمة سر لأنها ستُحفظ في القائمة.</string>
+    <string name="open">فتح</string>
+    <string name="cancel">إلغاء</string>
+    <string name="remove">إزالة من القائمة</string>
+    <string name="no_picker">لا يتوفر على هذا الجهاز تطبيق لعرض الملفات.</string>
+
+    <string name="close">إغلاق</string>
+    <string name="details">التفاصيل</string>
+    <string name="add_subtitles">إضافة ترجمة</string>
+    <string name="no_subtitles">تعذّرت قراءة الترجمة من «\u2068%1$s\u2069».</string>
+    <string name="small_window">صورة داخل صورة</string>
+    <string name="play_on">تشغيل الصوت في الخلفية</string>
+    <string name="playlist">قائمة التشغيل</string>
+
+    <string name="download">تنزيل</string>
+    <string name="download_pause">إيقاف التنزيل مؤقتًا (%1$d٪)</string>
+    <string name="download_go_on">استئناف التنزيل</string>
+    <string name="download_waiting">قيد الانتظار</string>
+    <string name="download_running">تم تنزيل %1$d٪</string>
+    <string name="download_paused">متوقف مؤقتًا عند %1$d٪</string>
+    <string name="download_done">على هذا الجهاز</string>
+
+    <string name="statistics">الإحصائيات</string>
+    <string name="video_decoder">مفكّك ترميز الفيديو</string>
+    <string name="audio_decoder">مفكّك ترميز الصوت</string>
+    <string name="pictures">الإطارات</string>
+    <string name="pictures_value">المعروضة %1$d، المتخطّاة %2$d</string>
+    <string name="start_delay">وقت ظهور أول إطار</string>
+    <string name="stalls">توقفات التشغيل</string>
+    <string name="stalls_value">%1$d، بمدة إجمالية قدرها %2$s</string>
+    <string name="buffered">مدة التخزين المؤقت</string>
+    <string name="memory">الذاكرة المستخدمة للوسائط</string>
+    <string name="network">الشبكة</string>
+    <string name="network_value">%1$.1f ميغابت/ث، %2$s حتى الآن</string>
+    <string name="none">لا يوجد</string>
+</resources>

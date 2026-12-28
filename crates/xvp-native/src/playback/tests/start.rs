@@ -188,6 +188,31 @@ fn a_network_that_breaks_stops_a_film_that_began_sooner_hardly_more_often() {
 }
 
 #[test]
+fn a_picture_that_arrives_early_does_not_hide_a_gap_in_the_buffer() {
+    let mp4 = Rc::new(movie(&film(400_000, 60, true), FRONT, &[]));
+    let mut world = serve(&mp4);
+    let mut dice = Dice(150 * 7_919);
+    world.delay = wait([5, 40, 150, 600][dice.roll(4) as usize]);
+    let network = weather(&mut dice, mp4.len() as f64 / 60., 3.);
+    let seen = watch(&mut world, &network, 3., false);
+    assert_eq!(seen.stalls, 1, "{}", world.story());
+}
+
+#[test]
+fn media_at_the_deadline_plays_before_the_next_stall() {
+    let mp4 = Rc::new(movie(&film(4_075_000, 60, false), FRONT, &[]));
+    let mut world = serve(&mp4);
+    let mut dice = Dice(270 * 7_919);
+    world.shares = true;
+    world.delay = wait([5, 40, 150, 600][dice.roll(4) as usize]);
+    let network = weather(&mut dice, mp4.len() as f64 / 60., 120.);
+    let seen = watch(&mut world, &network, 32., false);
+    assert_eq!(seen.stalls, 2, "{}", world.story());
+    // The last sound that arrives at the deadline takes the film past 15.85 seconds.
+    assert!(world.position() > ms(15_850), "{}", world.story());
+}
+
+#[test]
 fn after_a_stall_a_film_waits_for_the_whole_reserve() {
     let mp4 = Rc::new(movie(&film(2_000_000, 60, false), FRONT, &[]));
     let mut world = serve(&mp4);

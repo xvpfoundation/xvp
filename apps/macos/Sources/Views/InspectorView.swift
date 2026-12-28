@@ -11,12 +11,14 @@ struct InspectorView: View {
           VStack(alignment: .leading, spacing: 0) {
             FileFacts(session: session)
             if let track = session.player.currentVideoTrack {
-              FactSection(title: "Video", key: "video") {
+              FactSection(title: String(localized: .macVideo), key: "video") {
                 PictureFacts(track: track, size: session.player.pictureSize)
               }
             }
             if let track = session.player.selectedAudioTrack {
-              FactSection(title: "Audio", key: "audio") { SoundFacts(track: track) }
+              FactSection(title: String(localized: .macAudio), key: "audio") {
+                SoundFacts(track: track)
+              }
             }
             PlaybackFacts(
               player: session.player, usesNetwork: session.url?.isFileURL == false)
@@ -25,11 +27,13 @@ struct InspectorView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
       } else {
-        ContentUnavailableView("No Film", systemImage: "info.circle")
+        PanePlaceholder(title: .macNoMediaOpen, symbol: "info.circle", detail: .macInspectHint) {
+          EmptyView()
+        }
       }
     }
     .font(.subheadline)
-    .frame(minWidth: 270, idealWidth: 290, minHeight: 260, idealHeight: 480)
+    .frame(minWidth: 310, idealWidth: 360, minHeight: 260, idealHeight: 480)
   }
 }
 
@@ -65,10 +69,10 @@ private struct FactSection<Content: View>: View {
 }
 
 private struct Fact: View {
-  let name: LocalizedStringKey
+  let name: String
   let value: String?
 
-  init(_ name: LocalizedStringKey, _ value: String?) {
+  init(_ name: String, _ value: String?) {
     self.name = name
     self.value = value
   }
@@ -76,8 +80,8 @@ private struct Fact: View {
   var body: some View {
     if let value, !value.isEmpty {
       GridRow {
-        Text(name).foregroundStyle(.secondary).fixedSize()
-          .frame(width: 88, alignment: .trailing)
+        Text(name).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          .multilineTextAlignment(.trailing).frame(maxWidth: 112, alignment: .trailing)
         Text(value).monospacedDigit().textSelection(.enabled)
           .fixedSize(horizontal: false, vertical: true)
       }
@@ -93,16 +97,26 @@ private struct FileFacts: View {
   var body: some View {
     let player = session.player
     let tags = player.info.tags
-    FactSection(title: session.title, key: "file") {
-      Fact("Kind", kind)
-      Fact("Length", player.duration.map { Timecode.text($0) } ?? (player.isLive ? "Live" : nil))
-      Fact("Size", size)
-      // The name of the window says it already.
-      Fact("Title", player.info.title == session.title ? nil : player.info.title)
-      Fact("Artist", tags["artist"])
-      Fact("Album", tags["album"])
-      Fact("Chapters", session.chapters.isEmpty ? nil : "\(session.chapters.count)")
-      Fact("Where", place)
+    FactSection(
+      title: session.title, key: "file"
+    ) {
+      Fact(String(localized: .macKind), kind)
+      Fact(
+        String(localized: .macLength),
+        player.duration.map { Timecode.text($0) }
+          ?? (player.isLive ? String(localized: .macLive) : nil))
+      Fact(String(localized: .macSize), size)
+      if !session.isPrivate {
+        Fact(
+          String(localized: .macTitle), player.info.title == session.title ? nil : player.info.title
+        )
+        Fact(String(localized: .macArtist), tags["artist"])
+        Fact(String(localized: .macAlbum), tags["album"])
+      }
+      Fact(
+        String(localized: .macChapters),
+        session.chapters.isEmpty ? nil : "\(session.chapters.count)")
+      if !session.isPrivate { Fact(String(localized: .macWhere), place) }
     }
     .task(id: session.url) {
       size = nil
@@ -131,20 +145,25 @@ private struct PictureFacts: View {
   let size: CGSize?
 
   var body: some View {
-    Fact("Format", track.codecName)
-    Fact("Pixels", (track.size ?? size).map { "\(Int($0.width)) × \(Int($0.height))" })
+    Fact(String(localized: .macFormat), track.codecName)
     Fact(
-      "Frame rate",
-      track.frameRate.map { $0.formatted(.number.precision(.fractionLength(0...3))) + " fps" })
-    Fact("Range", range)
-    Fact("Data rate", Amount.rate(track.bitrate))
+      String(localized: .macPixels),
+      (track.size ?? size).map { "\(Int($0.width)) × \(Int($0.height))" })
+    Fact(
+      String(localized: .macFrameRate),
+      track.frameRate.map {
+        $0.formatted(.number.precision(.fractionLength(0...3)))
+          + String(localized: .macFramesPerSecond)
+      })
+    Fact(String(localized: .macRange), range)
+    Fact(String(localized: .macDataRate), Amount.rate(track.bitrate))
   }
 
   private var range: String? {
     switch track.dynamicRange {
-    case .standard: "SDR"
-    case .hlg: "HDR (HLG)"
-    case .pq: "HDR (PQ)"
+    case .standard: String(localized: .macSdr)
+    case .hlg: String(localized: .macHdrHlg)
+    case .pq: String(localized: .macHdrPq)
     case nil: nil
     }
   }
@@ -154,10 +173,10 @@ private struct SoundFacts: View {
   let track: MediaTrack
 
   var body: some View {
-    Fact("Format", track.codecName)
-    Fact("Channels", ChannelName.of(track.channels))
-    Fact("Data rate", Amount.rate(track.bitrate))
-    Fact("Language", language)
+    Fact(String(localized: .macFormat), track.codecName)
+    Fact(String(localized: .macChannels), ChannelName.of(track.channels))
+    Fact(String(localized: .macDataRate), Amount.rate(track.bitrate))
+    Fact(String(localized: .macLanguage), language)
   }
 
   private var language: String? {
@@ -174,21 +193,24 @@ private struct PlaybackFacts: View {
   @State private var numbers: PlaybackStatistics?
 
   var body: some View {
-    FactSection(title: "Playback", key: "playback", isLast: true) {
-      Fact("Played by", route)
+    FactSection(title: String(localized: .macPlayback), key: "playback", isLast: true) {
+      Fact(String(localized: .macPlayedBy), route)
       if let numbers {
         if numbers.frames > 0 {
-          Fact("Frames", numbers.frames.formatted())
-          Fact("Dropped", numbers.droppedFrames.formatted())
+          Fact(String(localized: .macFrames), numbers.frames.formatted())
+          Fact(String(localized: .macDropped), numbers.droppedFrames.formatted())
         }
         Fact(
-          "Loaded ahead",
-          numbers.bufferedAhead.formatted(.number.precision(.fractionLength(0))) + " s")
+          String(localized: .macLoadedAhead),
+          numbers.bufferedAhead.formatted(.number.precision(.fractionLength(0)))
+            + String(localized: .macSecondsUnit))
         if numbers.bytesInMemory > 0 {
-          Fact("In memory", Int64(numbers.bytesInMemory).formatted(.byteCount(style: .memory)))
+          Fact(
+            String(localized: .macInMemory),
+            Int64(numbers.bytesInMemory).formatted(.byteCount(style: .memory)))
         }
-        if usesNetwork { Fact("Network", Amount.rate(numbers.networkSpeed)) }
-        if numbers.stalls > 0 { Fact("Waits", numbers.stalls.formatted()) }
+        if usesNetwork { Fact(String(localized: .macNetwork), Amount.rate(numbers.networkSpeed)) }
+        if numbers.stalls > 0 { Fact(String(localized: .macWaits), numbers.stalls.formatted()) }
       }
     }
     .task(id: ObjectIdentifier(player)) {
@@ -201,9 +223,9 @@ private struct PlaybackFacts: View {
 
   private var route: String? {
     switch player.activeRoute {
-    case .engine: "XVP engine"
-    case .reader: "XVP reader"
-    case .system: "AVPlayer"
+    case .engine: String(localized: .macXvpEngine)
+    case .reader: String(localized: .macXvpReader)
+    case .system: String(localized: .macAvplayer)
     case nil: nil
     }
   }
@@ -216,7 +238,9 @@ private enum Amount {
   static func rate(_ bits: Double?) -> String? {
     guard let bits, bits > 0 else { return nil }
     return bits < 1_000_000
-      ? (bits / 1000).formatted(.number.precision(.fractionLength(0))) + " kbit/s"
-      : (bits / 1_000_000).formatted(.number.precision(.fractionLength(1))) + " Mbit/s"
+      ? (bits / 1000).formatted(.number.precision(.fractionLength(0)))
+        + String(localized: .macKilobitsPerSecond)
+      : (bits / 1_000_000).formatted(.number.precision(.fractionLength(1)))
+        + String(localized: .macMegabitsPerSecond)
   }
 }

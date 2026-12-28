@@ -99,6 +99,7 @@ fn subtitles_follow_the_clock_of_every_recording() {
             making: Making {
                 generated: false, ..
             },
+            captions: false,
             inside: None,
         },
     ] = &host.subtitles[..]

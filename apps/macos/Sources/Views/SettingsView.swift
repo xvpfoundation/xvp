@@ -4,30 +4,71 @@ import VisionKit
 struct SettingsView: View {
   var body: some View {
     TabView {
-      Tab("General", systemImage: "gearshape") { GeneralSettings(preferences: .shared) }
-      Tab("Playback", systemImage: "play.circle") { PlaybackSettings(preferences: .shared) }
-      Tab("Subtitles", systemImage: "captions.bubble") { SubtitleSettings(preferences: .shared) }
-      Tab("Controls", systemImage: "hand.tap") { ControlSettings(preferences: .shared) }
+      Tab(String(localized: .macGeneral), systemImage: "gearshape") {
+        GeneralSettings(preferences: .shared)
+      }
+      Tab(String(localized: .macPlayback), systemImage: "play.circle") {
+        PlaybackSettings(preferences: .shared)
+      }
+      Tab(String(localized: .macSubtitles), systemImage: "captions.bubble") {
+        SubtitleSettings(preferences: .shared)
+      }
+      Tab(String(localized: .macControls), systemImage: "hand.tap") {
+        ControlSettings(preferences: .shared)
+      }
+      Tab(String(localized: .macKeyAssignments), systemImage: "keyboard") {
+        ShortcutSettings(preferences: .shared)
+      }
     }
     .formStyle(.grouped)
-    .frame(width: 480)
-    .fixedSize(horizontal: false, vertical: true)
+    .frame(minWidth: 480, idealWidth: 540, maxWidth: 680)
+    .frame(minHeight: 420, idealHeight: 510, maxHeight: 610)
   }
 }
 
 private struct GeneralSettings: View {
+  @State private var confirmsClear = false
   @Bindable var preferences: Preferences
 
   var body: some View {
     Form {
       Section {
-        Toggle("Open each film in a new window", isOn: $preferences.opensInNewWindow)
-        Toggle("Add the other films of a folder to the playlist", isOn: $preferences.addsNeighbors)
-        Toggle("Start in full screen", isOn: $preferences.startsInFullScreen)
-        Toggle("Quit when the last window closes", isOn: $preferences.quitsWithLastWindow)
+        Toggle(String(localized: .macOpenEachFilmInANewWindow), isOn: $preferences.opensInNewWindow)
+        Toggle(String(localized: .macAddTheOtherFilmsOfAFolder), isOn: $preferences.addsNeighbors)
+        Toggle(String(localized: .macStartInFullScreen), isOn: $preferences.startsInFullScreen)
+        Toggle(
+          String(localized: .macQuitWhenTheLastWindowCloses), isOn: $preferences.quitsWithLastWindow
+        )
+      }
+      Section(String(localized: .macPrivacy)) {
+        Toggle(String(localized: .macHideSpoilers), isOn: $preferences.hidesSpoilers)
+          .onChange(of: preferences.hidesSpoilers) {
+            if preferences.hidesSpoilers { Windows.shared.clearArtwork() }
+          }
+        Toggle(String(localized: .macRememberRecentItems), isOn: $preferences.remembersHistory)
+          .onChange(of: preferences.remembersHistory) {
+            if !preferences.remembersHistory {
+              NSDocumentController.shared.clearRecentDocuments(nil)
+              Windows.shared.clearArtwork()
+            }
+          }
+        Toggle(String(localized: .macShowPreviewsInRecents), isOn: $preferences.showsPosters)
+          .onChange(of: preferences.showsPosters) {
+            if !preferences.showsPosters { Windows.shared.clearArtwork() }
+          }
+          .disabled(!preferences.remembersHistory)
+        Button(String(localized: .macClearHistoryDialog)) { confirmsClear = true }
+          .confirmationDialog(
+            String(localized: .macClearHistoryPlaybackPositionsAndPreviews),
+            isPresented: $confirmsClear
+          ) {
+            Button(String(localized: .macClearHistory), role: .destructive) {
+              Windows.shared.forgetAll()
+            }
+          }
       }
       Section {
-        LabeledContent("Save pictures to") {
+        LabeledContent(String(localized: .macSavePicturesTo)) {
           Button(preferences.pictureFolder.lastPathComponent) { Task { await pickFolder() } }
         }
       }
@@ -50,26 +91,31 @@ private struct PlaybackSettings: View {
   var body: some View {
     Form {
       Section {
-        Toggle("Go on where a film stopped", isOn: $preferences.resumes)
-        Toggle("Play the next film of the playlist", isOn: $preferences.playsNext)
-        Toggle("Pause when a window goes to the Dock", isOn: $preferences.pausesInDock)
-        Toggle("Pause films when the display sleeps", isOn: $preferences.pausesUnwatched)
+        Toggle(String(localized: .macGoOnWhereAFilmStopped), isOn: $preferences.resumes)
+        Toggle(String(localized: .macPlayTheNextFilmOfThePlaylist), isOn: $preferences.playsNext)
+        Toggle(String(localized: .macShowUpNextBeforeAVideoEnds), isOn: $preferences.showsUpNext)
+          .disabled(!preferences.playsNext)
+        Toggle(String(localized: .macPauseWhenAWindowGoesToThe), isOn: $preferences.pausesInDock)
+        Toggle(
+          String(localized: .macPauseFilmsWhenTheDisplaySleeps), isOn: $preferences.pausesUnwatched)
         if ImageAnalyzer.isSupported {
-          Toggle("Select text in a paused picture", isOn: $preferences.readsText)
+          Toggle(String(localized: .macSelectTextInAPausedPicture), isOn: $preferences.readsText)
         }
       } footer: {
         Text(
-          "Files that XVP found next to a film follow by themselves if they are songs or episodes."
+          String(localized: .macFilesThatXvpFoundNextToA)
         )
         .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
       }
       Section {
-        Picker("Skip", selection: $preferences.skip) {
-          ForEach(Preferences.skips, id: \.self) { Text("\($0) seconds").tag($0) }
+        Picker(String(localized: .macSkip), selection: $preferences.skip) {
+          ForEach(Preferences.skips, id: \.self) {
+            Text(String(localized: .macSkipSeconds($0))).tag($0)
+          }
         }
-        Picker("Language of the sound", selection: $preferences.audioLanguage) {
-          Text("As the film prefers").tag("")
+        Picker(String(localized: .macLanguageOfTheSound), selection: $preferences.audioLanguage) {
+          Text(String(localized: .macAsTheFilmPrefers)).tag("")
           Divider()
           LanguageChoices()
         }
@@ -84,15 +130,16 @@ private struct SubtitleSettings: View {
   var body: some View {
     Form {
       Section {
-        Picker("Show subtitles", selection: $preferences.subtitleLanguage) {
-          Text("As the Mac is set").tag("")
-          Text("Never").tag(Preferences.noSubtitles)
+        Picker(String(localized: .macShowSubtitles), selection: $preferences.subtitleLanguage) {
+          Text(String(localized: .macAsTheMacIsSet)).tag("")
+          Text(String(localized: .macNever)).tag(Preferences.noSubtitles)
           Divider()
           LanguageChoices()
         }
-        Toggle("Find subtitle files next to a film", isOn: $preferences.findsSubtitles)
+        Toggle(
+          String(localized: .macFindSubtitleFilesNextToAFilm), isOn: $preferences.findsSubtitles)
       }
-      Section("Look") { SubtitleLookEditor(look: $preferences.subtitles) }
+      Section(String(localized: .macLook)) { SubtitleLookEditor(look: $preferences.subtitles) }
     }
   }
 }
@@ -103,26 +150,36 @@ private struct ControlSettings: View {
   var body: some View {
     Form {
       Section {
-        Picker("A click on the picture", selection: $preferences.click) {
-          Text("Shows or hides the controls").tag(Preferences.Click.controls)
-          Text("Plays or pauses").tag(Preferences.Click.playback)
-          Text("Does nothing").tag(Preferences.Click.nothing)
+        Picker(String(localized: .macAClickOnThePicture), selection: $preferences.click) {
+          Text(String(localized: .macShowsOrHidesTheControls)).tag(Preferences.Click.controls)
+          Text(String(localized: .macPlaysOrPauses)).tag(Preferences.Click.playback)
+          Text(String(localized: .macDoesNothing)).tag(Preferences.Click.nothing)
         }
       }
-      Section("Two fingers on the trackpad") {
-        Toggle("Up and down change the volume", isOn: $preferences.scrollsVolume)
-        Toggle("Left and right move through the film", isOn: $preferences.scrollsTime)
+      Section(String(localized: .macTwoFingersOnTheTrackpad)) {
+        Toggle(String(localized: .macUpAndDownChangeTheVolume), isOn: $preferences.scrollsVolume)
+        Toggle(
+          String(localized: .macLeftAndRightMoveThroughTheFilm), isOn: $preferences.scrollsTime)
       }
       Section {
         Toggle(isOn: $preferences.givesTaps) {
-          Text("Taps from the trackpad")
-          Text("Feel the start of a chapter, the ends of a film and normal values.")
+          Text(String(localized: .macTapsFromTheTrackpad))
+          Text(String(localized: .macFeelTheStartOfAChapterThe))
         }
       }
       Section {
-        LabeledContent("Place of the controls") {
-          Button("Put Back") { preferences.controllerPlace = Preferences.controllerHome }
-            .disabled(preferences.controllerPlace == Preferences.controllerHome)
+        ToolOptions(preferences: preferences)
+      } header: {
+        Text(.macControlOptions)
+      } footer: {
+        Text(.macToolbarHelp)
+      }
+      Section {
+        LabeledContent(String(localized: .macPlaceOfTheControls)) {
+          Button(String(localized: .macPutBack)) {
+            preferences.controllerPlace = Preferences.controllerHome
+          }
+          .disabled(preferences.controllerPlace == Preferences.controllerHome)
         }
       }
     }

@@ -390,9 +390,9 @@ if (lookup) {
     if (apple === 'planned')
       return android === 'planned'
         ? `${works} on the web${limits(web)}. Planned for the other platforms.`
-        : `${works} on the web and Android${limits(web, android)}. Planned for iOS, macOS and tvOS.`
+        : `${works} on the web and Android${limits(web, android)}. Planned for macOS, iOS and tvOS.`
     if (android === 'planned')
-      return `${works} on the web, iOS, macOS and tvOS${limits(web, apple)}. Planned for Android.`
+      return `${works} on the web, macOS, iOS and tvOS${limits(web, apple)}. Planned for Android.`
     return added
       ? `${works} on all five platforms${limits(web, apple)}. On Android, it needs the ${addOn}.`
       : `${works} on all five platforms${limits(web, apple, android)}.`
@@ -409,7 +409,7 @@ if (lookup) {
   function describe(one, level) {
     const facts = [
       ['Web', sentence(one, one.cells[0]), one.cells[0].state],
-      ['iOS, macOS, tvOS', sentence(one, one.cells[1]), one.cells[1].state],
+      ['macOS, iOS, tvOS', sentence(one, one.cells[1]), one.cells[1].state],
       ['Android', sentence(one, one.cells[2], true), one.cells[2].state],
       ['In our test', tested(one)],
     ]

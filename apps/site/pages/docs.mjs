@@ -147,7 +147,7 @@ await player.open('/video.mp4')`,
         ),
     },
     play: {
-      say: `<p>Speed goes from 0.5 to 2, volume from 0 to 1. To start without a click, set <code>muted</code> first.</p>`,
+      say: `<p>Speed goes from 0.25 to 3, volume from 0 to 1. To start without a click, set <code>muted</code> first.</p>`,
       show: ts(
         'Play and pause',
         `player.play()
@@ -208,7 +208,7 @@ await player.tracks.select('video', null) // automatic quality`,
       ),
     },
     subtitles: {
-      say: `<p>Show a track that came with the video, or load a document of your own: SRT, WebVTT, ASS, TTML and more.</p>`,
+      say: `<p>Show a track from the video or load a subtitle file such as SRT, WebVTT, ASS or TTML. For Blu-ray subtitles (<code>.sup</code>), pass the bytes to <code>load()</code> with <code>await file.arrayBuffer()</code>.</p>`,
       show: ts(
         'Subtitles',
         `const english = player.subtitles.list.find(
@@ -320,7 +320,7 @@ player.playbackRate = 1.5`,
     },
     design: {
       say: `<p>Three variables set the accent, the font and the corners. Every part of the player has a name for <code>::part()</code>, such as <code>pip</code>, <code>settings</code> or <code>timeline</code>.</p>
-        <p>The words follow the language of the page: English, French or Spanish. <code>labels</code> replaces the ones you choose.</p>`,
+        <p>The words follow the language of the page: English and Arabic. <code>labels</code> replaces the ones you choose.</p>`,
       show:
         sample('CSS')(
           'Colors and parts',
@@ -408,13 +408,13 @@ const apple = {
     install: {
       say: `<p>In Xcode, choose <b>File</b>, then <b>Add Package Dependencies</b>, and enter <code>${github}</code>. In a package of your own, add the address to the dependencies, and the product to your target.</p>
         <p>To keep a copy in your project, take <code>${latest.sdks.apple.file}</code> from the <a href="${releases}">releases</a>, unpack it and choose <b>Add Local</b>.</p>
-        <p>The one package serves iPhone, iPad, Mac and Apple TV. An app gets only the part for its device.</p>`,
+        <p>The one package serves Mac, iPhone, iPad and Apple TV. An app gets only the part for its device.</p>`,
       show:
         code(latest.sdks.apple.shell, latest.sdks.apple.install) +
         code('Package.swift, in your target', `.product(name: "XVP", package: "xvp")`) +
         `<div id="requirements">${facts([
-          ['iPhone and iPad', 'iOS 18 or later', 'ios'],
           ['Mac', 'macOS 15 or later, Apple silicon', 'macos'],
+          ['iPhone and iPad', 'iOS 18 or later', 'ios'],
           ['Apple TV', 'tvOS 18 or later', 'tvos'],
           ['Xcode', 'With Swift 6.2 or later'],
         ])}</div>`,
@@ -523,7 +523,8 @@ player.repeatedSection = 60...75 // in seconds`,
         ) +
         more(
           'Change the sound',
-          `<p>An equalizer and a delay work while the source plays, and stay for the next one. The delay works with HLS as well. Only the <a href="#routes">route</a> <code>.reader</code> has the equalizer, so it takes over at the same position. HLS and protected media cannot do that, and <code>canChangeSound</code> is <code>false</code> for them.</p>
+          `<p>The engine can equalize mono or stereo AAC-LC in MP4 and HLS. For other files, the <a href="#routes">reader</a> can take over at the same position. Check <code>canChangeSound</code> for the equalizer and <code>canDelayAudio</code> for the delay.</p>
+          <p>Shift audio by up to 200 ms either way. For up to 5 seconds on a local file, set <code>options.processing.allowsExtendedAudioDelay</code> before opening it.</p>
           ${code(
             'Sound.swift',
             `player.equalizer = .dialogue
@@ -572,7 +573,8 @@ Button("Next picture") { player.step(.forward) }`,
     },
     live: {
       say: `<p>Return to the live edge. To watch closer to it or further behind, set the distance before you open the stream.</p>
-        <p>${reconnects}</p>`,
+        <p>${reconnects}</p>
+        <p>While a radio station plays, <code>player.info.title</code> is the song and <code>player.info.tags["artist"]</code> the station, if the station sends them.</p>`,
       show: swift(
         'Live edge',
         `var options = PlaybackOptions()
@@ -600,7 +602,7 @@ player.currentVideoTrack?.name // the quality that plays now`,
       ),
     },
     subtitles: {
-      say: `<p>Show a track that came with the video, or add documents of your own: SRT, WebVTT, ASS or TTML. Each loads once a viewer wants to read it.</p>
+      say: `<p>Show a track from the video or add a file such as SRT, WebVTT, ASS, TTML or Blu-ray subtitles (<code>.sup</code>). Choose a second text file with <code>secondarySubtitleTrack</code> and adjust its timing with <code>secondarySubtitleDelay</code>.</p>
         <p>The first ones follow the caption settings of the device. Some viewers always want captions, others only for a language that they do not speak. Set <code>options.subtitleLanguages</code> before opening to decide it yourself.</p>
         <p>Subtitles look the way the viewer chose in the same settings. Put <code>.subtitleStyle()</code> on the view to set the font and the colors yourself, or only <code>.subtitleSize()</code>.</p>`,
       show:
@@ -628,7 +630,8 @@ player.selectedSubtitleTrack = track`,
     },
     errors: {
       say: `<p>When a source fails to open, <code>open()</code> throws a <code>PlaybackError</code>. When it fails later, <code>player.status</code> holds the same thing.</p>
-        <p>The reason is one of <code>invalidSource</code>, <code>network</code>, <code>refused</code>, <code>timedOut</code>, <code>missing</code>, <code>unsupported</code>, <code>damaged</code> or <code>cancelled</code>. <code>localizedDescription</code> has a sentence for the viewer in English, Arabic, French or Spanish. <code>error.message</code> says more, in English, for your log.</p>`,
+        <p>The reason is one of <code>invalidSource</code>, <code>network</code>, <code>refused</code>, <code>timedOut</code>, <code>missing</code>, <code>unsupported</code>, <code>damaged</code> or <code>cancelled</code>. <code>localizedDescription</code> has a sentence for the viewer in English and Arabic. <code>error.message</code> says more, in English, for your log.</p>
+        <p>To try again, call <code>player.play()</code>. It opens the same source at the last position, or at the live edge. The built-in controls have a button for it.</p>`,
       show: swift(
         'Errors',
         `do {
@@ -780,7 +783,7 @@ let texts = MediaLibrary.subtitles(for: film, in: folder)`,
     },
     system: {
       say: `<p>Say what is playing, and it shows on the lock screen and in Control Center. Their buttons and those of headphones then control this player.</p>
-        <p>Picture in Picture starts from a <code>PlayerView</code> on the screen. The small window shows no subtitles, and its buttons are those of the system. Set <code>onReturn</code> to show your own window when the viewer goes back. On Apple TV it needs the <a href="#routes">route</a> <code>.system</code>.</p>`,
+        <p>Start Picture in Picture from a visible <code>PlayerView</code>. On Mac, iPhone and iPad, the engine and reader show text subtitles in the floating window. The engine also shows picture subtitles. Set <code>onReturn</code> to restore your window. On Apple TV, choose the <a href="#routes">route</a> <code>.system</code>.</p>`,
       show:
         swift(
           'What is playing',
@@ -910,15 +913,15 @@ statistics.droppedFrames`,
       say: `<p>${source}</p>
         <p>You need Xcode with Swift 6.2, Rust with rustup, Meson, Ninja, pkg-config and NASM. Building for tvOS takes a Mac with Apple silicon.</p>
         <p>If Xcode cannot find <code>XVPBridge.xcframework</code>, run the command for that platform again.</p>`,
-      show: `<div id="commands-ios">${shell(
+      show: `<div id="commands-macos">${shell(
+        'Mac',
+        './script/build_and_run.sh',
+      )}</div><div id="commands-ios">${shell(
         'iPhone and iPad',
         `rustup target add aarch64-apple-ios \\
   aarch64-apple-ios-sim
 cargo xtask ios
 open apps/ios/XVPIOS.xcodeproj`,
-      )}</div><div id="commands-macos">${shell(
-        'Mac',
-        './script/build_and_run.sh',
       )}</div><div id="commands-tvos">${shell(
         'Apple TV',
         `rustup target add aarch64-apple-tvos \\
@@ -1187,7 +1190,7 @@ tracks.currentVideo?.displayName(context)`,
       ),
     },
     subtitles: {
-      say: `<p>Show a track that came with the video, or add files of your own: SRT, WebVTT, ASS, TTML and older ones. An address from a file picker works too.</p>
+      say: `<p>Show a track from the video or add a file such as SRT, WebVTT, ASS, TTML or Blu-ray subtitles (<code>.sup</code>). You can use a URI from the file picker.</p>
         <p>At first, the caption settings of the device decide what shows, and in which size and colors. Set <code>PlaybackPreferences.subtitles</code> to decide the language yourself, and give <code>VideoSubtitles</code> a <code>SubtitleStyle</code> for a look of your own.</p>`,
       show: kotlin(
         'Subtitles',
@@ -1208,7 +1211,7 @@ player.setSubtitleDelay(500.milliseconds) // later`,
     errors: {
       say: `<p>What the player cannot solve by itself is in <code>state.error</code>, until <code>play()</code> tries again or something else opens.</p>
         <p>An <code>XvpException</code> is one of <code>Network</code>, <code>Http</code>, <code>Blocked</code>, <code>Unsupported</code>, <code>Damaged</code>, <code>Output</code>, <code>Storage</code>, <code>NativeLibrary</code> or <code>Internal</code>. New ones can come, so a <code>when</code> needs an <code>else</code>.</p>
-        <p><code>userMessage()</code> has a sentence for the viewer in English, Arabic, French, German or Spanish. <code>code</code> and <code>attributes</code> are for your log and never name an address.</p>`,
+        <p><code>userMessage()</code> has a sentence for the viewer in English and Arabic. <code>code</code> and <code>attributes</code> are for your log and never name an address.</p>`,
       show: kotlin(
         'Errors',
         `val state by player.state.collectAsStateWithLifecycle()
@@ -1584,7 +1587,7 @@ const guide = (id) => {
 // The landing page: choose an SDK, then see how alike they are.
 const minimum = {
   web: 'A current browser',
-  apple: 'iOS 18, macOS 15 on Apple silicon, tvOS 18 or later',
+  apple: 'macOS 15 on Apple silicon, iOS 18, tvOS 18 or later',
   android: 'Android 8 or later',
 }
 const task = {

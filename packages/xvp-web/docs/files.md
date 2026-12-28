@@ -363,7 +363,14 @@ It is unavailable for DASH and standalone files.
 
 ### External subtitles
 
-For any source, call `subtitles.load(document)` with a subtitle file of up to 2 MiB and
+For Blu-ray picture subtitles (`.sup`), pass the file bytes to
+`player.subtitles.load(await file.arrayBuffer())`. XVP indexes up to 32 MiB and
+20,000 display sets, including clears. It unpacks only the current screen.
+These images keep their own colors and placement. They also appear in Picture in
+Picture when XVP draws the video. A browser's own floating video can show only
+the tracks that the browser supports.
+
+For any source, call `subtitles.load(document)` with a text file of up to 2 MiB and
 20,000 cues. This track can play alongside embedded or streaming text. XVP reads SRT, WebVTT,
 ASS, SSA and TTML, and the older MicroDVD, SubViewer, SAMI, Scenarist (SCC), MPL2, VPlayer,
 JacoSub, MPSub, AQTitle, PowerDivX, Phoenix, DVDSubtitle, DKS, RealText and SBV formats.

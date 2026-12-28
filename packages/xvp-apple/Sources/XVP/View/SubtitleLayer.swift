@@ -143,9 +143,10 @@ struct SubtitleLayer: View {
 
   var body: some View {
     let cues = player.cues
+    let style = style(visits)
+    let inPicture = player.pictureInPicture.isActive && player.hasWindowText
     GeometryReader { area in
-      if !cues.isEmpty {
-        let style = style(visits)
+      if !cues.isEmpty, !inPicture {
         let picture = picture(in: area.size)
         CaptionOverlay(
           cues: cues,
@@ -162,6 +163,12 @@ struct SubtitleLayer: View {
       }
     }
     .allowsHitTesting(false)
+    .onChange(of: style, initial: true) { _, style in
+      player.windowStyle.ink = style.foreground.captionColor
+      player.windowStyle.background = style.background.captionColor
+      player.windowStyle.size = max(30, size ?? 33)
+      player.updateWindowText()
+    }
     // Some viewers read them on a Braille display.
     .onChange(of: cues) { _, cues in
       MACaptionAppearanceDidDisplayCaptions(cues.map(\.text) as CFArray)
@@ -201,5 +208,13 @@ struct SubtitleLayer: View {
     }
     // In a very small view, something has to be covered.
     return min(max(least, picture.maxY - top), max(least, picture.height * 0.6))
+  }
+}
+
+extension Color {
+  fileprivate var captionColor: UInt32 {
+    let color = resolve(in: EnvironmentValues())
+    let parts = [color.opacity, color.red, color.green, color.blue]
+    return parts.reduce(0) { ($0 << 8) | UInt32((min(1, max(0, $1)) * 255).rounded()) }
   }
 }

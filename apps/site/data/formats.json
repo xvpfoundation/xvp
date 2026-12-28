@@ -1,5 +1,5 @@
 {
-  "checked": "2026-12-23",
+  "checked": "2026-12-28",
   "groups": [
     {
       "id": "video-everyday",
@@ -45,7 +45,10 @@
           "support": "fffff",
           "by": ["browser", "ffmpeg", "system"],
           "then": "ffmpeg",
-          "tested": true
+          "tested": true,
+          "except": {
+            "macOS": "system"
+          }
         },
         {
           "name": "VP8",
@@ -62,7 +65,7 @@
           "ends": ["m4v"],
           "tier": "core",
           "support": "fffff",
-          "by": ["xvp-rust", "ffmpeg", "xvp-rust"],
+          "by": ["xvp-rust", "system", "xvp-rust"],
           "then": "ffmpeg",
           "tested": true
         },
@@ -196,7 +199,7 @@
           "also": ["M-JPEG", "Motion JPEG B", "Avid JPEG"],
           "tier": "common",
           "support": "fffff",
-          "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
+          "by": ["ffmpeg", "system", "xvp-rust"],
           "tested": true,
           "note": "On Android, Motion JPEG B and Avid JPEG need the FFmpeg add-on."
         },
@@ -1489,7 +1492,10 @@
           "support": "fffff",
           "by": ["browser", "ffmpeg", "system"],
           "then": "ffmpeg",
-          "tested": true
+          "tested": true,
+          "except": {
+            "macOS": "system"
+          }
         },
         {
           "name": "Vorbis",
@@ -1498,7 +1504,11 @@
           "support": "fffff",
           "by": ["browser", "ffmpeg", "system"],
           "then": "ffmpeg",
-          "tested": true
+          "tested": true,
+          "except": {
+            "macOS": "system"
+          },
+          "note": "In Matroska files on Mac, XVP uses the system decoder when available."
         },
         {
           "name": "PCM",
@@ -2656,18 +2666,20 @@
           "ends": ["mkv", "mka", "mk3d", "mks"],
           "tier": "core",
           "support": "fffff",
-          "by": ["xvp-rust", "ffmpeg", "xvp-rust"],
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
           "then": "ffmpeg",
-          "tested": true
+          "tested": true,
+          "note": "XVP reads the container. Tracks such as DTS and TrueHD still need FFmpeg on Apple devices."
         },
         {
           "name": "WebM",
           "ends": ["webm"],
           "tier": "core",
           "support": "fffff",
-          "by": ["xvp-rust", "ffmpeg", "xvp-rust"],
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
           "then": "ffmpeg",
-          "tested": true
+          "tested": true,
+          "note": "XVP reads the file. On Mac, the system can decode VP9 and Opus. On iPhone, iPad and Apple TV, those tracks use FFmpeg."
         },
         {
           "name": "AVI",
@@ -2675,7 +2687,7 @@
           "ends": ["avi", "divx"],
           "tier": "core",
           "support": "fffff",
-          "by": ["xvp-rust", "ffmpeg", "xvp-rust"],
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
           "then": "ffmpeg",
           "tested": true
         },
@@ -2688,7 +2700,8 @@
           "support": "fffff",
           "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
           "then": "ffmpeg",
-          "tested": true
+          "tested": true,
+          "note": "Playback of these files on Apple devices uses FFmpeg."
         },
         {
           "name": "MPEG program stream",
@@ -2698,7 +2711,8 @@
           "tier": "core",
           "support": "fffff",
           "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
-          "tested": true
+          "tested": true,
+          "note": "Playback of these files on Apple devices uses FFmpeg."
         },
         {
           "name": "Windows Media (ASF)",
@@ -2979,7 +2993,7 @@
           "ends": ["mp3", "mp2", "mpa", "m2a"],
           "tier": "core",
           "support": "fffff",
-          "by": ["ffmpeg", "system", "xvp-rust"],
+          "by": ["ffmpeg", "xvp-rust", "xvp-rust"],
           "then": "ffmpeg"
         },
         {
@@ -3007,7 +3021,7 @@
           "ends": ["wav", "bwf"],
           "tier": "core",
           "support": "fffff",
-          "by": ["ffmpeg", "system", "xvp-rust"],
+          "by": ["ffmpeg", "xvp-rust", "xvp-rust"],
           "then": "ffmpeg"
         },
         {
@@ -3015,7 +3029,7 @@
           "ends": ["flac"],
           "tier": "core",
           "support": "fffff",
-          "by": ["ffmpeg", "system", "xvp-rust"],
+          "by": ["ffmpeg", "xvp-rust", "xvp-rust"],
           "then": "ffmpeg"
         },
         {
@@ -3024,7 +3038,7 @@
           "ends": ["aiff", "aif", "aifc"],
           "tier": "common",
           "support": "fffff",
-          "by": ["ffmpeg", "system", "xvp-rust"],
+          "by": ["ffmpeg", "xvp-rust", "xvp-rust"],
           "then": "ffmpeg"
         },
         {
@@ -4024,7 +4038,7 @@
           "tier": "core",
           "support": "lfffl",
           "by": ["xvp-rust", "libass", "xvp-rust"],
-          "note": "Text everywhere. Full styling needs a file that XVP reads itself, on the web or on an Apple device."
+          "note": "Apple’s reader uses libass. Web supports outlines and shadows without animation or karaoke. Android keeps positions and basic text styles."
         },
         {
           "name": "MP4 timed text",
@@ -4076,31 +4090,41 @@
           "note": "Plain text in HLS streams that announce it."
         },
         {
+          "name": "Blu-ray subtitle files",
+          "short": "SUP",
+          "also": ["HDMV PGS", "Blu-ray picture subtitles"],
+          "ends": ["sup"],
+          "tier": "common",
+          "support": "fffff",
+          "by": ["xvp-rust", "xvp-rust", "xvp-rust"],
+          "note": "Open a separate .sup file alongside a video."
+        },
+        {
           "name": "Blu-ray subtitles",
           "short": "PGS",
-          "also": ["HDMV PGS", "SUP"],
+          "also": ["HDMV PGS"],
           "tier": "common",
-          "support": "lffff",
+          "support": "lfffl",
           "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
-          "note": "Tracks inside a file."
+          "note": "Tracks inside a file. Live MPEG-TS is excluded on Web and Android."
         },
         {
           "name": "DVD subtitles",
           "short": "VobSub",
           "also": ["SPU"],
           "tier": "common",
-          "support": "lffff",
+          "support": "lfffl",
           "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
-          "note": "Tracks inside a file."
+          "note": "Tracks inside a file. Separate .idx and .sub pairs are unsupported."
         },
         {
           "name": "DVB subtitles",
           "short": "DVB",
           "also": ["DVB-SUB", "European broadcast"],
           "tier": "common",
-          "support": "lffff",
+          "support": "lfffl",
           "by": ["ffmpeg", "ffmpeg", "xvp-rust"],
-          "note": "Tracks inside a file."
+          "note": "Tracks inside a file. Live MPEG-TS is excluded on Web and Android."
         }
       ]
     },

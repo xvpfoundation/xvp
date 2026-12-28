@@ -425,6 +425,7 @@ impl Host {
 pub struct Opening {
     size: u64,
     host: Host,
+    music: bool,
     search: Search,
 }
 
@@ -457,6 +458,7 @@ impl Opening {
         Self {
             size,
             host: Host::default(),
+            music: false,
             search: Search::New,
         }
     }
@@ -479,6 +481,15 @@ impl Opening {
     /// Chapters that only a text track names are left out. Say so before the first step.
     pub fn alone(&mut self) {
         self.host.alone = true;
+    }
+
+    /// Try the readers for sound files even when another player can take over.
+    pub fn music(&mut self) {
+        self.music = true;
+    }
+
+    fn reads_music(&self) -> bool {
+        cfg!(feature = "files") && self.host.equipped && (self.music || self.host.alone)
     }
 
     /// The host has the decoders of a device, and asks it about every track before it
@@ -512,9 +523,10 @@ impl Opening {
             Search::New => {
                 movie::is(bytes)
                     || matroska::is(bytes)
-                    || self.host.is_only()
+                    || self.reads_music()
                         && (is_sound(bytes)
                             || ogg::Opening::enough(bytes, self.size, self.host)
+                                && self.host.is_only()
                             || frames::Opening::enough(bytes, self.size, self.host))
             }
             Search::Movie(scan) => scan.enough(bytes),
@@ -638,12 +650,23 @@ impl Opening {
             return Search::Avi(Box::new(avi::Opening::new(size, host)));
         }
         if host.is_only() && !movie::is(bytes) {
-            if wave::is(bytes) {
-                return Search::Wave(Only::new(wave::Opening::new(size, host)));
-            }
-            if flac::is(bytes) {
-                return Search::Flac(Only::new(flac::Opening::new(size, host)));
-            }
+            return self.additional(bytes, true);
+        }
+        if self.reads_music() && !movie::is(bytes) {
+            return self.additional(bytes, false);
+        }
+        Search::Movie(self.scan())
+    }
+
+    fn additional(&self, bytes: &[u8], films: bool) -> Search {
+        let Self { size, host, .. } = *self;
+        if wave::is(bytes) {
+            return Search::Wave(Only::new(wave::Opening::new(size, host)));
+        }
+        if flac::is(bytes) {
+            return Search::Flac(Only::new(flac::Opening::new(size, host)));
+        }
+        if films {
             if ogg::is(bytes) {
                 return Search::Ogg(Only::new(ogg::Opening::new(size, host)));
             }
@@ -653,9 +676,9 @@ impl Opening {
             if let Some(opening) = multiplex::open::Opening::new(size, host, bytes) {
                 return Search::Multiplex(Only::new(opening));
             }
-            if frames::is(bytes, size) {
-                return Search::Frames(Only::new(frames::Opening::new(size, host)));
-            }
+        }
+        if frames::is(bytes, size) {
+            return Search::Frames(Only::new(frames::Opening::new(size, host)));
         }
         Search::Movie(self.scan())
     }

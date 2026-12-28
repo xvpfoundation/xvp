@@ -74,7 +74,7 @@ const webScope =
   'After the last seek, we added up resident memory (RSS) across Chrome’s renderer processes. This includes browser overhead and may count shared pages more than once. We counted each requested JavaScript and WebAssembly file once, before compression. XVP never loaded its optional FFmpeg reader and decoder.'
 
 const stream = (format, engine) =>
-  `Each run opened the clip as ${format === 'HLS' ? 'an' : 'a'} ${format} stream over local HTTP in a new headless Chrome 159.0.8154.113 process. The stream has one 1080p rendition in 0.8-second fragmented MP4 segments, with video and audio in separate tracks. The test server delayed each stream request by 40 ms and limited all stream responses together to 50 Mbps. XVP Web 0.1.1 with the changes after it, ${engine}, Shaka Player 5.3.9 and Video.js 8.24.2 ran with default settings and played through Media Source Extensions in a video element. We checked frames on a canvas. Startup excludes player setup and includes the stream downloads. Each seek started as soon as the previous frame appeared, usually before its target had been downloaded, so seek times include fetching media.`
+  `Each run opened the clip as ${format === 'HLS' ? 'an' : 'a'} ${format} stream over local HTTP in a new headless Chrome 159.0.8154.113 process. The stream has one 1080p rendition in 0.8-second fragmented MP4 segments, with video and audio in separate tracks. The test server delayed each stream request by 40 ms and limited all stream responses together to 50 Mbps. XVP Web 0.3.0, ${engine}, Shaka Player 5.3.9 and Video.js 8.24.2 ran with default settings and played through Media Source Extensions in a video element. We checked frames on a canvas. Startup excludes player setup and includes the stream downloads. Each seek started as soon as the previous frame appeared, usually before its target had been downloaded, so seek times include fetching media.`
 
 const appleScope =
   'We measured the macOS physical footprint after the last seek, including the Swift or C test harness and its frame buffers. For XVP, we compared stripped release executables with and without the SDK. For libVLC, we counted all libraries and plugins. Bundling fewer plugins would change the result. AVPlayer ships with macOS and adds zero bytes. We tested macOS only.'
@@ -90,7 +90,7 @@ const platforms = [
     memory: 'Chrome renderer memory',
     size: 'Code loaded',
     method:
-      'Each run opened an MP4 from memory in a new headless Chrome 159.0.8154.113 process. XVP Web 0.1.1 with the changes after it opened the File object. Shaka Player 5.3.9, Video.js 8.24.2 and a plain video element with no library read blob URLs. We checked frames on a canvas. Startup excludes the video download and player setup. During setup, XVP starts the browser’s video decoder with one built-in picture.',
+      'Each run opened an MP4 from memory in a new headless Chrome 159.0.8154.113 process. XVP Web 0.3.0 opened the File object. Shaka Player 5.3.9, Video.js 8.24.2 and a plain video element with no library read blob URLs. We checked frames on a canvas. Startup excludes the video download and player setup. During setup, XVP starts the browser’s video decoder with one built-in picture.',
     scope: webScope,
   },
   {
@@ -126,7 +126,7 @@ const platforms = [
     memory: 'Process memory',
     size: 'Bundled code',
     method:
-      'Each run opened a local file in a new arm64 process. XVP Apple 0.1.1 with the changes after it and AVPlayer played in a window, and a time ended when the system had the right picture on display. libVLC 3.0.24 gave its pictures to the test before they reached a screen, so its times leave the last step out. VLC paused after its first frame. We excluded the 100 ms wait before each seek.',
+      'Each run opened a local file in a new arm64 process. XVP Apple 0.3.0 and AVPlayer played in a window, and a time ended when the system had the right picture on display. libVLC 3.0.24 gave its pictures to the test before they reached a screen, so its times leave the last step out. VLC paused after its first frame. We excluded the 100 ms wait before each seek.',
     scope: appleScope,
   },
   {
@@ -138,7 +138,7 @@ const platforms = [
     memory: 'Process memory',
     size: 'Bundled code',
     method:
-      'Each run opened the clip as an HLS stream over local HTTP in a new arm64 process. The stream has one 1080p rendition in 0.8-second fragmented MP4 segments, with video and audio in separate tracks. The test server delayed each request by 40 ms and limited all responses together to 50 Mbps. XVP Apple 0.1.1 with the changes after it and AVPlayer ran with default settings in a window, and a time ended when the system had the right picture on display. Each seek started 100 ms after the picture of the one before, so seek times include fetching media. We did not run libVLC with streams.',
+      'Each run opened the clip as an HLS stream over local HTTP in a new arm64 process. The stream has one 1080p rendition in 0.8-second fragmented MP4 segments, with video and audio in separate tracks. The test server delayed each request by 40 ms and limited all responses together to 50 Mbps. XVP Apple 0.3.0 and AVPlayer ran with default settings in a window, and a time ended when the system had the right picture on display. Each seek started 100 ms after the picture of the one before, so seek times include fetching media. We did not run libVLC with streams.',
     scope: appleScope,
   },
 ]

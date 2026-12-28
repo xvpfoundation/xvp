@@ -3,7 +3,7 @@ import { bufferTrack } from './buffer'
 import { clock } from './clock'
 import { hide, write } from './dom'
 import type { Media } from './media'
-import { Pictures } from './pictures'
+import { type Picture, Pictures } from './pictures'
 import type { View } from './view'
 import type { Words } from './words'
 
@@ -25,6 +25,7 @@ export class Timeline {
   private range?: Range
   private width = 0
   private half = 0
+  private painted?: Picture
   private x = 0
   private fraction = -1
   private ranges = ''
@@ -78,6 +79,7 @@ export class Timeline {
   /** Another title is open, or its chapters are known now. */
   reset(chapters: Timeline['chapters'], board?: string) {
     this.chapters = chapters
+    this.painted = undefined
     this.pictures.reset(board)
     this.release()
     this.leave()
@@ -232,11 +234,17 @@ export class Timeline {
     const x = Math.min(this.width - this.half, Math.max(this.half, this.x)) - this.half
     this.view.peek.box.style.transform = `translateX(${x.toFixed(1)}px)`
   }
-  private paint(picture: HTMLCanvasElement) {
+  private paint(picture: Picture) {
     const { canvas } = this.view.peek
-    canvas.width = picture.width
-    canvas.height = picture.height
-    canvas.getContext('2d')!.drawImage(picture, 0, 0)
+    if (picture !== this.painted) {
+      const { image, x, y, width, height } = picture
+      if (canvas.width !== width) canvas.width = width
+      if (canvas.height !== height) canvas.height = height
+      const context = canvas.getContext('2d')!
+      context.globalCompositeOperation = 'copy'
+      context.drawImage(image, x, y, width, height, 0, 0, width, height)
+      this.painted = picture
+    }
     hide(canvas, false)
   }
   private leave() {

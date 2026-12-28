@@ -41,11 +41,12 @@ final class PlayerWindowController: NSObject, NSWindowDelegate {
     window.contentView = view
     window.onKey = { [weak self] in self?.press($0) ?? false }
     window.onCopy = { [weak session] in Task { await session?.copy() } }
+    window.onFocusChanged = { [weak session] held in session?.chrome.hold(.keyboard, held) }
     window.onControlKey = { [weak session] in session?.chrome.show(longer: true) }
     window.onEnlarge = { [weak self] in self?.resize(to: .larger) }
     session.player.pictureInPicture.onReturn = { [weak self] in self?.comeBack() }
     session.player.pictureInPicture.onFailure = { [weak session] _ in
-      session?.notices.show("pip.remove", "Picture in Picture is not available now")
+      session?.notices.show("pip.remove", String(localized: .macPictureInPictureIsNotAvailableNow))
     }
     session.chrome.changed = { [weak self] in self?.chromeChanged($0) }
     follow(self) {
@@ -208,10 +209,10 @@ final class PlayerWindowController: NSObject, NSWindowDelegate {
   private var reducesMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
   func titleChanged() {
-    window.title = session.title
+    window.title = session.isPrivate ? String(localized: .macPrivateWindow) : session.title
     let file = session.url.flatMap { $0.isFileURL ? $0 : nil }
     // Shows the icon of the file, and its folders with the Command key.
-    window.representedURL = file
+    window.representedURL = session.isPrivate ? nil : file
   }
 
   func floatingChanged() { window.level = session.floats ? .floating : .normal }
@@ -223,10 +224,10 @@ final class PlayerWindowController: NSObject, NSWindowDelegate {
 
     /// The sizes that a pinch rests at, each with its symbol and its name.
     static let stops: [(size: Size, symbol: String, name: String)] = [
-      (.half, "minus.magnifyingglass", "Half size"),
-      (.actual, "1.magnifyingglass", "Actual size"),
-      (.double, "plus.magnifyingglass", "Double size"),
-      (.fit, "arrow.up.left.and.arrow.down.right", "Fits the screen"),
+      (.half, "minus.magnifyingglass", String(localized: .macHalfSize)),
+      (.actual, "1.magnifyingglass", String(localized: .macActualSize)),
+      (.double, "plus.magnifyingglass", String(localized: .macDoubleSize)),
+      (.fit, "arrow.up.left.and.arrow.down.right", String(localized: .macFitsTheScreen)),
     ]
   }
 
@@ -335,17 +336,17 @@ final class PlayerWindowController: NSObject, NSWindowDelegate {
     guard !isVisible, window.isKeyWindow else { return }
     if window.frame.contains(NSEvent.mouseLocation) { NSCursor.setHiddenUntilMouseMoves(true) }
     // Otherwise the space bar would press a button that nobody sees.
-    if session.panel == nil { window.makeFirstResponder(nil) }
+    if session.panel == nil { _ = window.makeFirstResponder(nil) }
   }
 
   private func press(_ event: NSEvent) -> Bool {
     guard let key = event.charactersIgnoringModifiers else { return false }
-    var action = KeyAction(key: key, modifiers: event.modifierFlags)
+    var action = session.preferences.keys.action(key, modifiers: event.modifierFlags)
     // Arabic, Russian and other keyboards have the Latin letters with the Command key.
     if action == nil, !key.utf8.allSatisfy({ $0 < 0x80 }),
       let latin = event.characters(byApplyingModifiers: .command)
     {
-      action = KeyAction(key: latin, modifiers: event.modifierFlags)
+      action = session.preferences.keys.action(latin, modifiers: event.modifierFlags)
     }
     guard let action else { return false }
     if !event.isARepeat || action.repeats { session.perform(action) }

@@ -160,6 +160,7 @@ enum Stage {
 pub(super) struct Film {
     nearby: bool,
     alone: bool,
+    music: bool,
     /// Whether another reader is at hand.
     yields: bool,
     reads: Reads,
@@ -183,6 +184,7 @@ impl Film {
         Self {
             nearby,
             alone: false,
+            music: false,
             yields: false,
             reads: Reads::new(address, nearby, fresh),
             stage: Stage::New,
@@ -211,6 +213,12 @@ impl Film {
         self.reads.ask_for_songs();
     }
 
+    /// Try sound files too, but leave a film with undecodable sound to the other player.
+    pub fn music(&mut self) {
+        self.music = true;
+        self.reads.ask_for_songs();
+    }
+
     /// What there is of a broadcast, if this turned out to be one. Nothing follows from here.
     pub fn endless(&mut self) -> Option<Found> {
         self.endless.take()
@@ -223,7 +231,7 @@ impl Film {
         response: &Response<'_>,
         out: &mut Outbox,
     ) -> Result<(), Stop> {
-        let is_first = matches!(self.stage, Stage::Sizing) && self.alone;
+        let is_first = matches!(self.stage, Stage::Sizing) && (self.alone || self.music);
         let is_station =
             response.interval.is_some() || response.station.is_some() && response.length.is_none();
         let is_station = is_station && matches!(response.status, 200 | 206);
@@ -371,6 +379,14 @@ impl Film {
         }
     }
 
+    /// The end of the uninterrupted part of an indexed file.
+    pub fn edge(&self) -> Option<Time> {
+        match &self.stage {
+            Stage::Playing(playing) => playing.edge(),
+            _ => None,
+        }
+    }
+
     /// Go on with what is here.
     fn advance(&mut self, out: &mut Outbox) -> Result<(), Stop> {
         let holds = matches!(&self.stage, Stage::Playing(playing) if playing.holds(START));
@@ -407,13 +423,14 @@ impl Film {
         let text = head.trim_ascii_start();
         let is_text =
             text.starts_with(b"\xef\xbb\xbf") || matches!(text.first(), Some(b'#' | b'<'));
-        let is_known = file::is_known(head) || self.alone && file::is_known_alone(head);
+        let is_known =
+            file::is_known(head) || (self.alone || self.music) && file::is_known_alone(head);
         if is_text || is_known {
             // The end tells more.
             return Ok(());
         }
         let is_stream = is_transport_stream(head);
-        if !self.alone || file::is_live(head) {
+        if (!self.alone && (!self.music || is_stream)) || file::is_live(head) {
             return Err(self.unknown());
         }
         let until = *self.doubt.get_or_insert(self.now + SONG);
@@ -429,6 +446,8 @@ impl Film {
         opening.equipped();
         if self.alone {
             opening.alone();
+        } else if self.music {
+            opening.music();
         }
         if self.nearby {
             opening.nearby();

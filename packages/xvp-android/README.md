@@ -10,7 +10,7 @@ XVP is on Maven Central, where new projects look already. Add one artifact:
 
 ```kts
 // app/build.gradle.kts, inside dependencies
-implementation("com.xvpfoundation.xvp:xvp-android-ui:0.2.0")
+implementation("com.xvpfoundation.xvp:xvp-android-ui:0.3.0")
 ```
 
 To keep the files yourself, unpack `XVP-Android.zip` from the [releases](https://github.com/xvpfoundation/xvp/releases) in the folder of your project, or [make it](docs/building.md#make-the-artifacts), and name its repository:
@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
 }
 ```
 
-It has a timeline with small pictures, chapters, subtitles, languages, qualities and speed, and works with a finger, a mouse, a keyboard, a remote control and TalkBack. It goes on through a rotation, comes back to the same place after the system has ended the app, pauses when the viewer leaves, and says what went wrong. Its words are in English, Arabic, French, German and Spanish.
+It has a timeline with small pictures, chapters, subtitles, languages, qualities and speed, and works with a finger, a mouse, a keyboard, a remote control and TalkBack. It goes on through a rotation, comes back to the same place after the system has ended the app, pauses when the viewer leaves, and says what went wrong. Its words are in English and Arabic.
 
 ## With views
 
@@ -179,7 +179,7 @@ player.selectVideo(null) // the player chooses the quality again
 
 A track also says whether a machine made it (`isMachineGenerated`) and whether it is a translation (`isTranslation`), if an HLS stream tells. `displayName` and the menus of the controls show both.
 
-Subtitles can also come in files of their own, such as SRT, WebVTT, ASS or TTML:
+Subtitles can also come in files of their own. Open up to 2 MiB of text (such as SRT, WebVTT, ASS or TTML) or 32 MiB of Blu-ray subtitles (`.sup`):
 
 ```kotlin
 val film = Media(

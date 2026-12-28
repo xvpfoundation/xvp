@@ -8,7 +8,7 @@ const MEDIA = `
   f4v mj2 mve bik bk2 smk roq vqa cin fli flc pva r3d dnxhr dnxhd gif apng webp nuv ism rec
   dvr-ms str thp usm wve`
 const SUBTITLES = `
-  vtt srt ass ssa ttml dfxp sub smi sami scc sbv mpl mpl2 jss aqt pjs psb rt dks mpsub`
+  vtt srt ass ssa ttml dfxp sub sup smi sami scc sbv mpl mpl2 jss aqt pjs psb rt dks mpsub`
 
 const endings = (text: string) => new Set(text.trim().split(/\s+/))
 const media = endings(MEDIA)

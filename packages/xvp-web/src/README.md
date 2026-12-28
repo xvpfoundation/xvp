@@ -149,17 +149,21 @@ Returning to the foreground cancels the timer and resumes animation callbacks.
 The engine plays on while its page is hidden. Pausing is up to the interface, and
 the [finished player](#the-finished-player) does it on phones.
 
-[Picture in Picture](floating.ts) is the window of the system, and that shows
-only a video element. A stream has one. For a canvas, a [second video](drawn-video.ts)
+[Picture in Picture](floating.ts) uses the system's video window. The
+[standard API](presentation.ts) takes precedence. WebKit also reports changes of
+presentation mode when the browser opens the window itself. A refusal by the
+browser ends the request. A stream already has a video element. For a canvas,
+a [second video](drawn-video.ts)
 receives a copy of each picture while the window is open, with the
 [subtitles painted into it](painted-captions.ts), as the window shows nothing of
 the page. The page behind it is often hidden, so a [worker](ticker.ts) sets the
 pace of the pictures as long as the window is open. macOS does not give the window
 every new shape, and Safari then cuts the picture off. In Safari, that video keeps the
 shape that it opens with, and other pictures get bars. Chromium and Firefox follow
-each shape. Safari also takes the video for a live broadcast. Its window shows no
-timeline, its buttons that skip do nothing, and it does not ask the page's media
-session.
+each shape. Safari treats a captured canvas as a live broadcast. To keep the
+timeline and skip buttons for a movie, the [session](session.ts) gives Safari
+the file while the window is open when it can play the same tracks without
+XVP's processing. Otherwise the canvas keeps the selected tracks and effects.
 
 A video element shows its pictures by itself. While it plays, the
 [session](session.ts) looks at a stream only when something is due: the next

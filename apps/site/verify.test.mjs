@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
+import { sponsors } from './data/people.mjs'
 import { qualities } from './media.mjs'
 import { hasMarkdown } from './lib/plain.mjs'
 import { local } from './origin.mjs'
@@ -20,6 +22,8 @@ test('local pages, links, artwork, and fragment targets resolve', async () => {
       const url = path.slice(0, -'index.html'.length)
       const page = await html(url)
       assert.equal(page.match(/<h1>/g)?.length, 1, url)
+      for (const [image] of page.matchAll(/<img\s[^>]+>/g))
+        assert.ok(image.includes('draggable="false"'), url + ' ' + image)
       for (const [, value] of page.matchAll(/(?:href|src)="([^"]+)"/g)) {
         const link = new URL(value, origin + url)
         if (link.origin !== origin || seen.has(link.href)) continue
@@ -100,17 +104,40 @@ test('About holds the foundation statements, its lead and its sponsor', async ()
   }
 })
 
-test('contributors are links to GitHub with a picture from this site', async () => {
+test('Home and About list the same sponsors, with contributors only on About', async () => {
   for (const path of ['/', '/about/']) {
-    const response = await fetch(origin + path)
-    // The list can change while the file does not.
-    assert.equal(response.headers.get('etag'), null, path)
-    const grid = (await response.text()).split('data-contributors>')[1].split('</ul>')[0]
-    assert.match(grid, /href="https:\/\/github\.com\/omaralbeik"/)
-    assert.doesNotMatch(grid, /githubusercontent|\[bot\]/)
-    const [, picture] = grid.match(/src="(\/people\/\d+)"/)
-    assert.match((await fetch(origin + picture)).headers.get('content-type'), /^image\//)
+    const page = await html(path)
+    if (path === '/')
+      assert.doesNotMatch(page, /data-contributors|Contributors on GitHub|\/people\/\d+/)
+    const invite = page.match(/<a class="button quiet" href="(mailto:[^"]+)">Become a sponsor<\/a>/)
+    assert.ok(invite, path)
+    const email = new URL(invite[1])
+    assert.equal(email.pathname, 'hello@xvpfoundation.com')
+    assert.equal(email.searchParams.get('subject'), 'Sponsoring the XVP Foundation')
+    const list = page.match(/<h3[^>]*>Sponsors<\/h3>\s*<ul class="people logos">([^]*?)<\/ul>/)
+    assert.ok(list, path)
+    assert.equal(list[1].match(/<li>/g)?.length, sponsors.length)
+    for (const { name, url, image } of sponsors) {
+      assert.ok(list[1].includes(`href="${url}" rel="sponsored noopener"`), name)
+      assert.ok(list[1].includes(`src="${image}"`), name)
+      assert.ok(list[1].includes(name))
+    }
   }
+  const home = await fetch(origin + '/')
+  const etag = home.headers.get('etag')
+  assert.ok(etag)
+  assert.equal((await fetch(origin + '/', { headers: { 'If-None-Match': etag } })).status, 304)
+})
+
+test('contributors are links to GitHub with a picture from this site', async () => {
+  const response = await fetch(origin + '/about/')
+  // The list can change while the file does not.
+  assert.equal(response.headers.get('etag'), null)
+  const grid = (await response.text()).split('data-contributors>')[1].split('</ul>')[0]
+  assert.match(grid, /href="https:\/\/github\.com\/omaralbeik"/)
+  assert.doesNotMatch(grid, /githubusercontent|\[bot\]/)
+  const [, picture] = grid.match(/src="(\/people\/\d+)"/)
+  assert.match((await fetch(origin + picture)).headers.get('content-type'), /^image\//)
   assert.equal((await fetch(origin + '/people/1')).status, 404)
 })
 
@@ -166,11 +193,90 @@ test('every app and SDK comes from the releases page, and some from a registry t
       />npm install --save-exact xvp-web</,
       url,
     )
+  const install = (await html('/platforms/macos/')).split('id="install"')[1].split('</section>')[0]
+  assert.match(install, /<button [^>]*class="copy"[^>]*>Copy<\/button>/)
   assert.ok(
-    (await html('/platforms/macos/')).includes(
-      '<code class="whole">brew install --cask xvpfoundation/tap/xvp</code>',
-    ),
+    install
+      .replace(/<\/?span[^>]*>/g, '')
+      .includes('<code>brew install --cask xvpfoundation/tap/xvp</code>'),
   )
+})
+
+test('apps in development link to their build instructions before the SDK', async () => {
+  for (const id of ['ios', 'tvos', 'android']) {
+    const page = await html(`/platforms/${id}/`)
+    const intro = page.split('id="start"')[0]
+    const guide = `https://github.com/xvpfoundation/xvp/blob/main/apps/${id}/README.md#run-it`
+    assert.ok(intro.includes('still in development'), id)
+    assert.ok(intro.includes(`href="${guide}"`), id)
+    assert.ok(intro.includes('>View releases</a>'), id)
+  }
+})
+
+test('the Mac page downloads the latest disk image and keeps release notes available', async () => {
+  const page = await html('/platforms/macos/')
+  const releases = 'https://github.com/xvpfoundation/xvp/releases'
+  const dmg = releases + '/latest/download/XVP-macOS.dmg'
+  assert.equal(page.split('href="' + dmg + '"').length - 1, 1)
+  assert.ok(page.includes('href="' + releases + '"'))
+  assert.ok(page.includes('href="' + releases + '/latest"'))
+})
+
+test('Apple formats name the reader and decoder that worked without FFmpeg', () => {
+  const { groups } = JSON.parse(readFileSync('data/formats.json', 'utf8'))
+  const formats = groups.flatMap(({ items }) => items)
+  const rows = readFileSync('src/formats-without-ffmpeg.csv', 'utf8').trim().split('\n')
+  for (const [file, names] of [
+    ['mkv-h264-aac.mkv', ['Matroska']],
+    ['avi-mpeg4-mp3.avi', ['AVI', 'MPEG-4 Part 2']],
+    ['avi-mjpeg-pcm.avi', ['AVI', 'Motion JPEG']],
+    ['webm-vp9-opus.webm', ['WebM', 'VP9', 'Opus']],
+  ]) {
+    const plays = rows.filter((row) => row.split(',')[1] === file && row.endsWith(',1,1'))
+    assert.ok(plays.length, file)
+    for (const row of plays) {
+      const platform = { macos: 'macOS', ios: 'iOS', tvos: 'tvOS' }[row.split(',')[0]]
+      if (!platform) continue
+      for (const [index, name] of names.entries()) {
+        const { by, except } = formats.find((item) => item.name === name)
+        assert.equal(
+          except?.[platform] ?? by[1],
+          index ? 'system' : 'xvp-rust',
+          platform + ' ' + name,
+        )
+      }
+    }
+  }
+})
+
+test('the Mac page lists supported extensions and places accessibility with the app controls', async () => {
+  const page = await html('/platforms/macos/')
+  const { groups } = JSON.parse(readFileSync('data/formats.json', 'utf8'))
+  const endings = (planned) =>
+    new Set(
+      groups.flatMap(({ items }) =>
+        items
+          .filter(({ support }) => (support[2] === 'p') === planned)
+          .flatMap(({ ends }) => ends ?? []),
+      ),
+    )
+  const all = endings(false)
+  const shown = new Set([...page.matchAll(/data-extension="([^"]+)"/g)].map((match) => match[1]))
+  assert.ok(shown.has('sup'), 'Blu-ray subtitle files')
+  for (const end of all) assert.ok(shown.has(end), end)
+  for (const end of endings(true)) if (!all.has(end)) assert.ok(!shown.has(end), end)
+  const sections = [...page.matchAll(/<section [^>]*id="([^"]+)"/g)].map((match) => match[1])
+  const keys = sections.indexOf('use')
+  assert.deepEqual(sections.slice(keys, keys + 5), [
+    'use',
+    'accessibility',
+    'install',
+    'measured',
+    'start',
+  ])
+  const accessibility = page.split('id="accessibility"')[1].split('</section>')[0]
+  for (const term of ['Accessibility', 'VoiceOver', 'Switch Control', 'Reduce Motion'])
+    assert.ok(accessibility.includes(term), term)
 })
 
 test('visitors can try playback without installing anything', async () => {
@@ -195,6 +301,15 @@ test('Web SDK selectors match elements in the companion HTML example', async () 
   const selectors = [...sample('main.js').matchAll(/querySelector\('#([\w-]+)'\)/g)]
   assert.ok(selectors.length)
   for (const [, id] of selectors) assert.ok(markup.includes('id="' + id + '"'), id)
+})
+
+test('the homepage loads the matching SDK even with an older module in cache', async () => {
+  const page = await html('/')
+  const [, map] = /<script type="importmap">(.*?)<\/script>/.exec(page) ?? []
+  assert.ok(map && page.indexOf(map) < page.indexOf('<script type="module"'))
+  const file = readFileSync('dist/sdk/index.js')
+  const hash = createHash('sha256').update(file).digest('hex').slice(0, 10)
+  assert.equal(JSON.parse(map).imports['/sdk/index.js'], '/sdk/index.js?v=' + hash)
 })
 
 test('homepage ships the managed SDK, matching codec assets and notices', async () => {
@@ -377,7 +492,7 @@ test('the index beside a long page and the one above it have the same entries', 
 })
 
 test('all seven platforms have the same order and requirements everywhere', async () => {
-  const ids = ['web', 'ios', 'macos', 'tvos', 'android', 'windows', 'linux']
+  const ids = ['web', 'macos', 'ios', 'tvos', 'android', 'windows', 'linux']
   const home = await html('/')
   const platforms = await html('/platforms/')
   const downloads = await html('/downloads/')
@@ -392,10 +507,21 @@ test('all seven platforms have the same order and requirements everywhere', asyn
     ids,
   )
   const offered = [...downloads.matchAll(/<li id="(\w+)">\s*<h3>/g)].map((m) => m[1])
-  assert.deepEqual([...offered].sort(), [...ids].sort())
+  assert.deepEqual(offered, ids)
   for (const id of ids) {
     const page = await html('/platforms/' + id + '/')
     assert.ok(page.includes(`href="/platforms/${id}/" aria-current="page"`), id)
+    for (const links of [
+      page.split('<nav class="switch"')[1].split('</nav>')[0],
+      page.split('<footer')[1],
+    ])
+      assert.deepEqual(
+        [...links.matchAll(/href="\/platforms\/(\w+)\/"/g)]
+          .map((m) => m[1])
+          .filter((name) => ids.includes(name)),
+        ids,
+        id,
+      )
     for (const list of [platforms, downloads])
       assert.ok(list.includes('href="/platforms/' + id + '/"'), id)
     // A number such as 17.4 or 8 is the oldest system that a player runs on.
@@ -600,8 +726,29 @@ test('format comparison counts and tables match the recorded runs', async () => 
   }
 })
 
+test('the feature table distinguishes a Blu-ray file from embedded picture tracks', async () => {
+  const page = await html('/platforms/features/')
+  const rows = Array.from(page.matchAll(/<tr role="row" data-row[^]*?<\/tr>/g), ([row]) => row)
+  const find = (name) => {
+    const row = rows.find((row) => row.includes(name))
+    assert.ok(row, name)
+    return row
+  }
+  const file = find('External Blu-ray subtitles (.sup)')
+  assert.equal(file.match(/data-state="works"/g)?.length, 5)
+  const tracks = find('PGS, DVD and DVB bitmap subtitles')
+  assert.doesNotMatch(tracks, /separate files|separate subtitle files/)
+  assert.match(tracks, /Live MPEG-TS streams do not show picture subtitles/)
+  assert.match(find('Horizontal WebVTT cue positioning'), /data-on="android" data-state="works"/)
+  assert.match(find('Manual audio delay'), /5 seconds/)
+  assert.doesNotMatch(find('Simultaneous subtitle tracks'), /older XVPPlayer/)
+})
+
 test('feature tables, platform counts and the roadmap match the feature data', async () => {
   const data = JSON.parse(readFileSync('features.json', 'utf8'))
+  const names = ['Web', 'macOS', 'iOS', 'tvOS', 'Android']
+  assert.deepEqual(names.toSorted(), data.platforms.toSorted())
+  const cell = (row, name) => row[data.platforms.indexOf(name) + 1]
   const rows = data.sections.flatMap((section) => section.rows)
   const kind = (status) =>
     typeof status !== 'string'
@@ -630,15 +777,17 @@ test('feature tables, platform counts and the roadmap match the feature data', a
     // An unconfirmed status is never shown as if it had been checked.
     assert.deepEqual(
       Array.from(table.matchAll(/<td [^>]*data-state="(\w+)">/g), (m) => m[1]),
-      section.rows.flatMap((row) => row.slice(1).map(kind)),
+      section.rows.flatMap((row) => names.map((name) => kind(cell(row, name)))),
       section.id,
     )
   }
   // Count again from the data, apart from the pages' own arithmetic.
-  const works = data.platforms.map(
-    (_, column) =>
-      rows.filter((row) => ['works', 'limited'].includes(kind(row[column + 1]))).length,
+  const works = names.map(
+    (name) => rows.filter((row) => ['works', 'limited'].includes(kind(cell(row, name)))).length,
   )
+  const mac = (await html('/platforms/macos/')).split('id="works"')[1].split('</section>')[0]
+  assert.ok(mac.includes('<h2 id="works-title">This is just the start</h2>'))
+  assert.ok(mac.includes(`${works[names.indexOf('macOS')]} of ${rows.length} features`))
   for (const page of [await html('/'), await html('/platforms/')])
     assert.deepEqual(
       Array.from(
@@ -659,7 +808,7 @@ test('feature tables, platform counts and the roadmap match the feature data', a
   for (const [index, row] of planned.entries())
     assert.deepEqual(
       Array.from(items[index][2].matchAll(/class="where">([^<]+)</g), (m) => m[1]),
-      data.platforms.filter((_, column) => row[column + 1] === 'Planned'),
+      names.filter((name) => cell(row, name) === 'Planned'),
       row[0],
     )
   assert.ok(roadmap.includes(`${planned.length} features planned`))

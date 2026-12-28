@@ -179,6 +179,7 @@ let targets = (1...20).map { ($0 * 1_327 + 211) % 3_500 }
 
 @MainActor func measure() async throws -> any Encodable {
   let arguments = CommandLine.arguments.dropFirst()
+  if arguments.first == "storm" { return try await Storm().run() }
   guard arguments.count >= 3, let mode = arguments.dropFirst(2).first else { throw Failure.usage }
   let film: any Film = arguments.first == "avplayer" ? SystemFilm() : XVPFilm()
   let url = URL(filePath: arguments.dropFirst().first!)

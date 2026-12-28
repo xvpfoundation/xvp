@@ -14,6 +14,33 @@ async function open(t, id, options = {}) {
   return page
 }
 
+test('a missing picture leaves the other frame comparisons usable', async (t) => {
+  const page = await open(t, 'beam-motion-lab')
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route('**/frames/difference-1.jpg', (route) => route.abort())
+  await page.locator('#beam-diff-lab').scrollIntoViewIfNeeded()
+  await page.getByText('This frame couldn’t load.', { exact: true }).waitFor()
+  await page.locator('#bd-delta').fill('6')
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('#beam-diff-lab canvas')
+    return canvas
+      .getContext('2d')
+      .getImageData(0, 0, canvas.width, canvas.height)
+      .data.some(Boolean)
+  })
+  assert.deepEqual(errors, [])
+})
+
+test('the frame slider waits for its clip just like Play', async (t) => {
+  const page = await open(t, 'beam-motion-lab')
+  const slider = page.locator('#vl-frame')
+  assert.ok(await slider.isDisabled())
+  await page.locator('#vector-lab').scrollIntoViewIfNeeded()
+  await page.waitForFunction(() => !document.getElementById('vl-run').disabled)
+  assert.ok(await slider.isEnabled())
+})
+
 test('the lines belong to the frame that the video shows', async (t) => {
   const page = await open(t, 'vector-lab', { viewport: { width: 390, height: 844 } })
   const lab = page.locator('#vector-lab')

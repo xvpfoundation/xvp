@@ -422,6 +422,8 @@ impl Strip {
         };
         self.about.forced = role(b"forced-subtitle");
         self.about.description = role(b"description");
+        self.about.hearing_impaired = role(b"caption");
+        self.about.commentary = role(b"commentary");
     }
 
     // Read the track header and return the size at which to show pictures.

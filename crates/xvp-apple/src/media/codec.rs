@@ -355,6 +355,8 @@ unsafe extern "C" {
         index: u32,
         info: *mut MediaInfo,
     ) -> i32;
+    fn xvp_decoder_needs_separate_sound(decoder: *const c_void, shifted: i32) -> i32;
+    fn xvp_decoder_keep_picture(decoder: *mut c_void);
     fn xvp_decoder_seek(
         decoder: *mut c_void,
         start: f64,
@@ -372,6 +374,7 @@ unsafe extern "C" {
         caption_advance: f64,
         cooperative: i32,
     ) -> i32;
+    fn xvp_join_pcm(parts: *const Sample, count: usize, frames: u32) -> *mut c_void;
     fn xvp_private_picture(decoder: *mut c_void, sample: *mut Sample) -> i32;
     fn xvp_decoder_matrix(decoder: *const c_void, index: i32, numbers: *mut [i32; 4]) -> i32;
     fn xvp_sample_picture(sample: *const Sample) -> *const c_void;
@@ -402,6 +405,7 @@ pub(super) struct Sample {
     pub previous_video_pts: f64,
     pcm_rate: u32,
     pcm_frames: u32,
+    pcm_channels: u32,
 }
 
 /// A VideoToolbox picture as the decoder produced it.
@@ -436,6 +440,75 @@ impl Drop for Sample {
     }
 }
 
+/// Tiny FLAC and TrueHD blocks can exhaust the renderer's input queue in
+/// under a millisecond. Group short runs on the decode worker, after DSP.
+#[derive(Default)]
+pub(super) struct ShortAudio {
+    parts: Vec<Sample>,
+    frames: u32,
+}
+
+impl ShortAudio {
+    pub fn push(
+        &mut self,
+        sample: Sample,
+        mut send: impl FnMut(Sample) -> Result<()>,
+    ) -> Result<()> {
+        if sample.video != 0 || sample.duration >= 0.005 {
+            self.flush(&mut send)?;
+            return send(sample);
+        }
+        if let Some(first) = self.parts.first() {
+            let elapsed = (sample.pts - first.pts) * f64::from(first.pcm_rate);
+            if first.pcm_rate != sample.pcm_rate
+                || first.pcm_channels != sample.pcm_channels
+                || (elapsed - f64::from(self.frames)).abs() >= 0.5
+            {
+                self.flush(&mut send)?;
+            }
+        }
+        let rate = sample.pcm_rate;
+        self.frames += sample.pcm_frames;
+        self.parts.push(sample);
+        // At 60 fps one 20 ms batch lasts until the next picture, leaving
+        // room for two pictures and their sound in the four-event handoff.
+        if self.frames * 50 >= rate || self.parts.len() == 128 {
+            self.flush(send)?;
+        }
+        Ok(())
+    }
+
+    pub fn flush(&mut self, mut send: impl FnMut(Sample) -> Result<()>) -> Result<()> {
+        if self.parts.is_empty() {
+            return Ok(());
+        }
+        let frames = std::mem::take(&mut self.frames);
+        if self.parts.len() == 1 {
+            return send(self.parts.pop().unwrap());
+        }
+        // SAFETY: Each part owns a completed PCM buffer with the same format.
+        // The adapter copies the bytes and returns a new retained buffer.
+        let buffer = unsafe { xvp_join_pcm(self.parts.as_ptr(), self.parts.len(), frames) };
+        if buffer.is_null() {
+            return Err(-4);
+        }
+        let first = &self.parts[0];
+        let joined = Sample {
+            buffer,
+            pts: first.pts,
+            timestamp: first.timestamp,
+            measured_pts: first.measured_pts,
+            duration: f64::from(frames) / f64::from(first.pcm_rate),
+            pcm_rate: first.pcm_rate,
+            pcm_frames: frames,
+            pcm_channels: first.pcm_channels,
+            ..Sample::default()
+        };
+        self.parts.clear();
+        send(joined)
+    }
+}
+
 // FFmpeg is limited to 64 streams per input. Reserve a disjoint range so
 // SwiftUI can use the combined inventory's Identifiable IDs directly.
 pub(super) const EXTERNAL_TRACK: i32 = 64;
@@ -452,6 +525,7 @@ pub(super) enum Role {
 
 pub(super) struct Decoder {
     role: Role,
+    external_sound: bool,
     sync: Arc<crate::timing::AudioDelay>,
     audio: crate::timing::AudioBoundary,
     pitch: Option<Box<pitch::Transposition>>,
@@ -499,6 +573,7 @@ impl Decoder {
     ) -> Result<Self> {
         let video = matches!(role, Role::Normal | Role::Picture);
         let audio = role != Role::Picture;
+        let external_sound = role == Role::Sound && options.external_audio.is_some();
         let composite = video
             && !options.inspect
             && (options.picture.is_some()
@@ -565,7 +640,7 @@ impl Decoder {
                 &mut duration,
                 options.video_track.unwrap_or(-1),
                 options.audio_track.map_or(-1, |id| {
-                    if role == Role::Sound {
+                    if external_sound {
                         id - EXTERNAL_TRACK
                     } else {
                         id
@@ -604,6 +679,7 @@ impl Decoder {
         }
         let mut decoder = Self {
             role,
+            external_sound,
             sync: options.sync.clone(),
             audio: Default::default(),
             pitch: (audio && options.pitch_semitones != 0. && !options.inspect)
@@ -682,6 +758,36 @@ impl Decoder {
             .map(Compositor::delay_seconds)
     }
 
+    /// Deliver by presentation time when a full renderer could block the other
+    /// track, either from an offset or from the layout of the file.
+    pub fn separate_sound(
+        &mut self,
+        options: &super::Options,
+        target: f64,
+    ) -> Result<Option<Self>> {
+        if self.role != Role::Normal || !self.reader.input.is_file() {
+            return Ok(None);
+        }
+        let shifted = i32::from(self.sync.seconds() != 0.);
+        // SAFETY: this worker owns the decoder and both codec contexts.
+        if unsafe { xvp_decoder_needs_separate_sound(self.native.as_ptr(), shifted) } == 0 {
+            return Ok(None);
+        }
+        let sound = Self::open_role(
+            self.reader.input.duplicate_file()?,
+            self.reader.cancelled.clone(),
+            target,
+            options,
+            Role::Sound,
+        )?;
+        // SAFETY: no call into the decoder is in progress. The next operation
+        // is either its first read or a seek, which resets the active track.
+        unsafe { xvp_decoder_keep_picture(self.native.as_ptr()) };
+        self.role = Role::Picture;
+        self.pitch = None;
+        Ok(Some(sound))
+    }
+
     pub fn seek(&mut self, target: f64) -> Result<()> {
         if let Some(compositor) = &mut self.compositor {
             compositor.reset();
@@ -715,8 +821,13 @@ impl Decoder {
         let history = self
             .caption_delay()
             .or(self.reader.captions.as_ref().map(|_| 0.));
-        let start = seek_start(picture, self.sync.seconds(), history)
-            .min(self.composition_history.start(picture));
+        let delay = if self.role == Role::Picture {
+            0.
+        } else {
+            self.sync.seconds()
+        };
+        let start =
+            seek_start(picture, delay, history).min(self.composition_history.start(picture));
         let start = if let Some(fields) = &mut self.reader.fields {
             fields.seek(start)?
         } else {
@@ -1185,7 +1296,7 @@ impl Decoder {
             // AV_DISPOSITION_VISUAL_IMPAIRED. Never infer narration from a
             // translated title, the default flag or the order of the mixes.
             let describes_video = item.kind == 2 && item.flags & (1 << 8) != 0;
-            let id = if self.role == Role::Sound {
+            let id = if self.external_sound {
                 index + EXTERNAL_TRACK as u32
             } else {
                 index

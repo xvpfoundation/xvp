@@ -1,5 +1,6 @@
 //! Describe a track of sound to the system.
 
+use super::system::{Block, Moment, Sample, audio::Converter};
 use super::{
     ac3,
     bits::{Bits, Writer},
@@ -7,8 +8,10 @@ use super::{
     system::{Basic, Description, Owned, best, code},
     unpacked,
 };
+use crate::equalizer::{Equalizer, Gains, Settings};
+use std::sync::Arc;
 use xvp_core::{
-    file::Track,
+    file::{Track, ogg::VorbisBlocks},
     time::{Time, Timescale},
 };
 use xvp_native::playback::Packet;
@@ -20,12 +23,21 @@ pub struct Sound {
     /// Counts the samples of one channel.
     pub clock: Timescale,
     basic: Basic,
+    vorbis: Option<VorbisBlocks>,
+    pub previous: Option<u32>,
+    effect: Option<Effect>,
+    tail: Vec<u8>,
 }
 
 impl Sound {
     /// Describe a track. The first packet has what the track leaves out. None if the
     /// system has no name for the codec, or if something is missing.
     pub fn new(track: &Track, packet: &[u8]) -> Option<Self> {
+        let vorbis = if track.codec == "vorbis" {
+            Some(VorbisBlocks::from_config(&track.config)?)
+        } else {
+            None
+        };
         let cookie = match setup(track, packet) {
             Some((_, cookie)) if cookie.is_empty() => return None,
             Some((id, cookie)) => Some((code(id), cookie)),
@@ -36,7 +48,7 @@ impl Sound {
             Some((id, cookie)) => {
                 let mut basic = Basic::new(id).complete(&cookie)?;
                 let layout = basic.speakers(&cookie);
-                if id == code(b"flac") {
+                if id == code(b"flac") || vorbis.is_some() {
                     // Every packet says how long it is, and the last one is shorter.
                     basic.frames_per_packet = 0;
                 } else if id == code(b"ec-3") {
@@ -63,7 +75,55 @@ impl Sound {
             description: Owned::<Description>::sound(&basic, &layout, &cookie)?,
             clock,
             basic,
+            vorbis,
+            previous: None,
+            effect: None,
+            tail: Vec::new(),
         })
+    }
+
+    /// Keep a packet of overlap so the decoder starts warm when the effect is switched on.
+    /// The last changed buffer fades to neutral before compressed playback resumes.
+    pub fn changed(
+        &mut self,
+        packets: &[Packet],
+        gains: Gains,
+        start: Moment,
+    ) -> Option<Owned<Sample>> {
+        if self.basic.id != code(b"aac ")
+            || self.basic.frames_per_packet != 1024
+            || !matches!(self.basic.channels, 1 | 2)
+        {
+            return None;
+        }
+        if packets.first()?.fresh {
+            self.tail.clear();
+            self.effect = None;
+        }
+        let active = gains != [0; 10];
+        let sample = if active || self.effect.is_some() {
+            let effect = self
+                .effect
+                .take()
+                .or_else(|| Effect::new(&self.basic, &self.description, &self.tail));
+            effect.and_then(|mut effect| {
+                let sample = effect.change(packets, gains, start)?;
+                if active {
+                    self.effect = Some(effect);
+                }
+                Some(sample)
+            })
+        } else {
+            None
+        };
+        self.tail.clear();
+        if self.effect.is_none() {
+            let last = unpacked(packets.last()?)?;
+            if last.len() <= 8192 {
+                self.tail.extend_from_slice(&last);
+            }
+        }
+        sample
     }
 
     /// The sample that is nearest to a time.
@@ -72,8 +132,8 @@ impl Sound {
     }
 
     /// How long a packet is.
-    pub fn length(&self, packet: &Packet) -> Option<Time> {
-        let frames = self.frames(&unpacked(packet)?)?;
+    pub fn length(&self, packet: &Packet, previous: &mut Option<u32>) -> Option<Time> {
+        let frames = self.frames(&unpacked(packet)?, previous)?;
         Some(self.clock.time(frames))
     }
 
@@ -88,7 +148,7 @@ impl Sound {
     }
 
     /// How many samples of each channel a packet has. None if nobody can tell.
-    pub fn frames(&self, packet: &[u8]) -> Option<u32> {
+    pub fn frames(&self, packet: &[u8], previous: &mut Option<u32>) -> Option<u32> {
         let basic = &self.basic;
         let frames = if self.is_plain() {
             let size = basic.bytes_per_frame as usize;
@@ -98,6 +158,8 @@ impl Sound {
             basic.frames_per_packet
         } else if basic.id == code(b"opus") {
             opus(packet)?
+        } else if let Some(blocks) = self.vorbis {
+            blocks.frames(packet, previous)?
         } else {
             flac(packet)?
         };
@@ -154,6 +216,7 @@ fn setup(track: &Track, packet: &[u8]) -> Option<(&'static [u8; 4], Vec<u8>)> {
             (b"flac", boxed(b"dfLa", body))
         }
         "opus" => (b"opus", Some(config.to_vec())),
+        "vorbis" => (b"vorb", Some(config.to_vec())),
         _ => return None,
     };
     Some((id, cookie.unwrap_or_default()))
@@ -299,4 +362,48 @@ fn flac(packet: &[u8]) -> Option<u32> {
         7 => u32::from(u16::from_be_bytes(*packet.get(after..)?.first_chunk()?)) + 1,
         n => 256 << (n - 8),
     })
+}
+
+struct Effect {
+    decoder: Converter,
+    settings: Arc<Settings>,
+    equalizer: Equalizer,
+}
+
+impl Effect {
+    fn new(basic: &Basic, source: &Owned<Description>, tail: &[u8]) -> Option<Self> {
+        let mut decoder = Converter::new(basic, source)?;
+        let settings = Arc::new(Settings::default());
+        let mut equalizer = Equalizer::new(settings.clone());
+        if !tail.is_empty() {
+            let mut samples = vec![0; 1024 * decoder.channels];
+            decoder.decode(tail, &mut samples)?;
+            equalizer.process(&mut samples, decoder.rate, decoder.channels);
+        }
+        Some(Self {
+            decoder,
+            settings,
+            equalizer,
+        })
+    }
+
+    fn change(&mut self, packets: &[Packet], gains: Gains, start: Moment) -> Option<Owned<Sample>> {
+        if !self.settings.set(gains) {
+            return None;
+        }
+        let frames = 1024 * packets.len();
+        let channels = self.decoder.channels;
+        let mut samples = vec![0; frames * channels];
+        for (packet, out) in packets
+            .iter()
+            .zip(samples.chunks_exact_mut(1024 * channels))
+        {
+            self.decoder.decode(&unpacked(packet)?, out)?;
+        }
+        self.equalizer
+            .process(&mut samples, self.decoder.rate, channels);
+        let mut block = Owned::<Block>::empty(1)?;
+        block.give(samples.into_iter().flat_map(i16::to_ne_bytes).collect())?;
+        Owned::<Sample>::plain(&block, &self.decoder.description, start, frames)
+    }
 }

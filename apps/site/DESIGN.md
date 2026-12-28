@@ -23,7 +23,7 @@ they saw it play and saw the proof. Simple on the surface, exact underneath.
 - **Type does the work.** Mona Sans, one family. Headlines wide (`--stretch-display`), heavy and
   tight. Body at 420. Sentence case. No uppercase labels, no letterspaced eyebrows.
 - **Paper and ink.** White or near black, following the visitor's system through `light-dark()`.
-  Test both. A part that is always dark gets `lights-down`.
+  Test both. Use `band` for a contrasting section and reserve `lights-down` for the player.
 - **One accent.** Teal on paper, mint on ink. It means "XVP" in charts, and "link" in text.
   Other players are neutral grey. Orange (`--chart-fault`) only for a fault.
 - **The product is the picture.** The site is about XVP, not about its sample video. Pictures come
@@ -63,7 +63,7 @@ Small parts, `styles/components.css`: `button` (`quiet`, `small`), `go`, `action
 | -------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | The top of a page                | `page-top`      | `.page-top > (p.trail > a) + h1 + p + .actions`                                                                               |
 | One idea                         | `chapter`       | `section.chapter > .chapter-head[.split] > h2 + p`, then the proof                                                            |
-| The part to keep in mind         | `band`          | `section.band.lights-down > .wrap`, at most one on a page. `backdrop()` before `.wrap` puts the logo's shape behind the words |
+| The part to keep in mind         | `band`          | `section.band > .wrap`, at most one per page, both themes. `backdrop()` before `.wrap` puts the logo's shape behind the words |
 | The same picture on all screens  | `screens-scene` | `everyScreen()`. Home page only                                                                                               |
 | One device                       | `one-screen`    | `screen('tv' / 'laptop' / 'pocket' / 'phone' / 'corner', label)`                                                              |
 | What the engine did              | `session`       | `session().html`, from `data/session.json`                                                                                    |
@@ -104,7 +104,7 @@ Fixed choices, so that pages agree:
 - `h1` only through `page-top`. `h2` in a `chapter-head` ends with a period when it
   is a sentence or a claim, and has none when it is a name ("Requirements").
 - The same thing has the same name everywhere: "Get XVP", "Web SDK", "Apple SDK", "Android SDK",
-  "test lab", "Works", "Works with limits", "Planned". Platforms in this order: Web, iOS, macOS,
+  "test lab", "Works", "Works with limits", "Planned". Platforms in this order: Web, macOS, iOS,
   tvOS, Android, Windows, Linux.
 - One strong `button` in a view, and the header's "Get XVP" counts. A page never repeats it.
 - Font sizes, colors, radii and gaps come from `src/tokens.css`. No raw values in a page's CSS,

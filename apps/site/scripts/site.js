@@ -73,7 +73,7 @@ for (const group of document.querySelectorAll('[data-tabs]')) {
 }
 
 // Charts run once, when most of one is in view. See styles/motion.css.
-const charts = [...document.querySelectorAll('.bars, .dots')]
+const charts = [...document.querySelectorAll('.bars, .dots, .mac-dial svg')]
 if (charts.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   document.documentElement.classList.add('moves')
   const start = new IntersectionObserver(

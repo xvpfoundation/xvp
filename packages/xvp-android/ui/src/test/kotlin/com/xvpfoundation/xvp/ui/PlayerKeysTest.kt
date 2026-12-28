@@ -180,9 +180,11 @@ class PlayerKeysTest {
         assertEquals(1.5f, player.state.value.speed)
         rule.onNodeWithText("1.5×").assertIsDisplayed()
         repeat(9) { press(KeyEvent.KEYCODE_COMMA, meta = KeyEvent.META_SHIFT_ON) }
-        assertEquals(0.5f, player.state.value.speed)
+        assertEquals(0.25f, player.state.value.speed)
         stage.wait(2.seconds)
-        rule.onNodeWithText("0.5×").assertDoesNotExist()
+        rule.onNodeWithText("0.25×").assertDoesNotExist()
+        repeat(10) { press(KeyEvent.KEYCODE_PERIOD, meta = KeyEvent.META_SHIFT_ON) }
+        assertEquals(3f, player.state.value.speed)
     }
 
     @Test

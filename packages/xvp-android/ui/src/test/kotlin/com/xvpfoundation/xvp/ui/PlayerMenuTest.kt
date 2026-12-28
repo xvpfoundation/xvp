@@ -133,7 +133,10 @@ class PlayerMenuTest {
         val player = stage.play(device = Device.Tablet).player
         player.setSpeed(1.1f)
         open(MenuPage.Speed)
-        assertEquals(listOf("0.5×", "0.75×", "Normal", "1.1×", "1.25×", "1.5×", "2×"), texts())
+        assertEquals(
+            listOf("0.25×", "0.5×", "0.75×", "Normal", "1.1×", "1.25×", "1.5×", "2×", "2.5×", "3×"),
+            texts(),
+        )
         rule.onNodeWithText("1.1×").assertIsSelected()
     }
 

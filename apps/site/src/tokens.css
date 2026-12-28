@@ -21,6 +21,7 @@
 
   /* Surfaces. The page is plain paper or plain ink. A wash marks an inset. */
   --surface-page: light-dark(#fff, #0b0b0e);
+  --surface-band: light-dark(#f8f7f3, var(--xvp-deep));
   --surface-card: light-dark(#f5f4f8, #151519);
   --surface-overlay: light-dark(#fff, #1e1e24);
   --surface-hover: light-dark(#eceaf1, #28282f);

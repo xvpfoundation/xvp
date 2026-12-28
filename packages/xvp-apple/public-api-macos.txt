@@ -249,6 +249,7 @@ Player.addSubtitles(_:label:language:)    @discardableResult @MainActor func add
 Player.audioDelay    @MainActor var audioDelay: TimeInterval { get set }
 Player.audioOutput    @MainActor var audioOutput: XVPMacAudioOutput? { get }
 Player.audioTracks    @MainActor var audioTracks: [MediaTrack] { get }
+Player.availableSecondarySubtitles    @MainActor var availableSecondarySubtitles: [MediaTrack] { get }
 Player.bufferedRanges    @MainActor var bufferedRanges: [Range<TimeInterval>] { get }
 Player.canChangeSound    @MainActor var canChangeSound: Bool { get set }
 Player.canDelayAudio    @MainActor var canDelayAudio: Bool { get }
@@ -283,6 +284,10 @@ Player.previewTime    @MainActor var previewTime: TimeInterval? { get set }
 Player.rate    @MainActor var rate: Double { get set }
 Player.repeatedSection    @MainActor var repeatedSection: ClosedRange<TimeInterval>? { get set }
 Player.routeFailure    @MainActor var routeFailure: PlaybackError? { get set }
+Player.searchableCues    @MainActor var searchableCues: [XVPCue] { get }
+Player.secondaryCues    @MainActor var secondaryCues: [XVPCue] { get set }
+Player.secondarySubtitleDelay    @MainActor var secondarySubtitleDelay: TimeInterval { get set }
+Player.secondarySubtitleTrack    @MainActor var secondarySubtitleTrack: MediaTrack? { get set }
 Player.seek(to:)    @MainActor func seek(to time: TimeInterval)
 Player.seek(to:)    @MainActor func seek(to time: TimeInterval) async throws(PlaybackError)
 Player.seekTarget    @MainActor var seekTarget: TimeInterval? { get set }
@@ -596,6 +601,7 @@ XVPOptions.Mode.init(rawValue:)    init?(rawValue: String)
 XVPOptions.Mode.live    case live
 XVPOptions.Mode.progressive    case progressive
 XVPOptions.adaptiveMirrorOrigin    var adaptiveMirrorOrigin: URL?
+XVPOptions.allowsExtendedAudioDelay    var allowsExtendedAudioDelay: Bool
 XVPOptions.audioDelay    var audioDelay: TimeInterval
 XVPOptions.audioLanguage    var audioLanguage: String
 XVPOptions.audioMix    var audioMix: XVPAudioMix?

@@ -1,4 +1,5 @@
 // The frame around every page: head, header and footer.
+import { platforms } from '../platforms.mjs'
 import { escape } from './ui.mjs'
 
 export const github = 'https://github.com/xvpfoundation/xvp'
@@ -12,10 +13,7 @@ const nav = [
   ['about', 'Foundation'],
 ]
 const map = [
-  [
-    'Platforms',
-    ['web', 'ios', 'macos', 'tvos', 'android', 'windows', 'linux'].map((id) => 'platforms/' + id),
-  ],
+  ['Platforms', platforms.map(({ id }) => 'platforms/' + id)],
   ['XVP', ['downloads', 'platforms/features', 'formats', 'benchmarks', 'platforms/roadmap']],
   ['Developers', ['docs', 'docs/web', 'docs/apple', 'docs/android', 'docs/agents']],
   ['Foundation', ['about', 'news', 'articles', 'guide']],

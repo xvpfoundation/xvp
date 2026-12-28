@@ -148,7 +148,8 @@ extension PlayerSoundTests {
     for _ in 0..<100 where player.classic?.requestedPosition == nil { await Task.yield() }
     try breakReader(player)
     try await seek.value
-    #expect(player.activeRoute == .engine && player.status == .paused)
+    #expect(player.activeRoute == .engine)
+    #expect(player.status == .paused)
     #expect(abs(player.currentTime - 8) < 0.05, "\(player.currentTime)")
   }
 
@@ -169,7 +170,7 @@ extension PlayerSoundTests {
       var options = PlaybackOptions()
       options.start = 3
       let opening = Task {
-        try await player.open(server.url.appending(path: "film.mp4"), options: options)
+        try await player.open(server.url.appending(path: "film.mov"), options: options)
       }
       for _ in 0..<100 where player.status == .idle { await Task.yield() }
       try await Task.sleep(for: .milliseconds(moment))

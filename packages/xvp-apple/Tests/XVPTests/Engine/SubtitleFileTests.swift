@@ -42,6 +42,33 @@ import Testing
     return options
   }
 
+  @Test func olderFilesKeepTheirWordsAndTimes() async throws {
+    let sami = "<SAMI><BODY><SYNC Start=1000><P>Café<SYNC Start=2500><P>&nbsp;</BODY></SAMI>"
+    let scc = """
+      Scenarist_SCC V1.0
+
+      00:00:01:00\t9420 9420 9470 9470 c845 4c4c 4f80
+
+      00:00:02:00\t942f 942f
+
+      00:00:04:00\t942c 942c
+      """
+    let frame = 1001.0 / 30000
+    let files: [(Data, String, Double, Double)] = [
+      (Data("{1}{1}25\n{25}{75}Hello".utf8), "Hello", 1, 3),
+      (try #require(sami.data(using: .windowsCP1252)), "Café", 1, 2.5),
+      (Data(scc.utf8), "HELLO", 61 * frame, 121 * frame),
+      (Data("[15][35]Goodbye".utf8), "Goodbye", 1.5, 3.5),
+    ]
+    for (data, text, start, end) in files {
+      let cues = try await XVPCue.parse(data)
+      #expect(cues.map(\.text) == [text])
+      let cue = try #require(cues.first)
+      #expect(abs(cue.start - start) < 0.0001)
+      #expect(abs(cue.end - end) < 0.0001)
+    }
+  }
+
   @Test func aFileLoadsOnceSomebodyWantsIt() async throws {
     let server = try await server()
     let file = SubtitleFile(server.url.appending(path: "en.srt"), language: "eng")

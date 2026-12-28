@@ -20,6 +20,15 @@ const options = { output: 'managed' }
 
 /** Play files, or return to the sample. */
 function show(files) {
+  const subtitles =
+    files?.filter((file) => /\.(sup|srt|vtt|ass|ssa|ttml|dfxp|sub)$/i.test(file.name)) ?? []
+  const videos = files?.filter((file) => !subtitles.includes(file))
+  const track = (source) => ({ source, label: source.name })
+  if (videos && !videos.length) {
+    if (player.state === 'idle' || player.state === 'error')
+      return player.showMessage('Open the subtitles together with a video.')
+    return player.addSubtitles(track(subtitles[0]))
+  }
   own = Boolean(files)
   theater.classList.toggle('local', own)
   poster.hidden = own
@@ -29,7 +38,19 @@ function show(files) {
   player.style.removeProperty('--ratio')
   player.labels = own ? { retry: 'Choose another video' } : {}
   if (!own) return player.load()
-  player.open(files.map((source) => ({ source, options })))
+  player.open(
+    videos.map((source) => {
+      const name = source.name.replace(/\.[^.]+$/, '')
+      const matches = subtitles.filter(
+        (file) => videos.length === 1 || file.name.startsWith(name + '.'),
+      )
+      return {
+        source,
+        options,
+        subtitles: matches.map((file, i) => ({ ...track(file), default: !i })),
+      }
+    }),
+  )
   player.play()
 }
 

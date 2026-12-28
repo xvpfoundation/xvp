@@ -35,7 +35,7 @@ struct TimelineBar: View {
           }
           .onEnded { _ in
             detents = nil
-            rested = nil
+            lookAway()
             session.scrubbing.end()
             session.dismissResume()
           }
@@ -46,6 +46,7 @@ struct TimelineBar: View {
             session: session, time: rested ?? time(at: pointer), x: pointer, width: width)
         }
       }
+      .onDisappear { lookAway() }
       .disabled(!session.canSeek)
       .accessibilityRepresentation { SpokenTimeline(session: session) }
   }
@@ -80,7 +81,10 @@ struct TimelineBar: View {
   private func look(at x: CGFloat, rested: TimeInterval? = nil) {
     pointer = min(max(x, 0), width)
     self.rested = rested
-    if session.player.pictureSize != nil { session.player.previewTime = rested ?? time(at: x) }
+    let preview = rested ?? time(at: x)
+    if session.player.pictureSize != nil {
+      session.player.previewTime = session.permitsPreview(at: preview) ? preview : nil
+    }
   }
 
   private func lookAway() {
@@ -109,6 +113,7 @@ private struct TimelineTrack: View {
     let pixel = width > 0 ? (range.upperBound - range.lowerBound) / (width * displayScale) : 0
     let chapters = session.chapters.map(\.start)
     let buffered = player.bufferedRanges
+    let bookmarks = session.markers.map(\.time)
     let loop = player.repeatedSection
     let loopStart = session.loopStart
     let origin = session.scrubbing.origin
@@ -139,6 +144,10 @@ private struct TimelineTrack: View {
         line.fill(Path(bar(0, pointer * size.width)), with: .style(.quaternary))
       }
       line.fill(Path(bar(0, x(time))), with: .style(.primary))
+      for mark in bookmarks {
+        context.fill(
+          Path(ellipseIn: CGRect(x: x(mark) - 2.5, y: 1, width: 5, height: 5)), with: .style(.tint))
+      }
       let loopMarks = loop.map { [$0.lowerBound, $0.upperBound] } ?? loopStart.map { [$0] } ?? []
       if let loop {
         // Below the line, because the tint cannot be told from the part that was seen.
@@ -204,9 +213,9 @@ private struct TimelinePreview: View {
     let player = session.player
     let half = Self.size.width / 2 + 6
     VStack(spacing: 5) {
-      if let image = player.previewImage { picture(image) }
+      if session.permitsPreview(at: time), let image = player.previewImage { picture(image) }
       VStack(spacing: 1) {
-        if let chapter = player.info.chapter(at: time) {
+        if session.permitsPreview(at: time), let chapter = player.info.chapter(at: time) {
           Text(Session.name(of: chapter, in: session.chapters)).lineLimit(1)
             .foregroundStyle(.secondary)
         }
@@ -233,11 +242,12 @@ private struct TimelinePreview: View {
     let size = WindowGeometry.fit(CGSize(width: image.width, height: image.height), in: limit)
     return Image(decorative: image, scale: 1).resizable()
       .frame(width: size.width, height: size.height)
-      .clipShape(.rect(cornerRadius: 7))
       .rotationEffect(.degrees(Double(session.picture.turns) * 90))
       .scaleEffect(x: session.picture.isMirrored ? -1 : 1)
       .frame(
-        width: isTurned ? size.height : size.width, height: isTurned ? size.width : size.height)
+        width: isTurned ? size.height : size.width, height: isTurned ? size.width : size.height
+      )
+      .clipShape(ContainerRelativeShape())
   }
 
   /// Controls at the top of the window have no room above them.
@@ -265,7 +275,7 @@ private struct SpokenTimeline: View {
       },
       in: hasRoom ? range : 0...1, step: max(length / 100, 0.1)
     ) {
-      Text("Timeline")
+      Text(String(localized: .macTimeline))
     }
     .accessibilityValue(place)
   }
@@ -275,9 +285,11 @@ private struct SpokenTimeline: View {
     let player = session.player
     let time = player.clock.time
     guard player.isLive, let timeline = player.timeline else {
-      return "\(Timecode.spoken(time)) of \(Timecode.spoken(player.duration ?? 0))"
+      return String(
+        localized: .macSpokenPosition(Timecode.spoken(time), Timecode.spoken(player.duration ?? 0)))
     }
-    if timeline.isAtEdge(time) { return "Live" }
-    return "\(Timecode.spoken(timeline.seekableRange.upperBound - time)) behind live"
+    if timeline.isAtEdge(time) { return String(localized: .macLive) }
+    return String(
+      localized: .macBehindLive(Timecode.spoken(timeline.seekableRange.upperBound - time)))
   }
 }

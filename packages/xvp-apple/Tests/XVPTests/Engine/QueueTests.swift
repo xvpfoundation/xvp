@@ -31,7 +31,10 @@ import Testing
     sounds: [String] = ["eng"]
   ) async throws -> URL {
     let url = folder.appending(path: name)
-    try await StreamMaker(duration: length, soundRate: soundRate).film(sounds: sounds, to: url)
+    try await StreamMaker(
+      duration: length, soundRate: soundRate, packsSound: url.pathExtension != "mov"
+    )
+    .film(sounds: sounds, to: url)
     return url
   }
 
@@ -519,12 +522,12 @@ import Testing
   }
 
   enum Change: CaseIterable {
-    case replace, remove, removeLast, stop, repeats, section, sound, delay
+    case replace, remove, removeLast, stop, repeats, section, sound, plainSound, delay
   }
 
   @Test(.serialized, arguments: Change.allCases)
   func aChangeRightAfterTheBorderStopsNothing(change: Change) async throws {
-    let url = try await film("a.mp4", length: 1.6)
+    let url = try await film(change == .plainSound ? "a.mov" : "a.mp4", length: 1.6)
     let new = try await film("c.mp4", length: 2)
     let queue = queue(change == .removeLast ? [url, url] : [url, url, new])
     #expect(try await queue.next())
@@ -548,7 +551,7 @@ import Testing
       queue.repetition = .one
       index = 0
     case .section: player.repeatedSection = 0.5...1.5
-    case .sound: player.equalizer = .bass
+    case .sound, .plainSound: player.equalizer = .bass
     case .delay: player.audioDelay = 0.1
     }
     try await wait("\(change)") {
@@ -561,7 +564,12 @@ import Testing
     let begin = player.currentTime
     try await wait("\(change) goes on") { player.currentTime > min(begin + 0.2, 1.4) }
     #expect(player.isPlaying && queue.currentIndex == index)
-    if change == .sound { try await wait("the reader") { player.activeRoute == .reader } }
+    if change == .plainSound { try await wait("the reader") { player.activeRoute == .reader } }
+    if change == .sound {
+      #expect(player.activeRoute == .engine)
+      #expect(player.canChangeSound)
+      #expect(player.equalizer == .bass)
+    }
   }
 
   @Test func aSeekBackLetsGoOfTheNextItem() async throws {

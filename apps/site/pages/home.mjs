@@ -4,10 +4,9 @@ import { coverage, featureCount } from '../features.mjs'
 import { formatTest, untested } from '../formats.mjs'
 import { qualities } from '../media.mjs'
 import { platforms } from '../platforms.mjs'
-import { faces } from '../contributors.mjs'
 import { latest } from '../data/releases.mjs'
 import { code } from '../lib/code.mjs'
-import { bars, more, note, number, raceKey } from '../lib/ui.mjs'
+import { bars, more, note, number, raceKey, sponsorButton, sponsorList } from '../lib/ui.mjs'
 import { everyScreen, poster, session } from '../lib/visuals.mjs'
 
 // The player is <xvp-player> of the SDK. src/home.js adds what belongs to this page.
@@ -18,10 +17,10 @@ const player = `<div class="theater">
       <track kind="metadata" label="thumbnails" src="/previews.vtt">
       ${poster('(min-width: 1440px) 1314px, 92vw', 'alt="" fetchpriority="high"').replace('<picture', '<picture slot="poster"')}
     </xvp-player>
-    <div class="drop-target" aria-hidden="true">Drop a video to play it<small>Nothing is uploaded</small></div>
+    <div class="drop-target" aria-hidden="true">Drop a video or subtitles<small>Nothing is uploaded</small></div>
   </div>
   <div class="file-tools" inert>
-    <input id="video-file" type="file" hidden accept="video/*,.mkv,.webm,.mov,.mp4,.m4v,.avi,.wmv,.flv,.mpg,.mpeg,.ts,.m2ts,.ogv,.3gp,.mxf,.vob,.ivf,.asf,.dv,.y4m">
+    <input id="video-file" type="file" multiple hidden accept="video/*,.mkv,.webm,.mov,.mp4,.m4v,.avi,.wmv,.flv,.mpg,.mpeg,.ts,.m2ts,.ogv,.3gp,.mxf,.vob,.ivf,.asf,.dv,.y4m,.sup,.srt,.vtt,.ass,.ssa,.ttml,.dfxp,.sub">
     <a id="open-mp4" href="/night-signal.mp4" hidden>Open the MP4</a>
     <span id="file-privacy">Your file stays on this device.</span>
     <button class="button quiet small" id="back-to-sample" hidden>Back to the sample</button>
@@ -30,9 +29,8 @@ const player = `<div class="theater">
 </div>`
 
 const languages = { web: 'TypeScript', apple: 'Swift', android: 'Kotlin' }
-const order = ['web', 'ios', 'macos', 'tvos', 'android']
-const screens = order
-  .map((id) => platforms.find((platform) => platform.id === id))
+const screens = platforms
+  .filter(({ sdk }) => sdk)
   .map(({ id, name, sdk, minimum }) => {
     const count = coverage.find((entry) => entry.name === name)
     return `<li><a href="/platforms/${id}/"><strong>${name}</strong><span>${languages[sdk]}</span><span>${minimum}</span><span>${count.full + count.some} of ${featureCount} features</span></a></li>`
@@ -119,10 +117,10 @@ fun Movie(address: String) {
   ],
 ]
 
-// From the test lab's own reports, .lab/proof, of 23 December 2026: random.json
-// and storm-*.json. Three random tests of 60,000 sessions each, sixteen readers
-// with a million damaged inputs each, and 84 sessions in three browser engines.
-const lab = { sessions: 180_000, damaged: '16 million', pictures: 27_579, wrong: 0 }
+// From the test lab, as in pages/benchmarks.mjs. Three random tests of 60,000 sessions
+// each, sixteen readers with a million damaged inputs each, and 84 sessions in three
+// browser engines.
+const lab = { sessions: 180_000, damaged: '16 million', pictures: 28_333, wrong: 0 }
 
 const goals = [
   ['Reliability', 'Long sessions, changing networks and changing audio routes, on every platform.'],
@@ -142,11 +140,11 @@ const trace = session()
 const home = {
   title: 'XVP: the open source video engine',
   description:
-    'XVP plays files and live streams on every screen. One engine written in Rust, with players and SDKs for the web, iOS, macOS, tvOS and Android. Free and open source.',
+    'XVP plays files and live streams on every screen. One engine written in Rust, with players and SDKs for the web, macOS, iOS, tvOS and Android. Free and open source.',
   styles: ['/pages/home.css'],
   scripts: ['/sdk/player.js', '/home.js'],
   className: 'home',
-  body: ({ contributors }) => `<section class="hero wrap">
+  body: `<section class="hero wrap">
   <h1>The open source<br>video engine</h1>
   <div class="hero-words">
     <p>XVP plays files and live streams on the web, Apple devices and Android. Watch with it, or build on it.</p>
@@ -198,7 +196,7 @@ const home = {
   <a class="go" href="/benchmarks/">See all benchmarks</a>
 </section>
 
-<section class="band lights-down" aria-labelledby="trust-title"><div class="wrap">
+<section class="band" aria-labelledby="trust-title"><div class="wrap">
   <div class="chapter-head split">
     <h2 id="trust-title">Tested on bad networks</h2>
     <p>One minute of video, from our test lab. The connection slows to a crawl, then it is gone for ${trace.lost} seconds. The picture gets softer. It never stops.${note('session', 'About this recording', 'The real engine plays a DASH stream in the lab’s simulator, where we decide what the connection does. The last two numbers come from real browsers, which load the video from a test server that fails on purpose.')}</p>
@@ -237,9 +235,9 @@ const home = {
     <h2 id="foundation-title">The foundation</h2>
     <p>XVP Foundation looks after the engine and shares it with anyone who wants to build on it. It publishes the results it is proud of, and the ones it is not.</p>
   </div>
-  <h3>Contributors on GitHub</h3>
-  <ul class="people" data-contributors>${faces(contributors)}</ul>
-  <div class="actions"><a class="go" href="/about/">About the foundation</a><a class="go" href="/news/">Read the news</a></div>
+  <h3>Sponsors</h3>
+  ${sponsorList}
+  <div class="actions">${sponsorButton}<a class="go" href="/about/">About the foundation</a><a class="go" href="/news/">Read the news</a></div>
 </section>
 
 <section class="chapter wrap" aria-labelledby="get-title">

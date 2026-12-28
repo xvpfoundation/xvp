@@ -1,7 +1,7 @@
 import { CaptionFonts } from './caption-fonts'
-import { BitmapCaptions, bitmapCodec } from './bitmap-captions'
+import { BitmapCaptions, bitmapCodec, DiscPictures } from './bitmap-captions'
 import { decorations, fitCues, renderCues } from './caption-layout'
-import { CaptionTimeline } from '../generated/xvp.js'
+import { CaptionTimeline, DiscCaptions } from '../generated/xvp.js'
 import { NeedsFFmpeg } from './codecs'
 import { textPackets } from './file'
 import type { TextMenu, TextReader } from './text-menu'
@@ -14,6 +14,7 @@ export class Captions {
   readonly overlay = document.createElement('div')
   private announcements?: HTMLDivElement
   private external?: CaptionTimeline
+  private disc?: DiscPictures
   private embedded?: CaptionTimeline
   private bitmaps?: BitmapCaptions
   private fonts = new CaptionFonts()
@@ -45,7 +46,7 @@ export class Captions {
     // Keep distinct dialogue boxes separated even when the browser
     // rounds adjacent fractional edges in opposite directions.
     this.overlay.style.cssText =
-      'position:absolute;inset:0;pointer-events:none;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;row-gap:1px;justify-content:end;align-items:center;padding-bottom:max(var(--xvp-caption-inset,6%),var(--xvp-bitmap-inset,0px));text-align:center;white-space:pre-line;overflow-wrap:anywhere;line-height:1.35'
+      'position:absolute;inset:0;pointer-events:none;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;row-gap:1px;justify-content:end;align-items:center;padding-bottom:max(var(--xvp-caption-inset,6%),var(--xvp-bitmap-inset,0px),var(--xvp-disc-inset,0px));text-align:center;white-space:pre-line;overflow-wrap:anywhere;line-height:1.35'
     this.style({})
   }
 
@@ -66,6 +67,10 @@ export class Captions {
     this.overlay.style.fontSize = typeof size === 'string' ? size : size + 'px'
     this.overlay.style.color = color
     this.overlay.style.setProperty('--caption-background', background)
+    this.overlay.style.setProperty(
+      '--caption-outlined-background',
+      options.background ?? 'transparent',
+    )
     const switching = Boolean(this.announcements) !== announce
     if (switching) {
       this.overlay.setAttribute('aria-live', 'off')
@@ -133,24 +138,41 @@ export class Captions {
   /** Where the texts change next, as of the last update. */
   get next() {
     const texts = [this.external, this.segment].map((timeline) => timeline?.next() ?? Infinity)
-    return Math.min(...texts, this.reader?.next ?? Infinity) + this.offset
+    return (
+      Math.min(...texts, this.disc?.next ?? Infinity, this.reader?.next ?? Infinity) + this.offset
+    )
   }
   get selected() {
     return this.track?.index ?? null
+  }
+  get hasPictures() {
+    return Boolean(this.bitmaps || this.disc)
   }
   get tracks(): readonly SubtitleTrack[] {
     return this.menu()?.tracks ?? this.files.media?.subtitles ?? []
   }
 
-  load(text: string | null) {
-    if (text && text.length > 2 * 1024 * 1024) throw new RangeError('Subtitles exceed 2 MiB.')
-    // Some old formats count frames of the video.
-    const next =
-      text === null ? undefined : CaptionTimeline.parse(text, this.files.media?.fps || undefined)
-    if (text !== null && !next)
-      throw new Error('XVP cannot read this as SRT, WebVTT, ASS, TTML or another subtitle format.')
+  load(text: string | Uint8Array | null) {
+    let next: CaptionTimeline | undefined
+    let disc: DiscPictures | undefined
+    if (text instanceof Uint8Array) {
+      if (text.byteLength > 32 << 20) throw new RangeError('Blu-ray subtitles exceed 32 MiB.')
+      const track = DiscCaptions.parse(text)
+      if (!track) throw new Error('XVP cannot read these Blu-ray subtitles.')
+      disc = new DiscPictures(track)
+    } else if (text !== null) {
+      if (text.length > 2 * 1024 * 1024) throw new RangeError('Subtitles exceed 2 MiB.')
+      // Some old formats count frames of the video.
+      next = CaptionTimeline.parse(text, this.files.media?.fps || undefined)
+      if (!next)
+        throw new Error(
+          'XVP cannot read this as SRT, WebVTT, ASS, TTML or another subtitle format.',
+        )
+    }
     this.external?.free()
+    this.disc?.close()
     this.external = next
+    this.disc = disc
     this.dirty = true
     this.wake()
   }
@@ -261,7 +283,7 @@ export class Captions {
           } else if (duration > 0) {
             if (
               start + duration > (this.reverseFrom ?? this.time) &&
-              timeline.push(start, duration, track.codec, data)
+              timeline.push(start, duration, track.codec, data, value.lines ?? 0)
             )
               this.wake()
           } else {
@@ -313,7 +335,7 @@ export class Captions {
       )
       if (this.track) this.restart(position)
     }
-    if (!this.dirty && !this.external && !this.embedded && !this.reader) return
+    if (!this.dirty && !this.external && !this.disc && !this.embedded && !this.reader) return
     if (this.track) {
       const earlier = position - this.offset < (this.reverseFrom ?? this.time - 0.01)
       const changedDirection =
@@ -349,6 +371,7 @@ export class Captions {
         this.error = 'Could not render the subtitle image.'
       }
     }
+    this.disc?.update(this.time, this.overlay, video ?? this.files.canvas)
     const changed = this.external?.update(this.time)
     const selected = this.segment ?? this.prior ?? this.embedded
     const packets = selected?.update(this.time)
@@ -434,6 +457,7 @@ export class Captions {
     this.layout = renderCues(this.overlay, cues, aliases, this.announcements)
     this.updateAnnouncements()
     this.bitmaps?.attach(this.overlay, this.files.canvas)
+    this.disc?.attach(this.overlay, video ?? this.files.canvas)
     if (this.layout) fitCues(this.layout.plane, video ?? this.files.canvas)
   }
 
@@ -443,6 +467,8 @@ export class Captions {
     this.track = undefined
     this.external?.free()
     this.external = undefined
+    this.disc?.close()
+    this.disc = undefined
     this.offset = 0
     this.update(0)
   }
@@ -475,7 +501,8 @@ function authoredCue(
   family: string | undefined,
   embedded: boolean,
 ): Partial<CaptionCue> {
-  const [rgba, size, keypad, flags, x, y] = style
+  const [rgba, size, keypad, flags, radius, stroke, offset, back, x, y] = style
+  const color = (value: number) => '#' + value.toString(16).padStart(8, '0')
   const anchorX = ((keypad! - 1) % 3) / 2
   const anchorY = 1 - Math.floor((keypad! - 1) / 3) / 2
   const edge = (anchor: number) => 0.05 + anchor * 0.9
@@ -486,7 +513,9 @@ function authoredCue(
     anchorY,
     align: anchorX === 0 ? 'left' : anchorX === 1 ? 'right' : 'center',
     appearance: {
-      color: '#' + rgba!.toString(16).padStart(8, '0'),
+      color: color(rgba!),
+      ...(radius! >= 0 && { outline: { radius: radius!, color: color(stroke!) } }),
+      ...(offset! >= 0 && { shadow: { offset: offset!, color: color(back!) } }),
       size: size!,
       family,
       embedded,

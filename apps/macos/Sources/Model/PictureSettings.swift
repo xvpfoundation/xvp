@@ -5,7 +5,7 @@ import XVP
 nonisolated struct PictureSettings: Equatable {
   /// A shape for films that say the wrong one.
   enum Shape: String, CaseIterable, Identifiable {
-    case original = "Original"
+    case original
     case standard = "4:3"
     case wide = "16:9"
     case tall = "9:16"
@@ -14,6 +14,7 @@ nonisolated struct PictureSettings: Equatable {
     case scope = "2.39:1"
 
     var id: Self { self }
+    var title: String { self == .original ? String(localized: .macOriginal) : rawValue }
     var ratio: CGFloat? {
       switch self {
       case .original: nil

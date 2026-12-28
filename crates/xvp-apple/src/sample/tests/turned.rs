@@ -288,3 +288,19 @@ fn a_viewer_who_goes_elsewhere_sees_nothing_from_before() {
     assert_eq!(times.len(), 5);
     assert!(times[..3].is_sorted() && times[3] == times[0]);
 }
+
+#[test]
+fn text_in_the_small_window_only_changes_the_caption_band() {
+    let packets = first(CLIP.to_vec(), Kind::Video);
+    let mut frames = turned(&packets[..10]);
+    let frame = frames.first_mut().unwrap();
+    let before = frame.light().unwrap();
+    let time = frame.span();
+    frame
+        .0
+        .caption(&[255; 64 * 8], (64, 8), 0xffffffff, 0xcc000000);
+    let after = frame.light().unwrap();
+    assert_eq!(frame.span(), time);
+    assert_eq!(&after[..before.len() / 2], &before[..before.len() / 2]);
+    assert_ne!(before, after);
+}

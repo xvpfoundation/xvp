@@ -2,7 +2,7 @@ import Foundation
 import Network
 import Testing
 
-@testable import XVPMac
+@testable import MacUI
 
 struct SessionTests {
   /// Gives the same film for every address. One from a file would be in the list of the last

@@ -4,7 +4,6 @@
   position: relative;
   aspect-ratio: 16 / 9;
   min-width: 0;
-  direction: ltr;
   color-scheme: dark;
   border-radius: var(--xvp-radius, 0);
   overflow: hidden;
@@ -26,6 +25,18 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+/* Elapsed time and transport actions keep their physical direction. */
+#timeline,
+#time,
+#volume,
+#centre,
+#controls .row {
+  direction: ltr;
+}
+#stage[dir='rtl'] #menu :is(.left, .right) {
+  transform: scaleX(-1);
 }
 
 #stage {
@@ -865,6 +876,7 @@ kbd {
 
 /* The video is in its own window. */
 #away {
+  pointer-events: none;
   display: grid;
   place-content: center;
   justify-items: center;
@@ -876,10 +888,28 @@ kbd {
     transition: opacity 0.25s;
   }
 }
+#away button {
+  pointer-events: auto;
+  padding: 9px 16px;
+  border-radius: 20px;
+  background: var(--line);
+  color: #fff;
+}
+#away button:hover {
+  background: #414147;
+}
 #away:not([hidden]) ~ #shade {
   background: none;
 }
-/* The large button takes the place of the sign. Its words stay below the button where they fit. */
+@container stage (max-height: 270px) {
+  #stage:not(.touch) #away > :is(svg, span) {
+    display: none;
+  }
+}
+/* The middle belongs to Play while the touch controls are up. */
+.touch.shown #away button {
+  display: none;
+}
 .touch.shown #away > * {
   opacity: 0;
   transition-duration: 0.12s;
@@ -1090,7 +1120,7 @@ kbd {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-  text-align: left;
+  text-align: start;
 }
 .item small,
 .stepper output {
@@ -1153,6 +1183,9 @@ kbd {
     background: var(--on-accent);
     translate: 14px;
   }
+}
+#stage[dir='rtl'] [aria-checked='true'] > .switch::before {
+  translate: -14px;
 }
 .stepper {
   gap: 4px;

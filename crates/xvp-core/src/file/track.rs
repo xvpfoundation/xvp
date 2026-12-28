@@ -83,6 +83,10 @@ pub struct Track {
     pub forced: bool,
     /// Whether this sound describes the pictures.
     pub description: bool,
+    /// The track includes cues for people who cannot hear the sound.
+    pub hearing_impaired: bool,
+    /// The track is a commentary on the film.
+    pub commentary: bool,
     /// Ticks per second of the track clock.
     pub scale: u32,
     /// How many ticks the file rounds its times to.
@@ -143,6 +147,8 @@ impl Track {
             enabled: true,
             forced: false,
             description: false,
+            hearing_impaired: false,
+            commentary: false,
             scale,
             grain: 1,
             width: 0,

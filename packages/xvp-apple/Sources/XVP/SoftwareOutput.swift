@@ -198,6 +198,7 @@ final class SoftwareOutput {
     inventoryChanged = false
     return inventory
   }
+  var windowCaptions: WindowCaptions?
   private(set) var captions = CaptionTimeline()
   private(set) var broadcast = BroadcastTimeline()
   private var stopped: [UInt64] = []
@@ -359,6 +360,7 @@ final class SoftwareOutput {
   }
 
   func retire() {
+    windowCaptions = nil
     pictureOutput?.reset()
     bearer?.retire()
     bearer = nil
@@ -401,6 +403,11 @@ final class SoftwareOutput {
     submitted.select(
       video: inventory.tracks.contains { $0.selected && $0.kind == .video },
       audio: inventory.tracks.contains { $0.selected && $0.kind == .audio })
+    #if os(macOS)
+      // A picture can make open complete before the first sound arrives.
+      // Bind an explicitly chosen device as soon as the audio track is known.
+      if submitted.needsAudio, audioDeviceUID != nil { _ = audioOutput() }
+    #endif
   }
 
   /// Move the paused synchronizer to the next enqueued picture without
@@ -597,7 +604,7 @@ final class SoftwareOutput {
           }
         }
       }
-      guard let buffer = pending else { break }
+      guard var buffer = pending else { break }
       let time = buffer.presentationTimeStamp.seconds
       let now = clock.currentTime().seconds
       let beyondLimit = ready && !stepping && time > now + 0.4
@@ -666,6 +673,9 @@ final class SoftwareOutput {
             reserve.endBackpressure()
           #endif
         }
+        if let windowCaptions {
+          buffer = windowCaptions.copy(buffer, cues: captions, composited: composited)
+        }
         layer.sampleBufferRenderer.enqueue(buffer)
         #if os(macOS)
           // Give the first queued picture a presentation interval before
@@ -687,7 +697,7 @@ final class SoftwareOutput {
           let pixels = buffer.imageBuffer
         {
           let size = CVPixelBufferGetDataSize(pixels)
-          if composited && (1...(64 * 1024 * 1024)).contains(size) {
+          if (composited || windowCaptions != nil) && (1...(64 * 1024 * 1024)).contains(size) {
             preview = buffer
           }
           #if os(macOS) || os(tvOS)

@@ -651,6 +651,30 @@ fn rate(times: &[i64], unit: f64) -> f64 {
     if span > 0. { steps / span } else { 0. }
 }
 
+// An ordered edition is safe to show as a list only when its times still refer to
+// this file. Check atoms in their original order, including those hidden from the menu.
+fn follows_file(edition: &[u8]) -> bool {
+    let mut next = 0;
+    for (_, atom) in Elements(edition).filter(|&(name, _)| name == id::CHAPTER_ATOM) {
+        let (mut start, mut end) = (None, None);
+        for (name, body) in Elements(atom) {
+            match name {
+                id::CHAPTER_TIME_START => start = Some(uint(body)),
+                id::CHAPTER_TIME_END => end = Some(uint(body)),
+                id::CHAPTER_SEGMENT_UUID => return false,
+                id::CHAPTER_FLAG_ENABLED if uint(body) == 0 => return false,
+                _ => {}
+            }
+        }
+        let Some(until) = end else { return false };
+        if start != Some(next) || until <= next {
+            return false;
+        }
+        next = until;
+    }
+    true
+}
+
 // The chapters of the edition that is meant to be used.
 fn chapters(body: &[u8]) -> Vec<Chapter> {
     let editions = || Elements(body).filter(|&(name, _)| name == id::EDITION_ENTRY);
@@ -663,8 +687,7 @@ fn chapters(body: &[u8]) -> Vec<Chapter> {
     let Some((_, edition)) = preferred.or_else(|| editions().next()) else {
         return Vec::new();
     };
-    // One that puts parts of the film in another order takes more than a list.
-    if flag(edition, id::EDITION_FLAG_ORDERED) {
+    if flag(edition, id::EDITION_FLAG_ORDERED) && !follows_file(edition) {
         return Vec::new();
     }
     let atoms = Elements(edition).filter(|&(name, _)| name == id::CHAPTER_ATOM);

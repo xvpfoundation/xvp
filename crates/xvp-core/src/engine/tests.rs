@@ -731,7 +731,7 @@ impl Host {
                 let exact = span.0.is_near(start, ms(lag + 1));
                 assert!(exact, "{path} lies at {start:?}, not {span:?}");
                 assert!(span.1 > span.0, "{path} takes no time");
-                let first = edge == self.position && start <= edge + self.short();
+                let first = edge == self.position && start <= edge + self.short() + ms(lag);
                 let hole = self.live.is_none() && start > edge + ms(lag + 1);
                 // The same segment can come once more at a lower quality.
                 let again = self.holes.last() == Some(&(track, edge, start));

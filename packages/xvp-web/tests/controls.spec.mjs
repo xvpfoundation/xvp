@@ -216,6 +216,16 @@ test('a press that closes the menu does not start playback', async ({ page }) =>
   await expect(state(page)).toHaveText('playing')
 })
 
+test('the speed keys stop at quarter speed and triple speed', async ({ page }) => {
+  await open(page)
+  const speed = () => ask(page, ({ player }) => player.playbackRate)
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+<')
+  expect(await speed()).toBe(0.25)
+  for (let i = 0; i < 12; i++) await page.keyboard.press('Shift+>')
+  expect(await speed()).toBe(3)
+  await expect(page.locator('#bump')).toHaveText('3×')
+})
+
 test('the usual player keys skip, step, jump and change speed', async ({ page }) => {
   await open(page)
   const speed = () => ask(page, ({ player }) => player.playbackRate)
@@ -287,6 +297,21 @@ test('the seek bar previews the picture, chapter and time under the pointer', as
     return new Set(Array.from({ length: 200 }, (_, i) => data[i * 4 * 97] >> 4)).size
   })
   expect(colors).toBeGreaterThan(3)
+  // Several pointer positions can name the same thumbnail. Keep its backing store.
+  const resets = await peek.locator('canvas').evaluate((canvas) => {
+    const observer = new MutationObserver(() => {})
+    observer.observe(canvas, { attributes: true, attributeFilter: ['width', 'height'] })
+    const rail = canvas.getRootNode().querySelector('#timeline')
+    const { left, width } = rail.getBoundingClientRect()
+    for (let at = 0; at < 12; at++)
+      rail.dispatchEvent(
+        new PointerEvent('pointermove', { pointerType: 'mouse', clientX: left + width / 2 }),
+      )
+    const changes = observer.takeRecords().length
+    observer.disconnect()
+    return changes
+  })
+  expect(resets).toBe(0)
   for (const x of [bar.x + 1, bar.x + bar.width - 1]) {
     await page.mouse.move(x, bar.y + bar.height / 2)
     const box = await peek.boundingBox()
@@ -641,17 +666,37 @@ test('the screen stays awake only while a picture plays', async ({ page }) => {
 })
 
 test('the controls speak the page language', async ({ page }) => {
-  await page.goto('/?lang=fr')
+  await page.goto('/?lang=ar-EG')
   await expect(page.locator('#duration')).toHaveText('1:00')
-  await expect(page.locator('#stage')).toHaveAttribute('lang', 'fr')
+  await expect(page.locator('#stage')).toHaveAttribute('lang', 'ar')
   await page.locator('#stage').hover(corner)
-  await page.getByRole('button', { name: 'Réglages' }).click()
+  await page.getByRole('button', { name: 'الإعدادات' }).click()
   const menu = page.getByRole('menu')
-  await expect(menu.getByRole('menuitem', { name: /^Vitesse/ })).toBeVisible()
-  await expect(menu.getByRole('menuitem', { name: /^Sous-titres/ })).toBeVisible()
-  await menu.getByRole('menuitem', { name: 'Plus' }).click()
-  await menu.getByRole('menuitem', { name: 'Raccourcis clavier' }).click()
-  await expect(page.getByRole('dialog', { name: 'Raccourcis clavier' })).toContainText('Espace')
+  await expect(menu.getByRole('menuitem', { name: /^سرعة التشغيل/ })).toBeVisible()
+  await expect(menu.getByRole('menuitem', { name: /^الترجمة/ })).toBeVisible()
+  await expect(menu).toHaveCSS('direction', 'rtl')
+  const more = menu.getByRole('menuitem', { name: 'المزيد' })
+  await more.focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(menu.getByText('اختصارات لوحة المفاتيح')).toBeVisible()
+  const statistics = menu.getByRole('menuitemcheckbox').last()
+  await statistics.click()
+  await expect(statistics).toHaveAttribute('aria-checked', 'true')
+  await expect
+    .poll(() =>
+      statistics
+        .locator('.switch')
+        .evaluate((element) => getComputedStyle(element, '::before').translate),
+    )
+    .toBe('-14px')
+  await statistics.click()
+  await page.keyboard.press('ArrowRight')
+  await expect(more).toBeFocused()
+  await more.click()
+  await menu.getByRole('menuitem', { name: 'اختصارات لوحة المفاتيح' }).click()
+  await expect(page.getByRole('dialog', { name: 'اختصارات لوحة المفاتيح' })).toContainText(
+    'مفتاح المسافة',
+  )
 })
 
 test('touch controls, captions and settings stay in reach through rotation', async ({

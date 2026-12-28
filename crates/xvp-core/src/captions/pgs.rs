@@ -10,7 +10,7 @@
 //! packet of its own, and the time of the first one counts.
 
 use super::{
-    picture::{Colors, Dots, Effort, Picture, Plane, color},
+    picture::{Colors, Dots, Effort, Picture, Plane, color, is_standard},
     pictures::Screen,
 };
 use crate::time::Time;
@@ -54,10 +54,10 @@ struct Set {
 #[derive(Default)]
 pub struct Reader {
     film: Option<f64>,
-    objects: Vec<Object>,
+    objects: Vec<Arc<Object>>,
     /// The object whose end is still to come, and how long it wants to be.
     coming: Option<(Object, usize)>,
-    palettes: Vec<(u8, Box<Colors>)>,
+    palettes: Vec<(u8, Arc<Colors>)>,
     set: Option<Set>,
     /// What the last set showed, for one that repeats it.
     last: Option<(Set, Vec<Arc<Picture>>)>,
@@ -95,23 +95,36 @@ impl Reader {
                 break;
             };
             (rest, count) = (next, count + 1);
-            match kind {
-                0x14 => self.palette(body),
-                0x15 => self.object(body).unwrap_or_default(),
-                0x16 => {
-                    screens.extend(self.finish());
-                    self.set = self.begin(body, start, end);
-                }
-                0x80 => screens.extend(self.finish()),
-                // Windows only tell a disc player how to use its memory.
-                _ => {}
-            }
+            self.segment(*kind, body, start, end, |reader| {
+                screens.extend(reader.finish())
+            });
         }
         // A file can lack the mark at the end of a set.
         if count > 1 {
             screens.extend(self.finish());
         }
         screens
+    }
+
+    fn segment(
+        &mut self,
+        kind: u8,
+        body: &[u8],
+        start: Time,
+        end: Option<Time>,
+        finish: impl FnOnce(&mut Self),
+    ) {
+        match kind {
+            0x14 => self.palette(body),
+            0x15 => self.object(body).unwrap_or_default(),
+            0x16 => {
+                finish(self);
+                self.set = self.begin(body, start, end);
+            }
+            0x80 => finish(self),
+            // Windows only tell a disc player how to use its memory.
+            _ => {}
+        }
     }
 
     fn begin(&mut self, data: &[u8], start: Time, end: Option<Time>) -> Option<Set> {
@@ -166,10 +179,10 @@ impl Reader {
         let is_hd = self.set.as_ref().is_none_or(|set| set.size.1 > 576);
         let known = self.palettes.iter().position(|(known, _)| known == id);
         let at = known.unwrap_or_else(|| {
-            self.palettes.push((*id, Box::new([[0; 4]; 256])));
+            self.palettes.push((*id, Arc::new([[0; 4]; 256])));
             self.palettes.len() - 1
         });
-        let colors = &mut self.palettes[at].1;
+        let colors = Arc::make_mut(&mut self.palettes[at].1);
         for [number, y, cr, cb, opacity] in entries.as_chunks::<5>().0 {
             let new = color(*y, *cb, *cr, *opacity, is_hd);
             let old = std::mem::replace(&mut colors[usize::from(*number)], new);
@@ -204,7 +217,7 @@ impl Reader {
             return None;
         }
         let (object, _) = self.coming.take()?;
-        if self.objects.contains(&object) {
+        if self.objects.iter().any(|old| **old == object) {
             // The set repeats it for those who have only come now.
             return Some(());
         }
@@ -212,7 +225,7 @@ impl Reader {
         self.objects.retain(|old| old.id != id);
         let used: usize = self.objects.iter().map(|old| old.data.len()).sum();
         if self.objects.len() < OBJECTS && used + object.data.len() <= BYTES {
-            self.objects.push(object);
+            self.objects.push(Arc::new(object));
         }
         Some(())
     }
@@ -241,20 +254,206 @@ impl Reader {
         let Some((_, colors)) = palettes.find(|(id, _)| *id == set.palette) else {
             return Vec::new();
         };
-        let plane = Plane::new(set.size.0.into(), set.size.1.into(), self.film);
-        let picture = |part: &Part| {
-            let object = self
-                .objects
-                .iter()
-                .find(|object| object.id == part.object)?;
-            let mut dots = unpack(object, &mut self.effort)?;
-            if let Some(crop) = part.crop {
-                dots = cut(&dots, crop.map(usize::from), &mut self.effort)?;
-            }
-            let at = (part.at.0.into(), part.at.1.into());
-            Picture::new(&plane, at, &dots, colors)
+        draw(
+            set.size,
+            &set.parts,
+            &self.objects,
+            colors,
+            self.film,
+            &mut self.effort,
+        )
+    }
+
+    /// Keep only the compressed objects that this display set uses. A palette
+    /// change or a fade shares the large objects with its neighbours.
+    fn snapshot(&mut self) -> Option<Frame> {
+        let set = self.set.take()?;
+        let colors = self.palettes.iter().find(|(id, _)| *id == set.palette);
+        let objects = self
+            .objects
+            .iter()
+            .filter(|object| set.parts.iter().any(|part| part.object == object.id))
+            .cloned()
+            .collect();
+        let frame = Frame {
+            start: set.start,
+            size: set.size,
+            parts: set.parts.clone(),
+            colors: colors.map(|(_, colors)| colors.clone()),
+            objects,
         };
-        plane.show(set.parts.iter().filter_map(picture).collect())
+        self.last = Some((set, Vec::new()));
+        Some(frame)
+    }
+}
+
+fn draw(
+    size: (u16, u16),
+    parts: &[Part],
+    objects: &[Arc<Object>],
+    colors: &Colors,
+    film: Option<f64>,
+    effort: &mut Effort,
+) -> Vec<Arc<Picture>> {
+    let plane = Plane::new(size.0.into(), size.1.into(), film);
+    let picture = |part: &Part| {
+        let object = objects.iter().find(|object| object.id == part.object)?;
+        let mut dots = unpack(object, effort)?;
+        if let Some(crop) = part.crop {
+            dots = cut(&dots, crop.map(usize::from), effort)?;
+        }
+        let at = (part.at.0.into(), part.at.1.into());
+        Picture::new(&plane, at, &dots, colors)
+    };
+    plane.show(parts.iter().filter_map(picture).collect())
+}
+
+#[derive(Debug)]
+struct Frame {
+    start: Time,
+    size: (u16, u16),
+    parts: Vec<Part>,
+    colors: Option<Arc<Colors>>,
+    objects: Vec<Arc<Object>>,
+}
+
+impl Frame {
+    fn pictures(&self, film: Option<f64>, effort: &mut Effort) -> Vec<Arc<Picture>> {
+        let Some(colors) = &self.colors else {
+            return Vec::new();
+        };
+        draw(self.size, &self.parts, &self.objects, colors, film, effort)
+    }
+}
+
+/// A seekable Blu-ray subtitle file. Only the current screen is unpacked.
+#[derive(Debug)]
+pub struct Sup {
+    film: Option<f64>,
+    frames: Vec<Frame>,
+    current: Option<usize>,
+    pictures: Vec<Arc<Picture>>,
+}
+
+impl Sup {
+    /// Maximum size of a complete file, before unpacking.
+    pub const MAX_BYTES: usize = 32 << 20;
+
+    /// Index complete display sets, including clears. Times are on the 90 kHz disc clock.
+    pub fn parse(mut file: &[u8]) -> Option<Self> {
+        if file.len() > Self::MAX_BYTES {
+            return None;
+        }
+        let mut reader = Reader::new(None);
+        let mut frames = Vec::new();
+        let clock = crate::time::Timescale::new(90_000)?;
+        while let Some(header) = file.strip_prefix(b"PG") {
+            let Some((pts, rest)) = header.split_first_chunk() else {
+                break;
+            };
+            let Some([kind, high, low, tail @ ..]) = rest.get(4..) else {
+                break;
+            };
+            let size = usize::from(u16::from_be_bytes([*high, *low]));
+            let Some((body, rest)) = tail.split_at_checked(size) else {
+                break;
+            };
+            file = rest;
+            let start = clock.time(u32::from_be_bytes(*pts));
+            reader.segment(*kind, body, start, None, |reader| {
+                frames.extend(reader.snapshot())
+            });
+            if frames.len() > super::MAX_CUES {
+                return None;
+            }
+        }
+        // Reject unreadable files without unpacking a whole movie on open.
+        let mut effort = Effort::default();
+        if !frames
+            .iter()
+            .any(|frame| !frame.pictures(None, &mut effort).is_empty())
+        {
+            return None;
+        }
+        frames.sort_by_key(|frame| frame.start);
+        Some(Self {
+            film: None,
+            frames,
+            current: None,
+            pictures: Vec::new(),
+        })
+    }
+
+    pub(super) fn next_screen(&mut self) -> Option<Screen> {
+        let index = self.current.map_or(0, |index| index + 1);
+        let frame = self.frames.get(index)?;
+        self.current = Some(index);
+        Some(Screen {
+            start: frame.start,
+            end: None,
+            pictures: frame.pictures(self.film, &mut Effort::default()),
+        })
+    }
+
+    /// The film has this width and height with square pixels. A disc has black bars that a
+    /// file can lack, so the next update places the pictures anew.
+    pub fn fit(&mut self, (width, height): (u32, u32)) {
+        let known = height > 0 && !is_standard(width, height);
+        let film = known.then(|| f64::from(width) / f64::from(height));
+        if film != self.film {
+            (self.film, self.current) = (film, None);
+            self.pictures.clear();
+        }
+    }
+
+    /// Select the screen at this time, in seconds. True if it changed.
+    pub fn update(&mut self, time: f64) -> bool {
+        let index = self
+            .frames
+            .partition_point(|frame| frame.start.as_seconds() <= time)
+            .checked_sub(1);
+        if index == self.current {
+            return false;
+        }
+        self.current = index;
+        self.pictures = index
+            .map(|i| self.frames[i].pictures(self.film, &mut Effort::default()))
+            .unwrap_or_default();
+        super::pictures::limit(&mut self.pictures);
+        true
+    }
+
+    /// The first screen or clear after a position, without decoding it.
+    pub fn next_after(&self, time: Time) -> Option<Time> {
+        let next = self.frames.partition_point(|frame| frame.start <= time);
+        self.frames.get(next).map(|frame| frame.start)
+    }
+
+    /// Only the cues at this position. They share the pixels of the current screen.
+    pub fn cues_at(&mut self, time: Time) -> Vec<super::Cue> {
+        self.update(time.as_seconds());
+        let Some(index) = self.current else {
+            return Vec::new();
+        };
+        let start = self.frames[index].start.as_seconds();
+        let end = self.next_change();
+        self.pictures
+            .iter()
+            .map(|picture| super::pictures::cue(start, end, picture.clone()))
+            .collect()
+    }
+
+    /// The next change in seconds, or infinity after the last.
+    pub fn next_change(&self) -> f64 {
+        let next = self.current.map_or(0, |index| index + 1);
+        self.frames
+            .get(next)
+            .map_or(f64::INFINITY, |frame| frame.start.as_seconds())
+    }
+
+    /// Pictures in drawing order.
+    pub fn pictures(&self) -> &[Arc<Picture>] {
+        &self.pictures
     }
 }
 

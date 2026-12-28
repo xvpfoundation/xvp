@@ -252,7 +252,8 @@ extension Answer {
       length: isPlain && response.expectedContentLength >= 0 ? response.expectedContentLength : nil,
       wait: Self.wait(value("Retry-After"), since: value("Date")),
       range: value("Content-Range"), version: value("ETag"), date: value("Date"),
-      address: response.url?.absoluteString ?? "")
+      address: response.url?.absoluteString ?? "", station: value("icy-name"),
+      interval: UInt32(value("icy-metaint")) ?? 0)
   }
 
   /// A number of seconds, or a date by the clock of the server.

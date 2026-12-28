@@ -31,7 +31,7 @@ In Xcode, choose **File > Add Package Dependencies** and enter `https://github.c
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/xvpfoundation/xvp", from: "0.2.0")
+    .package(url: "https://github.com/xvpfoundation/xvp", from: "0.3.0")
 ],
 targets: [
     .target(name: "App", dependencies: [.product(name: "XVP", package: "xvp")])
@@ -148,6 +148,10 @@ let track = try await player.addSubtitles(data, label: "My subtitles")
 player.selectedSubtitleTrack = track
 ```
 
+For Blu-ray picture subtitles, pass the bytes of a `.sup` file to `addSubtitles` or provide its URL in a `SubtitleFile`. XVP accepts up to 32 MiB and draws the images on the engine and reader playback paths, including in Picture in Picture. The system player cannot draw these external images.
+
+For an external text file, `player.searchableCues` gives the selected track's entire timeline. Choose another loaded text file from `player.availableSecondarySubtitles` and assign it to `player.secondarySubtitleTrack`. Draw `player.secondaryCues` in your own view and adjust `player.secondarySubtitleDelay` in seconds. A positive delay moves the second language later. Choosing that track as the primary one removes it from the second position. Set both selections to `nil` to hide both languages.
+
 The first subtitles follow the caption settings of the device: some viewers always want them, others only for a language that they do not speak. Set `options.subtitleLanguages` to decide it yourself.
 
 Subtitles from discs and TV are pictures, not text. The player draws them on the film. So `subtitleStyle` does not change them, and `snapshot()` and Picture in Picture contain them.
@@ -165,9 +169,11 @@ player.equalizer = .dialogue
 player.audioDelay = -0.15
 ```
 
-Both work while the source plays, and stay for the next one. `XVPEqualizer(gains:)` takes ten gains of your own. Where a gain is positive, everything gets quieter by as much, so that loud sound does not distort. `audioDelay` plays the sound up to 0.2 seconds later, or earlier for headphones that are slow.
+Both work while the source plays, and stay for the next one. `XVPEqualizer(gains:)` takes ten gains of your own. Where a gain is positive, everything gets quieter by as much, so that loud sound does not distort. Positive values of `audioDelay` play the sound later. Negative values play it earlier. The default limit is 0.2 seconds in either direction.
 
-The delay works with almost every source, also with HLS. It does not with those that AVPlayer plays, and with some live broadcasts that `.reader` plays. `canDelayAudio` tells you. Only the route `.reader` has an equalizer, so it takes over from another route, at the same position and with the same tracks. HLS and protected media cannot do it, and `canChangeSound` is `false` for them.
+For a local file, set `options.processing.allowsExtendedAudioDelay = true` before opening it to adjust by up to five seconds in either direction. A larger adjustment uses the reader so that it can seek the sound independently of the picture. If the next source cannot use the correction, the delay resets to zero.
+
+The delay works with almost every source, also with HLS. It does not with those that AVPlayer plays, and with some live broadcasts that `.reader` plays. `canDelayAudio` tells you. The engine can equalize mono or stereo AAC-LC in MP4 and HLS without changing routes. When the effect is off it passes compressed audio to the system. For other formats the reader can take over at the same position with the same tracks. Check `canChangeSound` after opening the source.
 
 Files with six channels keep them on this route, and the system makes them fit the loudspeakers or headphones.
 
@@ -182,7 +188,7 @@ If the device goes away, the player pauses and follows the system again.
 
 ## Your own controls
 
-`PlayerView` takes any view as its controls. It hides them while the film plays. After a failure, `PlayerControls` show the reason in place of the buttons. Do the same in yours when `status` is `.failed`.
+`PlayerView` takes any view as its controls. It hides them while the film plays. After a failure, `PlayerControls` show the reason and a button to try again. Call `player.play()` to reopen the same source at the last position, or at the live edge. Do the same in yours when `status` is `.failed`.
 
 ```swift
 PlayerView(player) {
@@ -336,7 +342,7 @@ The message of a date range is in its `attributes`, such as `SCTE35-OUT`. `playe
 ## Limits
 
 - Video over AirPlay and FairPlay need the route `.system`.
-- Subtitles that are text are not part of the picture in Picture in Picture.
+- On Mac, iPhone and iPad, the `.engine` and `.reader` routes can show text in Picture in Picture. Both use the subtitle colors and a system font sized for the small window.
 - Picture in Picture on Apple TV needs the route `.system`.
 - There are no downloads on Apple TV. The system deletes the files of an app there whenever it needs the room.
 - Ad breaks, CMCD, session data and the events of a manifest need the route `.engine`. On `.system`, AVPlayer plays the breaks by itself.

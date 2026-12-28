@@ -188,6 +188,11 @@ export class Library implements Downloads {
       for (const call of this.calls.values()) call.reject(stopped)
       this.calls.clear()
     }
+    // Firefox can leave the worker online when the page loses its network.
+    const network = () => this.call({ do: 'network', online: navigator.onLine }).catch(() => {})
+    addEventListener('offline', network, { signal: this.ended })
+    addEventListener('online', network, { signal: this.ended })
+    void network()
   }
 
   static async open(name: string, requests?: RequestOptions) {

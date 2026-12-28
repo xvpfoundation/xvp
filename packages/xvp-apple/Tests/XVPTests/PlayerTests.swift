@@ -21,6 +21,12 @@ struct PlayerTests {
     await #expect(throws: XVPError.seekUnavailable) { try await player.stepBackward() }
     #expect(!player.wantsPlayback)
     #expect(!player.setRate(.nan))
+    #expect(player.setRate(0.25))
+    #expect(!player.setRate(0.24))
+    #expect(player.preferredRate == 0.25)
+    #expect(player.setRate(3))
+    #expect(!player.setRate(3.01))
+    #expect(player.preferredRate == 3)
     #expect(player.setRate(1.5))
     let invalid = try #require(URL(string: "https://user:secret@example.invalid/movie.mp4"))
     await #expect(throws: XVPError.invalidSource) { try await player.open(invalid) }

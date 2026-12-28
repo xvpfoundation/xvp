@@ -153,6 +153,77 @@ import XVPBridge
     try await wait("asks") { route.preferences.showsHighDynamicRange == isBright }
   }
 
+  @Test func playRetriesOnlyWhenAskedAndReturnsToTheSamePlace() async throws {
+    let offline = Mutex(false)
+    let server = try await MediaServer(await StreamMaker(duration: 16).files()) { _, response in
+      offline.withLock { $0 } ? .status(404) : response
+    }
+    let player = Player.undisturbed()
+    defer { player.close() }
+    player.isMuted = true
+    let url = server.url.appending(path: "index.m3u8")
+    try await player.open(url, options: options(.engine))
+    try await player.seek(to: 6)
+    player.rate = 1.25
+    let track = try await player.addSubtitles(
+      Data("1\n00:00:05,000 --> 00:00:09,000\nHere\n\n".utf8), label: "Mine")
+    player.selectedSubtitleTrack = track
+    offline.withLock { $0 = true }
+    player.receive(.status(.failed(PlaybackError(.network, "connection lost"))))
+    let count = server.requests.count
+    player.play()
+    try await wait("tries again and reports the new failure", seconds: 4) {
+      if case .failed(let error) = player.status { return error.reason == .refused(status: 404) }
+      return false
+    }
+    #expect(server.requests.count > count)
+    offline.withLock { $0 = false }
+    player.play()
+    try await wait("goes on from six seconds") {
+      player.status == .playing && player.currentTime > 6.1
+    }
+    #expect(player.currentTime < 7)
+    #expect(player.rate == 1.25 && player.activeRoute == .engine)
+    #expect(player.selectedSubtitleTrack == track)
+    #expect(player.cues.first?.text == "Here")
+  }
+
+  @Test func playReturnsToTheLiveEdgeAfterAFailure() async throws {
+    var files = try await StreamMaker(duration: 60).files()
+    for (name, data) in files where name.hasSuffix(".m3u8") {
+      // Without its end, a list is that of a show.
+      let list = String(decoding: data, as: UTF8.self)
+      files[name] = Data(
+        list.replacing("#EXT-X-PLAYLIST-TYPE:VOD\n", with: "")
+          .replacing("#EXT-X-ENDLIST\n", with: "").utf8)
+    }
+    let offline = Mutex(false)
+    let server = try await MediaServer(files) { _, response in
+      offline.withLock { $0 } ? .status(404) : response
+    }
+    let player = Player.undisturbed()
+    defer { player.close() }
+    player.isMuted = true
+    let url = server.url.appending(path: "index.m3u8")
+    try await player.open(url, options: options(.engine))
+    #expect(player.isLive)
+    try await player.seek(to: 10)
+    #expect(player.currentTime < 11)
+    offline.withLock { $0 = true }
+    player.receive(.status(.failed(PlaybackError(.network, "connection lost"))))
+    // Whoever is too quick tries twice.
+    player.play()
+    try await wait("fails again") {
+      if case .failed(let error) = player.status { return error.reason == .refused(status: 404) }
+      return false
+    }
+    offline.withLock { $0 = false }
+    player.play()
+    try await wait("plays") { player.status == .playing }
+    let edge = try #require(player.timeline).liveEdge
+    #expect(abs(player.currentTime - edge) < 2)
+  }
+
   @Test func afterAFailureNothingMovesUntilASourceOpens() async throws {
     let server = try await MediaServer { _ in .status(404) }
     let player = Player.undisturbed()
@@ -164,20 +235,25 @@ import XVPBridge
     guard case .failed(let failure) = player.status else {
       throw Stalled(description: "\(player.status)")
     }
-    player.play()
     #expect(!player.isPlaying && player.status == .failed(failure))
     let error = await #expect(throws: PlaybackError.self) { try await player.seek(to: 1) }
     #expect(error == failure)
     await #expect(throws: PlaybackError.self) { try await player.step(.forward) }
+    let count = server.requests.count
+    player.play()
+    try await wait("the same source fails again") {
+      server.requests.count > count && player.status == .failed(failure)
+    }
+    #expect(!player.isPlaying)
     try await player.open(clip(), options: options(.engine))
     #expect(player.status == .paused)
-    // Whoever listens hears of the failure once.
+    // Whoever listens hears of the failure once per attempt.
     var failures = 0
     for await event in events {
       if case .statusChanged(.failed) = event { failures += 1 }
       if case .statusChanged(.paused) = event { break }
     }
-    #expect(failures == 1)
+    #expect(failures == 2)
   }
 
   @Test func aFileThatIsRenamedPlaysOn() async throws {

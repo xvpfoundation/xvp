@@ -273,11 +273,30 @@ fn name_sdk(program: &Path) -> Result {
 fn compile_assets(resources: &Path) -> Result {
     let resources = resources.to_string_lossy();
     let catalog = Path::new(APP).join("Assets.xcassets");
+    let icon = Path::new(APP).join("XVP.icon");
+    let metadata = Path::new(APP).join("InfoPlist.xcstrings");
+    run(
+        "xcrun",
+        &[
+            "xcstringstool",
+            "compile",
+            &metadata.to_string_lossy(),
+            "--output-directory",
+            &resources,
+        ],
+    )?;
     run(
         "xcrun",
         &[
             "actool",
             &catalog.to_string_lossy(),
+            &icon.to_string_lossy(),
+            "--app-icon",
+            "XVP",
+            "--target-device",
+            "mac",
+            "--output-partial-info-plist",
+            &format!("{resources}/icon.plist"),
             "--compile",
             &resources,
             "--platform",
@@ -318,15 +337,16 @@ fn bundle() -> Result {
         Path::new(APP).join("Info.plist"),
         contents.join("Info.plist"),
     )?;
-    fs::copy(
-        Path::new(APP).join("XVP.icns"),
-        contents.join("Resources/XVP.icns"),
-    )?;
-    fs::copy(
-        "samples/night-signal.mp4",
-        contents.join("Resources/Night Signal.mp4"),
-    )?;
-    compile_assets(&contents.join("Resources"))?;
+    let resources = contents.join("Resources");
+    for name in ["XVPMac_MacUI.bundle", "XVP_XVP.bundle"] {
+        execute(
+            command("ditto")
+                .arg(Path::new(APP).join(".build/release").join(name))
+                .arg(resources.join(name)),
+        )?;
+    }
+    compile_assets(&resources)?;
+    fs::remove_file(resources.join("icon.plist"))?;
     name_sdk(&contents.join("MacOS/XVPMac"))?;
     // The change above breaks the signature, and a Mac does not start a program without one.
     let app = stage.to_string_lossy();

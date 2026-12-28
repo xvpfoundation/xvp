@@ -347,6 +347,10 @@ export class Interface {
     })
     on(view.skip, () => media.player?.navigation.skipMarker())
     on(view.pip, () => void this.float())
+    on(view.restore, () => {
+      view.stage.focus({ preventScroll: true })
+      void this.float(false)
+    })
     on(view.full, () => void this.full.toggle())
     on(view.cc, () => {
       if (this.menu.dismissed) return
@@ -578,10 +582,10 @@ export class Interface {
     } else this.settle()
     return on
   }
-  private async float() {
-    const { player, now } = this.media
+  private async float(open = !this.media.now?.pictureInPicture) {
+    const { player } = this.media
     try {
-      await player!.setPictureInPicture(!now!.pictureInPicture)
+      await player!.setPictureInPicture(open)
     } catch {
       this.tell(this.words.transport.pipUnavailable)
     }
@@ -894,7 +898,7 @@ export class Interface {
     hide(view.unmute, !this.silenced || !started || stage === 'failed')
     view.stage.style.setProperty('--unmute', view.unmute.offsetWidth + 'px')
 
-    hide(view.pip, !ready || !media.player!.canPictureInPicture)
+    hide(view.pip, !ready || (!floating && !media.player!.canPictureInPicture))
     face(view.pip, 'pip', floating ? transport.exitPip : transport.enterPip)
     hide(view.away, !floating)
     hide(view.full, !this.full.available)
@@ -960,12 +964,14 @@ export class Interface {
     clearTimeout(this.later)
     clearTimeout(this.growing)
     cancelAnimationFrame(this.frame)
+    this.timeline.reset([])
     this.idle.close()
     this.tips.hide()
     this.menu.destroy()
     this.full.close()
     this.life.abort()
     this.song.close()
+    this.subtitles.offer([])
     this.engine.close()
     URL.revokeObjectURL(this.poster)
   }

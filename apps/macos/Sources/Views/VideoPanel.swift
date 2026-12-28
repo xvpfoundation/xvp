@@ -8,28 +8,31 @@ struct VideoPanel: View {
     let player = session.player
     PanelForm {
       if player.videoTracks.count > 1 {
-        PanelSection(title: "Quality") {
-          ChoiceRow(title: "Automatic", isChosen: player.selectedVideoTrack == nil) {
+        PanelSection(title: String(localized: .macQuality)) {
+          ChoiceRow(
+            title: String(localized: .macAutomatic), isChosen: player.selectedVideoTrack == nil
+          ) {
             player.selectedVideoTrack = nil
           }
           ForEach(player.videoTracks.reversed()) { track in
             ChoiceRow(
-              title: track.name, detail: track.id == player.currentVideoTrack?.id ? "Playing" : nil,
+              title: track.title(in: player.videoTracks),
+              detail: track.id == player.currentVideoTrack?.id
+                ? String(localized: .macPlaying) : nil,
               isChosen: track.id == player.selectedVideoTrack?.id
             ) { player.selectedVideoTrack = track }
           }
         }
       }
       if !session.isBroadcast {
-        PanelSection(title: "Speed") {
-          PanelSlider(
-            title: "Playback speed",
-            value: Binding {
-              player.rate
-            } set: {
-              session.setSpeed(($0 * 20).rounded() / 20, quietly: true)
-            }, range: 0.25...4, neutral: 1, format: { Session.name(ofSpeed: $0) })
-        }
+        PanelSlider(
+          title: String(localized: .macPlaybackSpeed),
+          value: Binding {
+            player.rate
+          } set: {
+            session.setSpeed(($0 * 20).rounded() / 20, quietly: true)
+          }, range: 0.25...4, neutral: 1, format: { Session.name(ofSpeed: $0) })
+        Divider()
       }
       PictureSections(session: session).disabled(player.pictureSize == nil)
     }
@@ -42,27 +45,33 @@ private struct PictureSections: View {
 
   var body: some View {
     Group {
-      PanelSection(title: "Picture") {
-        PanelRow(title: "Shape") {
-          Picker("Shape", selection: $session.picture.shape) {
-            ForEach(PictureSettings.Shape.allCases) { Text($0.rawValue).tag($0) }
+      PanelSection(title: String(localized: .macPicture)) {
+        PanelRow(title: String(localized: .macAspectRatio)) {
+          Picker(String(localized: .macAspectRatio), selection: $session.picture.shape) {
+            ForEach(PictureSettings.Shape.allCases) { Text($0.title).tag($0) }
           }
         }
-        PanelRow(title: "Turn") {
+        PanelRow(title: String(localized: .macRotation)) {
           HStack {
-            Button("Turn left", systemImage: "rotate.left") { session.turn(clockwise: false) }
-              .help("Turn the picture to the left")
-            Button("Turn right", systemImage: "rotate.right") { session.turn(clockwise: true) }
-              .help("Turn the picture to the right")
+            Button(String(localized: .macTurnLeft), systemImage: "rotate.left") {
+              session.turn(clockwise: false)
+            }
+            .help(String(localized: .macTurnThePictureToTheLeft))
+            Button(String(localized: .macTurnRight), systemImage: "rotate.right") {
+              session.turn(clockwise: true)
+            }
+            .help(String(localized: .macTurnThePictureToTheRight))
           }
           .labelStyle(.iconOnly)
         }
-        PanelRow(title: "Mirror") { Toggle("Mirror", isOn: $session.picture.isMirrored) }
-        PanelRow(title: "Fill the window") {
-          Toggle("Fill the window", isOn: $session.picture.fills)
+        PanelRow(title: String(localized: .macMirror)) {
+          Toggle(String(localized: .macMirror), isOn: $session.picture.isMirrored)
+        }
+        PanelRow(title: String(localized: .macFillTheWindow)) {
+          Toggle(String(localized: .macFillTheWindow), isOn: $session.picture.fills)
         }
         PanelSlider(
-          title: "Zoom",
+          title: String(localized: .macZoomAction),
           value: Binding {
             session.picture.zoom
           } set: {
@@ -71,19 +80,24 @@ private struct PictureSections: View {
         ) { $0.formatted(.percent.precision(.fractionLength(0))) }
       }
       .toggleStyle(.switch)
-      PanelSection(title: "Color") {
+      Divider()
+      PanelSection(title: String(localized: .macColor)) {
         PanelSlider(
-          title: "Brightness", value: $session.picture.colors.brightness, range: -0.5...0.5,
+          title: String(localized: .macBrightness), value: $session.picture.colors.brightness,
+          range: -0.5...0.5,
           format: Self.percent)
         PanelSlider(
-          title: "Contrast", value: $session.picture.colors.contrast, range: 0.5...1.5, neutral: 1
+          title: String(localized: .macContrast), value: $session.picture.colors.contrast,
+          range: 0.5...1.5, neutral: 1
         ) { Self.percent($0 - 1) }
         PanelSlider(
-          title: "Saturation", value: $session.picture.colors.saturation, range: 0...2, neutral: 1
+          title: String(localized: .macSaturation), value: $session.picture.colors.saturation,
+          range: 0...2, neutral: 1
         ) { Self.percent($0 - 1) }
       }
-      Button("Reset Picture") { session.picture = PictureSettings() }
+      Button(String(localized: .macResetPicture)) { session.picture = PictureSettings() }
         .disabled(session.picture == PictureSettings())
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
   }
 

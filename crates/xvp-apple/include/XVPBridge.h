@@ -337,6 +337,7 @@ void xvp_apple_v1_player_close(XVPPlayerCore *player);
 void xvp_apple_v1_player_play(XVPPlayerCore *player, XVPMoment moment, uint32_t wanted);
 void xvp_apple_v1_player_seek(XVPPlayerCore *player, XVPMoment moment, int64_t to);
 void xvp_apple_v1_player_rate(XVPPlayerCore *player, XVPMoment moment, double rate);
+void xvp_apple_v1_player_equalizer(XVPPlayerCore *player, const int8_t *gains, uintptr_t size);
 // How much later the sound comes than the pictures, or earlier for a negative time.
 void xvp_apple_v1_player_delay(XVPPlayerCore *player, XVPMoment moment, int64_t delay);
 // A choice of -1 leaves it to the player.
@@ -377,6 +378,10 @@ typedef enum __attribute__((enum_extensibility(closed))) XVPCause : uint32_t {
 } XVPCause;
 void xvp_apple_v1_player_responded(XVPPlayerCore *player, XVPMoment moment, uint32_t id,
                                    const XVPResponse *response);
+// A radio station can put the title of a song after every interval of sound bytes.
+void xvp_apple_v1_player_radio_response(XVPPlayerCore *player, XVPMoment moment, uint32_t id,
+                                        const XVPResponse *response, XVPText station,
+                                        uint32_t interval);
 void xvp_apple_v1_player_received(XVPPlayerCore *player, XVPMoment moment, uint32_t id,
                                   const uint8_t *bytes, uintptr_t size);
 void xvp_apple_v1_player_finished(XVPPlayerCore *player, XVPMoment moment, uint32_t id);
@@ -462,6 +467,30 @@ XVPOrder xvp_apple_v1_player_order(XVPPlayerCore *player);
 // those that a camera took on its side come decoded and upright. Ask for the deadline after
 // the last one: a picture can wait for its decoder or for room on the screen.
 void *xvp_apple_v1_player_sample(XVPPlayerCore *player, XVPLane lane);
+
+// An indexed Blu-ray subtitle file. The caller owns it until sup_close.
+typedef struct XVPSup XVPSup;
+XVPSup *xvp_apple_v1_sup_open(const uint8_t *bytes, uintptr_t size);
+int32_t xvp_apple_v1_sup_visible(const XVPSup *track, double seconds);
+void xvp_apple_v1_sup_close(XVPSup *track);
+
+// The callback lends the subtitle file and one byte of text coverage
+// per pixel, in rows from the top, until the call for this picture returns.
+typedef struct {
+    const uint8_t *pixels;
+    uint32_t width, height, ink, background;
+    const XVPSup *pictures;
+    double seconds;
+} XVPCaptionMask;
+typedef XVPCaptionMask (*XVPCaptionDraw)(void *owner, double seconds, XVPText text);
+void *xvp_apple_v1_player_captioned_picture(XVPPlayerCore *player, void *owner,
+                                            XVPCaptionDraw draw);
+// A decoder may need a picture again. Give the reader an owned copy with text.
+typedef struct XVPCaptionPool XVPCaptionPool;
+XVPCaptionPool *xvp_apple_v1_window_open(void);
+void *xvp_apple_v1_window_picture(XVPCaptionPool *pool, const void *pixels, double at,
+                                  double duration, XVPCaptionMask mask);
+void xvp_apple_v1_window_close(XVPCaptionPool *pool);
 // The next picture of the last preview, in decoding order. It is always encoded. The text of
 // the order says how to hold it: flip it left to right if it is mirrored, and then turn it
 // clockwise by so many quarters.

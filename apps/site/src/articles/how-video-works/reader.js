@@ -45,6 +45,7 @@ function whenNear(selector, setup) {
   const pool = sources.map((s) => {
     const el = new Image()
     el.alt = ''
+    el.draggable = false
     el.loading = 'lazy'
     el.src = s
     return el
@@ -150,7 +151,6 @@ function whenNear(selector, setup) {
     sheet.addEventListener(name, (e) => {
       if (e.isPrimary && sheet.hasPointerCapture(e.pointerId)) point(e)
     })
-  sheet.addEventListener('dragstart', (e) => e.preventDefault())
   q('#bm-back').onclick = () => step(-1)
   q('#bm-step').onclick = () => step(1)
   choices.forEach(
@@ -345,8 +345,11 @@ whenNear('#beam-diff-lab', () => {
     'frames/difference-11.jpg',
     'frames/difference-12.jpg',
   ]
-  const src = frames.map((s) => {
+  const src = frames.map((s, i) => {
     const el = new Image()
+    el.onload = el.onerror = () => {
+      if (i === 0 || i === slider.valueAsNumber) draw()
+    }
     el.src = s
     return el
   })
@@ -378,7 +381,12 @@ whenNear('#beam-diff-lab', () => {
       (n >= 6 ? ', with a blue-green light above the mountains.' : '.')
     q('#bd-sec').textContent = (31.25 + n / 24).toFixed(2) + ' s'
     next.src = src[n].src
-    if (!src[0].naturalWidth || !src[n].naturalWidth) return
+    if (!src[0].naturalWidth || !src[n].naturalWidth) {
+      out.clearRect(0, 0, w, h)
+      if ([src[0], src[n]].some((image) => image.complete && !image.naturalWidth))
+        q('#bd-reading').textContent = 'This frame couldn’t load.'
+      return
+    }
     const base = pixels(0),
       later = pixels(n),
       diff = out.createImageData(w, h)
@@ -402,7 +410,6 @@ whenNear('#beam-diff-lab', () => {
     draw()
   }
   slider.oninput = draw
-  Promise.all(src.map((i) => i.decode())).then(draw)
   restore()
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw)
 })

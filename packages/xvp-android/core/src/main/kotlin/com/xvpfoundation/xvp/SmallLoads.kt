@@ -62,6 +62,40 @@ private class MemorySink(private val most: Int = MOST, private val isForText: Bo
     }
 }
 
+/** A Blu-ray file goes straight to Rust. Only text needs to stay here until we know its alphabet. */
+@OptIn(InternalXvpApi::class)
+internal class SubtitleSink(private val target: MediaSink, private val language: String?) : MediaSink {
+    // Rust accepts 2 MiB of UTF-8. A file in UTF-16 can take twice that.
+    private val text = MemorySink(4 shl 20, isForText = true)
+    // PG, two times and a segment type. A text can also start with the letters PG.
+    private val mark = ByteBuffer.allocate(11)
+    private var output: MediaSink = text
+    private var room = MOST
+
+    override suspend fun respond(status: Int, headers: Map<String, String>, uri: String?) {
+        target.respond(status, headers - "Content-Length", uri)
+    }
+
+    override suspend fun write(bytes: ByteBuffer) {
+        if (bytes.remaining() > room) throw XvpException.Damaged("The subtitle file exceeds 32 MiB")
+        room -= bytes.remaining()
+        if (mark.hasRemaining()) {
+            while (mark.hasRemaining() && bytes.hasRemaining()) mark.put(bytes.get())
+            if (mark.hasRemaining()) return
+            val pg = mark.get(0) == 'P'.code.toByte() && mark.get(1) == 'G'.code.toByte()
+            if (pg && (mark.get(10) == 0x16.toByte() || (2..9).any { mark.get(it) == 0.toByte() })) output = target
+            output.write(ByteBuffer.wrap(mark.array()))
+        }
+        if (bytes.hasRemaining()) output.write(bytes)
+    }
+
+    suspend fun finish() {
+        if (output === target) return
+        if (mark.hasRemaining()) text.write(ByteBuffer.wrap(mark.array(), 0, mark.position()))
+        target.write(ByteBuffer.wrap(unicode(text.bytes.toByteArray(), language)))
+    }
+}
+
 private const val MOST = 32 shl 20
 
 /** Tells a text from a film. No text has a zero, unless its first two bytes say that every letter has two of them. */

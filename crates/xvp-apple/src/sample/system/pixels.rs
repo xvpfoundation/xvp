@@ -278,7 +278,7 @@ impl Owned<Pixels> {
     }
 
     /// Width and height with square pixels.
-    fn square(&self) -> (u32, u32) {
+    pub fn square(&self) -> (u32, u32) {
         let (width, height) = self.size();
         let shape = self
             .spacing()

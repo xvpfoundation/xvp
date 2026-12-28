@@ -6,26 +6,57 @@ import XVP
 /// Everything in the window of a film.
 struct PlayerScreen: View {
   let session: Session
-  @State private var isTargeted = false
   @State private var titleBar: CGFloat = 0
+  @State private var canvasWidth: CGFloat = 0
 
   var body: some View {
     ZStack {
       PictureArea(session: session)
       if session.isMusic { MusicView(session: session) }
       Stage(session: session)
+      if session.player.pictureInPicture.isActive {
+        ZStack {
+          Color.black
+          VStack(spacing: 16) {
+            Image(systemName: "pip").font(.system(size: 42, weight: .light)).accessibilityHidden(
+              true)
+            Button(String(localized: .macReturnToWindow), systemImage: "pip.exit") {
+              session.player.pictureInPicture.stop()
+            }
+            .buttonStyle(.bordered).controlSize(.large)
+            if !session.player.searchableCues.isEmpty
+              || session.player.secondarySubtitleTrack != nil
+            {
+              Text(.macPreviewNotAvailable).font(.callout).multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+              Text(
+                (session.player.cues + session.player.secondaryCues).map(\.text).joined(
+                  separator: "\n")
+              )
+              .multilineTextAlignment(.center).lineLimit(4)
+            }
+          }.padding(.horizontal, 18).padding(.bottom, 72)
+        }
+      }
       TitleBackground(chrome: session.chrome)
       if let failure = session.failure { FailureView(session: session, error: failure) }
       WaitingView(player: session.player)
-      GlassGroup {
-        ZStack {
-          ControllerLayer(session: session)
-          Notes(session: session)
-        }
+      ControllerLayer(session: session)
+      if !session.player.pictureInPicture.isActive {
+        UpNext(session: session)
+          .padding(
+            .trailing,
+            session.panel == nil || !PanelLayer.fitsBesideControls(in: canvasWidth)
+              ? 0 : PanelLayer.width)
       }
+      Notes(session: session)
+      PanelLayer(session: session)
     }
-    .overlay(alignment: .trailing) { PanelLayer(session: session) }
-    .overlay { if isTargeted { DropFrame().background(.black.opacity(0.5)) } }
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.width
+    } action: {
+      canvasWidth = $0
+    }
     .background(.black)
     .ignoresSafeArea()
     .background {
@@ -42,13 +73,7 @@ struct PlayerScreen: View {
       session.player.skipInterval = Double(seconds)
     }
     .modifier(SessionAlerts(session: session))
-    .dropDestination(for: URL.self) { urls, _ in
-      let urls = urls.filter { MediaAddress.accepts($0) }
-      if !urls.isEmpty { Windows.shared.open(urls, in: session) }
-      return !urls.isEmpty
-    } isTargeted: {
-      isTargeted = $0
-    }
+    .modifier(MediaDrop(session: session))
   }
 }
 
@@ -78,6 +103,18 @@ private struct PictureArea: View {
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(session.title)
       .accessibilityHidden(session.isMusic)
+      .overlay(alignment: .top) {
+        if !session.player.pictureInPicture.isActive, !session.player.secondaryCues.isEmpty {
+          let style =
+            look.followsSystem ? SubtitleStyle.system(size: letters) : look.style(size: letters)
+          Text(session.player.secondaryCues.map(\.text).joined(separator: "\n"))
+            .font(style.font).foregroundStyle(style.foreground).multilineTextAlignment(.center)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(.black.opacity(0.75), in: .rect(cornerRadius: 6))
+            .padding(.horizontal, 16).padding(.top, session.chrome.isVisible ? 48 : 16)
+            .padding(.trailing, covered).allowsHitTesting(false)
+        }
+      }
       .overlay(alignment: .bottom) {
         SubtitleTranslation(session: session)
           .padding(.bottom, inset + letters * 1.5).padding(.trailing, covered)
@@ -86,7 +123,8 @@ private struct PictureArea: View {
 
   /// The panel would hide the end of a line.
   private var covered: CGFloat {
-    session.panel != nil && PanelLayer.fitsBesideControls(in: size.width) ? PanelLayer.width : 0
+    session.panel != nil && PanelLayer.fitsBesideControls(in: size.width)
+      ? PanelLayer.width : 0
   }
 
   /// Subtitles grow with the picture, as they do in a cinema.
@@ -149,16 +187,29 @@ extension SubtitleLook {
 private struct TitleBackground: View {
   let chrome: Chrome
   @Environment(\.titleBarHeight) private var height
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.accessibilityReduceTransparency) private var solid
+  @Environment(\.colorSchemeContrast) private var contrast
 
   var body: some View {
-    // The title of a window behind others is dim, so the bar alone is too bright over snow.
-    Rectangle().fill(.bar).background(.black.opacity(0.35))
-      .frame(height: height)
-      .frame(maxHeight: .infinity, alignment: .top)
-      .opacity(chrome.isVisible ? 1 : 0)
-      .animation(.chrome, value: chrome.isVisible)
-      .allowsHitTesting(false)
-      .accessibilityHidden(true)
+    let backing: Color = scheme == .dark ? .black : .white
+    Group {
+      if solid || contrast == .increased {
+        backing.frame(height: height)
+      } else {
+        LinearGradient(
+          colors: [backing.opacity(0.68), backing.opacity(0.38), .clear], startPoint: .top,
+          endPoint: .bottom
+        )
+        .frame(height: height * 2)
+      }
+    }
+    .frame(maxHeight: .infinity, alignment: .top)
+    .opacity(chrome.isVisible ? 1 : 0)
+    .animation(reduceMotion ? nil : .chrome, value: chrome.isVisible)
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 }
 
@@ -171,10 +222,13 @@ private struct WaitingView: View {
     let isWaiting = player.status.isWaiting
     ZStack {
       if isWaiting, isLong {
-        ProgressView { if isReconnecting { Text("Reconnecting…") } }
+        ProgressView { if isReconnecting { Text(String(localized: .macReconnecting)) } }
           .controlSize(.large).padding(14).onPane(cornerRadius: 30)
           .accessibilityElement(children: .ignore)
-          .accessibilityLabel(isReconnecting ? "Reconnecting" : "Loading")
+          .accessibilityLabel(
+            isReconnecting
+              ? String(localized: .macReconnectingAction) : String(localized: .macLoading)
+          )
           .transition(.opacity)
       }
     }
@@ -186,10 +240,14 @@ private struct WaitingView: View {
       try? await Task.sleep(for: .milliseconds(600))
       guard !Task.isCancelled else { return }
       isLong = true
-      if !isReconnecting { AccessibilityNotification.Announcement("Loading").post() }
+      if !isReconnecting {
+        AccessibilityNotification.Announcement(String(localized: .macLoading)).post()
+      }
     }
     .onChange(of: isReconnecting) {
-      if isReconnecting { AccessibilityNotification.Announcement("Reconnecting").post() }
+      if isReconnecting {
+        AccessibilityNotification.Announcement(String(localized: .macReconnectingAction)).post()
+      }
     }
   }
 
@@ -205,15 +263,28 @@ private struct FailureView: View {
 
   var body: some View {
     ContentUnavailableView {
-      Label("Cannot play “\(session.title)”", systemImage: "play.slash")
+      Label(String(localized: .macCannotPlay(session.title)), systemImage: "play.slash")
     } description: {
-      Text(error.localizedDescription)
+      Text(error.macDescription)
     } actions: {
-      Button("Try Again") { session.tryAgain() }.buttonStyle(.borderedProminent)
-        // The system takes the mint away from a window that is not in front.
+      if case .missing = error.reason, let url = session.url, url.isFileURL {
+        Button(String(localized: .macFindFile), systemImage: "folder") {
+          Task { await Windows.shared.locateMissingFile(in: session) }
+        }.buttonStyle(.borderedProminent)
+      } else if error.reason == .invalidSource {
+        Button(String(localized: .macReopenLocation), systemImage: "link") {
+          Windows.shared.address(privately: session.isPrivate)
+        }.buttonStyle(.borderedProminent)
+      } else if error.reason != .unsupported && error.reason != .damaged {
+        Button(String(localized: .macTryAgain)) { session.tryAgain() }.buttonStyle(
+          .borderedProminent
+        )
         .foregroundStyle(isActive ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
-      if session.queue.hasNext { Button("Play Next") { session.playNext() } }
-      Button("Open Another File…") { Task { await Windows.shared.pickFiles() } }
+      }
+      if session.queue.hasNext { Button(String(localized: .macPlayNext)) { session.playNext() } }
+      Button(String(localized: .macOpenAnotherFile)) {
+        Task { await Windows.shared.pickFiles(privately: session.isPrivate) }
+      }
     }
     .padding(.bottom, 24)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -254,6 +325,15 @@ private struct HeldControls: ViewModifier {
 private struct SessionAlerts: ViewModifier {
   @Bindable var session: Session
   @State private var time = ""
+  @State private var name = ""
+  @State private var link = ""
+
+  private var destination: TimeInterval? {
+    guard let seconds = PlaybackPosition.parse(time),
+      session.player.timeline?.seekableRange.contains(seconds) == true
+    else { return nil }
+    return seconds
+  }
 
   func body(content: Content) -> some View {
     content
@@ -265,21 +345,69 @@ private struct SessionAlerts: ViewModifier {
           if !$0 { session.problem = nil }
         }
       ) {
-        Button("OK") {}
+        Button(String(localized: .macOk)) {}
       } message: {
         Text(session.problem?.reason ?? "")
       }
-      .alert("Go to Time", isPresented: $session.asksForTime) {
-        TextField("Time", text: $time, prompt: Text(verbatim: "1:23:45"))
-        Button("Go") {
-          if let seconds = PlaybackPosition.parse(time) { session.seek(to: seconds) }
+      .alert(String(localized: .macCaptionLink), isPresented: $session.asksForCaptionURL) {
+        TextField(String(localized: .macAddress), text: $link).autocorrectionDisabled()
+        Button(String(localized: .macDownload)) {
+          if let url = CaptionDownload.url(link) {
+            session.downloadingCaptions = true
+            Task {
+              defer { session.downloadingCaptions = false }
+              await session.downloadCaptions(url)
+            }
+          }
+          link = ""
+        }.keyboardShortcut(.defaultAction).disabled(CaptionDownload.url(link) == nil)
+        Button(String(localized: .macCancel), role: .cancel) { link = "" }
+      } message: {
+        Text(.macCaptionLinkHelp)
+      }
+      .alert(
+        String(localized: .macBookmarkName),
+        isPresented: Binding {
+          session.pendingMarker != nil
+        } set: { shown in
+          if !shown {
+            session.pendingMarker = nil
+            name = ""
+          }
+        }, presenting: session.pendingMarker
+      ) { marker in
+        TextField(String(localized: .macBookmarkName), text: $name)
+        Button(String(localized: .macAdd)) {
+          if session.canMark, session.url == marker.url {
+            session.history.addMarker(name, at: marker.time, to: marker.url)
+            session.panel = .chapters
+          }
+        }.keyboardShortcut(.defaultAction).disabled(
+          name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        Button(String(localized: .macCancel), role: .cancel) {}
+      } message: { marker in
+        Text(Timecode.text(marker.time))
+      }
+      .alert(String(localized: .macGoToTime), isPresented: $session.asksForTime) {
+        TextField(
+          String(localized: .macTime), text: $time,
+          prompt: Text(verbatim: String(localized: .macExampleTime)))
+        Button(String(localized: .macGo)) {
+          if let seconds = destination { session.seek(to: seconds) }
           time = ""
         }
         .keyboardShortcut(.defaultAction)
-        .disabled(PlaybackPosition.parse(time) == nil)
-        Button("Cancel", role: .cancel) { time = "" }
+        .disabled(destination == nil)
+        Button(String(localized: .macCancel), role: .cancel) { time = "" }
       } message: {
-        Text("Hours, minutes and seconds, such as 1:23:45 or 12:30.")
+        if let range = session.player.timeline?.seekableRange {
+          Text(
+            String(
+              localized: .macEnterRange(
+                Timecode.text(range.lowerBound), Timecode.text(range.upperBound))))
+        } else {
+          Text(String(localized: .macHoursMinutesAndSecondsSuchAsOr))
+        }
       }
   }
 }

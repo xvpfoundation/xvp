@@ -11,6 +11,7 @@ struct ControllerLayer: View {
   @State private var dragStart: CGPoint?
   @State private var detents: Detents?
   @Environment(\.accessibilityReduceMotion) private var reducesMotion
+  @Environment(\.layoutDirection) private var interfaceDirection
   @Environment(\.titleBarHeight) private var titleBar
 
   private nonisolated static var space: NamedCoordinateSpace { .named("stage") }
@@ -18,15 +19,14 @@ struct ControllerLayer: View {
   var body: some View {
     let hasFailed = session.failure != nil
     GeometryReader { area in
-      // Views that nobody sees would still draw the time ten times a second. Glass in a group
-      // also ignores an opacity of zero, so the controls have to go.
+      // Hidden controls would still draw the time ten times a second.
       if session.chrome.isVisible, !hasFailed {
         controls(in: area.size).transition(.opacity)
       }
     }
     .coordinateSpace(Self.space)
-    .animation(.chrome, value: session.chrome.isVisible)
-    .animation(.chrome, value: hasFailed)
+    .animation(reducesMotion ? nil : .chrome, value: session.chrome.isVisible)
+    .animation(reducesMotion ? nil : .chrome, value: hasFailed)
     .animation(reducesMotion ? nil : .panel, value: session.panel == nil)
   }
 
@@ -41,6 +41,7 @@ struct ControllerLayer: View {
       session: session,
       width: min(ControllerView.widest, area.width - 2 * Layout.margin - panel(area))
     )
+    .environment(\.layoutDirection, interfaceDirection)
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: Self.space)
     } action: { frame in
@@ -57,11 +58,14 @@ struct ControllerLayer: View {
       endDrag()
     }
     .position(isFixed ? CGPoint(x: room.midX, y: room.maxY) : position(in: room))
+    .playbackCoordinates()
+    .padding(.trailing, panel(area))
   }
 
   /// The width that the side panel takes, if there is enough for both.
   private func panel(_ area: CGSize) -> CGFloat {
-    session.panel != nil && PanelLayer.fitsBesideControls(in: area.width) ? PanelLayer.width : 0
+    session.panel != nil && PanelLayer.fitsBesideControls(in: area.width)
+      ? PanelLayer.width : 0
   }
 
   /// Where the middle of the controls can be.

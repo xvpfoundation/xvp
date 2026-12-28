@@ -1,5 +1,5 @@
-// Builds the site into dist, or into SITE_OUT. With --frontend-only it takes the media and the SDK
-// that are published instead of building them.
+// Builds the site into dist, or into SITE_OUT. With --published-media it takes the videos that are
+// published instead of encoding them.
 import {
   cpSync,
   existsSync,
@@ -13,9 +13,10 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { buildMedia, writeFilmSizes, writePreviews } from './media.mjs'
-import { restorePublishedAssets } from './published-assets.mjs'
+import { restorePublishedMedia } from './published-media.mjs'
 import { askGitHub } from './contributors.mjs'
 import { readNetwork } from './network.mjs'
+import { platforms } from './platforms.mjs'
 import { errors, pages } from './pages.mjs'
 import { discoveryFiles, metadata, skillFiles } from './seo.mjs'
 import { buildSync } from 'esbuild'
@@ -25,7 +26,6 @@ import { hasMarkdown, markdownPage } from './lib/plain.mjs'
 import { newest, searchFiles } from './lib/reference.mjs'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
-const frontendOnly = process.argv.includes('--frontend-only')
 rmSync(out, { recursive: true, force: true })
 cpSync('src', out, { recursive: true })
 // A preview has its results in another place.
@@ -52,26 +52,18 @@ buildSync({
   external: ['/fonts/*'],
   target: ['chrome123', 'edge123', 'firefox128', 'safari17.5'],
 })
-let noticeHtml
-if (frontendOnly) {
-  await restorePublishedAssets()
-  noticeHtml = readFileSync('../../packages/xvp-web/public/codec-notice.html', 'utf8')
-    .replaceAll('href="/codecs/', 'href="./codecs/')
-    .replace('/THIRD-PARTY-NOTICES.txt', './RUST-NOTICES.txt')
-} else {
-  const sdk = '../../dist-web'
-  if (!existsSync(sdk + '/index.js')) {
-    execFileSync('npm', ['run', 'pack:web'], { cwd: '../..', stdio: 'inherit' })
-  }
-  for (const name of ['index.js', 'player.js', 'assets', 'codecs', 'LICENSE', 'RUST-NOTICES.txt']) {
-    cpSync(sdk + '/' + name, `${out}/sdk/` + name, { recursive: true })
-  }
-  noticeHtml = readFileSync(sdk + '/codec-notice.html', 'utf8')
-  buildMedia()
+const sdk = '../../dist-web'
+if (!existsSync(sdk + '/index.js')) {
+  execFileSync('npm', ['run', 'pack:web'], { cwd: '../..', stdio: 'inherit' })
 }
+for (const name of ['index.js', 'player.js', 'assets', 'codecs', 'LICENSE', 'RUST-NOTICES.txt']) {
+  cpSync(sdk + '/' + name, `${out}/sdk/` + name, { recursive: true })
+}
+if (process.argv.includes('--published-media')) await restorePublishedMedia()
+else buildMedia()
 writeFilmSizes()
 writePreviews()
-const notice = noticeHtml
+const notice = readFileSync(sdk + '/codec-notice.html', 'utf8')
   .match(/<main>[^]*?(<h1>[^]*?)<\/main>/)[1]
   .replaceAll('href="./', 'href="/sdk/')
 cpSync('node_modules/lucide/LICENSE', `${out}/lucide-license.txt`)
@@ -96,12 +88,7 @@ const shortcuts = {
   download: 'downloads',
   codecs: 'formats',
   brand: 'guide',
-  ...Object.fromEntries(
-    ['web', 'ios', 'macos', 'tvos', 'android', 'windows', 'linux'].map((id) => [
-      id,
-      `platforms/${id}`,
-    ]),
-  ),
+  ...Object.fromEntries(platforms.map(({ id }) => [id, `platforms/${id}`])),
 }
 for (const [from, to] of Object.entries(shortcuts)) {
   if (pages[from] || !pages[to]) throw new Error(`The shortcut /${from}/ to /${to}/ is wrong.`)
@@ -158,22 +145,30 @@ const alone = (html) =>
 
 /** Styles and scripts carry a mark of their content, so a browser can keep them for good. */
 const marked = new Set()
+const version = (file) => {
+  const hash = createHash('sha256')
+    .update(readFileSync(out + file))
+    .digest('hex')
+  return `${file}?v=${hash.slice(0, 10)}`
+}
 const mark = (html) =>
   html.replace(
     /(<link rel="stylesheet" href="|<script type="module" src=")(\/[^"?]+)"/g,
     (_, start, file) => {
       marked.add(file)
-      const hash = createHash('sha256')
-        .update(readFileSync(out + file))
-        .digest('hex')
-      return `${start}${file}?v=${hash.slice(0, 10)}"`
+      return `${start}${version(file)}"`
     },
   )
 
 for (const [slug, page] of Object.entries(pages)) {
   const error = Object.hasOwn(errors, slug)
   const body = typeof page.body === 'function' ? page.body(context) : page.body
-  const head = error ? '<meta name="robots" content="noindex">' : metadata(slug, pages, profiles)
+  let head = error ? '<meta name="robots" content="noindex">' : metadata(slug, pages, profiles)
+  // The controls import the engine only on play. Its contents can change on their own.
+  if (page.scripts?.includes('/sdk/player.js')) {
+    const imports = { '/sdk/index.js': version('/sdk/index.js') }
+    head += `\n<script type="importmap">${JSON.stringify({ imports })}</script>`
+  }
   const html = render({ slug, page: { ...page, body }, pages, head })
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id)
   const twice = ids.find((id, index) => ids.indexOf(id) !== index)

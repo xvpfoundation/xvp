@@ -16,6 +16,34 @@ pub struct Blocks {
 }
 
 impl Blocks {
+    /// The three headers as Matroska stores them. The first two lengths use Xiph lacing.
+    pub fn from_config(config: &[u8]) -> Option<Self> {
+        let mut bytes = config.strip_prefix(&[2])?;
+        let mut lengths = [0usize; 2];
+        for length in &mut lengths {
+            loop {
+                let (byte, rest) = bytes.split_first()?;
+                bytes = rest;
+                *length = length.checked_add(usize::from(*byte))?;
+                if *byte < 255 {
+                    break;
+                }
+            }
+        }
+        let (head, rest) = bytes.split_at_checked(lengths[0])?;
+        let (comment, setup) = rest.split_at_checked(lengths[1])?;
+        head.strip_prefix(b"\x01vorbis")?;
+        comment.strip_prefix(b"\x03vorbis")?;
+        Self::read(head, setup)
+    }
+
+    /// The first packet primes the decoder as if a short block came before it.
+    pub fn frames(&self, packet: &[u8], previous: &mut Option<u32>) -> Option<u32> {
+        let block = self.size(packet)?;
+        let before = previous.replace(block).unwrap_or(self.sizes[0]);
+        Some((before + block) / 4)
+    }
+
     /// Read the identification header and the setup header. None if they make no sense.
     pub fn read(head: &[u8], setup: &[u8]) -> Option<Self> {
         let channels = (*head.get(11)?).into();
@@ -329,6 +357,23 @@ pub(super) mod tests {
         }
         pen.put(1, 1);
         [&b"\x05vorbis"[..], &pen.bytes].concat()
+    }
+
+    #[test]
+    fn a_laced_configuration_keeps_the_block_size_across_packets() {
+        let first = head(2, 48_000, (8, 11));
+        let mut comment = b"\x03vorbis".to_vec();
+        comment.resize(510, 0);
+        let last = setup(2, &[false, true]);
+        let config = [&[2, 30, 255, 255, 0][..], &first, &comment, &last].concat();
+        for end in 0..config.len() {
+            assert!(Blocks::from_config(&config[..end]).is_none());
+        }
+        let blocks = Blocks::from_config(&config).unwrap();
+        let mut previous = None;
+        for (byte, count) in [(0, 128), (2, 576), (2, 1024), (0, 576)] {
+            assert_eq!(blocks.frames(&[byte], &mut previous), Some(count));
+        }
     }
 
     #[test]

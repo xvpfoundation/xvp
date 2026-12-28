@@ -265,17 +265,21 @@ fn a_seek_does_not_count_on_what_goes_in_the_same_moment() {
 }
 
 #[test]
-fn frames_of_sound_play_for_a_player_that_is_alone() {
+fn frames_of_sound_play_for_a_player_that_asks_for_them() {
     // A minute of MP3 with 320 kbit/s.
     let frame = |number: u32| [&b"\xff\xfb\xe4\xc0"[..], &number.to_be_bytes(), &[7; 952]].concat();
     let file: Vec<_> = (0..2_500).flat_map(frame).collect();
-    for lost in [false, true] {
+    for (lost, alone) in [(false, true), (true, true), (true, false)] {
         // Only the first request gets an answer before that.
         let away = START + wait(100)..START + wait(30_000);
         let mut world = serve(file.clone(), film(), move |_, now| {
             (lost && away.contains(&now)).then(Reply::default)
         });
-        world.player.alone();
+        if alone {
+            world.player.alone();
+        } else {
+            world.player.music();
+        }
         world.needs = [false, true];
         world.speed = 100_000.0;
         world.send(Event::Play);
@@ -283,7 +287,7 @@ fn frames_of_sound_play_for_a_player_that_is_alone() {
         world.send(Event::Seek(ms(40_010)));
         world.until("the end", |world| world.status() == Status::Ended);
         assert!(world.position().is_near(ms(60_000), ms(50)));
-        // Whoever opens it again still knows that nobody else does.
+        // Whoever opens it again still knows what to try.
         let again = |status: &Status| matches!(status, Status::Reconnecting { .. });
         assert_eq!(
             world.statuses().iter().any(again),

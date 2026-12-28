@@ -116,6 +116,12 @@ struct PlayerCore: ~Copyable {
     xvp_apple_v1_player_rate(pointer, moment, rate)
   }
 
+  func setEqualizer(_ equalizer: XVPEqualizer?) {
+    (equalizer ?? .flat).gains.withUnsafeBufferPointer {
+      xvp_apple_v1_player_equalizer(pointer, $0.baseAddress, UInt($0.count))
+    }
+  }
+
   func setAudioDelay(_ delay: MediaTime, _ moment: XVPMoment) {
     xvp_apple_v1_player_delay(pointer, moment, delay.units)
   }
@@ -156,7 +162,16 @@ struct PlayerCore: ~Copyable {
   func skipBreak(_ moment: XVPMoment) { xvp_apple_v1_player_skip(pointer, moment) }
 
   func responded(_ id: UInt32, _ answer: Answer, _ moment: XVPMoment) {
-    withBridged(answer) { xvp_apple_v1_player_responded(pointer, moment, id, $0) }
+    withBridged(answer) { response in
+      if answer.station.isEmpty && answer.interval == 0 {
+        xvp_apple_v1_player_responded(pointer, moment, id, response)
+      } else {
+        withBridged(answer.station) { station in
+          xvp_apple_v1_player_radio_response(
+            pointer, moment, id, response, station, answer.interval)
+        }
+      }
+    }
   }
 
   func received(_ id: UInt32, _ bytes: UnsafeRawBufferPointer, _ moment: XVPMoment) {
@@ -235,8 +250,19 @@ struct PlayerCore: ~Copyable {
   }
 
   /// The next sample for a renderer, or nil if it has every one that is here, or enough.
-  func nextSample(for lane: Lane) -> CMSampleBuffer? {
-    owned(xvp_apple_v1_player_sample(pointer, lane.bridged))
+  func nextSample(for lane: Lane, captions: WindowCaptions? = nil) -> CMSampleBuffer? {
+    if lane == .picture, let captions {
+      return withExtendedLifetime(captions) {
+        let owner = Unmanaged.passUnretained(captions).toOpaque()
+        return owned(
+          xvp_apple_v1_player_captioned_picture(pointer, owner) { owner, time, text in
+            guard let owner else { return XVPCaptionMask() }
+            let captions = Unmanaged<WindowCaptions>.fromOpaque(owner).takeUnretainedValue()
+            return captions.draw(at: time, embedded: String(text))
+          })
+      }
+    }
+    return owned(xvp_apple_v1_player_sample(pointer, lane.bridged))
   }
 
   /// Whether it is time to prepare what comes after this source.
@@ -305,6 +331,8 @@ struct Answer: Sendable {
   var length: Int64?
   var wait: Duration?
   var range = "", version = "", date = "", address = ""
+  var station = ""
+  var interval: UInt32 = 0
   /// Whether it comes from this device, so that its speed says nothing about the network.
   var isNearby = false
 }

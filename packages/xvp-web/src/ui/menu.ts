@@ -268,11 +268,12 @@ export class Menu {
     const all = this.items()
     const { activeElement } = this.panel.getRootNode() as ShadowRoot
     const at = all.indexOf(activeElement as HTMLButtonElement)
+    const rtl = this.view.stage.dir === 'rtl'
     const { key } = event
     const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[key]
     if (to !== undefined) all[(to + all.length) % all.length]?.focus()
-    else if (key === 'ArrowRight' && all[at]?.ariaHasPopup) all[at].click()
-    else if (key === 'ArrowLeft' || key === 'Backspace') this.back()
+    else if (key === (rtl ? 'ArrowLeft' : 'ArrowRight') && all[at]?.ariaHasPopup) all[at].click()
+    else if (key === (rtl ? 'ArrowRight' : 'ArrowLeft') || key === 'Backspace') this.back()
     else if (key === 'Tab') this.close()
     else if (/^\S$/.test(key)) {
       const letter = key.toLowerCase()

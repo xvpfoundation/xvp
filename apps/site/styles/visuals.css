@@ -7,11 +7,56 @@
     fill: #67f9d1;
   }
 
-  /* ---- A window of the Mac app ---- appWindow(). The corners of the picture are clear,
-     so the shadow is the one of the window. */
+  /* WebKit repaints a filtered shadow as controls move over the window.
+     The floating player already includes its system shadow. */
   .app-window img {
     width: 100%;
-    filter: drop-shadow(0 1rem 2rem light-dark(#11111433, #00000080));
+    border-radius: min(2%, var(--radius-panel));
+    box-shadow: 0 1rem 2rem light-dark(#11111433, #00000080);
+  }
+  .mac-pip .app-window:last-child img {
+    box-shadow: none;
+  }
+
+  .app-pair .app-window {
+    display: block;
+    min-inline-size: 0;
+  }
+
+  .web-drop {
+    position: relative;
+    overflow: clip;
+    background: var(--surface-page);
+    border-radius: min(2%, var(--radius-panel));
+    box-shadow: 0 1rem 2rem light-dark(#11111433, #00000080);
+    outline: 1px solid var(--border-subtle);
+  }
+  .web-drop img {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .web-drop .app-window + .app-window,
+  .web-gate {
+    display: none;
+  }
+
+  .mac-drop,
+  .mac-controls {
+    position: relative;
+    min-inline-size: 0;
+  }
+  .mac-drop > img,
+  .mac-drop > svg {
+    display: none;
+  }
+  /* The 552 by 87 point bar in the 700 by 394 point player. */
+  .mac-controls > img {
+    position: absolute;
+    top: 71.05%;
+    left: 10.57%;
+    width: 78.86%;
+    border-radius: 5.07% / 32.18%;
+    box-shadow: 0 0.4rem 1rem #0004;
   }
 
   /* ---- Screens ---- One unit is a hundredth of the scene's width. */
@@ -320,13 +365,16 @@
   }
 
   /* ---- Past the end ---- */
+  .error .past {
+    container-type: inline-size;
+  }
   .past p {
-    font-size: clamp(3rem, 18.5vw, 18rem);
+    font-size: min(20.5cqw, 18rem);
     font-weight: var(--weight-display);
     font-stretch: var(--stretch-display);
     letter-spacing: -0.055em;
     line-height: 0.95;
-    white-space: nowrap;
+    text-wrap: balance;
     color: var(--border-control);
   }
   .past b {
@@ -356,7 +404,6 @@
     position: absolute;
     inset: 0;
     overflow: clip;
-    background: #102e2a;
     view-timeline: --scene block;
   }
   .backdrop .art {
@@ -365,7 +412,7 @@
     top: 50%;
     width: max(62%, 40rem);
     translate: 0 -50%;
-    fill: #1d4a43;
+    fill: light-dark(#e4ede6, #1d4a43);
     mask-image: linear-gradient(to right, transparent, #000 55%);
   }
 
@@ -432,6 +479,10 @@
       color-mix(in oklab, var(--chart-fault) 45%, transparent) 5px 6px
     );
   }
+  .lane .fault > span {
+    background: var(--surface-page);
+    padding-inline: 0.2em;
+  }
   .lane.shown > div {
     height: 2.75rem;
     border: 0;
@@ -440,7 +491,7 @@
     position: absolute;
     inset-block: 0;
     background: var(--chart-ours);
-    color: #0b0b0e;
+    color: var(--on-accent);
     overflow: hidden;
     container-type: inline-size;
   }
@@ -540,7 +591,7 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) {
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
     @layer components {
       /* Near screens pass faster than far ones. On all of them the camera pulls back at the
@@ -585,10 +636,225 @@
       }
     }
     @layer components {
+      .web-hero,
+      .web-drop,
+      .web-touch,
+      .mac-hero,
+      #windows .app-window,
+      .mac-drop,
+      .mac-controls,
+      .mac-pip {
+        view-timeline: --scene block;
+      }
+      .web-hero .browser-window,
+      .mac-hero img {
+        animation: player-back linear both;
+        animation-timeline: --scene;
+        animation-range: exit 0% exit 90%;
+      }
+      #windows .app-window img {
+        transform-origin: 25% 38%;
+        animation: open-window var(--ease) both;
+        animation-timeline: --scene;
+        animation-range: cover 14% cover 43%;
+      }
+      .web-drop {
+        container-type: inline-size;
+      }
+      .web-drop .app-window + .app-window,
+      .web-gate {
+        position: absolute;
+        inset: 0;
+      }
+      .web-drop .app-window,
+      .web-gate > * {
+        animation: var(--step) ease-in-out both;
+        animation-timeline: --scene;
+        animation-range: cover 17% cover 49%;
+      }
+      .web-drop .app-window:first-child {
+        --step: leave-welcome;
+      }
+      .web-drop .app-window + .app-window {
+        --step: open-video;
+        display: block;
+      }
+      .web-gate {
+        display: grid;
+        place-items: center;
+      }
+      .web-gate > * {
+        grid-area: 1 / 1;
+      }
+      .web-gate .art {
+        --step: part-mark;
+        --side: -1;
+        width: 59.4%;
+        fill: var(--accent);
+        clip-path: inset(0 50% 0 0);
+      }
+      .web-gate .art + .art {
+        --side: 1;
+        clip-path: inset(0 0 0 50%);
+      }
+      .web-gate span {
+        --step: release-file;
+        font-size: 4.4cqw;
+        font-weight: var(--weight-display);
+        font-stretch: 112%;
+        letter-spacing: var(--tracking-title);
+      }
+      .web-gate svg:last-child {
+        --step: file-arrives;
+        width: 10%;
+        translate: 0 -105%;
+        color: var(--xvp-mint);
+      }
+      .web-touch {
+        animation: open-window var(--ease) both;
+        animation-timeline: --scene;
+        animation-range: entry 30% entry 100%;
+      }
+      .mac-drop > img {
+        display: block;
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        animation: drop-target ease-in-out both;
+        animation-timeline: --scene;
+        animation-range: cover 32% cover 48%;
+      }
+      .mac-drop > svg {
+        display: block;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 9%;
+        translate: -50% -50%;
+        color: #67f9d1;
+        animation: drop-file var(--ease) both;
+        animation-timeline: --scene;
+        animation-range: cover 24% cover 48%;
+      }
+      .mac-controls > img {
+        animation: move-controls var(--ease) both;
+        animation-timeline: --scene;
+        animation-range: cover 30% cover 50%;
+      }
+      .mac-pip .app-window:last-child {
+        animation: dock-picture var(--ease) both;
+        animation-timeline: --scene;
+        animation-range: entry 52% cover 45%;
+      }
       .corner .picture {
         animation: to-corner linear both;
         animation-timeline: --scene;
         animation-range: cover 32% cover 58%;
+      }
+    }
+    @keyframes player-back {
+      to {
+        transform: scale(0.96);
+      }
+    }
+    @keyframes open-window {
+      from {
+        transform: scale(0.9);
+      }
+    }
+    @keyframes drop-target {
+      from {
+        opacity: 1;
+      }
+      to {
+        opacity: 0;
+      }
+    }
+    @keyframes drop-file {
+      from {
+        transform: translate(-190%, 75%) rotate(-12deg);
+      }
+      68% {
+        opacity: 1;
+      }
+      to {
+        opacity: 0;
+        transform: scale(0.35);
+      }
+    }
+    @keyframes leave-welcome {
+      20% {
+        opacity: 1;
+      }
+      33%,
+      to {
+        opacity: 0;
+      }
+    }
+    @keyframes part-mark {
+      from,
+      20% {
+        opacity: 0;
+      }
+      29% {
+        opacity: 0.18;
+        transform: translateX(0);
+      }
+      46%,
+      74% {
+        opacity: 1;
+        transform: translateX(calc(var(--side) * 42%));
+      }
+      to {
+        transform: translateX(calc(var(--side) * 86%));
+      }
+    }
+    @keyframes release-file {
+      from,
+      38%,
+      76%,
+      to {
+        opacity: 0;
+      }
+      48%,
+      66% {
+        opacity: 1;
+      }
+    }
+    @keyframes file-arrives {
+      from {
+        transform: translate(-590%, 45%) rotate(-14deg);
+      }
+      54%,
+      65% {
+        opacity: 1;
+        transform: none;
+      }
+      80%,
+      to {
+        opacity: 0;
+        transform: translateY(105%) scale(0.25);
+      }
+    }
+    @keyframes open-video {
+      from,
+      74% {
+        opacity: 0;
+        transform: scale(1.05);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+    @keyframes move-controls {
+      from {
+        transform: translate(6%, -56%);
+      }
+    }
+    @keyframes dock-picture {
+      from {
+        transform: translate(-24%, -22%) scale(1.14);
       }
     }
     @keyframes to-corner {

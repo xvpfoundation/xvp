@@ -41,7 +41,17 @@ public struct XVPOptions: Encodable, Sendable {
   public var videoBitrate: UInt64 = 0
   /// Preferred manifest language tag. An empty string uses the default audio track.
   public var audioLanguage = ""
-  /// PCM correction in seconds, from -0.2 to 0.2. Positive values delay sound.
+  /// Allow up to five seconds of correction in either direction for local files.
+  /// Streams and other inputs keep the default 200 ms limit.
+  public var allowsExtendedAudioDelay = false
+
+  func audioDelayLimit(for url: URL?) -> TimeInterval {
+    allowsExtendedAudioDelay && url?.isFileURL == true && (mode == .automatic || mode == .finite)
+      ? 5 : 0.2
+  }
+
+  /// PCM correction in seconds. Positive values delay sound. The default limit
+  /// is 200 ms in either direction. See ``allowsExtendedAudioDelay``.
   /// A nonzero correction selects the Rust reader.
   public var audioDelay: TimeInterval = 0
   /// Shift finite stereo output by up to one octave in either direction.

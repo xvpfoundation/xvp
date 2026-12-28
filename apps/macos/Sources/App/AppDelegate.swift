@@ -3,6 +3,7 @@ import XVP
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
   private var arriving: [URL] = []
+  private let privateLaunch = ProcessInfo.processInfo.arguments.contains("--private")
 
   func applicationWillFinishLaunching(_ notification: Notification) {
     NSWindow.allowsAutomaticWindowTabbing = false
@@ -29,7 +30,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Files that somebody opened the application with can come a moment later.
     Task {
       try? await Task.sleep(for: .milliseconds(120))
-      if Windows.shared.players.isEmpty { Windows.shared.show(.welcome) }
+      guard Windows.shared.players.isEmpty else { return }
+      if privateLaunch {
+        Windows.shared.showPrivateWelcome()
+      } else {
+        Windows.shared.show(.welcome)
+      }
     }
   }
 
@@ -51,7 +57,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       try? await Task.sleep(for: .milliseconds(60))
       let all = MediaLibrary.sorted(arriving)
       arriving = []
-      Windows.shared.open(all)
+      Windows.shared.open(
+        all, privately: privateLaunch ? true : nil)
     }
   }
 
@@ -59,11 +66,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
     let menu = NSMenu()
     if let film = Windows.shared.front {
-      menu.addItem(item(film.isPlaying ? "Pause" : "Play", #selector(togglePlayback)))
-      if film.queue.hasNext { menu.addItem(item("Play Next", #selector(playNext))) }
+      menu.addItem(
+        item(
+          film.isPlaying ? String(localized: .macPause) : String(localized: .macPlay),
+          #selector(togglePlayback)))
+      if film.queue.hasNext {
+        menu.addItem(item(String(localized: .macPlayNext), #selector(playNext)))
+      }
       menu.addItem(.separator())
     }
-    menu.addItem(item("Open…", #selector(pickFiles)))
+    menu.addItem(item(String(localized: .macOpenDialog), #selector(pickFiles)))
     return menu
   }
 

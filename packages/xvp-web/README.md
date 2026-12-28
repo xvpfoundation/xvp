@@ -12,7 +12,7 @@ XVP plays files, playlists and live or adaptive streams in the browser. The pack
 npm install --save-exact xvp-web
 ```
 
-Interfaces can change before 1.0, so keep the exact version. The [releases](https://github.com/xvpfoundation/xvp/releases) have the same package as `xvp-web-0.2.0.tgz`. To make it from the source, run `npm run pack:web` in the root of the repository. The file lands in `artifacts/`.
+Interfaces can change before 1.0, so keep the exact version. The [releases](https://github.com/xvpfoundation/xvp/releases) have the same package as `xvp-web-0.3.0.tgz`. To make it from the source, run `npm run pack:web` in the root of the repository. The file lands in `artifacts/`.
 
 ## The finished player
 
@@ -106,7 +106,7 @@ over, and a seek plays on from there, unless somebody paused since.
 The duration is zero until it is known, and for a live stream. Read
 `player.playback.live` to tell them apart.
 
-The volume goes from 0 to 1 and the rate from 0.5 to 2. An invalid value
+The volume goes from 0 to 1 and the rate from 0.25 to 3. An invalid value
 throws a `RangeError` and changes nothing.
 
 What nearly every application uses is on the player itself. The rest is in

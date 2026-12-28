@@ -8,7 +8,7 @@
   // Exercise an actual hosted player without routing events to another
   // application, changing focus outside the test or enabling VoiceOver.
   extension CodecTests {
-    @Test(arguments: ["en-US", "fr-CA", "es-MX", "ar-EG", "de-DE"])
+    @Test(arguments: ["en-US", "fr-CA", "es-MX", "ar-EG", "de-DE", "nl-NL"])
     func localizedReaderControls(region: String) async throws {
       _ = NSApplication.shared
       let file = try #require(Bundle.module.url(forResource: "Tracks", withExtension: "mkv"))
@@ -48,18 +48,6 @@
       let hide: String
       let show: String
       switch region {
-      case "fr-CA":
-        mute = "Couper le son"
-        (play, pause, unmute, position) = (
-          "Lire", "Pause", "Rétablir le son", "Position de lecture"
-        )
-        (hide, show) = ("Masquer les commandes de lecture", "Afficher les commandes de lecture")
-      case "es-MX":
-        mute = "Silenciar"
-        (play, pause, unmute, position) = (
-          "Reproducir", "Pausar", "Activar sonido", "Posición de reproducción"
-        )
-        (hide, show) = ("Ocultar controles de reproducción", "Mostrar controles de reproducción")
       case "ar-EG":
         mute = "كتم الصوت"
         (play, pause, unmute, position) = ("تشغيل", "إيقاف مؤقت", "إلغاء كتم الصوت", "موضع التشغيل")

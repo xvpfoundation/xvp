@@ -41,6 +41,7 @@ type Policies = (RequestPolicy | undefined)[]
  * that is the entry as it is on the disk, or nothing if another page removed the download. */
 export type Request =
   | { do: 'open'; module: string; name: string }
+  | { do: 'network'; online: boolean }
   | { do: 'add'; entry: Entry }
   /** `unpause` is false if nobody asked for it, but it goes on by itself. */
   | { do: 'start'; id: string; unpause: boolean; policies: Policies; ports: MessagePort[] }
@@ -65,6 +66,7 @@ const pause = (time: number) => new Promise((resolve) => setTimeout(resolve, tim
 const send = (reply: Reply) => postMessage(reply)
 
 let library: string
+let online = navigator.onLine
 let root: FileSystemDirectoryHandle
 /** Reaches the other pages with the same downloads. */
 let others: BroadcastChannel
@@ -268,10 +270,10 @@ class Item {
         return 'complete'
       } catch (error) {
         const lost = error instanceof XvpError && ['network', 'timeout'].includes(error.code)
-        if (!lost || navigator.onLine) throw error
+        if (!lost || online) throw error
       }
       this.tell({ state: 'waiting' })
-      while (!navigator.onLine) await abortable(pause(OFFLINE), signal)
+      while (!online) await abortable(pause(OFFLINE), signal)
     }
   }
 
@@ -418,6 +420,10 @@ async function openItem(name: string) {
 }
 
 function handle(request: Request, turn: number): unknown {
+  if (request.do === 'network') {
+    online = request.online
+    return
+  }
   if (request.do === 'open') return open(request.module, request.name)
   if (request.do === 'plays') {
     questions.get(request.question)?.(request.answers)

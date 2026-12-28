@@ -17,6 +17,7 @@ mod system;
 pub(crate) mod tests;
 mod turn;
 
+use crate::equalizer::Gains;
 pub use decodes::{ask_ahead, decodes};
 use picture::{Form, Picture};
 use sound::Sound;
@@ -55,6 +56,7 @@ pub struct Buffers {
     // The last format of each output, by its number.
     picture: Option<(u32, Picture)>,
     sound: Option<(u32, Sound)>,
+    gains: Gains,
     // Where the last sound ended.
     end: Option<Time>,
     /// Another source plays until then, so nobody hears what comes before.
@@ -62,6 +64,10 @@ pub struct Buffers {
 }
 
 impl Buffers {
+    pub fn equalize(&mut self, gains: Gains) {
+        self.gains = gains;
+    }
+
     /// Whether `next` can go into one buffer with the packets that precede it. Pictures
     /// each have their own, and sound is easier on the device by the half second.
     pub fn joins(&mut self, held: &[Packet], next: &Packet) -> bool {
@@ -74,10 +80,16 @@ impl Buffers {
         let Some(sound) = self.know(first) else {
             return false;
         };
-        let all: Option<Time> = held.iter().map(|packet| sound.length(packet)).sum();
-        let (Some(all), Some(length)) = (all, sound.length(last)) else {
-            return false;
-        };
+        // Look ahead without advancing the Vorbis decoder's block history.
+        let mut previous = if first.fresh { None } else { sound.previous };
+        let (mut all, mut length) = (Time::ZERO, Time::ZERO);
+        for packet in held {
+            let Some(duration) = sound.length(packet, &mut previous) else {
+                return false;
+            };
+            length = duration;
+            all += duration;
+        }
         !next.fresh
             && held.len() < MOST_PACKETS
             // What only the decoder needs is cut off at the start.
@@ -173,8 +185,14 @@ impl Buffers {
         Some(sample)
     }
 
+    /// Core Audio can accept FLAC but reject the block size in its stream info.
+    /// That configuration applies to every packet on the track.
+    pub fn rejects_flac(&mut self, packet: &Packet) -> bool {
+        packet.format.track.codec == "flac" && self.know(packet).is_none()
+    }
+
     // Describe a track of sound, unless it is the last one.
-    fn know(&mut self, packet: &Packet) -> Option<&Sound> {
+    fn know(&mut self, packet: &Packet) -> Option<&mut Sound> {
         let number = packet.format.number;
         if self
             .sound
@@ -184,12 +202,14 @@ impl Buffers {
             let sound = Sound::new(&packet.format.track, &unpacked(packet)?)?;
             self.sound = Some((number, sound));
         }
-        self.sound.as_ref().map(|(_, sound)| sound)
+        self.sound.as_mut().map(|(_, sound)| sound)
     }
 
     fn sound(&mut self, first: &Packet, packets: &[Packet]) -> Option<Owned<Sample>> {
         let (end, floor) = (self.end.take(), self.floor);
+        let gains = self.gains;
         let sound = self.know(first)?;
+        let mut previous = if first.fresh { None } else { sound.previous };
         let mut block = Owned::<Block>::empty(packets.len())?;
         let mut parts = Vec::with_capacity(packets.len());
         // How far it is, in bytes and in samples.
@@ -199,7 +219,7 @@ impl Buffers {
                 return None;
             }
             let data = unpacked(packet)?;
-            last = sound.frames(&data)?;
+            last = sound.frames(&data, &mut previous)?;
             parts.push(Packed {
                 offset: at,
                 frames: if sound.is_steady() { 0 } else { last },
@@ -221,13 +241,17 @@ impl Buffers {
             hidden = hidden.max((sound.nearest(floor) - start).min(frames));
         }
         let moment = |frames| Moment::tick(frames, clock);
+        let changed = sound.changed(packets, gains, moment(start));
         let description = &sound.description;
-        let mut sample = if sound.is_plain() {
+        let mut sample = if let Some(changed) = changed {
+            changed
+        } else if sound.is_plain() {
             let count = frames.try_into().ok()?;
             Owned::<Sample>::plain(&block, description, moment(start), count)?
         } else {
             Owned::<Sample>::packets(&block, description, moment(start), &parts)?
         };
+        sound.previous = previous;
         self.end = Some(clock.time(start + frames));
         if hidden > 0 {
             sample.trim(

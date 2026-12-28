@@ -1,12 +1,10 @@
 // The feature matrix. States and counts come from features.json. The words that
 // explain a limit live here, because the data only says that there is one.
 import { strict as assert } from 'node:assert'
-import { readFileSync } from 'node:fs'
-import { checked, coverage, featureCount } from '../features.mjs'
+import { checked, coverage, featureCount, featureTable as data } from '../features.mjs'
 import { latest } from '../data/releases.mjs'
 import { note } from '../lib/ui.mjs'
 
-const data = JSON.parse(readFileSync(new URL('../features.json', import.meta.url), 'utf8'))
 export const ids = data.platforms.map((name) => name.toLowerCase())
 
 const stateOf = (value) =>
@@ -25,7 +23,7 @@ const gateway = 'Needs a gateway, run by your service, that turns the feed into 
 const review =
   'Labels, order and keys are in place. A full review with screen readers is still to come.'
 const pinned = `Version ${latest.version}. Interfaces can still change before 1.0, so pin the exact version.`
-// Exact limits, from the SDK guides and the code. `apple` stands for iOS, macOS
+// Exact limits, from the SDK guides and the code. `apple` stands for macOS, iOS
 // and tvOS where they share one answer.
 const limits = {
   'Servers without range support': {
@@ -178,7 +176,7 @@ const limits = {
     web: '12 of our 24 test files play in full and 3 without sound, in Chrome on a Mac. 9 still need FFmpeg.',
     ios: '9 of our 24 test files play in full in the simulator with XVP’s readers and Apple’s decoders. The package still brings FFmpeg for the rest.',
     macos:
-      '12 of our 24 test files play in full on a Mac with XVP’s readers and Apple’s decoders. The package still brings FFmpeg for the rest.',
+      '14 of our 24 test files play in full with XVP’s readers and Apple’s decoders. 2 of them need a Mac that decodes AV1 in hardware. The package still brings FFmpeg for the rest.',
     tvos: '9 of our 24 test files play in full in the simulator with XVP’s readers and Apple’s decoders. The package still brings FFmpeg for the rest.',
     android:
       'The SDK contains no FFmpeg. We have not counted yet how many of our test files it plays.',
@@ -250,7 +248,7 @@ const limits = {
   'Timed ID3, ICY and event metadata': {
     web: 'Events in fragmented MP4 streams, and titles from MP3 radio. No ID3 inside MPEG-TS, and no events inside the media of streams with DRM.',
     apple:
-      'Events in HLS and DASH manifests work everywhere. ID3 titles in HLS and radio titles need the older XVPPlayer.',
+      'Song titles of radio stations, and events in HLS and DASH manifests. ID3 titles in HLS need the older XVPPlayer.',
     android:
       'Song titles of radio stations, and events in HLS playlists and DASH manifests. Not ID3 or events inside the segments of a stream.',
   },
@@ -340,11 +338,15 @@ const limits = {
   },
   'Manual audio delay': {
     web: 'For files, up to 200 ms either way.',
-    apple: 'Up to 200 ms earlier or later.',
+    apple:
+      'Up to 200 ms earlier or later. Apps can extend this to 5 seconds for local files. Unavailable with AVPlayer.',
+    macos:
+      'Up to 5 seconds earlier or later for local files in the Mac app. The SDK defaults to 200 ms. Unavailable with AVPlayer.',
   },
   'Ten-band EQ and presets': {
     web: 'For files, radio and live MPEG-TS. For HLS and DASH only in Safari.',
-    apple: 'For files and DASH, also while they play. Not for HLS or protected media.',
+    apple:
+      'For files and DASH, plus HLS with mono or stereo AAC-LC. Protected streams are excluded.',
     android: 'Ten bands for everything that plays. XVP has no presets, so your app brings its own.',
   },
   'Multichannel PCM output': {
@@ -383,26 +385,25 @@ const limits = {
   'Route latency compensation': {
     web: 'Automatic where the browser reports the delay. Safari reports only part of it. Setting it by hand works for files only.',
     apple:
-      'For recordings that XVP’s own reader plays, up to 200 ms, in the older XVPPlayer. The app measures the delay.',
+      'The app supplies the correction. The engine can shift audio by up to 200 ms either way, including in HLS. Local files can opt in to a five-second range.',
   },
   'Styled ASS / SSA with embedded fonts': {
-    web: 'Fonts, color, size and position. No outlines, karaoke or animation.',
+    web: 'Fonts, colors, size, position, outlines and shadows. Karaoke and animation are unsupported.',
     apple:
       'For files that the app opens with XVP’s own reader. By default, ASS subtitles show as simple text.',
     android:
-      'The words, with bold, italic, underline and strike-through. No positions, colors, fonts or animation.',
+      'Alignment, position, bold, italic, underline and strike-through. No custom colors, embedded fonts or animation.',
   },
   'PGS, DVD and DVB bitmap subtitles': {
-    web: 'For tracks inside a file. Not in live TV streams or separate subtitle files.',
-    android: 'For tracks inside a file. Not in live MPEG-TS, and not as separate files.',
-  },
-  'Horizontal WebVTT cue positioning': {
-    android: 'For streams and separate files. Subtitles inside a file lose their positions.',
+    web: 'For tracks inside a file. Live MPEG-TS streams do not show picture subtitles.',
+    android: 'For tracks inside a file. Live MPEG-TS streams do not show picture subtitles.',
   },
   'Vertical text, regions and collision handling': {
     web: 'Vertical text works in WebVTT, not in TTML. In a crowded picture, captions can still overlap.',
-    apple: 'For WebVTT, in HLS and in files that the app adds. TTML has no vertical text.',
-    android: 'For WebVTT in streams and separate files. WebVTT inside a file loses its layout.',
+    apple:
+      'WebVTT supports vertical text. TTML does not. WebM and Matroska cues keep their positions but lose named regions.',
+    android:
+      'WebVTT supports vertical text. TTML does not. WebM and Matroska cues keep their positions but lose named regions.',
   },
   'TTML and IMSC subtitle rendering': {
     web: 'Text only. No pictures or animation.',
@@ -420,14 +421,15 @@ const limits = {
   },
   'Simultaneous subtitle tracks': {
     web: 'One separate file beside one track of the video.',
-    apple: 'In the older XVPPlayer. The app supplies the second track as a file.',
+    apple: 'The second track must be a separate text file. It has its own delay.',
     android: 'The second one has to be a separate file.',
   },
   'Accessible controls and focus validation': { web: review, apple: review, android: review },
   'Picture in Picture': {
     web: 'Through the browser. Not every browser offers it, and Chromium leaves out the subtitles of HLS and DASH there.',
-    ios: 'Text subtitles stay in the app. Subtitles that are stored as pictures come along.',
-    macos: 'Text subtitles stay in the app. Subtitles that are stored as pictures come along.',
+    ios: 'Text subtitles work with the engine and the separate reader. The engine also shows bitmap subtitles.',
+    macos:
+      'Text subtitles work with the engine and the separate reader. The engine also shows bitmap subtitles.',
     tvos: 'For video that AVPlayer plays, which the app can ask for.',
   },
   'Audio focus and interruption handling': {
@@ -547,7 +549,8 @@ const aliases = {
   'Quality of experience event export': 'QoE analytics',
   'Reconnect and stall statistics': 'analytics buffering',
   'Styled ASS / SSA with embedded fonts': 'libass',
-  'Playback rate from 0.5× to 2×': 'speed',
+  'External Blu-ray subtitles (.sup)': 'PGS HDMV bitmap picture subtitles',
+  'Playback rate from 0.25× to 3×': 'speed',
   'Hardware decode when available': 'GPU acceleration',
   'Watch parties and synchronized viewing': 'SharePlay',
   'Release packages from one command': 'archive distribution',
@@ -653,7 +656,7 @@ export const platformChoices = (label = 'Platform') =>
 
 const page = {
   title: 'Features',
-  description: `All ${featureCount} features of XVP on the web, iOS, macOS, tvOS and Android: what works, what works with limits, and what is planned.`,
+  description: `All ${featureCount} features of XVP on the web, macOS, iOS, tvOS and Android: what works, what works with limits, and what is planned.`,
   styles: ['/pages/features.css'],
   scripts: ['/matrix.js'],
   className: 'features',

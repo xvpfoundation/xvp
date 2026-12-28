@@ -132,6 +132,22 @@ export class Player {
   get externalAudio() {
     return Boolean(this.external)
   }
+  /** A native movie cannot reproduce the decoded track or its processing. */
+  get needsProcessing() {
+    return Boolean(
+      this.film ||
+      this.reversing ||
+      this.outputs.active ||
+      this.filter.active ||
+      this.external ||
+      this.pitch ||
+      this.delay ||
+      this.compression ||
+      this.calibration ||
+      this.device?.mix.active ||
+      this.device?.equalizer.active,
+    )
+  }
   get sound() {
     return this.external?.media ?? this.media
   }
@@ -359,7 +375,8 @@ export class Player {
   /** Start the audio clock while a tap is handled. Safari forgets the tap after a few
    * seconds, and a source can take longer than that to open. */
   unlock() {
-    if (navigator.vendor !== 'Apple Computer, Inc.') return
+    if (navigator.vendor !== 'Apple Computer, Inc.' || navigator.userActivation?.isActive === false)
+      return
     this.pressed ||= Boolean(navigator.userActivation?.isActive)
     this.claimSound()
     void this.audio.resume().catch(() => {})

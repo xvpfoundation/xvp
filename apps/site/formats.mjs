@@ -23,14 +23,14 @@ const platforms = [
     name: 'Web',
     label: 'Web',
     players: ['XVP', 'Shaka Player', 'Video.js', 'Native video'],
-    method: `Each run played the file from memory in a new headless Chrome 159.0.8154.113 process, ${rounds} times per player. XVP Web 0.1.0 opened the File object and loaded its optional FFmpeg decoder when the browser had none. Shaka Player 5.3.9, Video.js 8.24.2 and a plain video element read a blob URL with the file’s standard MIME type. We read the picture from each player’s canvas or video element and the sound from its Web Audio output.`,
+    method: `Each run played the file from memory in a new headless Chrome 159.0.8154.113 process, ${rounds} times per player. XVP Web 0.3.0 opened the File object and loaded its optional FFmpeg decoder when the browser had none. Shaka Player 5.3.9, Video.js 8.24.2 and a plain video element read a blob URL with the file’s standard MIME type. We read the picture from each player’s canvas or video element and the sound from its Web Audio output.`,
   },
   {
     id: 'macos',
     name: 'macOS',
     label: 'macOS',
     players: ['XVP', 'AVPlayer'],
-    method: `Each run played the file from disk in a Swift test process, ${rounds} times per player. XVP Apple 0.1.0 read the common containers itself, gave their picture and sound to the system’s decoders, and used FFmpeg for the rest. For “XVP without FFmpeg” we turned that last step off. AVPlayer opened the same file directly. We read the picture and the sound that each player handed to the system for output. This Mac has no AV1 hardware decoder, so AVPlayer played the AV1 file in MP4 without a picture.`,
+    method: `Each run played the file from disk in a Swift test process, ${rounds} times per player. XVP Apple 0.3.0 read the common containers itself, gave their picture and sound to the system’s decoders, and used FFmpeg for the rest. For “XVP without FFmpeg” we turned that last step off. AVPlayer opened the same file directly. We read the picture and the sound that each player handed to the system for output. This Mac decodes AV1 in hardware. On a Mac without that, XVP used FFmpeg for AV1, and AVPlayer played the AV1 file in MP4 without a picture.`,
   },
   {
     id: 'ios',

@@ -1,4 +1,4 @@
-// Who has a commit on main, asked from GitHub. The build puts the list in the pages, and the
+// Who has a commit on main, asked from GitHub. The build puts the list on the Foundation page. The
 // Worker keeps it up to date, so that a merge needs no deploy.
 const address = 'https://api.github.com/repos/xvpfoundation/xvp/contributors?per_page=100'
 
@@ -24,6 +24,6 @@ export const faces = (people) =>
   people
     .map(
       ({ login, id }) =>
-        `<li><a href="https://github.com/${login}"><img src="/people/${Number(id)}" width="160" height="160" alt="" loading="lazy" decoding="async">${login}</a></li>`,
+        `<li><a href="https://github.com/${login}"><img src="/people/${Number(id)}" width="160" height="160" draggable="false" alt="" loading="lazy" decoding="async">${login}</a></li>`,
     )
     .join('')

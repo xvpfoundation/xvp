@@ -5,7 +5,7 @@ import Observation
 @Observable final class Chrome {
   /// What keeps the controls on the screen.
   enum Reason: Hashable {
-    case pointer, titleBar, panel, scrubbing, menu, music, failure, voiceOver
+    case pointer, titleBar, panel, scrubbing, menu, music, failure, voiceOver, keyboard
   }
 
   /// How long it takes to come and to go, in seconds.

@@ -190,10 +190,10 @@
   .gaps :is([data-on], [data-size]):is([data-on='web'], [data-size='web']) {
     grid-column: 2;
   }
-  .gaps :is([data-on='ios'], [data-size='ios']) {
+  .gaps :is([data-on='macos'], [data-size='macos']) {
     grid-column: 3;
   }
-  .gaps :is([data-on='macos'], [data-size='macos']) {
+  .gaps :is([data-on='ios'], [data-size='ios']) {
     grid-column: 4;
   }
   .gaps :is([data-on='tvos'], [data-size='tvos']) {

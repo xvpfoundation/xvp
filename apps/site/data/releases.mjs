@@ -1,8 +1,8 @@
-// Where people get XVP. Every app and SDK is on one page on GitHub, so that page is the only
-// download link of the site. Change the version here after a release.
+// Change the version here after a release. GitHub resolves the Mac disk image
+// by its stable asset name, even between a release and the next site build.
 export const releases = 'https://github.com/xvpfoundation/xvp/releases'
 
-const version = '0.2.0'
+const version = '0.3.0'
 
 export const latest = {
   version,
@@ -14,7 +14,7 @@ export const latest = {
     },
     macos: {
       label: 'Get the macOS app',
-      url: releases,
+      url: `${releases}/latest/download/XVP-macOS.dmg`,
       detail: 'macOS 15 or later, Apple silicon',
       brew: 'brew install --cask xvpfoundation/tap/xvp',
     },

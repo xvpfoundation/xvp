@@ -1,115 +1,189 @@
 import SwiftUI
 
-/// What the application shows while no film is open.
 struct WelcomeView: View {
-  @State private var isTargeted = false
+  private let windows = Windows.shared
+  let history: History
+  @State private var selection: URL?
+  @State private var query = ""
+  @FocusState private var search: Bool
 
-  var body: some View {
-    HStack(spacing: 0) {
-      WelcomeActions().frame(width: 390)
-      RecentList(history: .shared).frame(width: 330)
-    }
-    .frame(height: 430)
-    .overlay { if isTargeted { DropFrame() } }
-    .ignoresSafeArea()
-    .dropDestination(for: URL.self) { urls, _ in
-      let urls = urls.filter { MediaAddress.accepts($0) }
-      Windows.shared.open(urls)
-      return !urls.isEmpty
-    } isTargeted: {
-      isTargeted = $0
+  private var showsHistory: Bool {
+    !windows.privateWelcome && Preferences.shared.remembersHistory
+  }
+
+  private var entries: [History.Entry] {
+    guard showsHistory else { return [] }
+    guard !query.isEmpty else { return history.entries }
+    return history.entries.filter {
+      $0.title.localizedStandardContains(query)
+        || $0.url.lastPathComponent.localizedStandardContains(query)
     }
   }
-}
 
-private struct WelcomeActions: View {
+  private var selected: History.Entry? {
+    guard let selection else { return nil }
+    return entries.first { $0.id == selection }
+  }
+
   var body: some View {
-    VStack(spacing: 0) {
-      Spacer()
-      Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 128, height: 128)
-        .accessibilityHidden(true)
-      Text("XVP").font(.largeTitle.bold()).padding(.top, 6)
-      Text("Version \(Self.version)").foregroundStyle(.secondary).padding(.top, 1)
-      Spacer()
-      VStack(spacing: 8) {
-        WelcomeButton(title: "Open…", symbol: "folder") {
-          Task { await Windows.shared.pickFiles() }
-        }
-        WelcomeButton(title: "Open Location…", symbol: "link") { Windows.shared.show(.address) }
+    GeometryReader { area in
+      HStack(spacing: 0) {
+        launcher.frame(width: area.size.width * 0.51)
+          .accessibilityElement(children: .contain)
+        Divider()
+        recent.accessibilityElement(children: .contain)
       }
-      .padding(.horizontal, 44).padding(.bottom, 36)
     }
+    .background(Color(nsColor: .windowBackgroundColor))
+    .ignoresSafeArea()
+    .modifier(MediaDrop(session: nil))
+    .onChange(of: query) { selection = entries.first?.id }
+    .onChange(of: showsHistory) {
+      query = ""
+      selection = nil
+    }
+    .onChange(of: history.entries.map(\.id)) { if selected == nil { selection = nil } }
+  }
+
+  private var launcher: some View {
+    VStack(spacing: 0) {
+      Image(nsImage: NSApp.applicationIconImage)
+        .resizable().scaledToFit().frame(width: 108, height: 108)
+        .accessibilityHidden(true)
+      Text(.macXvp).font(.system(size: 32, weight: .semibold)).accessibilityAddTraits(.isHeader)
+      if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
+        as? String
+      {
+        Text(.macVersion(version)).foregroundStyle(.secondary).padding(.top, 2)
+      }
+      VStack(spacing: 9) {
+        action(.macOpenFile, "folder") {
+          Task { await windows.pickFiles(privately: windows.privateWelcome) }
+        }.help(Text(.macOpenFilesOrAFolderO))
+        action(.macLocationDialog, "network") {
+          windows.address(privately: windows.privateWelcome)
+        }.help(Text(.macOpenANetworkAddressL))
+        action(
+          windows.privateWelcome ? .macReturnToStandardWindow : .macOpenPrivateWindow,
+          windows.privateWelcome ? "arrow.uturn.backward" : "lock"
+        ) {
+          windows.privateWelcome.toggle()
+        }
+      }
+      .padding(.top, 24)
+      .frame(maxWidth: 268)
+      .padding(.horizontal, 22)
+    }
+    .padding(.bottom, 6)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 
-  private static let version =
-    Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-}
-
-private struct WelcomeButton: View {
-  let title: LocalizedStringKey
-  let symbol: String
-  let action: () -> Void
-
-  var body: some View {
-    Button(action: action) {
+  private func action(
+    _ title: LocalizedStringResource, _ symbol: String, perform: @escaping () -> Void
+  ) -> some View {
+    Button(action: perform) {
       Label {
-        Text(title)
+        Text(title).multilineTextAlignment(.leading)
       } icon: {
         Image(systemName: symbol).frame(width: 20)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .labelStyle(.titleAndIcon)
+      .frame(maxWidth: .infinity, minHeight: 25, alignment: .leading)
+      .padding(.horizontal, 5)
+      .contentShape(.rect)
     }
-    .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle).controlSize(.extraLarge)
+    .controlSize(.large)
+    .buttonStyle(.bordered)
+  }
+
+  private var recent: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text(.macRecents).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+        .padding(.horizontal, 20)
+      if showsHistory && !history.entries.isEmpty {
+        TextField(String(localized: .macSearchRecentItems), text: $query)
+          .textFieldStyle(.roundedBorder).focused($search)
+          .onSubmit { if let item = selected ?? entries.first { open(item) } }
+          .onExitCommand { if query.isEmpty { search = false } else { query = "" } }
+          .padding(.horizontal, 20)
+        if entries.isEmpty {
+          ContentUnavailableView.search(text: query)
+        } else {
+          recentList
+        }
+      } else {
+        PanePlaceholder(
+          title: showsHistory
+            ? .macNoRecentFiles : (windows.privateWelcome ? .macPrivateWindow : .macHistoryOff),
+          symbol: showsHistory ? "clock" : "lock",
+          detail: showsHistory ? .macRecentHint : .macRecentItemsAndPlaybackPositionsWonT
+        ) { EmptyView() }
+        .padding(.bottom, 44)
+      }
+    }
+    .padding(.top, 24).padding(.bottom, 12)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .background(.regularMaterial)
+    .onReceive(NotificationCenter.default.publisher(for: .focusHistory)) { _ in search = true }
+  }
+
+  @ViewBuilder private var recentList: some View {
+    List(entries, selection: $selection) { item in
+      RecentRow(entry: item)
+        .accessibilityAction { open(item) }
+        .accessibilityAction(named: Text(.macStartOver)) { open(item, fromStart: true) }
+        .accessibilityAction(named: Text(.macRemoveFromRecents)) { windows.forget(item) }
+    }
+    .listStyle(.sidebar).scrollContentBackground(.hidden)
+    .accessibilityLabel(Text(.macRecents))
+    .contextMenu(forSelectionType: URL.self) { ids in
+      if let item = entries.first(where: { ids.contains($0.id) }) {
+        Button(String(localized: .macOpen)) { open(item) }
+        if item.position > 0 {
+          Button(String(localized: .macStartOver)) { open(item, fromStart: true) }
+        }
+        if item.url.isFileURL {
+          Button(String(localized: .macShowInFinder)) {
+            NSWorkspace.shared.activateFileViewerSelecting([item.url])
+          }
+        }
+        Divider()
+        Button(String(localized: .macRemoveFromRecents)) { windows.forget(item) }
+      }
+    } primaryAction: { ids in
+      if let item = entries.first(where: { ids.contains($0.id) }) { open(item) }
+    }
+    .onDeleteCommand { if let selected { windows.forget(selected) } }
+    .onKeyPress(.return) {
+      guard let selected else { return .ignored }
+      open(selected)
+      return .handled
+    }
+    if let selected {
+      HStack {
+        if selected.position > 0 && Preferences.shared.resumes {
+          Text(
+            .macResumePosition(Timecode.text(selected.position), Timecode.text(selected.duration))
+          )
+          .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+        }
+        Spacer()
+        Button(
+          selected.position > 0 && Preferences.shared.resumes
+            ? String(localized: .macResume) : String(localized: .macOpen)
+        ) { open(selected) }
+      }
+      .padding(.horizontal, 20)
+    }
+  }
+
+  private func open(_ item: History.Entry, fromStart: Bool = false) {
+    Task { await windows.open(item, fromStart: fromStart) }
   }
 }
 
-private struct RecentList: View {
-  let history: History
-  @State private var selection: History.Entry.ID?
-
-  var body: some View {
-    let entries = Array(history.entries.prefix(30))
-    ZStack {
-      Rectangle().fill(.quinary)
-      if entries.isEmpty {
-        VStack(spacing: 10) {
-          Text("No Recent Films").foregroundStyle(.secondary)
-          if let sample = Self.sample {
-            Button("Play a Sample") { Windows.shared.open([sample]) }
-          }
-        }
-      } else {
-        List(entries, selection: $selection) { RecentRow(entry: $0) }
-          .listStyle(.sidebar).scrollContentBackground(.hidden)
-          .contextMenu(forSelectionType: History.Entry.ID.self) { ids in
-            if let entry = entries.first(where: { ids.contains($0.id) }) {
-              Button("Open") { open(entry) }
-              if entry.url.isFileURL {
-                Button("Show in Finder") {
-                  NSWorkspace.shared.activateFileViewerSelecting([entry.url])
-                }
-              }
-              Divider()
-              Button("Remove from Recents") { Windows.shared.forget(entry) }
-            }
-          } primaryAction: { ids in
-            if let entry = entries.first(where: { ids.contains($0.id) }) { open(entry) }
-          }
-          .onDeleteCommand {
-            if let entry = entries.first(where: { $0.id == selection }) {
-              Windows.shared.forget(entry)
-            }
-          }
-          .onAppear { selection = selection ?? entries.first?.id }
-      }
-    }
-  }
-
-  private static let sample = Bundle.main.url(
-    forResource: "Night Signal", withExtension: "mp4")
-
-  private func open(_ entry: History.Entry) { Task { await Windows.shared.open(entry) } }
+extension Notification.Name {
+  static let focusHistory = Notification.Name("XVP.focusHistory")
 }
 
 private struct RecentRow: View {
@@ -117,7 +191,9 @@ private struct RecentRow: View {
 
   var body: some View {
     HStack(spacing: 10) {
-      RecentPoster(entry: entry)
+      if Preferences.shared.showsPosters && !Preferences.shared.hidesSpoilers {
+        RecentPoster(entry: entry)
+      }
       VStack(alignment: .leading, spacing: 2) {
         Text(entry.title).fontWeight(.medium).lineLimit(1)
           .truncationMode(.middle)
@@ -131,7 +207,10 @@ private struct RecentRow: View {
     .accessibilityElement(children: .combine)
     .accessibilityValue(
       entry.progress > 0
-        ? Text("\(entry.progress, format: .percent.precision(.fractionLength(0))) played")
+        ? Text(
+          String(
+            localized: .macPercentagePlayed(
+              entry.progress.formatted(.percent.precision(.fractionLength(0))))))
         : Text(verbatim: ""))
   }
 
@@ -165,6 +244,7 @@ private struct RecentPoster: View {
           Rectangle().fill(.brand).scaleEffect(x: entry.progress, anchor: .leading)
         }
         .frame(height: 3)
+        .playbackCoordinates()
       }
     }
     .clipShape(.rect(cornerRadius: 6))

@@ -118,8 +118,8 @@ public final class Player {
   /// Gains for ten bands of the sound. Nil and ``XVPEqualizer/flat`` change nothing. It
   /// stays when another source opens.
   ///
-  /// Only ``PlaybackRoute/reader`` can change sound, so it takes over from another route, at
-  /// the same position and with the same tracks. ``canChangeSound`` tells whether this works.
+  /// The engine changes AAC sound directly. For other formats the reader can take over
+  /// at the same position with the same tracks. See ``canChangeSound``.
   public var equalizer: XVPEqualizer? {
     didSet {
       if equalizer == .flat { equalizer = nil }
@@ -127,16 +127,24 @@ public final class Player {
     }
   }
 
-  /// Play the sound this many seconds later, up to 0.2. A negative number plays it earlier,
-  /// for headphones that are slow. It stays when another source opens. ``canDelayAudio`` tells
-  /// whether this works.
+  /// Positive values play the sound later, negative values earlier. The limit is 0.2 s
+  /// unless the local file allows extended delay. Larger adjustments use the reader.
+  /// A correction outside the next source's range resets when that source opens.
   public var audioDelay: TimeInterval = 0 {
     didSet {
-      let valid = audioDelay.isFinite ? min(max(audioDelay, -0.2), 0.2) : oldValue
+      let limit = audioDelayLimit
+      let valid = audioDelay.isFinite ? min(max(audioDelay, -limit), limit) : oldValue
       if audioDelay != valid { audioDelay = valid }
       if audioDelay != oldValue { delaySound() }
     }
   }
+
+  private var audioDelayLimit: TimeInterval {
+    guard canChangeSound, let opening else { return 0.2 }
+    return opening.options.processing.audioDelayLimit(for: opening.source.url)
+  }
+
+  private var needsSoundReader: Bool { equalizer != nil || abs(audioDelay) > 0.2 }
 
   /// Whether ``audioDelay`` works for the source that is open. Only ``PlaybackRoute/system``
   /// cannot do it, and some live streams of ``PlaybackRoute/reader``.
@@ -145,10 +153,14 @@ public final class Player {
   /// Whether ``equalizer`` works for the source that is open. A source that cannot do it plays
   /// without it, and it counts again for the next one.
   ///
-  /// HLS, assets of AVFoundation and protected media cannot do it, and neither can a source
-  /// with ``MediaSource/prepareRequest`` or with another ``PlaybackOptions/route``. For some
-  /// sources it takes a try to know.
-  public private(set) var canChangeSound = true
+  /// The engine can change mono and stereo AAC-LC in MP4 and HLS. For other sources
+  /// it can take a try with the reader to know. AVPlayer cannot change the sound.
+  public private(set) var canChangeSound = true {
+    didSet {
+      // A reader can decline a file after the engine has already begun playing it.
+      if !canChangeSound, abs(audioDelay) > 0.2 { audioDelay = 0 }
+    }
+  }
 
   #if os(macOS)
     /// The device that ``selectAudioOutput(_:)`` chose. Nil for the one of the system.
@@ -234,10 +246,12 @@ public final class Player {
     get { external?.track ?? track(chosen: .subtitles) }
     set {
       externalChoice = newValue.flatMap { $0.id.isExternal ? $0.id : nil }
+      if newValue?.id == secondaryChoice { secondaryChoice = nil }
       needsSubtitles = false
       route?.choose(externalChoice == nil ? newValue?.id : nil, of: .subtitles)
       loadExternalCues()
       showExternalCues()
+      updateWindowText()
     }
   }
 
@@ -249,30 +263,68 @@ public final class Player {
     didSet {
       for route in routes { route.setSubtitleDelay(subtitleDelay) }
       showExternalCues()
+      updateWindowText()
     }
   }
+
+  /// Text files that have been read and can play alongside the primary track.
+  public var availableSecondarySubtitles: [MediaTrack] {
+    externalSubtitles.compactMap { track in
+      guard track.cues != nil, track.track.id != externalChoice else { return nil }
+      return track.track
+    }
+  }
+
+  /// A second language, with its own time offset. The host chooses where to draw it.
+  public var secondarySubtitleTrack: MediaTrack? {
+    get { secondary?.track }
+    set {
+      secondaryChoice = availableSecondarySubtitles.first { $0.id == newValue?.id }?.id
+      showExternalCues()
+      updateWindowText()
+    }
+  }
+
+  /// Positive values show the second language later.
+  public var secondarySubtitleDelay: TimeInterval = 0 {
+    didSet {
+      showExternalCues()
+      updateWindowText()
+    }
+  }
+
+  /// The text in the second language at the current position.
+  public private(set) var secondaryCues: [XVPCue] = []
+  private var secondaryChoice: MediaTrack.ID?
+  private var secondary: ExternalSubtitles? {
+    guard let secondaryChoice else { return nil }
+    return externalSubtitles.first { $0.track.id == secondaryChoice }
+  }
+
+  /// The full timeline of the selected external text track, for searching and replaying lines.
+  public var searchableCues: [XVPCue] { externalChoice == nil ? [] : external?.cues ?? [] }
 
   /// The subtitles to show now. ``PlayerView`` draws them.
   public var cues: [SubtitleCue] {
     externalChoice == nil ? route?.cues ?? [] : externalCues
   }
 
-  /// Add subtitles in SubRip, WebVTT or another text format, such as a file next to a film.
+  /// Add a Blu-ray picture file (.sup) or text such as SubRip or WebVTT.
   /// They stay until the player closes.
   @discardableResult
   public func addSubtitles(
     _ data: Data, label: String, language: String = ""
   ) async throws(PlaybackError) -> MediaTrack {
     let session = isReady
-    let cues: [XVPCue]
-    do { cues = try await XVPCue.parse(data) } catch { throw PlaybackError(error) }
+    let document = try await SubtitleDocument.read(data)
     // Another source may have opened in the meantime.
     guard session === isReady else { throw .cancelled }
     var track = MediaTrack(id: .external(externalSubtitles.count))
     track.label = label
     track.language = language
-    externalSubtitles.append(ExternalSubtitles(track: track, cues: cues))
-    return track
+    let subtitles = ExternalSubtitles(track: track, document: document)
+    externalSubtitles.append(subtitles)
+    return subtitles.track
   }
 
   // MARK: The system
@@ -302,7 +354,22 @@ public final class Player {
   /// them into the picture, as ``PlaybackRoute/reader`` does.
   public func snapshot() async -> CGImage? {
     if let overlay { return await overlay.snapshot() }
-    return await route?.snapshot()
+    guard let route else { return nil }
+    let seek = seekNumber
+    let time = currentTime
+    if let picture = await route.snapshot() { return picture }
+    // A covered window can lose its displayed buffer after a seek. Decode the
+    // requested frame separately only when the file has one unambiguous picture.
+    guard route === self.route, seek == seekNumber, !isLive,
+      videoTracks.count == 1, selectedSubtitleTrack == nil,
+      let source = opening?.source, case .url(let file) = source.origin,
+      file.isFileURL, source.kind != .stream, source.backups.isEmpty,
+      route.kind == .engine || (route.kind == .reader && classic?.snapshotFile == file)
+    else { return nil }
+    let picture = try? await XVPMedia.thumbnail(
+      file, at: time, maximumSize: 4096, options: classic?.options ?? .init())
+    guard route === self.route, seek == seekNumber, !Task.isCancelled else { return nil }
+    return picture
   }
 
   /// What playing took so far.
@@ -491,6 +558,8 @@ public final class Player {
     isPlaying = autoplay
     clock.time = options.start ?? 0
     canChangeSound = Self.mayChangeSound(source, options)
+    let limit = canChangeSound ? options.processing.audioDelayLimit(for: source.url) : 0.2
+    if abs(audioDelay) > limit { audioDelay = 0 }
     externalSubtitles = ExternalSubtitles.all(of: source)
     if options.playsVideoOverAirPlay { airPlay = SystemEvents.airPlay }
     let opening = opening(source, options)
@@ -509,10 +578,12 @@ public final class Player {
     // Options that need the reader leave nothing that could play without it.
     let needsReader = options.processing.requiresReader
     // The reader cannot tell which sound of DASH describes the picture, so the engine finds it.
-    let needsEngine = options.describesPicture == true && source.mayBeDASH
+    let needsEngine =
+      options.describesPicture == true && source.mayBeDASH
+      || (source.mayUseEngineEqualizer && abs(audioDelay) <= 0.2)
     return Opening(
       source: source, options: options, routes: routes,
-      beginsWithSound: equalizer != nil && Self.mayChangeSound(source, options) && !routes.isEmpty
+      beginsWithSound: needsSoundReader && Self.mayChangeSound(source, options) && !routes.isEmpty
         && !needsReader && !needsEngine)
   }
 
@@ -577,6 +648,8 @@ public final class Player {
     externalSubtitles = []
     externalChoice = nil
     externalCues = []
+    secondaryChoice = nil
+    secondarySubtitleDelay = 0
   }
 
   private func leaveRoute(keepsPicture: Bool = false) {
@@ -693,7 +766,12 @@ public final class Player {
     route.setVolume(volume, isMuted: isMuted)
     if rate != 1 { route.setRate(rate) }
     if subtitleDelay != 0 { route.setSubtitleDelay(subtitleDelay) }
-    if audioDelay != 0 { (route as? EngineRoute)?.setAudioDelay(audioDelay) }
+    if let equalizer, opening?.source.mayUseEngineEqualizer == true {
+      (route as? EngineRoute)?.setEqualizer(equalizer)
+    }
+    if audioDelay != 0 && abs(audioDelay) <= 0.2 {
+      (route as? EngineRoute)?.setAudioDelay(audioDelay)
+    }
     #if os(macOS)
       // A device that was just chosen is there, and the default needs nothing.
       try? route.setAudioOutput(audioWatch)
@@ -750,6 +828,7 @@ public final class Player {
         followSystem()
         chooseKeptTracks()
         chooseFirstSubtitles()
+        if pictureInPicture.isActive, !hasWindowText { updateWindowText() }
         changeSound()
         goToTelevision()
         announceTracks()
@@ -1052,17 +1131,33 @@ public final class Player {
     }
   }
 
-  /// Every route but that of the system can do this by itself.
   private func delaySound() {
-    (route as? EngineRoute)?.setAudioDelay(audioDelay)
-    upcoming?.route.setAudioDelay(audioDelay)
-    if route is ClassicRoute { changeSound() }
+    if abs(audioDelay) <= 0.2 {
+      (route as? EngineRoute)?.setAudioDelay(audioDelay)
+      upcoming?.route.setAudioDelay(audioDelay)
+    }
+    changeSound()
   }
 
-  /// Let the reader change the sound. If another route plays, the reader gets ready to go on.
+  private var engineChangesSound: Bool {
+    guard opening?.source.mayUseEngineEqualizer == true else { return false }
+    let track = playingTrack(.audio) ?? audioTracks.first
+    if let channels = track?.channels, channels > 2 { return false }
+    // A separate HLS rendition often names the codec only in the variant.
+    let codec = track?.codec ?? ""
+    let mime = codec.isEmpty ? currentVideoTrack?.codec ?? videoTracks.first?.codec ?? "" : codec
+    return mime.split(whereSeparator: { ", \"".contains($0) }).contains("mp4a.40.2")
+  }
+
   private func changeSound() {
+    if let engine = route as? EngineRoute, hasStarted, engineChangesSound, abs(audioDelay) <= 0.2 {
+      canChangeSound = true
+      if handover?.route.kind == .reader { endHandover() }
+      engine.setEqualizer(equalizer)
+      return
+    }
     // The next item begins with the reader as well.
-    if sound.equalizer != nil { dropUpcoming() }
+    if needsSoundReader { dropUpcoming() }
     // The picture on a television is worth more than an equalizer.
     guard let opening, hasStarted, canChangeSound, !isPlayingExternally else { return }
     if let reader = route as? ClassicRoute, reader.kind == .reader {
@@ -1072,7 +1167,7 @@ public final class Player {
       }
       return reader.setSound(sound)
     }
-    guard sound.equalizer != nil else {
+    guard needsSoundReader else {
       if handover?.route.kind == .reader { endHandover() }
       return
     }
@@ -1087,7 +1182,7 @@ public final class Player {
   private func goToTelevision() {
     guard let opening, mayGoToTelevision, let airPlay, airPlay != triedAirPlay,
       route is EngineRoute, status == .playing, !videoTracks.isEmpty, second?.interstitial == nil,
-      handover == nil, sound.equalizer == nil, failure == nil
+      handover == nil, !needsSoundReader, failure == nil
     else { return }
     triedAirPlay = airPlay
     prepare(.system, for: opening)
@@ -1262,10 +1357,36 @@ public final class Player {
 
   // MARK: Playing
 
-  /// Play, as soon as there is something to play. After the end it starts over. After a
-  /// failure there is nothing to play until a source opens.
+  private func retry() {
+    guard opening != nil else { return }
+    keepPlace()
+    if hasStarted, let track = selectedVideoTrack { keptTracks.append((track, videoTracks)) }
+    if isLive { opening?.options.start = nil }
+    guard let request = opening else { return }
+    let next = opening(request.source, request.options)
+    guard !next.routes.isEmpty else { return }
+
+    // A caller waiting for the failed attempt must still receive its error. The new
+    // attempt keeps the queue item and any subtitle files the viewer added.
+    isReady = Gate()
+    routeFailure = nil
+    failure = nil
+    setSeekTarget(nil)
+    clock.time = next.options.start ?? 0
+    isPlaying = true
+    opening = next
+    announce(.loading)
+    startNextRoute()
+  }
+
+  /// Play as soon as the source is ready. After the end it starts over. After a failure
+  /// it tries again at the same place, or at the live edge.
   public func play() {
-    guard let route, failure == nil else { return }
+    if failure != nil {
+      retry()
+      return
+    }
+    guard let route else { return }
     pausedBySystem = nil
     // Whoever goes somewhere else first wants to play from there.
     if route.status == .ended, !(seekTarget.map(isBeforeEnd) ?? false),
@@ -1315,6 +1436,7 @@ public final class Player {
         setSeekTarget(nil)
         showPosition()
         updateSystem()
+        if needsRefill { refill() }
       }
     }
     while true {
@@ -1491,12 +1613,14 @@ public final class Player {
   /// Get the file that the viewer chose, unless it is here.
   private func loadExternalCues() {
     externalLoad?.cancel()
-    guard let external, external.cues == nil, let file = external.file, let opening else { return }
+    guard let external, external.document == nil, let file = external.file, let opening else {
+      return
+    }
     let track = external.track
     externalLoad = Task { [weak self] in
-      let found: Result<[XVPCue], PlaybackError>
+      let found: Result<SubtitleDocument, PlaybackError>
       do throws(PlaybackError) {
-        found = .success(try await file.cues(for: opening.source))
+        found = .success(try await file.read(for: opening.source))
       } catch {
         found = .failure(error)
       }
@@ -1504,20 +1628,25 @@ public final class Player {
     }
   }
 
-  private func receive(_ found: Result<[XVPCue], PlaybackError>, for track: MediaTrack) {
+  private func receive(_ found: Result<SubtitleDocument, PlaybackError>, for track: MediaTrack) {
     switch found {
-    case .success(let cues):
-      let index = externalSubtitles.firstIndex { $0.track.id == track.id }
-      if let index { externalSubtitles[index].cues = cues }
+    case .success(let document):
+      if let index = externalSubtitles.firstIndex(where: { $0.track.id == track.id }) {
+        externalSubtitles[index].document = document
+        if case .pictures = document { externalSubtitles[index].track.codec = "hdmv_pgs_subtitle" }
+      }
       showExternalCues()
     case .failure(let error):
       externalChoice = nil
       tell(.subtitlesFailed(track, error))
     }
+    updateWindowText()
   }
 
   private func showExternalCues() {
-    let cues = external?.cues?.active(at: clock.time - subtitleDelay) ?? []
+    let lines = secondary?.timeline?.active(at: clock.time - secondarySubtitleDelay) ?? []
+    if secondaryCues != lines { secondaryCues = lines }
+    let cues = external?.timeline?.active(at: clock.time - subtitleDelay) ?? []
     if externalCues != cues { externalCues = cues }
   }
 
@@ -1552,7 +1681,57 @@ public final class Player {
 
   @ObservationIgnored private var isInBackground = false
 
-  func pictureInPictureChanged() { updatePicture() }
+  func pictureInPictureChanged() {
+    updatePicture()
+    updateWindowText()
+  }
+
+  @ObservationIgnored var windowStyle = WindowText()
+
+  var hasWindowText: Bool {
+    (route as? EngineRoute)?.hasWindowText == true || classic?.windowCaptions != nil
+  }
+
+  func setWindowText(_ text: WindowText?) {
+    if let engine = route as? EngineRoute { return engine.setWindowText(text) }
+    guard let output = classic, output.software != nil, text != nil || output.windowCaptions != nil
+    else {
+      return
+    }
+    output.windowCaptions = text.map(WindowCaptions.init)
+    refill()
+  }
+
+  /// The picture of a seek on its way can still have the captions from before.
+  @ObservationIgnored private var needsRefill = false
+
+  /// The reader has no new frame to deliver while paused. Refill at the same
+  /// position only for a seekable film and never interrupt an outstanding seek.
+  private func refill() {
+    needsRefill = seekTarget != nil
+    guard !needsRefill, classic != nil, status == .paused, !isPlaying,
+      timeline?.seekableRange != nil
+    else { return }
+    seek(to: currentTime)
+  }
+
+  func updateWindowText() {
+    let track = selectedSubtitleTrack
+    let bitmap = ["hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle"]
+    let text = track.map { !bitmap.contains($0.codec) } ?? false
+    let small = pictureInPicture.isActive
+    guard external?.pictures != nil || (small && (text || secondary != nil)) else {
+      setWindowText(nil)
+      return
+    }
+    var lines = windowStyle
+    lines.pictures = external?.pictures
+    lines.primary = external?.timeline
+    lines.delay = subtitleDelay
+    lines.secondary = small ? secondary?.timeline : nil
+    lines.secondaryDelay = secondarySubtitleDelay
+    setWindowText(lines)
+  }
 
   /// Whether the source has begun and has no picture. AVPlayer says that too early.
   var hasOnlySound: Bool {
@@ -1663,5 +1842,14 @@ extension RequestPurpose {
       case .preview: .preview
       case .service: .service
       }
+  }
+}
+
+extension MediaSource {
+  fileprivate var mayUseEngineEqualizer: Bool {
+    // A downloaded MP4 comes back as a local byte source without its URL.
+    if case .bytes = origin { return true }
+    guard let url else { return false }
+    return ["mp4", "m3u8"].contains(url.pathExtension.lowercased())
   }
 }

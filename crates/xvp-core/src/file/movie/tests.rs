@@ -914,3 +914,23 @@ fn a_film_from_a_phone_on_its_side_says_how_to_turn_it() {
         assert!(turned(numbers).is_none(), "{numbers:?}");
     }
 }
+
+#[test]
+fn a_track_can_have_several_roles() {
+    let role = |name: &[u8]| {
+        atom(
+            b"kind",
+            &[&[0; 4], b"urn:mpeg:dash:role:2011\0", name, &[0]],
+        )
+    };
+    let plain = audio(aac(&[0x12, 0x10])).build();
+    let roles = atom(b"udta", &[&role(b"caption"), &role(b"commentary")]);
+    let marked = atom(b"trak", &[&plain[8..], &roles]);
+    for (trak, expected) in [(plain, false), (marked, true)] {
+        let file = open(&[trak]).unwrap();
+        let track = &file.about().tracks[0];
+        assert_eq!(track.hearing_impaired, expected);
+        assert_eq!(track.commentary, expected);
+        assert!(!track.description && !track.forced);
+    }
+}

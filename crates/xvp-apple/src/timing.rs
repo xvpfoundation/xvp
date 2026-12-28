@@ -4,22 +4,34 @@ use std::sync::atomic::{AtomicI64, Ordering};
 
 const MAX_DELAY: f64 = 0.2;
 
-/// Keep the correction within half of the 400 ms renderer lookahead.
+/// Interleaved streams are limited to half the renderer lookahead.
+/// A local file can read the sound and picture independently.
 #[derive(Default)]
-pub(crate) struct AudioDelay(AtomicI64);
+pub(crate) struct AudioDelay {
+    micros: AtomicI64,
+    local: bool,
+}
 
 impl AudioDelay {
+    pub fn local() -> Self {
+        Self {
+            local: true,
+            ..Self::default()
+        }
+    }
+
     pub fn set(&self, seconds: f64) -> bool {
-        if !(-MAX_DELAY..=MAX_DELAY).contains(&seconds) {
+        let limit = if self.local { 5. } else { MAX_DELAY };
+        if !(-limit..=limit).contains(&seconds) {
             return false;
         }
-        self.0
+        self.micros
             .store((seconds * 1e6).round() as i64, Ordering::Relaxed);
         true
     }
 
     pub fn seconds(&self) -> f64 {
-        self.0.load(Ordering::Relaxed) as f64 / 1e6
+        self.micros.load(Ordering::Relaxed) as f64 / 1e6
     }
 }
 
@@ -36,7 +48,7 @@ impl AudioBoundary {
     pub fn accept(&mut self, pts: f64, duration: f64, delay: f64) -> bool {
         self.catching_up |= delay < self.delay;
         self.delay = delay;
-        // Even a full positive-to-negative change can only overlap 400 ms.
+        // On a stream the full change overlaps at most 400 ms. Files seek and reset.
         // A larger jump is a new source timeline. Let recovery see it instead
         // of discarding all audio until the original timestamp is reached.
         if self.catching_up
@@ -170,6 +182,19 @@ impl FrameTimes {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_local_clock_accepts_five_seconds() {
+        let file = AudioDelay::local();
+        for value in [-5., -0.201, 0.001, 5.] {
+            assert!(file.set(value));
+            assert_eq!(file.seconds(), value);
+        }
+        for value in [-5.001, 5.001, f64::NAN, f64::INFINITY] {
+            assert!(!file.set(value));
+            assert_eq!(file.seconds(), 5.);
+        }
+    }
 
     #[test]
     fn adjustments_are_bounded_and_do_not_overlap() {

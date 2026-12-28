@@ -242,6 +242,12 @@ impl Attempt {
         at.filter(|at| *at < Duration::MAX)
     }
 
+    /// How long the first request may be silent. A server that is only slow answers a later
+    /// one, which gets as long as the host gives it.
+    fn brief(&self) -> Option<Duration> {
+        (self.retries == 0).then_some(routes::SILENCE)
+    }
+
     /// Plan another attempt, or give up. Nobody notices for `slack` that nothing arrives,
     /// so a server that asks for a pause can get one, and a network that is away can come
     /// back. Nobody tries for ever while a viewer has paused.
@@ -1424,7 +1430,11 @@ impl Engine {
         let lacks = |lane: &Lane| lane.is_lacking() || lane.has_kept(soon);
         let film = self.timeline.length.is_some() && !self.lanes.iter().any(lacks);
         let credit = film && !self.begun;
-        let ready = self.lanes.iter().all(holds) || credit && self.can_begin(least);
+        // The end of a lane can lie beyond a gap. Wait for step_over to move both
+        // tracks together before starting the clock there.
+        let missing = |lane: &Lane| lane.hole_at(self.position, Time::ZERO).is_some();
+        let ready = !self.lanes.iter().any(missing)
+            && (self.lanes.iter().all(holds) || credit && self.can_begin(least));
         let length = self.timeline.length;
         let over = length.is_some_and(|length| self.position >= length);
         self.primed |= ready;

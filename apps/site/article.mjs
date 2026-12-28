@@ -43,6 +43,7 @@ export function buildArticle(sdk, byline) {
     })
     .join('')
   const content = text
+    .replace(/<img(?=\s)/g, '<img draggable="false"')
     .replace('<!-- download-icon -->', icon('Download'))
     .replace('<!-- codec-downloads -->', resources)
   return `<div class="reader">

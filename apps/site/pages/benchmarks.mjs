@@ -714,7 +714,7 @@ function glance() {
 
 /* How it was measured. */
 const versions = [
-  'XVP 0.1.1 with the changes after it, and 0.1.0 for the formats',
+  'XVP 0.3.0',
   'Shaka Player 5.3.9',
   'Video.js 8.24.2',
   'hls.js 1.7.5',
@@ -799,7 +799,7 @@ const method = `<section class="chapter wrap method" aria-labelledby="method">
     ],
     [
       'Hardware decides',
-      'The Mac of the format test has no AV1 hardware decoder. AVPlayer shows no AV1 picture there, and can on a newer Mac.',
+      'The Mac of the format test decodes AV1 in hardware. On a Mac without that, AVPlayer showed no AV1 picture.',
     ],
   ])}
   <h3 id="run">Run it yourself</h3>
@@ -837,11 +837,12 @@ node formats.bench.mjs downloads`,
   </div>
 </section>`
 
-/* The test lab. The numbers are from its own reports of 23 December 2026: random.json and
-   storm-*.json in .lab/proof, and the last full run of the planted mistakes. */
+/* The test lab, on 28 December 2026: the tests of lab:prove, which stops at the session that
+   fails, and storm-*.json in .lab/proof. Firefox and the last full run of the planted mistakes
+   are of 23 December. */
 const storm = [
-  { browser: 'Chromium 156', sessions: 36, pictures: 11_480 },
-  { browser: 'WebKit 27.2', sessions: 24, pictures: 8380 },
+  { browser: 'Chrome 159', sessions: 36, pictures: 12_226 },
+  { browser: 'WebKit 27.2', sessions: 24, pictures: 8388 },
   { browser: 'Firefox 162', sessions: 24, pictures: 7719 },
 ]
 const sum = (key) => storm.reduce((all, one) => all + one[key], 0)
@@ -853,14 +854,14 @@ function stamped(value) {
   return `<figure><svg viewBox="0 0 320 180" aria-hidden="true"><rect width="320" height="180" fill="#2a4c46"/> <circle cx="${124 + 24 * (value % 4)}" cy="82" r="26" fill="#67f9d1"/><rect y="165" width="320" height="15" fill="#000"/>${cells.map((on, index) => (on ? `<rect x="${index * 20}" y="165" width="20" height="15" fill="#fff"/>` : '')).join('')}</svg><figcaption>${value}</figcaption></figure>`
 }
 
-const lab = `<section class="band lab lights-down" id="lab" aria-labelledby="lab-title">
+const lab = `<section class="band lab" id="lab" aria-labelledby="lab-title">
   <div class="wrap">
     <div class="chapter-head split">
       <h2 id="lab-title">The test lab</h2>
       <p>A benchmark shows a good day. Our test lab makes the bad ones: connections that drop, servers that send half a file, media that is damaged.</p>
     </div>
     <ul class="proofs">
-      <li><strong>180,000</strong><div><h3>Simulated sessions</h3><p>The engine plays videos and live streams while the network and the viewer do random things. The test checks every command that it gives. All sessions passed.</p></div></li>
+      <li><strong>180,000</strong><div><h3>Simulated sessions</h3><p>The engine plays videos and live streams while the network and the viewer do random things. The test checks every command that it gives. All but one passed. In that one, the engine gave up on a badly damaged live stream.</p></div></li>
       <li><strong>16 million</strong><div><h3>Damaged inputs</h3><p>Playlists, subtitles and media, changed at random and handed to 16 readers. A reader may refuse one. It may not crash, hang or return a time that makes no sense.</p></div></li>
       <li><strong>${number(sum('pictures'))}</strong><div><h3>Pictures read from the screen, none wrong</h3><p>${sum('sessions')} sessions in three browser engines, with servers that refuse, stall and cut off. Every picture carries its number, and the test reads it back.</p>
         <div class="stamps" role="img" aria-label="Four pictures in a row. A strip of black and white columns at the bottom of each spells its number.">${[417, 418, 419, 420].map(stamped).join('')}</div></div></li>
@@ -873,13 +874,13 @@ const lab = `<section class="band lab lights-down" id="lab" aria-labelledby="lab
         'The storm test in each browser',
         `<table class="figures"><thead><tr><th scope="col">Browser</th><th scope="col">Sessions</th><th scope="col">Pictures read</th><th scope="col">Wrong or unread</th></tr></thead><tbody>${storm.map(({ browser, sessions, pictures }) => `<tr><th scope="row">${browser}</th><td>${sessions}</td><td>${number(pictures)}</td><td>0</td></tr>`).join('')}</tbody></table>`,
       )}
-      <p>In 31 of the sessions, two seconds of the video were lost or broken on every server. 16 were live. A session also fails if the player stands still while it says that it plays, or does not reach the end.</p>
+      <p>In 31 of the sessions, two seconds of the video were lost or broken on every server. 16 were live. A session also fails if the player stands still while it says that it plays, or does not reach the end. Chrome and WebKit ran with XVP 0.3.0, and Firefox on December 23 with an older version.</p>
       <p>Around a jump, WebKit and Firefox can hand over a few pictures with the time of a later one. The test allows two of them in a row in WebKit and six in Firefox, and none in Chrome.</p>`,
       { wide: true },
     )}
     ${more(
       'How to run the lab',
-      `<p>The random sessions and the damaged inputs above are one run of 17 minutes. Each one follows from a number, so a failure on one machine is the same failure on every other.</p>
+      `<p>The random sessions and the damaged inputs above take about 20 minutes. Each one follows from a number, so a failure on one machine is the same failure on every other. The one that fails is live session 11400.</p>
       ${code(
         'Terminal',
         `XVP_SESSIONS=60000 XVP_INPUTS=1000000 npm run lab:prove
@@ -924,8 +925,8 @@ const features = [
     '<a href="https://legacy.videojs.org/api/player#error">Player error events</a>',
   ],
 ]
-const sources = `<p>We compared the built-in features of each SDK for media that it can play. Apple covers iOS, macOS and tvOS. Mobile browsers count as web. A dash means that we could not verify direct support. Apps and plugins can extend an SDK.</p>
-  <p>XVP plays DASH streams without DRM on Apple devices and on Android. On the web it can also play protected ones, through the browser. We tested that with Clear Key, not with a commercial DRM service. XVP can step through a supported file frame by frame on every platform. It can shift the audio by up to 200 ms on the web and on Apple devices, and by up to 500 ms on Android. On the web and on Apple devices, it can also play a file backward without sound, and skip silence jumps over one quiet passage at a time.</p>
+const sources = `<p>We compared the built-in features of each SDK for media that it can play. Apple covers macOS, iOS and tvOS. Mobile browsers count as web. A dash means that we could not verify direct support. Apps and plugins can extend an SDK.</p>
+  <p>XVP plays DASH streams without DRM on Apple devices and on Android. On the web it can also play protected ones, through the browser. We tested that with Clear Key, not with a commercial DRM service. XVP can step through a supported file frame by frame on every platform. It can shift the audio by up to 200 ms on the web and on Apple devices, and by up to 500 ms on Android. On Apple devices, an app can allow up to 5 seconds for local files. On the web and on Apple devices, it can also play a file backward without sound, and skip silence jumps over one quiet passage at a time.</p>
   <ul>
     <li>libVLC: <a href="https://github.com/videolan/vlc/blob/master/modules/demux/adaptive/adaptive.cpp">adaptive streaming</a>, <a href="https://videolan.videolan.me/vlc/master/group__libvlc__media__player.html">next frame</a>, <a href="https://videolan.videolan.me/vlc/master/group__libvlc__audio.html">audio delay</a></li>
     <li>AVPlayer: <a href="https://developer.apple.com/documentation/avfoundation/avplayeritem/configuredtimeoffsetfromlive">live position</a>, <a href="https://developer.apple.com/documentation/avfoundation/avplayeritem/step(bycount:)">frame steps</a>, <a href="https://developer.apple.com/documentation/avfoundation/avplayeritem/canplayreverse">reverse playback</a></li>

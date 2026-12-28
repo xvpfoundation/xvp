@@ -58,6 +58,8 @@ pub fn read(body: &[u8], scale: u64, host: Host) -> Result<Option<(Entry, Track)
     track.grain = scale.try_into().map_err(drop)?;
     track.enabled = number(id::FLAG_ENABLED, 1) != 0 && number(id::FLAG_DEFAULT, 1) != 0;
     track.forced = number(id::FLAG_FORCED, 0) != 0;
+    track.hearing_impaired = number(id::FLAG_HEARING_IMPAIRED, 0) != 0;
+    track.commentary = number(id::FLAG_COMMENTARY, 0) != 0;
     track.description = number(id::FLAG_VISUAL_IMPAIRED, 0) != 0;
     track.title = find(id::NAME).map(text).unwrap_or_default();
     // With the newer tag of BCP 47, the older code does not count.

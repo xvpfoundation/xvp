@@ -5,7 +5,7 @@
 use crate::wire::Script;
 use std::time::Duration;
 use xvp_core::{
-    captions::{self, Cue},
+    captions::{self, Cue, pictures::Sup},
     engine::Error,
     recovery::permanent,
     time::Time,
@@ -36,6 +36,8 @@ enum File {
     Waiting(u32, Duration),
     /// In the order in which they begin.
     Here(Vec<Cue>),
+    /// The index and at most one unpacked screen.
+    Disc(Sup),
     /// Nobody can read it.
     Useless,
 }
@@ -52,6 +54,8 @@ pub struct Scripts {
     wanted: [Option<usize>; 2],
     /// Show them so much later.
     delay: Time,
+    /// Width and height of the film as it is shown, once somebody knows.
+    film: Option<(u32, u32)>,
     shown: [Vec<Cue>; 2],
 }
 
@@ -93,6 +97,14 @@ impl Scripts {
     /// another try.
     pub fn choose(&mut self, wanted: [Option<usize>; 2], delay: Time) {
         let wanted = wanted.map(|place| place.filter(|at| *at < self.all.len()));
+        for at in self.wanted.into_iter().flatten() {
+            if !wanted.contains(&Some(at))
+                && let File::Disc(disc) = &mut self.files[at]
+            {
+                // Release the pixels when switching tracks.
+                disc.update(-1.);
+            }
+        }
         for at in wanted.into_iter().flatten() {
             if self.is_useless(at) && !self.wanted.contains(&Some(at)) {
                 self.files[at] = File::New;
@@ -167,23 +179,38 @@ impl Scripts {
         let error = match *load {
             Load::Responded(200..300) => return Ok(()),
             Load::Responded(status) => Error::Http(status),
-            Load::Received(more) if bytes.len() + more.len() <= MOST => {
-                bytes.extend(more);
-                return Ok(());
-            }
-            Load::Received(_) => Error::Media("The file with subtitles is too large"),
-            Load::Broke(Cause::Refused) => Error::Refused,
-            Load::Broke(_) => Error::Network,
-            Load::Finished => match captions::parse_at(&text(bytes), rate) {
-                Some(cues) => {
-                    *file = File::Here(cues);
+            Load::Received(more) => {
+                let size = bytes.len() + more.len();
+                if size <= MOST
+                    || size <= Sup::MAX_BYTES && is_disc(bytes.iter().chain(more).copied())
+                {
+                    bytes.extend(more);
                     return Ok(());
                 }
-                None => Error::Media("The file with subtitles makes no sense"),
-            },
+                Error::Media("The file with subtitles is too large")
+            }
+            Load::Broke(Cause::Refused) => Error::Refused,
+            Load::Broke(_) => Error::Network,
+            Load::Finished => {
+                let loaded = if is_disc(bytes.iter().copied()) {
+                    Sup::parse(bytes).map(File::Disc)
+                } else {
+                    captions::parse_at(&text(bytes), rate).map(File::Here)
+                };
+                if let Some(loaded) = loaded {
+                    *file = loaded;
+                    return Ok(());
+                }
+                Error::Media("The file with subtitles makes no sense")
+            }
         };
         *file = File::Useless;
         Err((at, error))
+    }
+
+    /// The film is shown in this size.
+    pub fn fit(&mut self, film: Option<(u32, u32)>) {
+        self.film = film;
     }
 
     /// What to show at a time, unless that is what is there already.
@@ -206,27 +233,38 @@ impl Scripts {
         let places = self.wanted.into_iter().flatten();
         let changes = places.filter_map(|at| {
             let position = position - self.delay;
-            let cues = self.cues(Some(at)).iter();
-            let times = cues.flat_map(|cue| [cue.start, cue.end]);
+            let cues = match &self.files[at] {
+                File::Disc(disc) => return Some(disc.next_after(position)? + self.delay),
+                File::Here(cues) => cues,
+                _ => return None,
+            };
+            let times = cues.iter().flat_map(|cue| [cue.start, cue.end]);
             let times = times.filter_map(Time::from_seconds);
             Some(times.filter(|time| *time > position).min()? + self.delay)
         });
         changes.min()
     }
 
-    fn cues(&self, place: Option<usize>) -> &[Cue] {
-        match place.map(|at| &self.files[at]) {
+    fn at(&mut self, place: Option<usize>, position: Time) -> Vec<Cue> {
+        let position = position - self.delay;
+        let cues = match place.map(|at| &mut self.files[at]) {
+            Some(File::Disc(disc)) => {
+                disc.fit(self.film.unwrap_or_default());
+                return disc.cues_at(position);
+            }
             Some(File::Here(cues)) => cues,
-            _ => &[],
-        }
-    }
-
-    fn at(&self, place: Option<usize>, position: Time) -> Vec<Cue> {
-        let at = (position - self.delay).as_seconds();
-        let cues = self.cues(place).iter();
-        let here = cues.filter(|cue| cue.start <= at && at < cue.end);
+            _ => return Vec::new(),
+        };
+        let at = position.as_seconds();
+        let here = cues.iter().filter(|cue| cue.start <= at && at < cue.end);
         here.take(CROWD).cloned().collect()
     }
+}
+
+/// PG followed by two timestamps and a segment type. An ordinary text can start with PG too.
+fn is_disc(mut bytes: impl Iterator<Item = u8>) -> bool {
+    bytes.by_ref().take(2).eq(*b"PG")
+        && (bytes.by_ref().take(8).any(|b| b == 0) || bytes.next() == Some(0x16))
 }
 
 /// The text of a file. Kotlin has brought everything that it knows into UTF-8, but a file
@@ -275,6 +313,122 @@ mod tests {
         let shown = scripts.show(ms(at))?;
         let texts = |cues: &Vec<Cue>| cues.iter().map(|cue| cue.text.clone()).collect();
         Some(shown.each_ref().map(texts))
+    }
+
+    // A white bar from one second to three, followed by a clear.
+    const DISC: &[u8] = &[
+        80, 71, 0, 1, 95, 144, 0, 0, 0, 0, 22, 0, 19, 0, 128, 0, 72, 16, 0, 1, 128, 0, 0, 1, 0, 0,
+        0, 0, 0, 48, 0, 55, 80, 71, 0, 1, 95, 144, 0, 0, 0, 0, 20, 0, 7, 0, 0, 1, 235, 128, 128,
+        255, 80, 71, 0, 1, 95, 144, 0, 0, 0, 0, 21, 0, 16, 0, 0, 0, 192, 0, 0, 9, 0, 32, 0, 1, 0,
+        160, 1, 0, 0, 80, 71, 0, 1, 95, 144, 0, 0, 0, 0, 128, 0, 0, 80, 71, 0, 4, 30, 176, 0, 0, 0,
+        0, 22, 0, 11, 0, 128, 0, 72, 16, 0, 1, 128, 0, 0, 0, 80, 71, 0, 4, 30, 176, 0, 0, 0, 0,
+        128, 0, 0,
+    ];
+
+    #[test]
+    fn a_disc_file_follows_seeks_delay_and_a_second_language() {
+        let mut scripts = scripts();
+        scripts.choose([Some(0), Some(1)], ms(500));
+        let (first, _) = scripts.load(NOW).unwrap();
+        let (second, _) = scripts.load(NOW).unwrap();
+        for byte in DISC {
+            scripts
+                .hear(
+                    first,
+                    &Load::Received(std::slice::from_ref(byte)),
+                    None,
+                    NOW,
+                )
+                .unwrap();
+        }
+        scripts.hear(first, &Load::Finished, None, NOW).unwrap();
+        load(&mut scripts, second, TWO.as_bytes()).unwrap();
+        assert!(scripts.show(ms(1499)).is_none());
+        assert_eq!(scripts.next(ms(1499)), Some(ms(1500)));
+        for _ in 0..500 {
+            let [pictures, words] = scripts.show(ms(1500)).unwrap();
+            let cue = &pictures[0];
+            assert_eq!((cue.start, cue.end), (1., 3.));
+            assert_eq!(cue.picture.as_ref().unwrap().width, 32);
+            assert_eq!(words[0].text, "One");
+            assert!(scripts.show(ms(1501)).is_none());
+            assert_eq!(scripts.next(ms(2500)), Some(ms(3500)));
+            assert!(scripts.show(ms(3500)).unwrap()[0].is_empty());
+        }
+        scripts.choose([None, Some(0)], Time::ZERO);
+        assert!(scripts.show(ms(1000)).unwrap()[1][0].picture.is_some());
+        assert_eq!(scripts.next(ms(1000)), Some(ms(3000)));
+        // Who turns it off and on again does not load it twice.
+        scripts.choose([None; 2], Time::ZERO);
+        assert!(scripts.show(ms(1000)).unwrap()[1].is_empty());
+        scripts.choose([None, Some(0)], Time::ZERO);
+        assert!(scripts.show(ms(1000)).unwrap()[1][0].picture.is_some());
+        assert!(scripts.load(NOW).is_none());
+    }
+
+    #[test]
+    fn a_disc_file_lies_on_a_film_without_black_bars_like_a_track_inside() {
+        let mut scripts = scripts();
+        scripts.choose([Some(0), None], Time::ZERO);
+        let (id, _) = scripts.load(NOW).unwrap();
+        load(&mut scripts, id, DISC).unwrap();
+        let mut top = |film| {
+            scripts.fit(film);
+            let shown = scripts.show(ms(1000))?;
+            Some(shown[0][0].picture.as_ref()?.place.top)
+        };
+        let whole = top(None).unwrap();
+        // The picture can come later than the file.
+        assert!(top(Some((1920, 804))).unwrap() > whole);
+        assert_eq!(top(Some((1920, 804))), None);
+    }
+
+    #[test]
+    fn a_label_on_a_text_can_also_begin_with_pg() {
+        let mut scripts = scripts();
+        scripts.choose([Some(0), None], Time::ZERO);
+        let (first, _) = scripts.load(NOW).unwrap();
+        let text = format!("PG rated captions\n\n{TWO}");
+        load(&mut scripts, first, text.as_bytes()).unwrap();
+        assert_eq!(texts(&mut scripts, 1000).unwrap()[0], ["One"]);
+        scripts.choose([Some(1), None], Time::ZERO);
+        let (second, _) = scripts.load(NOW).unwrap();
+        scripts
+            .hear(second, &Load::Received(text.as_bytes()), None, NOW)
+            .unwrap();
+        let too_much = vec![b' '; MOST];
+        assert!(
+            scripts
+                .hear(second, &Load::Received(&too_much), None, NOW)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn a_bad_or_too_large_disc_file_does_not_stop_the_other_track() {
+        let mut scripts = scripts();
+        scripts.choose([Some(0), Some(1)], Time::ZERO);
+        let (first, _) = scripts.load(NOW).unwrap();
+        let (second, _) = scripts.load(NOW).unwrap();
+        assert!(load(&mut scripts, first, &DISC[..60]).is_err());
+        load(&mut scripts, second, TWO.as_bytes()).unwrap();
+        scripts.choose([None, Some(1)], Time::ZERO);
+        scripts.choose([Some(0), Some(1)], Time::ZERO);
+        let (again, _) = scripts.load(NOW).unwrap();
+        let mut piece = vec![0; MOST];
+        piece[..DISC.len()].copy_from_slice(DISC);
+        for _ in 0..Sup::MAX_BYTES / MOST {
+            scripts
+                .hear(again, &Load::Received(&piece), None, NOW)
+                .unwrap();
+        }
+        assert!(
+            scripts
+                .hear(again, &Load::Received(&[0]), None, NOW)
+                .is_err()
+        );
+        assert_eq!(texts(&mut scripts, 1000).unwrap()[1], ["One"]);
+        assert!(scripts.load(NOW).is_none());
     }
 
     #[test]

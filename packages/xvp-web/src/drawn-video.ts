@@ -48,6 +48,7 @@ export class DrawnVideo {
    * canvas keeps its first shape there, and another picture gets bars. Other browsers
    * give the window each new shape. */
   private readonly rigid = 'webkitSetPresentationMode' in this.element
+  private size = SIZE
   private width = 0
   private height = 0
   private presented = -1
@@ -75,6 +76,19 @@ export class DrawnVideo {
     element.muted = true
     element.playsInline = true
     element.srcObject = new MediaStream([this.feed.track])
+  }
+
+  /** Keep enough pixels for the window on a Retina screen. Steps avoid
+   * reallocating both canvases on every mouse move during a resize. */
+  fit(window: PictureInPictureWindow) {
+    if (this.rigid) return false
+    const edge = Math.max(window.width, window.height) * devicePixelRatio
+    if (!(edge > 0)) return false
+    const size = Math.min(SIZE, Math.max(640, 320 * Math.ceil(edge / 320)))
+    if (size === this.size) return false
+    this.size = size
+    this.restyled = true
+    return true
   }
 
   set style(style: VideoStyle) {
@@ -118,8 +132,8 @@ export class DrawnVideo {
     const sideways = rotation % 180 !== 0
     const ratio = look.aspectRatio ?? (picture.width / picture.height || 16 / 9)
     const shape = sideways ? 1 / ratio : ratio
-    const width = Math.max(2, 2 * Math.round((SIZE * Math.min(1, shape)) / 2))
-    const height = Math.max(2, 2 * Math.round((SIZE * Math.min(1, 1 / shape)) / 2))
+    const width = Math.max(2, 2 * Math.round((this.size * Math.min(1, shape)) / 2))
+    const height = Math.max(2, 2 * Math.round((this.size * Math.min(1, 1 / shape)) / 2))
     const { canvas } = ctx
     if (this.width !== width || this.height !== height) {
       if (!this.width || !this.rigid) {

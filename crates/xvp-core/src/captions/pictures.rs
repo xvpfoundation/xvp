@@ -12,6 +12,7 @@ use super::{
     vobsub,
 };
 use crate::{file::Track, time::Time};
+pub use pgs::Sup;
 use std::sync::Arc;
 pub use vobsub::describe as describe_dvd;
 
@@ -89,13 +90,8 @@ impl Pictures {
     }
 }
 
-/// Add a screen to a list of cues, which ends what was there before. What stays on the
-/// screen stays the same cue.
-fn show(cues: &mut Vec<Cue>, screen: Screen) -> bool {
-    let start = screen.start.as_seconds();
-    let end = screen.end.map_or(f64::INFINITY, Time::as_seconds);
-    let mut pictures = screen.pictures;
-    // No screen has room for more.
+/// Apply the same pixel budget to tracks and separate files.
+pub(super) fn limit(pictures: &mut Vec<Arc<Picture>>) {
     let mut room = MOST;
     pictures.retain(|picture| {
         let size = picture.width as usize * picture.height as usize;
@@ -103,6 +99,15 @@ fn show(cues: &mut Vec<Cue>, screen: Screen) -> bool {
         room -= if fits { size } else { 0 };
         fits
     });
+}
+
+/// Add a screen to a list of cues, which ends what was there before. What stays on the
+/// screen stays the same cue.
+fn show(cues: &mut Vec<Cue>, screen: Screen) -> bool {
+    let start = screen.start.as_seconds();
+    let end = screen.end.map_or(f64::INFINITY, Time::as_seconds);
+    let mut pictures = screen.pictures;
+    limit(&mut pictures);
     let is_empty = pictures.is_empty();
     let mut news = false;
     let ends = cues.iter().filter(|cue| cue.picture.is_some());
@@ -129,16 +134,38 @@ fn show(cues: &mut Vec<Cue>, screen: Screen) -> bool {
     });
     if start < end {
         news |= !pictures.is_empty();
-        cues.extend(pictures.into_iter().map(|picture| Cue {
-            start,
-            end,
-            text: String::new(),
-            styles: Vec::new(),
-            placement: None,
-            picture: Some(picture),
-        }));
+        cues.extend(pictures.into_iter().map(|picture| cue(start, end, picture)));
     }
     news
+}
+
+pub(super) fn cue(start: f64, end: f64, picture: Arc<Picture>) -> Cue {
+    Cue {
+        start,
+        end,
+        text: String::new(),
+        styles: Vec::new(),
+        placement: None,
+        picture: Some(picture),
+    }
+}
+
+/// Read a Blu-ray subtitle file. Each segment has two 90 kHz times in front of it.
+/// A partial last segment leaves the preceding display sets intact.
+pub fn parse_sup(file: &[u8]) -> Option<Vec<Cue>> {
+    let mut track = Sup::parse(file)?;
+    let mut room = 64 * 1024 * 1024usize;
+    let mut cues = Vec::new();
+    while let Some(screen) = track.next_screen() {
+        for picture in &screen.pictures {
+            room = room.checked_sub(picture.size())?;
+        }
+        show(&mut cues, screen);
+        if cues.len() > super::MAX_CUES {
+            return None;
+        }
+    }
+    (!cues.is_empty()).then_some(cues)
 }
 
 #[cfg(test)]
@@ -164,6 +191,104 @@ mod tests {
         let all = cues.iter();
         all.map(|cue| (time(cue.start), time(cue.end), width(cue)))
             .collect()
+    }
+
+    /// The segments of a display set as they are in a file of their own.
+    fn disc(mut set: &[u8], at: i64) -> Vec<u8> {
+        let mut file = Vec::new();
+        while !set.is_empty() {
+            let size = usize::from(u16::from_be_bytes([set[1], set[2]])) + 3;
+            file.extend(b"PG");
+            file.extend(((at * 90) as u32).to_be_bytes());
+            file.extend([0; 4]);
+            file.extend(&set[..size]);
+            set = &set[size..];
+        }
+        file
+    }
+
+    #[test]
+    fn a_repeated_object_stays_within_the_screen_budget_in_a_disc_file() {
+        let mut file = Vec::new();
+        for segment in [
+            studio::composition((1920, 1600), studio::EPOCH, &[(0, 0, 0), (0, 1, 1)]),
+            studio::palette(&[(1, 235, 255)]),
+            studio::object(0, 1536, &vec![1; 1536 * 1536], 0xf000),
+            studio::END.to_vec(),
+        ] {
+            file.extend(b"PG");
+            file.extend([0; 8]);
+            file.extend(segment);
+        }
+        let mut track = Sup::parse(&file).unwrap();
+        track.update(0.);
+        assert_eq!(track.pictures().len(), 1);
+    }
+
+    #[test]
+    fn separate_disc_subtitles_match_the_track_even_if_the_file_ends_early() {
+        let mut reader = Pictures::new(&track("hdmv_pgs_subtitle"), None).unwrap();
+        let mut track = Vec::new();
+        let mut file = Vec::new();
+        let mut cut = 0;
+        for (at, data) in [
+            (1_250, studio::shown(100, 40, (0, 0))),
+            (2_000, studio::over()),
+        ] {
+            reader.read(&data, ms(at), Time::ZERO, &mut track);
+            file.extend(disc(&data, at));
+            if at == 1_250 {
+                cut = file.len();
+            }
+        }
+        assert_eq!(times(&track), [(1_250, 2_000, 98)]);
+        let mut sidecar = Sup::parse(&file).unwrap();
+        for at in [1.25, 1.99, 2., 35., 1., 1.25] {
+            sidecar.update(at);
+            if (1.25..2.).contains(&at) {
+                assert_eq!(sidecar.pictures().first(), track[0].picture.as_ref());
+                assert_eq!(sidecar.next_change(), 2.);
+                assert_eq!(sidecar.cues_at(ms(1_250)), track);
+                assert_eq!(sidecar.next_after(ms(1_250)), Some(ms(2_000)));
+            } else {
+                assert!(sidecar.pictures().is_empty());
+            }
+        }
+        assert_eq!(parse_sup(&file), Some(track));
+        for end in cut..cut + 14 {
+            let mut partial = Sup::parse(&file[..end]).unwrap();
+            assert_eq!(times(&partial.cues_at(ms(2_000))), [(1_250, i64::MAX, 98)]);
+            assert_eq!(
+                times(&parse_sup(&file[..end]).unwrap()),
+                [(1_250, i64::MAX, 98)]
+            );
+        }
+        assert_eq!(parse_sup(&file[..cut.min(15)]), None);
+        // The rest makes no sense, but its size counts.
+        file.resize(Sup::MAX_BYTES, 0);
+        assert!(Sup::parse(&file).is_some());
+        file.push(0);
+        assert!(Sup::parse(&file).is_none());
+    }
+
+    #[test]
+    fn separate_disc_subtitles_lie_where_the_track_does_on_a_film_without_black_bars() {
+        let film = Track {
+            width: 1920,
+            height: 804,
+            ..Track::new(Kind::Video, 1000)
+        };
+        let data = studio::shown(100, 40, (900, 850));
+        let mut inside = Vec::new();
+        let mut reader = Pictures::new(&track("hdmv_pgs_subtitle"), Some(&film)).unwrap();
+        reader.read(&data, ms(1_000), Time::ZERO, &mut inside);
+        let mut sidecar = Sup::parse(&disc(&data, 1_000)).unwrap();
+        // The picture can come after the first screen.
+        assert_ne!(sidecar.cues_at(ms(1_000)), inside);
+        sidecar.fit((film.width, film.height));
+        assert_eq!(sidecar.cues_at(ms(1_000)), inside);
+        sidecar.fit((film.width, film.height));
+        assert!(!sidecar.update(1.));
     }
 
     #[test]

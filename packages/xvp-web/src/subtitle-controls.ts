@@ -52,7 +52,13 @@ export class SubtitleControls implements PlayerSubtitles {
   load(document: string | ArrayBuffer | Uint8Array | null, encoding?: string) {
     this.stage.assertOpen()
     if (!this.stage.active?.ready) throw new Error('Await open() before loading subtitles.')
-    this.captions.load(document === null ? null : subtitleText(document, encoding))
+    if (document === null || typeof document === 'string') return this.captions.load(document)
+    const bytes = document instanceof Uint8Array ? document : new Uint8Array(document)
+    const disc =
+      bytes[0] === 0x50 &&
+      bytes[1] === 0x47 &&
+      (bytes[10] === 0x16 || bytes.subarray(0, 10).includes(0))
+    this.captions.load(disc ? bytes : subtitleText(bytes, encoding))
   }
 
   setDelay(seconds: number) {

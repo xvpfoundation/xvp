@@ -96,6 +96,10 @@ export async function checkAss(page) {
       cue.anchorY !== 0 ||
       cue.appearance.family !== 'codicon' ||
       cue.appearance.color !== '#ffff00ff' ||
+      cue.appearance.outline?.color !== '#000000ff' ||
+      Math.abs(cue.appearance.outline.radius - 1.6 / 360) > 0.00001 ||
+      cue.appearance.shadow?.color !== '#0000007f' ||
+      Math.abs(cue.appearance.shadow.offset - 1 / 360) > 0.00001 ||
       !cue.appearance.bold
     )
       throw Error('ASS cue ' + JSON.stringify(cue))
@@ -113,6 +117,15 @@ export async function checkAss(page) {
       Math.abs(parseFloat(style.fontSize) - 18) > 0.3
     )
       throw Error('ASS paint ' + [face?.status, style.fontFamily, style.color, style.fontSize])
+    if (
+      style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+      Math.abs(parseFloat(style.webkitTextStrokeWidth) - 2.4) > 0.01
+    )
+      throw Error('ASS outline ' + [style.backgroundColor, style.webkitTextStrokeWidth])
+    p.subtitles.setStyle({ authored: true, embeddedFonts: true, background: 'navy' })
+    if (getComputedStyle(span).backgroundColor !== 'rgb(0, 0, 128)')
+      throw Error('Explicit caption background lost')
+    p.subtitles.setStyle({ authored: true, embeddedFonts: true })
     const canvas = document.createElement('canvas')
     canvas.width = 96
     canvas.height = 96

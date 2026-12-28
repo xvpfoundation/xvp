@@ -44,6 +44,44 @@
     animation: appear 90ms ease-out backwards;
     animation-delay: calc(sibling-index() * 38ms);
   }
+  .mac-dial .needle {
+    transform-origin: 180px 170px;
+    transform: rotate(110deg);
+  }
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .moves .mac-dial:not(.running) .needle {
+      transform: rotate(-116deg);
+    }
+    .moves .mac-dial.running .needle {
+      animation: rev 1180ms linear;
+    }
+  }
+  @keyframes rev {
+    from {
+      transform: rotate(-116deg);
+      animation-timing-function: cubic-bezier(0.35, 0, 0.12, 1);
+    }
+    52% {
+      transform: rotate(117deg);
+    }
+    58% {
+      transform: rotate(104deg);
+    }
+    64%,
+    76% {
+      transform: rotate(114deg);
+    }
+    70%,
+    82% {
+      transform: rotate(107deg);
+    }
+    88% {
+      transform: rotate(112deg);
+    }
+    94% {
+      transform: rotate(109deg);
+    }
+  }
   @keyframes fill {
     from {
       transform: scaleX(0);

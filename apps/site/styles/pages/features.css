@@ -379,7 +379,7 @@
   /* ---- Phones and tablets: the name takes a line, its five marks stand below it ---- */
   @media (max-width: 63.99rem) {
     .features {
-      --marks: 2.5rem 1fr 1fr 1.25fr 1.1fr 1.4fr;
+      --marks: 2.5rem 1fr 1.25fr 1fr 1.1fr 1.4fr;
     }
     .indexed {
       grid-template-columns: minmax(0, 1fr);
@@ -572,7 +572,7 @@
   }
   @media (max-width: 22rem) {
     .features {
-      --marks: 1.75rem 1fr 0.9fr 1.35fr 1.1fr 1.6fr;
+      --marks: 1.75rem 1fr 1.35fr 0.9fr 1.1fr 1.6fr;
     }
     .platforms label,
     .platforms label:first-of-type {

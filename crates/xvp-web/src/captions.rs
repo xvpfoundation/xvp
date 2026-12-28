@@ -168,7 +168,7 @@ impl CaptionTimeline {
     }
 
     /// Style fields are packed RGBA, relative size, keypad alignment, flags
-    /// and optional normalized anchor coordinates.
+    /// outline and shadow sizes with their colors, and optional anchor coordinates.
     pub fn appearance(&self, index: usize) -> Option<Vec<f64>> {
         let style = self.cues[*self.active.iter().rev().nth(index)?]
             .1
@@ -179,6 +179,10 @@ impl CaptionTimeline {
             f64::from(style.align),
             f64::from(style.flags),
         ];
+        for effect in [style.outline, style.shadow] {
+            let (size, color) = effect.unwrap_or((-1., 0));
+            values.extend([size, f64::from(color)]);
+        }
         if let Some(position) = style.position {
             values.extend(position);
         }
@@ -195,43 +199,39 @@ impl CaptionTimeline {
     }
 
     /// Add a sample of a text track.
-    pub fn push(&mut self, start: f64, duration: f64, codec: &str, data: &[u8]) -> bool {
+    pub fn push(&mut self, start: f64, duration: f64, codec: &str, data: &[u8], lines: u8) -> bool {
         let end = start + duration;
         if !start.is_finite() || !end.is_finite() || end <= start {
             return false;
         }
-        let Some((text, styles)) = captions::sample(codec, data) else {
+        // In WebM the identifier and settings precede the text. A separate
+        // reader can already have removed both, even for the same codec.
+        let mut body = data;
+        let mut placement = None;
+        for line in 0..lines {
+            let Some(at) = body.iter().position(|b| *b == b'\n') else {
+                return false;
+            };
+            if line == 1
+                && codec == "webvtt"
+                && let Ok(settings) = std::str::from_utf8(&body[..at])
+            {
+                placement = captions::webvtt_placement(settings);
+            }
+            body = &body[at + 1..];
+        }
+        let Some((mut cue, appearance)) = captions::sample(codec, body, &self.script, start, end)
+        else {
             return false;
         };
-        let appearance = if matches!(codec, "ass" | "ssa") {
-            std::str::from_utf8(data).ok().and_then(|packet| {
-                let mut fields = packet.splitn(9, ',');
-                let id = fields.nth(2)?;
-                self.script.event(id, fields.nth(5)?)
-            })
-        } else {
-            None
-        };
-        if self.cues.len() >= 2048 || self.bytes + text.len() > 2 * 1024 * 1024 {
+        cue.placement = placement.or(cue.placement);
+        if self.cues.len() >= 2048 || self.bytes + cue.text.len() > 2 * 1024 * 1024 {
             return false;
         }
         self.ends.clear();
-        self.bytes += text.len();
+        self.bytes += cue.text.len();
         let index = self.cues.partition_point(|(cue, _)| cue.start <= start);
-        self.cues.insert(
-            index,
-            (
-                Cue {
-                    start,
-                    end,
-                    text,
-                    styles,
-                    placement: None,
-                    picture: None,
-                },
-                appearance,
-            ),
-        );
+        self.cues.insert(index, (cue, appearance));
         self.last = None;
         true
     }
@@ -416,8 +416,8 @@ mod tests {
         assert_eq!(track.count(), 1);
         let mut packets = CaptionTimeline::embedded();
         packets.script_header(header.as_bytes());
-        assert!(packets.push(0., 1., "ass", b"0,0,Missing,,0,0,0,,Other"));
-        assert!(packets.push(0., 3., "ass", b"1,0,Main,,0,0,0,,Title"));
+        assert!(packets.push(0., 1., "ass", b"0,0,Missing,,0,0,0,,Other", 0));
+        assert!(packets.push(0., 3., "ass", b"1,0,Main,,0,0,0,,Title", 0));
         packets.discard_before(2.);
         assert!(packets.update(2.));
         assert_eq!(packets.family(0).as_deref(), Some("Title"));
@@ -425,16 +425,123 @@ mod tests {
     }
 
     #[test]
+    fn outlines_and_shadows_scale_with_the_picture() {
+        let header = "PlayResY: 400\n[V4+ Styles]\nFormat: Name, Outline, Shadow, OutlineColour, BackColour\nStyle: Main,2,1,&H000000FF,&H8000FF00";
+        let mut packets = CaptionTimeline::embedded();
+        packets.script_header(header.as_bytes());
+        assert!(packets.push(0., 1., "ass", b"0,0,Main,,0,0,0,,Title", 0));
+        assert!(packets.push(
+            1.,
+            1.,
+            "ass",
+            br"1,0,Main,,0,0,0,,{\bord0.5\shad0\3c&HFF0000&}Sign",
+            0,
+        ));
+        assert!(packets.update(0.));
+        let style = packets.appearance(0).unwrap();
+        assert_eq!(
+            style.get(4..8),
+            Some(
+                &[
+                    2. / 400.,
+                    f64::from(0xff0000ffu32),
+                    1. / 400.,
+                    f64::from(0x00ff007fu32)
+                ][..]
+            )
+        );
+        assert!(packets.update(1.));
+        let next = packets.appearance(0).unwrap();
+        assert_eq!(
+            next.get(4..8),
+            Some(&[0.5 / 400., 65535., 0., f64::from(0x00ff007fu32)][..])
+        );
+    }
+
+    #[test]
+    fn webm_cues_have_the_same_place_as_the_file() {
+        let mut file = CaptionTimeline::parse(
+            "WEBVTT\n\n00:00.000 --> 00:01.000 line:0 align:start\nAbove",
+            None,
+        )
+        .unwrap();
+        let mut track = CaptionTimeline::embedded();
+        assert!(track.push(0., 1., "webvtt", b"first\nline:0 align:start\nAbove", 2));
+        file.update(0.);
+        track.update(0.);
+        assert!(file.layout(0).is_some());
+        assert_eq!(track.layout(0), file.layout(0));
+        assert_eq!(track.text(0), file.text(0));
+        assert!(track.push(1., 1., "webvtt", b"\ninvalid\nNext", 2));
+        track.update(1.);
+        assert_eq!(track.text(0).as_deref(), Some("Next"));
+        assert!(!track.push(2., 1., "webvtt", b"missing\nsettings", 2));
+        assert!(track.push(2., 1., "webvtt", b"One\nTwo", 0));
+        track.update(2.);
+        assert_eq!(track.text(0).as_deref(), Some("One\nTwo"));
+    }
+
+    #[test]
     fn packet_bounds_and_eviction() {
         let mut track = CaptionTimeline::embedded();
-        assert!(!track.push(1., 1., "mov_text", &[0, 3, 0]));
-        assert!(track.push(1., 1., "mov_text", b"\0\x02HiSTYLE"));
-        assert!(track.push(0., 3., "ass", b"0,0,x,x,0,0,0,,Hey"));
+        assert!(!track.push(1., 1., "mov_text", &[0, 3, 0], 0));
+        assert!(track.push(1., 1., "mov_text", b"\0\x02HiSTYLE", 0));
+        assert!(track.push(0., 3., "ass", b"0,0,x,x,0,0,0,,Hey", 0));
         track.update(1.);
         assert_eq!(track.text(1).as_deref(), Some("Hi"));
         track.discard_before(2.);
         assert!(track.update(2.));
         assert_eq!(track.text(0).as_deref(), Some("Hey"));
         assert_eq!(track.bytes, 3);
+    }
+}
+
+/// A Blu-ray sidecar uses the same display sets as an embedded PGS track.
+/// Only a change of screen needs pixels to cross into the page.
+#[wasm_bindgen]
+pub struct DiscCaptions(captions::pictures::Sup);
+
+#[wasm_bindgen]
+impl DiscCaptions {
+    /// Index the file, leaving its objects compressed.
+    pub fn parse(file: &[u8]) -> Option<DiscCaptions> {
+        captions::pictures::Sup::parse(file).map(Self)
+    }
+
+    /// Whether a different set of pictures is on screen now.
+    pub fn update(&mut self, time: f64) -> bool {
+        self.0.update(time)
+    }
+
+    /// The next change in seconds.
+    pub fn next_change(&self) -> f64 {
+        self.0.next_change()
+    }
+
+    /// Pixel dimensions followed by left, top, width and height in shares of the video.
+    pub fn place(&self, index: usize) -> Option<Vec<f64>> {
+        let picture = self.0.pictures().get(index)?;
+        let place = picture.place;
+        Some(vec![
+            f64::from(picture.width),
+            f64::from(picture.height),
+            place.left,
+            place.top,
+            place.width,
+            place.height,
+        ])
+    }
+
+    /// Canvas ImageData takes straight RGBA.
+    pub fn rgba(&self, index: usize) -> Option<Vec<u8>> {
+        let picture = self.0.pictures().get(index)?;
+        let colors = picture
+            .colors()
+            .map(|argb| argb.rotate_left(8).to_be_bytes());
+        let mut pixels = Vec::with_capacity(picture.dots().len() * 4);
+        for &dot in picture.dots() {
+            pixels.extend_from_slice(&colors[usize::from(dot)]);
+        }
+        Some(pixels)
     }
 }

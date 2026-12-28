@@ -6,6 +6,12 @@ import XVP
 
 /// What was played, and where it stopped.
 @Observable final class History {
+  nonisolated struct Marker: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var name: String
+    var time: TimeInterval
+  }
+
   nonisolated struct Entry: Codable, Identifiable, Equatable {
     var url: URL
     /// Finds the file again after somebody moved it.
@@ -14,6 +20,7 @@ import XVP
     var position: TimeInterval = 0
     var duration: TimeInterval = 0
     var date: Date
+    var markers: [Marker]?
 
     var id: URL { url }
 
@@ -35,7 +42,9 @@ import XVP
   init(file: URL) {
     self.file = HistoryFile(file)
     if let data = try? Data(contentsOf: file) {
-      entries = (try? JSONDecoder().decode([Entry].self, from: data)) ?? []
+      entries = ((try? JSONDecoder().decode([Entry].self, from: data)) ?? []).filter {
+        Self.canRemember($0.url)
+      }
     }
   }
 
@@ -53,7 +62,21 @@ import XVP
   }
 
   /// Somebody opened this. It moves to the top.
+  nonisolated static func canRemember(_ url: URL) -> Bool {
+    url.isFileURL
+      || (url.query == nil && url.fragment == nil && url.user == nil
+        && url.password == nil && url.pathComponents.allSatisfy { $0.count < 64 })
+  }
+
+  func restore(_ entry: Entry, at index: Int) {
+    guard self[entry.url] == nil, Self.canRemember(entry.url) else { return }
+    entries.insert(entry, at: min(index, entries.count))
+    if entries.count > Self.limit { entries.removeLast() }
+    save()
+  }
+
   func open(_ url: URL, title: String, at date: Date = .now) {
+    guard Self.canRemember(url) else { return }
     var entry = self[url] ?? Entry(url: url, title: title, date: date)
     entry.title = title
     entry.date = date
@@ -74,11 +97,39 @@ import XVP
     save()
   }
 
+  func addMarker(_ name: String, at time: TimeInterval, to url: URL) {
+    let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard time.isFinite, time >= 0, !name.isEmpty,
+      let index = entries.firstIndex(where: { $0.url == url })
+    else { return }
+    let marker = Marker(name: String(name.prefix(160)), time: time)
+    entries[index].markers = ((entries[index].markers ?? []) + [marker]).sorted {
+      $0.time < $1.time
+    }
+    save()
+  }
+
+  func removeMarker(_ marker: Marker, from url: URL) {
+    guard let index = entries.firstIndex(where: { $0.url == url }) else { return }
+    entries[index].markers?.removeAll { $0.id == marker.id }
+    save()
+  }
+
   /// The file of an entry has another address now.
   func move(_ entry: Entry, to url: URL) {
+    guard entry.url != url, Self.canRemember(url), var updated = self[entry.url] else { return }
+    let other = self[url]
+    if let other, other.position > updated.position {
+      updated.position = other.position
+      updated.duration = other.duration
+    }
+    if let more = other?.markers {
+      updated.markers = ((updated.markers ?? []) + more).sorted { $0.time < $1.time }
+    }
+    updated.url = url
+    updated.bookmark = other?.bookmark
     entries.removeAll { $0.url == url }
-    guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
-    entries[index].url = url
+    if let index = entries.firstIndex(where: { $0.id == entry.id }) { entries[index] = updated }
     save()
   }
 
