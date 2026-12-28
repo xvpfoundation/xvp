@@ -261,6 +261,10 @@ actor Pipeline {
     tell(number) { $0.core.setRate(rate, $1) }
   }
 
+  func setEqualizer(_ equalizer: XVPEqualizer?, _ number: Int) {
+    tell(number) { source, _ in source.core.setEqualizer(equalizer) }
+  }
+
   func setAudioDelay(_ delay: MediaTime, _ number: Int) {
     tell(number) { $0.core.setAudioDelay(delay, $1) }
   }

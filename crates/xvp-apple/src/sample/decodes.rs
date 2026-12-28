@@ -69,6 +69,7 @@ fn sound(codec: &str) -> Option<&'static [u8; 4]> {
         "alac" => b"alac",
         "flac" | "fLaC" => b"flac",
         "opus" | "Opus" => b"opus",
+        "vorbis" => b"vorb",
         _ => return None,
     })
 }
@@ -589,7 +590,6 @@ mod tests {
             "video/mp4; codecs=\"\"",
             "video/mp4; codecs=\"avc1.64001F,\"",
             "video/webm; codecs=\"vp09.00.10.08\"",
-            "vorbis",
             "pcm_dvd",
             "dts",
             "truehd",

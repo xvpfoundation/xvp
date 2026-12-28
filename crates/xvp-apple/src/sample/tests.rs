@@ -123,6 +123,77 @@ fn a_file_with_pictures_and_sound_plays_to_its_end() {
 }
 
 #[test]
+fn aac_uses_the_same_clock_with_and_without_an_equalizer() {
+    let packets = first(CLIP.to_vec(), Kind::Audio);
+    let mut buffers = Buffers::default();
+    let mut made = Vec::new();
+    for (index, group) in packets.chunks(10).enumerate() {
+        let gains = if (2..12).contains(&index) {
+            [4; 10]
+        } else {
+            [0; 10]
+        };
+        buffers.equalize(gains);
+        let sample = Made(buffers.wrap(group).unwrap());
+        let expected = if (2..=12).contains(&index) {
+            *b"lpcm"
+        } else {
+            *b"aac "
+        };
+        assert_eq!(sample.codec(), expected, "buffer {index}");
+        if expected == *b"lpcm" {
+            assert_eq!(sample.count(), group.len() * 1024);
+        }
+        made.push(sample);
+    }
+    assert!(is_continuous(&made));
+    let heard = sound(&made[2..13]).unwrap();
+    assert_eq!(heard.frames(), 110 * 1024);
+    assert!(heard.samples.iter().any(|sample| sample.abs() > 0.01));
+}
+
+#[test]
+fn rapid_equalizer_changes_keep_the_signal_in_step() {
+    let packets = first(CLIP.to_vec(), Kind::Audio);
+    let reference = sound(&wrap(&packets)).unwrap();
+    let mut buffers = Buffers::default();
+    let mut made = Vec::new();
+    for (index, packet) in packets.iter().enumerate() {
+        // Every fourth packet goes to the renderer still compressed.
+        let active = matches!(index % 4, 1 | 2);
+        buffers.equalize(if active { [-6; 10] } else { [0; 10] });
+        let sample = Made(buffers.wrap(std::slice::from_ref(packet)).unwrap());
+        if index % 4 == 0 {
+            assert_eq!(sample.codec(), *b"aac ");
+        } else {
+            assert_eq!(sample.codec(), *b"lpcm");
+            let pcm = sound(std::slice::from_ref(&sample)).unwrap();
+            assert_eq!(pcm.frames(), 1024);
+            let start = index * 1024;
+            let source = &reference.samples[start..start + 1024];
+            let energy = |samples: &[f32]| samples[512..].iter().map(|x| x * x).sum::<f32>();
+            let plain = energy(source);
+            if plain > 0.1 {
+                let ratio = energy(&pcm.samples) / plain;
+                if active {
+                    assert!((0.01..0.7).contains(&ratio), "{index}: {ratio}");
+                } else {
+                    assert!((0.97..1.03).contains(&ratio), "{index}: {ratio}");
+                    let error = pcm.samples[512..]
+                        .iter()
+                        .zip(&source[512..])
+                        .map(|(a, b)| (a - b).powi(2))
+                        .sum::<f32>();
+                    assert!(error < plain * 0.001, "{index}: {error}");
+                }
+            }
+        }
+        made.push(sample);
+    }
+    assert!(is_continuous(&made));
+}
+
+#[test]
 fn the_same_works_for_matroska() {
     let shown = pictures(&wrap(&first(TRACKS.to_vec(), Kind::Video))).unwrap();
     assert_eq!(shown.len(), 48);
@@ -1115,4 +1186,9 @@ fn impossible_numbers_are_refused() {
         &["0000000000"],
     );
     assert!(!attempt(&odd[0]));
+}
+
+#[test]
+fn vorbis_follows_the_device_decoder() {
+    assert_eq!(decodes("vorbis"), sounds().contains(&code(b"vorb")));
 }

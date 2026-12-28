@@ -130,7 +130,7 @@ impl Equalizer {
     }
 
     pub fn process(&mut self, samples: &mut [i16], rate: u32, channels: usize) {
-        if !(4000..=384000).contains(&rate) || !matches!(channels, 2 | 6) {
+        if !(4000..=384000).contains(&rate) || !matches!(channels, 1 | 2 | 6) {
             return;
         }
         // If a concurrent edit is in progress, pick it up on the next block.

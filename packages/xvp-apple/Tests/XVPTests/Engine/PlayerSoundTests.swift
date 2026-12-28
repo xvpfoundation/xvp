@@ -53,19 +53,19 @@ import Testing
 
   private static var films: [String: Task<Void, any Error>] = [:]
 
-  /// A film of 12 seconds, with a sound for each language.
-  func film(_ sounds: String...) async throws -> URL {
-    let name = sounds.joined(separator: "-")
+  /// Plain sound exercises reader handover. AAC can stay on the engine.
+  func film(_ sounds: String..., aac: Bool = false) async throws -> URL {
+    let name = sounds.joined(separator: "-") + (aac ? ".mp4" : ".mov")
     // Another run of the tests can make the same films at the same time.
     let process = ProcessInfo.processInfo.processIdentifier
     let folder = URL.temporaryDirectory.appending(path: "xvp-sound-tests-\(process)")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let url = folder.appending(path: "\(name).mp4")
+    let url = folder.appending(path: name)
     let made =
       Self.films[name]
       ?? Task {
         try? FileManager.default.removeItem(at: url)
-        try await StreamMaker().film(sounds: sounds, to: url)
+        try await StreamMaker(packsSound: aac).film(sounds: sounds, to: url)
       }
     Self.films[name] = made
     try await made.value
@@ -125,7 +125,7 @@ import Testing
 
   #if DEBUG
     @Test func localSoundCanMoveFiveSecondsEitherWay() async throws {
-      let url = try await film("eng", "fra")
+      let url = try await film("eng", "fra", aac: true)
       let player = try await opened(url) {
         $0.processing.allowsExtendedAudioDelay = true
       }
@@ -160,7 +160,7 @@ import Testing
       // The writer puts sound first. The program stream has runs of pictures first.
       let player: Player
       if format == "mp4" {
-        player = try await opened(try await film("eng"))
+        player = try await opened(try await film("eng", aac: true)) { $0.route = .reader }
       } else {
         let url = try #require(Bundle.module.url(forResource: "Disc", withExtension: format))
         player = try await opened(url) { $0.route = .reader }
@@ -315,13 +315,62 @@ import Testing
     return starts.withLock { $0[0] }
   }
 
+  @Test(arguments: [false, true]) func theEngineChangesAACWithoutReplacingTheClock(ofHLS: Bool)
+    async throws
+  {
+    let server = try await MediaServer(await StreamMaker(duration: 12).files())
+    let stream = server.url.appending(path: "index.m3u8")
+    let player = Player.undisturbed()
+    defer { player.close() }
+    player.isMuted = true
+    try await player.open(ofHLS ? stream : try await film("eng", aac: true))
+    let route = try #require(player.route as? EngineRoute)
+    #expect(player.canChangeSound, "\(player.audioTracks)")
+    let clock = route.stage.pipeline.clock
+    let formats = Mutex<[(FourCharCode, Double, Double)]>([])
+    let id = UUID()
+    Outputs.soundObservers.withLock {
+      $0[id] = { sample, other in
+        guard other === clock, let type = sample.formatDescription?.mediaSubType.rawValue else {
+          return
+        }
+        formats.withLock {
+          $0.append((type, sample.presentationTimeStamp.seconds, sample.duration.seconds))
+        }
+      }
+    }
+    defer { Outputs.soundObservers.withLock { $0[id] = nil } }
+    player.play()
+    try await wait(player, "starts") { player.currentTime > 0.3 }
+    let watch = Watch(player)
+    player.equalizer = .dialogue
+    try await wait(player, "hears the equalizer", seconds: 4) {
+      formats.withLock { $0.last?.0 == kAudioFormatLinearPCM }
+    }
+    for _ in 0..<12 {
+      player.equalizer = .bass
+      try await Task.sleep(for: .milliseconds(50))
+      player.equalizer = .dialogue
+    }
+    player.equalizer = nil
+    try await wait(player, "goes back to AAC", seconds: 4) {
+      formats.withLock { $0.last?.0 == kAudioFormatMPEG4AAC }
+    }
+    let samples = formats.withLock { $0 }
+    for (before, after) in zip(samples, samples.dropFirst()) {
+      #expect(abs(before.1 + before.2 - after.1) < 0.0001)
+    }
+    #expect(watch.end() && !watch.statuses.contains(.buffering))
+    #expect(player.route as? EngineRoute === route)
+  }
+
   @Test(arguments: [false, true]) func theEngineDelaysTheSoundByItself(ofHLS: Bool) async throws {
     let server = try await MediaServer(await StreamMaker(duration: 6).files())
     let stream = server.url.appending(path: "index.m3u8")
     let player = Player.undisturbed()
     defer { player.close() }
     player.isMuted = true
-    try await player.open(ofHLS ? stream : try await film("eng"))
+    try await player.open(ofHLS ? stream : try await film("eng", aac: true))
     for rate in [1.0, 2] {
       player.rate = rate
       player.audioDelay = 0
@@ -481,7 +530,7 @@ import Testing
   }
 
   @Test func whatIsNeverPossibleIsKnownAtOnce() async throws {
-    let server = try await MediaServer(await StreamMaker(duration: 6).files())
+    let server = try await MediaServer(await StreamMaker(duration: 6, hasSound: false).files())
     let address = server.url.appending(path: "index.m3u8")
     let player = Player.undisturbed()
     defer { player.close() }
@@ -653,7 +702,7 @@ import Testing
     options.start = 5
     let opening = Task {
       try await player.open(
-        server.url.appending(path: "film.mp4"), options: options, autoplay: true)
+        server.url.appending(path: "film.mov"), options: options, autoplay: true)
     }
     try await wait(player, "begins") { player.status == .loading }
     let watch = Watch(player)

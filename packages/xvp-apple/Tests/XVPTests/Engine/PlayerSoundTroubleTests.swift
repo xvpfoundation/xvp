@@ -169,7 +169,7 @@ extension PlayerSoundTests {
       var options = PlaybackOptions()
       options.start = 3
       let opening = Task {
-        try await player.open(server.url.appending(path: "film.mp4"), options: options)
+        try await player.open(server.url.appending(path: "film.mov"), options: options)
       }
       for _ in 0..<100 where player.status == .idle { await Task.yield() }
       try await Task.sleep(for: .milliseconds(moment))

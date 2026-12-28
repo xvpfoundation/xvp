@@ -337,6 +337,7 @@ void xvp_apple_v1_player_close(XVPPlayerCore *player);
 void xvp_apple_v1_player_play(XVPPlayerCore *player, XVPMoment moment, uint32_t wanted);
 void xvp_apple_v1_player_seek(XVPPlayerCore *player, XVPMoment moment, int64_t to);
 void xvp_apple_v1_player_rate(XVPPlayerCore *player, XVPMoment moment, double rate);
+void xvp_apple_v1_player_equalizer(XVPPlayerCore *player, const int8_t *gains, uintptr_t size);
 // How much later the sound comes than the pictures, or earlier for a negative time.
 void xvp_apple_v1_player_delay(XVPPlayerCore *player, XVPMoment moment, int64_t delay);
 // A choice of -1 leaves it to the player.
@@ -377,6 +378,10 @@ typedef enum __attribute__((enum_extensibility(closed))) XVPCause : uint32_t {
 } XVPCause;
 void xvp_apple_v1_player_responded(XVPPlayerCore *player, XVPMoment moment, uint32_t id,
                                    const XVPResponse *response);
+// A radio station can put the title of a song after every interval of sound bytes.
+void xvp_apple_v1_player_radio_response(XVPPlayerCore *player, XVPMoment moment, uint32_t id,
+                                        const XVPResponse *response, XVPText station,
+                                        uint32_t interval);
 void xvp_apple_v1_player_received(XVPPlayerCore *player, XVPMoment moment, uint32_t id,
                                   const uint8_t *bytes, uintptr_t size);
 void xvp_apple_v1_player_finished(XVPPlayerCore *player, XVPMoment moment, uint32_t id);

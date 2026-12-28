@@ -118,8 +118,8 @@ public final class Player {
   /// Gains for ten bands of the sound. Nil and ``XVPEqualizer/flat`` change nothing. It
   /// stays when another source opens.
   ///
-  /// Only ``PlaybackRoute/reader`` can change sound, so it takes over from another route, at
-  /// the same position and with the same tracks. ``canChangeSound`` tells whether this works.
+  /// The engine changes AAC sound directly. For other formats the reader can take over
+  /// at the same position with the same tracks. See ``canChangeSound``.
   public var equalizer: XVPEqualizer? {
     didSet {
       if equalizer == .flat { equalizer = nil }
@@ -153,9 +153,8 @@ public final class Player {
   /// Whether ``equalizer`` works for the source that is open. A source that cannot do it plays
   /// without it, and it counts again for the next one.
   ///
-  /// HLS, assets of AVFoundation and protected media cannot do it, and neither can a source
-  /// with ``MediaSource/prepareRequest`` or with another ``PlaybackOptions/route``. For some
-  /// sources it takes a try to know.
+  /// The engine can change mono and stereo AAC-LC in MP4 and HLS. For other sources
+  /// it can take a try with the reader to know. AVPlayer cannot change the sound.
   public private(set) var canChangeSound = true {
     didSet {
       // A reader can decline a file after the engine has already begun playing it.
@@ -573,7 +572,9 @@ public final class Player {
     // Options that need the reader leave nothing that could play without it.
     let needsReader = options.processing.requiresReader
     // The reader cannot tell which sound of DASH describes the picture, so the engine finds it.
-    let needsEngine = options.describesPicture == true && source.mayBeDASH
+    let needsEngine =
+      options.describesPicture == true && source.mayBeDASH
+      || (source.mayUseEngineEqualizer && abs(audioDelay) <= 0.2)
     return Opening(
       source: source, options: options, routes: routes,
       beginsWithSound: needsSoundReader && Self.mayChangeSound(source, options) && !routes.isEmpty
@@ -759,6 +760,9 @@ public final class Player {
     route.setVolume(volume, isMuted: isMuted)
     if rate != 1 { route.setRate(rate) }
     if subtitleDelay != 0 { route.setSubtitleDelay(subtitleDelay) }
+    if let equalizer, opening?.source.mayUseEngineEqualizer == true {
+      (route as? EngineRoute)?.setEqualizer(equalizer)
+    }
     if audioDelay != 0 && abs(audioDelay) <= 0.2 {
       (route as? EngineRoute)?.setAudioDelay(audioDelay)
     }
@@ -1128,8 +1132,23 @@ public final class Player {
     changeSound()
   }
 
-  /// Let the reader change the sound. If another route plays, the reader gets ready to go on.
+  private var engineChangesSound: Bool {
+    guard opening?.source.mayUseEngineEqualizer == true else { return false }
+    let track = playingTrack(.audio) ?? audioTracks.first
+    if let channels = track?.channels, channels > 2 { return false }
+    // A separate HLS rendition often names the codec only in the variant.
+    let codec = track?.codec ?? ""
+    let mime = codec.isEmpty ? currentVideoTrack?.codec ?? videoTracks.first?.codec ?? "" : codec
+    return mime.split(whereSeparator: { ", \"".contains($0) }).contains("mp4a.40.2")
+  }
+
   private func changeSound() {
+    if let engine = route as? EngineRoute, hasStarted, engineChangesSound, abs(audioDelay) <= 0.2 {
+      canChangeSound = true
+      if handover?.route.kind == .reader { endHandover() }
+      engine.setEqualizer(equalizer)
+      return
+    }
     // The next item begins with the reader as well.
     if needsSoundReader { dropUpcoming() }
     // The picture on a television is worth more than an equalizer.
@@ -1760,5 +1779,14 @@ extension RequestPurpose {
       case .preview: .preview
       case .service: .service
       }
+  }
+}
+
+extension MediaSource {
+  fileprivate var mayUseEngineEqualizer: Bool {
+    // A downloaded MP4 comes back as a local byte source without its URL.
+    if case .bytes = origin { return true }
+    guard let url else { return false }
+    return ["mp4", "m3u8"].contains(url.pathExtension.lowercased())
   }
 }

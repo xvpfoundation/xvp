@@ -116,6 +116,12 @@ struct PlayerCore: ~Copyable {
     xvp_apple_v1_player_rate(pointer, moment, rate)
   }
 
+  func setEqualizer(_ equalizer: XVPEqualizer?) {
+    (equalizer ?? .flat).gains.withUnsafeBufferPointer {
+      xvp_apple_v1_player_equalizer(pointer, $0.baseAddress, UInt($0.count))
+    }
+  }
+
   func setAudioDelay(_ delay: MediaTime, _ moment: XVPMoment) {
     xvp_apple_v1_player_delay(pointer, moment, delay.units)
   }
@@ -156,7 +162,16 @@ struct PlayerCore: ~Copyable {
   func skipBreak(_ moment: XVPMoment) { xvp_apple_v1_player_skip(pointer, moment) }
 
   func responded(_ id: UInt32, _ answer: Answer, _ moment: XVPMoment) {
-    withBridged(answer) { xvp_apple_v1_player_responded(pointer, moment, id, $0) }
+    withBridged(answer) { response in
+      if answer.station.isEmpty && answer.interval == 0 {
+        xvp_apple_v1_player_responded(pointer, moment, id, response)
+      } else {
+        withBridged(answer.station) { station in
+          xvp_apple_v1_player_radio_response(
+            pointer, moment, id, response, station, answer.interval)
+        }
+      }
+    }
   }
 
   func received(_ id: UInt32, _ bytes: UnsafeRawBufferPointer, _ moment: XVPMoment) {
@@ -305,6 +320,8 @@ struct Answer: Sendable {
   var length: Int64?
   var wait: Duration?
   var range = "", version = "", date = "", address = ""
+  var station = ""
+  var interval: UInt32 = 0
   /// Whether it comes from this device, so that its speed says nothing about the network.
   var isNearby = false
 }

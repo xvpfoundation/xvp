@@ -17,6 +17,7 @@ use std::{
 use xvp_core::time::{Time, Timescale};
 use xvp_native::playback::Piece;
 
+pub(super) mod audio;
 mod pixels;
 
 pub use pixels::{Decoder, Pixels, Turner};

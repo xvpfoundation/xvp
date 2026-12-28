@@ -287,6 +287,14 @@ import VideoToolbox
 
   func setRate(_ rate: Double) { perform { $0.setRate(rate, $1) } }
 
+  private var equalizer: XVPEqualizer?
+
+  func setEqualizer(_ change: XVPEqualizer?) {
+    guard change != equalizer else { return }
+    equalizer = change
+    perform { $0.setEqualizer(change, $1) }
+  }
+
   /// Play the sound this many seconds later than the pictures.
   func setAudioDelay(_ delay: TimeInterval) {
     guard delay != audioDelay, let time = MediaTime(seconds: delay) else { return }

@@ -1,7 +1,10 @@
 //! Reads a file, and has the system decode the buffers that were made from it.
 #![expect(unsafe_code, reason = "calls system frameworks")]
 
-use super::super::{Buffers, SampleBuffer, system::*};
+use super::super::{
+    Buffers, SampleBuffer,
+    system::{audio::*, *},
+};
 use std::{
     ffi::c_void,
     ptr::{null, null_mut},
@@ -12,21 +15,6 @@ use xvp_core::{
     time::{Time, Timescale},
 };
 use xvp_native::playback::{Format, Packet, Piece};
-
-/// An `AudioBuffer`.
-#[repr(C)]
-struct Buffer {
-    channels: u32,
-    size: u32,
-    data: *mut c_void,
-}
-
-/// An `AudioBufferList` with one buffer.
-#[repr(C)]
-struct List {
-    count: u32,
-    one: Buffer,
-}
 
 /// A `CGSize`.
 #[repr(C)]
@@ -93,10 +81,6 @@ unsafe extern "C" {
     ) -> i32;
     fn CMAudioFormatDescriptionGetStreamBasicDescription(description: Pointer) -> *const Basic;
     fn CMAudioFormatDescriptionGetRichestDecodableFormat(description: Pointer) -> *const Basic;
-    fn CMAudioFormatDescriptionGetMagicCookie(
-        description: Pointer,
-        size: *mut usize,
-    ) -> *const c_void;
     fn VTDecompressionSessionCreate(
         allocator: Pointer,
         description: Pointer,
@@ -122,28 +106,7 @@ unsafe extern "C" {
     fn CVPixelBufferGetWidth(picture: *mut c_void) -> usize;
     fn CVPixelBufferGetHeight(picture: *mut c_void) -> usize;
     fn CVPixelBufferGetPixelFormatType(picture: *mut c_void) -> u32;
-    fn AudioConverterNew(from: *const Basic, to: *const Basic, out: *mut Pointer) -> i32;
-    fn AudioConverterSetProperty(
-        converter: Pointer,
-        property: u32,
-        size: u32,
-        value: *const c_void,
-    ) -> i32;
-    fn AudioConverterFillComplexBuffer(
-        converter: Pointer,
-        supply: unsafe extern "C" fn(
-            Pointer,
-            *mut u32,
-            *mut List,
-            *mut *const Packed,
-            *mut c_void,
-        ) -> i32,
-        owner: *mut c_void,
-        packets: *mut u32,
-        out: *mut List,
-        descriptions: *mut Packed,
-    ) -> i32;
-    fn AudioConverterDispose(converter: Pointer) -> i32;
+
 }
 
 /// Open a file that lies in memory.

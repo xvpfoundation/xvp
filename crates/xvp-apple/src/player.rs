@@ -306,6 +306,7 @@ impl Core {
     fn new(source: Source, preferences: Preferences) -> Self {
         let mut player = Player::new(source, preferences.clone());
         player.lands();
+        player.music();
         Self {
             player,
             buffers: Buffers::default(),
@@ -1241,6 +1242,28 @@ pub unsafe extern "C" fn xvp_apple_v1_player_rate(player: *mut Core, moment: Mom
     unsafe { with(player, |core| core.set_speed(moment, rate)) };
 }
 
+/// Change the gains for the next sound buffer without moving the clock.
+///
+/// # Safety
+/// Calls for the same player are serial. The gains point to `size` signed bytes.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_player_equalizer(
+    player: *mut Core,
+    gains: *const i8,
+    size: usize,
+) {
+    if gains.is_null() || size != 10 {
+        return;
+    }
+    // SAFETY: The caller lends ten gains, copied before returning.
+    let values = unsafe { gains.cast::<crate::equalizer::Gains>().read() };
+    if values.iter().all(|gain| (-12..=12).contains(gain)) {
+        // SAFETY: Calls for the player are serial.
+        unsafe { with(player, |core| core.buffers.equalize(values)) };
+    }
+}
+
 /// How much later the sound comes than the pictures, or earlier for a negative time.
 ///
 /// # Safety
@@ -1321,14 +1344,37 @@ pub unsafe extern "C" fn xvp_apple_v1_player_responded(
     id: u32,
     answer: *const Answer,
 ) {
+    // SAFETY: the response has the same lifetime. No station information was supplied.
+    unsafe { xvp_apple_v1_player_radio_response(player, moment, id, answer, Text::default(), 0) }
+}
+
+/// A server answered with the name of a station or the spacing of its song titles.
+///
+/// # Safety
+/// As for [`xvp_apple_v1_player_responded`]. The station name lives through the call.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_player_radio_response(
+    player: *mut Core,
+    moment: Moment,
+    id: u32,
+    answer: *const Answer,
+    station: Text,
+    interval: u32,
+) {
     // SAFETY: the host lends the structure until the call returns.
     let Some(answer) = (unsafe { answer.as_ref() }) else {
         return;
     };
     // SAFETY: the texts live as long as the structure that names them.
-    let [range, version, date, address] =
-        [answer.range, answer.version, answer.date, answer.address]
-            .map(|text| unsafe { text.read() });
+    let [range, version, date, address, station] = [
+        answer.range,
+        answer.version,
+        answer.date,
+        answer.address,
+        station,
+    ]
+    .map(|text| unsafe { text.read() });
     let response = Response {
         status: u16::try_from(answer.status).unwrap_or(0),
         length: u64::try_from(answer.length).ok(),
@@ -1340,7 +1386,8 @@ pub unsafe extern "C" fn xvp_apple_v1_player_responded(
             .map(Duration::from_millis),
         address: address.unwrap_or_default(),
         nearby: answer.nearby != 0,
-        ..Response::default()
+        station,
+        interval: (interval > 0).then_some(interval),
     };
     // SAFETY: the host keeps to the contract above.
     unsafe {

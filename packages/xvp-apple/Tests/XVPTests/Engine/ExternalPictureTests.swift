@@ -159,16 +159,20 @@ import Testing
     #expect(player.handover != nil)
   }
 
-  @Test func anEqualizerWaitsUntilTheReceiverIsASpeaker() async throws {
-    let film = URL.temporaryDirectory.appending(path: "speaker-\(UUID()).mp4")
+  @Test(arguments: [true, false])
+  func anEqualizerWaitsUntilTheReceiverIsASpeaker(aac: Bool) async throws {
+    let name = "speaker-\(UUID())" + (aac ? ".mp4" : ".mov")
+    let film = URL.temporaryDirectory.appending(path: name)
     defer { try? FileManager.default.removeItem(at: film) }
-    try await StreamMaker(duration: 20).film(sounds: ["eng"], to: film)
+    try await StreamMaker(duration: 20, packsSound: aac).film(sounds: ["eng"], to: film)
     let player = try await playing(MediaSource(film), options)
     defer { player.close() }
     player.handle(.outputChanged(airPlay: "speaker"))
     player.equalizer = .bass
     #expect(player.handover?.route.kind == .system && player.activeRoute == .engine)
-    try await wait("the reader") { player.activeRoute == .reader }
+    try await wait("the speaker") {
+      player.handover == nil && player.activeRoute == (aac ? .engine : .reader)
+    }
     #expect(player.isPlaying && player.canChangeSound)
   }
 

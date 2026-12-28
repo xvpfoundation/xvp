@@ -171,7 +171,7 @@ Both work while the source plays, and stay for the next one. `XVPEqualizer(gains
 
 For a local file, set `options.processing.allowsExtendedAudioDelay = true` before opening it to adjust by up to five seconds in either direction. A larger adjustment uses the reader so that it can seek the sound independently of the picture. If the next source cannot use the correction, the delay resets to zero.
 
-The delay works with almost every source, also with HLS. It does not with those that AVPlayer plays, and with some live broadcasts that `.reader` plays. `canDelayAudio` tells you. Only the route `.reader` has an equalizer, so it takes over from another route, at the same position and with the same tracks. HLS and protected media cannot do it, and `canChangeSound` is `false` for them.
+The delay works with almost every source, also with HLS. It does not with those that AVPlayer plays, and with some live broadcasts that `.reader` plays. `canDelayAudio` tells you. The engine can equalize mono or stereo AAC-LC in MP4 and HLS without changing routes. When the effect is off it passes compressed audio to the system. For other formats the reader can take over at the same position with the same tracks. Check `canChangeSound` after opening the source.
 
 Files with six channels keep them on this route, and the system makes them fit the loudspeakers or headphones.
 
