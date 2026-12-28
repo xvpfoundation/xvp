@@ -1401,14 +1401,81 @@ kbd {
   }
 }
 @media (forced-colors: active) {
+  #bottom {
+    background: Canvas;
+    border-top: 1px solid CanvasText;
+  }
+  .bar button,
+  #start,
+  #retry,
+  #unmute,
+  #skip-marker,
+  ::slotted(:is(button, a):is([slot='controls'], [slot='top'])) {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonText;
+  }
+  .bar button:disabled:not(#time, #go-live) {
+    opacity: 1;
+    color: GrayText;
+    border-color: GrayText;
+  }
+  @media (hover: hover) {
+    .bar button:not(:disabled):hover,
+    ::slotted(:is(button, a):is([slot='controls'], [slot='top']):hover) {
+      background: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+    }
+  }
+  #cc.on {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+    & path:first-child {
+      fill: none;
+    }
+    & path + path {
+      stroke: currentColor;
+    }
+  }
+  #go-live i,
   #track {
     forced-color-adjust: none;
     background: GrayText;
   }
+  #go-live.now i,
   #played,
   #rail i {
     forced-color-adjust: none;
     background: Highlight;
+  }
+  #volume {
+    forced-color-adjust: none;
+    --bar: linear-gradient(to right, Highlight var(--amount, 0%), GrayText var(--amount, 0%));
+    &::-webkit-slider-runnable-track {
+      background: var(--bar);
+    }
+    &::-moz-range-track {
+      background: var(--bar);
+    }
+    &::-webkit-slider-thumb {
+      background: Highlight;
+      border: 1px solid ButtonText;
+    }
+    &::-moz-range-thumb {
+      background: Highlight;
+      border: 1px solid ButtonText;
+    }
+  }
+  :focus-visible,
+  ::slotted([slot='controls']:focus-visible),
+  ::slotted([slot='top']:focus-visible) {
+    outline: 2px solid Highlight;
+  }
+  #seek:focus-visible ~ #rail i {
+    outline: 2px solid ButtonText;
   }
   .switch {
     border: 1px solid ButtonText;
@@ -1419,6 +1486,7 @@ kbd {
   .panel,
   #tip,
   #bump,
+  #metrics,
   #shortcuts {
     border: 1px solid CanvasText;
   }

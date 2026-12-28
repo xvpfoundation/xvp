@@ -1,3 +1,4 @@
+import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { readdirSync, readFileSync } from 'node:fs'
 import { streamRoutes } from '../../../lab/shared/streams.mjs'
 import { ask, expect, prepare, test, toggle } from './browser.mjs'
@@ -1145,5 +1146,87 @@ test('on a phone the first touch plays, and nothing small is in the way', async 
     expect(forward.x).toBeGreaterThanOrEqual(play.x + play.width)
   } finally {
     await page.close()
+  }
+})
+
+test('buttons, volume, focus and subtitles stay visible in a contrast theme', async ({ page }) => {
+  await place(
+    page,
+    `<xvp-player src="${host.url}/a.mp4" preload="auto"><track kind="subtitles" srclang="en" label="English" src="${host.url}/en.vtt" default /></xvp-player>`,
+  )
+  await expect.poll(() => state(page)).toBe('paused')
+  await expect(page.locator('#cc')).toHaveAttribute('aria-pressed', 'true')
+  await ask(page, (player) => (player.volume = 0.5))
+  expect(
+    await page.locator('#play').evaluate((el) => {
+      const { backgroundColor, borderTopWidth } = getComputedStyle(el)
+      return [backgroundColor, borderTopWidth]
+    }),
+  ).toEqual(['rgba(0, 0, 0, 0)', '0px'])
+
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme })
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const { backgroundColor, color, borderTopStyle } = getComputedStyle(part('#play'))
+          return (
+            !/^rgba\(.*,\s*0\)$/.test(backgroundColor) &&
+            backgroundColor !== color &&
+            borderTopStyle !== 'none'
+          )
+        }),
+      )
+      .toBe(true)
+
+    const shot = await loadImage(await page.locator('#volume').screenshot({ scale: 'css' }))
+    const ctx = createCanvas(shot.width, shot.height).getContext('2d')
+    ctx.drawImage(shot, 0, 0)
+    const pixel = (x, y) => ctx.getImageData(x, y, 1, 1).data.slice(0, 3).join(',')
+    const mid = Math.floor(shot.height / 2)
+    const bg = pixel(0, 0)
+    const filled = pixel(Math.floor(shot.width * 0.2), mid)
+    const rest = pixel(Math.floor(shot.width * 0.8), mid)
+    expect(filled, `${colorScheme} volume filled`).not.toBe(bg)
+    expect(rest, `${colorScheme} volume unfilled`).not.toBe(bg)
+    expect(filled, `${colorScheme} volume split`).not.toBe(rest)
+
+    const ccOn = await page.evaluate(() => {
+      const cc = getComputedStyle(part('#cc'))
+      const box = getComputedStyle(part('#cc svg path:first-child'))
+      const lines = getComputedStyle(part('#cc svg path + path'))
+      return {
+        bg: cc.backgroundColor,
+        lines: box.fill === 'none' && lines.stroke === cc.color,
+      }
+    })
+    expect(ccOn.lines, `${colorScheme} subtitle icon`).toBe(true)
+    await page.locator('#play').press('c')
+    await expect(page.locator('#cc')).toHaveAttribute('aria-pressed', 'false')
+    await expect
+      .poll(() => page.locator('#cc').evaluate((el) => getComputedStyle(el).backgroundColor))
+      .not.toBe(ccOn.bg)
+    await page.locator('#play').press('c')
+    await expect(page.locator('#cc')).toHaveAttribute('aria-pressed', 'true')
+
+    await page.locator('#stage').focus()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    const seek = await page.evaluate(() => {
+      const thumb = getComputedStyle(part('#rail i'))
+      const bar = getComputedStyle(part('#bottom')).backgroundColor
+      return [part('#seek').matches(':focus-visible'), thumb.outlineStyle, thumb.outlineColor, bar]
+    })
+    expect(seek[0]).toBe(true)
+    expect(seek[1]).not.toBe('none')
+    expect(seek[2], `${colorScheme} seek focus`).not.toBe(seek[3])
+    await page.keyboard.press('Tab')
+    const play = await page.evaluate(() => {
+      const style = getComputedStyle(part('#play'))
+      return [part('#play').matches(':focus-visible'), style.outlineStyle, style.outlineColor]
+    })
+    expect(play[0]).toBe(true)
+    expect(play[1]).not.toBe('none')
+    expect(play[2], `${colorScheme} play focus`).not.toBe(seek[3])
   }
 })
