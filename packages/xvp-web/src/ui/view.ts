@@ -112,7 +112,7 @@ export function createView() {
   const picker = h('input', { type: 'file', hidden: true, 'aria-hidden': 'true' })
   // Subtitles are text in many formats, and systems know few of their types.
   picker.accept =
-    '.vtt,.srt,.ass,.ssa,.ttml,.dfxp,.xml,.sub,.smi,.sami,.scc,.sbv,.mpl,.mpl2,.txt,.jss,.aqt,.pjs,.psb,.rt,.dks,.mpsub'
+    '.vtt,.srt,.ass,.ssa,.ttml,.dfxp,.xml,.sub,.sup,.smi,.sami,.scc,.sbv,.mpl,.mpl2,.txt,.jss,.aqt,.pjs,.psb,.rt,.dks,.mpsub'
 
   const stage = h('div', { id: 'stage', part: 'stage', tabindex: '-1' })
   stage.append(song.stage, screen, poster, away, surface, shade, notice, bump, start, controls)

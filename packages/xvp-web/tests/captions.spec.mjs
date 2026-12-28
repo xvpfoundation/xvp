@@ -1,5 +1,60 @@
 import { expect, loadSubtitles, seek, test, toggle } from './browser.mjs'
 
+import { displaySet } from './test-bitmap.mjs'
+
+test('dropping a disc subtitle file keeps the current title', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('#stats').click()
+  await expect(page.locator('#state')).toHaveText('paused')
+  await seek(page, 4)
+  await page.evaluate(
+    (data) => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(new File([Uint8Array.from(data)], 'Film.SUP', { type: 'video/mp2t' }))
+      document.dispatchEvent(new DragEvent('drop', { dataTransfer }))
+    },
+    [...displaySet(3, true)],
+  )
+  await expect(page.locator('[data-xvp-bitmap]')).toBeVisible()
+  await expect(page.locator('#state')).toHaveText('paused')
+  expect(await page.locator('xvp-player').evaluate((player) => player.currentTime)).toBeCloseTo(
+    4,
+    1,
+  )
+})
+
+test('Blu-ray pictures survive seeks, delays and a broken replacement', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('#stats').click()
+  await expect(page.locator('#state')).toHaveText('paused')
+  await page.locator('#text-track').selectOption('')
+  const image = page.locator('[data-xvp-bitmap]')
+  const load = (data) =>
+    page.locator('xvp-player').evaluate(
+      ({ player }, bytes) => {
+        player.subtitles.load(Uint8Array.from(bytes))
+      },
+      [...data],
+    )
+  await load(Buffer.concat([displaySet(0, true), displaySet(2, false)]))
+  await expect(image).toBeVisible()
+  expect(
+    await image.evaluate((c) => [...c.getContext('2d').getImageData(5, 5, 1, 1).data]),
+  ).toEqual([255, 255, 255, 255])
+  await expect(load(displaySet(0, true).subarray(0, 25))).rejects.toThrow()
+  await expect(image).toBeVisible()
+  await seek(page, 3)
+  await expect(image).toHaveCount(0)
+  await page.locator('xvp-player').evaluate(({ player }) => player.subtitles.setDelay(2))
+  await expect(image).toBeVisible()
+  await seek(page, 0)
+  await expect(image).toHaveCount(0)
+  await seek(page, 2.5)
+  await expect(image).toBeVisible()
+  await loadSubtitles(page, null)
+  await expect(image).toHaveCount(0)
+})
+
 test('TTML follows relative timing through seeks and rejects unsafe replacements', async ({
   page,
 }) => {

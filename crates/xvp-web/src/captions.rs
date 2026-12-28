@@ -495,3 +495,53 @@ mod tests {
         assert_eq!(track.bytes, 3);
     }
 }
+
+/// A Blu-ray sidecar uses the same display sets as an embedded PGS track.
+/// Only a change of screen needs pixels to cross into the page.
+#[wasm_bindgen]
+pub struct DiscCaptions(captions::pictures::Sup);
+
+#[wasm_bindgen]
+impl DiscCaptions {
+    /// Index the file, leaving its objects compressed.
+    pub fn parse(file: &[u8]) -> Option<DiscCaptions> {
+        captions::pictures::Sup::parse(file).map(Self)
+    }
+
+    /// Whether a different set of pictures is on screen now.
+    pub fn update(&mut self, time: f64) -> bool {
+        self.0.update(time)
+    }
+
+    /// The next change in seconds.
+    pub fn next_change(&self) -> f64 {
+        self.0.next_change()
+    }
+
+    /// Pixel dimensions followed by left, top, width and height in shares of the video.
+    pub fn place(&self, index: usize) -> Option<Vec<f64>> {
+        let picture = self.0.pictures().get(index)?;
+        let place = picture.place;
+        Some(vec![
+            f64::from(picture.width),
+            f64::from(picture.height),
+            place.left,
+            place.top,
+            place.width,
+            place.height,
+        ])
+    }
+
+    /// Canvas ImageData takes straight RGBA.
+    pub fn rgba(&self, index: usize) -> Option<Vec<u8>> {
+        let picture = self.0.pictures().get(index)?;
+        let colors = picture
+            .colors()
+            .map(|argb| argb.rotate_left(8).to_be_bytes());
+        let mut pixels = Vec::with_capacity(picture.dots().len() * 4);
+        for &dot in picture.dots() {
+            pixels.extend_from_slice(&colors[usize::from(dot)]);
+        }
+        Some(pixels)
+    }
+}

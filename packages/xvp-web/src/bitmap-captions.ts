@@ -1,4 +1,4 @@
-import { BitmapSchedule } from '../generated/xvp.js'
+import { BitmapSchedule, type DiscCaptions } from '../generated/xvp.js'
 import { fitCues } from './caption-layout'
 import type { TextPacket } from './codecs'
 
@@ -6,19 +6,14 @@ export function bitmapCodec(codec: string) {
   return ['hdmv_pgs_subtitle', 'dvd_subtitle', 'dvb_subtitle'].includes(codec)
 }
 
-/** The worker sends one complete display set at a time. Honor explicit clear
- * events, including zero-duration sets. A text sidecar remains independent. */
-export class BitmapCaptions {
-  private schedule = new BitmapSchedule()
-  private buffers: Uint8Array<ArrayBuffer>[] = []
-  private displayed?: Uint8Array<ArrayBuffer>
+class BitmapPlane {
   private viewport = document.createElement('div')
-  private plane = this.viewport.appendChild(document.createElement('div'))
+  protected plane = this.viewport.appendChild(document.createElement('div'))
 
   private overlay?: HTMLElement
   private observer = new ResizeObserver(() => this.reserveDialogue())
 
-  constructor() {
+  constructor(private readonly inset = '--xvp-bitmap-inset') {
     this.viewport.style.cssText =
       'position:absolute;inset:0;container-type:size;pointer-events:none;z-index:-1'
     this.viewport.setAttribute('aria-hidden', 'true')
@@ -26,6 +21,105 @@ export class BitmapCaptions {
     this.observer.observe(this.plane)
     this.plane.style.cssText = 'position:absolute;left:50%;top:50%;translate:-50% -50%'
   }
+
+  attach(overlay: HTMLElement, picture: HTMLCanvasElement | HTMLVideoElement) {
+    this.overlay = overlay
+    if (!this.plane.childElementCount) {
+      this.viewport.remove()
+      overlay.style.removeProperty(this.inset)
+      return
+    }
+    if (this.viewport.parentElement !== overlay) overlay.prepend(this.viewport)
+    fitCues(this.plane, picture)
+  }
+
+  // Reserve space above lower-half image regions for unpositioned
+  // dialogue. Letterboxing changes this distance when the host resizes.
+  protected reserveDialogue() {
+    if (!this.overlay || !this.viewport.isConnected) return
+    const viewport = this.viewport.getBoundingClientRect()
+    let inset = 0
+    for (const canvas of this.plane.children) {
+      const area = canvas.getBoundingClientRect()
+      if (area.top > viewport.top + viewport.height / 2 && area.top < viewport.bottom)
+        inset = Math.max(inset, Math.ceil(viewport.bottom - area.top) + 4)
+    }
+    this.overlay.style.setProperty(this.inset, inset + 'px')
+  }
+
+  protected region(
+    rgba: Uint8ClampedArray<ArrayBuffer>,
+    w: number,
+    h: number,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ) {
+    const canvas = document.createElement('canvas')
+    canvas.dataset.xvpBitmap = ''
+    canvas.width = w
+    canvas.height = h
+    canvas.style.cssText = `position:absolute;left:${100 * x}%;top:${100 * y}%;width:${100 * width}%;height:${100 * height}%`
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('No subtitle canvas available.')
+    ctx.putImageData(new ImageData(rgba, w, h), 0, 0)
+    this.plane.append(canvas)
+  }
+
+  close() {
+    this.observer.disconnect()
+    this.overlay?.style.removeProperty(this.inset)
+    this.viewport.remove()
+    this.plane.replaceChildren()
+  }
+}
+
+/** A file stays seekable for as long as it is selected. */
+export class DiscPictures extends BitmapPlane {
+  constructor(private readonly track: DiscCaptions) {
+    super('--xvp-disc-inset')
+  }
+
+  get next() {
+    return this.track.next_change()
+  }
+
+  update(time: number, overlay: HTMLElement, picture: HTMLVideoElement | HTMLCanvasElement) {
+    if (this.track.update(time)) {
+      this.plane.replaceChildren()
+      for (let i = 0; ; i++) {
+        const place = this.track.place(i)
+        if (!place) break
+        const [w, h, x, y, width, height] = place
+        const rgba = this.track.rgba(i)!
+        this.region(
+          new Uint8ClampedArray(rgba.buffer as ArrayBuffer, rgba.byteOffset, rgba.length),
+          w!,
+          h!,
+          x!,
+          y!,
+          width!,
+          height!,
+        )
+      }
+      this.reserveDialogue()
+    }
+    this.attach(overlay, picture)
+  }
+
+  override close() {
+    this.track.free()
+    super.close()
+  }
+}
+
+/** The worker sends one complete display set at a time. Honor explicit clear
+ * events, including zero-duration sets. A text sidecar remains independent. */
+export class BitmapCaptions extends BitmapPlane {
+  private schedule = new BitmapSchedule()
+  private buffers: Uint8Array<ArrayBuffer>[] = []
+  private displayed?: Uint8Array<ArrayBuffer>
 
   push({ start, duration, data }: TextPacket, earliest: number) {
     this.discard(earliest)
@@ -52,31 +146,6 @@ export class BitmapCaptions {
     this.attach(overlay, picture)
   }
 
-  attach(overlay: HTMLElement, picture: HTMLCanvasElement) {
-    this.overlay = overlay
-    if (!this.plane.childElementCount) {
-      this.viewport.remove()
-      overlay.style.removeProperty('--xvp-bitmap-inset')
-      return
-    }
-    if (this.viewport.parentElement !== overlay) overlay.prepend(this.viewport)
-    fitCues(this.plane, picture)
-  }
-
-  // Reserve space above lower-half image regions for unpositioned
-  // dialogue. Letterboxing changes this distance when the host resizes.
-  private reserveDialogue() {
-    if (!this.overlay || !this.viewport.isConnected) return
-    const viewport = this.viewport.getBoundingClientRect()
-    let inset = 0
-    for (const canvas of this.plane.children) {
-      const area = canvas.getBoundingClientRect()
-      if (area.top > viewport.top + viewport.height / 2 && area.top < viewport.bottom)
-        inset = Math.max(inset, Math.ceil(viewport.bottom - area.top) + 4)
-    }
-    this.overlay.style.setProperty('--xvp-bitmap-inset', inset + 'px')
-  }
-
   // Read only the bounded, normalized little-endian output from worker.c.
   // Avoid allocating a transparent canvas at the full video resolution.
   private draw(data: Uint8Array<ArrayBuffer>) {
@@ -95,26 +164,15 @@ export class BitmapCaptions {
         y = word(),
         w = word(),
         h = word()
-      const canvas = document.createElement('canvas')
-      canvas.dataset.xvpBitmap = ''
-      canvas.width = w
-      canvas.height = h
-      canvas.style.cssText = `position:absolute;left:${(100 * x) / width}%;top:${(100 * y) / height}%;width:${(100 * w) / width}%;height:${(100 * h) / height}%`
       const rgba = new Uint8ClampedArray(data.buffer, data.byteOffset + offset, 4 * w * h)
       offset += rgba.length
-      const ctx = canvas.getContext('2d')
-      if (!ctx) throw new Error('No subtitle canvas available.')
-      ctx.putImageData(new ImageData(rgba, w, h), 0, 0)
-      this.plane.append(canvas)
+      this.region(rgba, w, h, x / width, y / height, w / width, h / height)
     }
   }
 
-  close() {
-    this.observer.disconnect()
-    this.overlay?.style.removeProperty('--xvp-bitmap-inset')
+  override close() {
+    super.close()
     this.schedule.free()
-    this.viewport.remove()
-    this.plane.replaceChildren()
     this.buffers = []
     this.displayed = undefined
   }

@@ -424,6 +424,37 @@ test('a list moves on by itself and leaves out what does not play', async ({ pag
   await expect(page.locator('#heading')).toHaveText('One')
 })
 
+test('adding the same subtitle file twice keeps one choice', async ({ page }) => {
+  await place(page, `<xvp-player src="${host.url}/a.mp4"></xvp-player>`)
+  await expect.poll(() => state(page)).toBe('paused')
+  await ask(page, (player) => {
+    for (let i = 0; i < 2; i++) {
+      const source = new File(['WEBVTT\n\n00:00.000 --> 01:00.000\nMine'], 'mine.vtt', {
+        lastModified: 1,
+      })
+      player.addSubtitles({ source, label: source.name })
+    }
+  })
+  await settings(page, /^Subtitles/)
+  await expect(page.getByRole('menuitemradio', { name: 'mine.vtt' })).toHaveCount(1)
+})
+
+test('a subtitle file above the size limit is rejected before reading', async ({ page }) => {
+  await place(page, `<xvp-player src="${host.url}/a.mp4"></xvp-player>`)
+  await expect.poll(() => state(page)).toBe('paused')
+  await ask(page, (player) => {
+    const source = new File([], 'large.sup')
+    Object.defineProperty(source, 'size', { value: 32 * 1024 * 1024 + 1 })
+    source.arrayBuffer = () => {
+      window.readLargeFile = true
+      return Promise.reject(new Error('Too large'))
+    }
+    player.addSubtitles({ source })
+  })
+  await expect(page.getByText('These subtitles can’t be read.').first()).toBeVisible()
+  expect(await page.evaluate(() => window.readLargeFile)).toBeFalsy()
+})
+
 test('a page can open titles itself and return to that of its markup', async ({ page }) => {
   await place(page, `<xvp-player src="${host.url}/a.mp4" heading="A film"></xvp-player>`)
   await expect.poll(() => state(page)).toBe('paused')

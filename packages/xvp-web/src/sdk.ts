@@ -1190,9 +1190,10 @@ export interface PlayerSubtitles {
   /** Select a unique HLS INSTREAM-ID. Use `select(index)` for ambiguous groups. */
   selectService(instreamId: string | null): void
   /**
-   * Supply a subtitle document of up to 2 MiB: SRT, WebVTT, ASS, SSA, text-only
+   * Supply Blu-ray picture subtitles (.sup) as bytes up to 32 MiB, or a text
+   * document of up to 2 MiB: SRT, WebVTT, ASS, SSA, text-only
    * media-time TTML, MicroDVD, SubViewer, SAMI, Scenarist (SCC), MPL2, VPlayer,
-   * JacoSub, MPSub, AQTitle, RealText, SBV and similar. Null clears it. Bytes
+   * JacoSub, MPSub, AQTitle, RealText, SBV and similar. Null clears it. Text bytes
    * are decoded by their byte order mark, as UTF-8, or else in the code page
    * of the browser language. Name an encoding to override that.
    */

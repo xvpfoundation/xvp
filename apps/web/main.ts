@@ -107,6 +107,7 @@ function load(next: Choice, resume?: { seconds: number; playing: boolean }) {
   player.open({
     source,
     title,
+    subtitles: next.subtitles?.map((text, i) => ({ source: text, default: !i })),
     options: {
       protocol: protocol ?? 'file',
       adaptive: protocol && adaptive,
@@ -123,9 +124,18 @@ function load(next: Choice, resume?: { seconds: number; playing: boolean }) {
 /** Open the same thing again. */
 const reload = (resume?: Parameters<typeof load>[1]) => load(choice, resume)
 
-/** A SoundFont is not media. It holds the instruments for MIDI files. */
-async function choose(media: File) {
-  if (!/\.sf2$/i.test(media.name)) return load({ source: media })
+function choose(files: File[]) {
+  const subtitles = files.filter(({ name }) => /\.(sup|srt|vtt|ass|ssa|ttml|dfxp)$/i.test(name))
+  const media = files.find((item) => !subtitles.includes(item))
+  if (media) {
+    if (/\.sf2$/i.test(media.name)) return void instrumentsForMidi(media)
+    return load({ source: media, subtitles })
+  }
+  for (const source of subtitles.reverse()) player.addSubtitles({ source })
+}
+
+/** A SoundFont holds the instruments for MIDI files. */
+async function instrumentsForMidi(media: File) {
   try {
     await setSoundFont(media)
   } catch (error) {
@@ -146,9 +156,9 @@ const urlDialog = setupURLDialog(load)
 
 button('open').onclick = () => file.click()
 file.onchange = () => {
-  const [media] = file.files ?? []
+  const files = [...(file.files ?? [])]
   file.value = ''
-  if (media) void choose(media)
+  choose(files)
 }
 document.ondragover = (event) => {
   if (!event.dataTransfer?.types.includes('Files')) return
@@ -161,8 +171,7 @@ document.ondragleave = (event) => {
 document.ondrop = (event) => {
   event.preventDefault()
   element('drop').hidden = true
-  const [media] = event.dataTransfer?.files ?? []
-  if (media) void choose(media)
+  choose([...(event.dataTransfer?.files ?? [])])
 }
 document.onkeydown = (event) => {
   const { target, code } = event
@@ -288,17 +297,22 @@ player.addEventListener('titlechange', ({ detail }) => {
   rename()
   render(xvp.playback)
 })
-void player.ready.then((loaded) => {
-  xvp = loaded
-  tracks = setupTracks(xvp)
-  tracks.reset(Boolean(choice.english))
-  stats.disabled = copy.disabled = false
-  element('engine').classList.add('ready')
-  xvp.subscribe(render)
-})
+void player.ready.then(
+  (loaded) => {
+    xvp = loaded
+    tracks = setupTracks(xvp)
+    tracks.reset(Boolean(choice.english))
+    stats.disabled = copy.disabled = false
+    element('engine').classList.add('ready')
+    xvp.subscribe(render)
+  },
+  (error) => {
+    if (player.isConnected) player.showMessage(error.message)
+  },
+)
 // The host can have chosen a file while the scripts loaded.
-const [early] = file.files ?? []
+const early = [...(file.files ?? [])]
 file.value = ''
-if (early) void choose(early)
+if (early.length) choose(early)
 else load(film)
 void library.connect()

@@ -45,12 +45,15 @@ export class PaintedCaptions {
   render(cues: readonly CaptionCue[], width: number, height: number) {
     const { ctx, canvas, overlay } = this
     if (!ctx) return
-    canvas.width = width
-    canvas.height = height
     this.empty = true
+    const pictures = overlay.querySelectorAll<HTMLCanvasElement>('canvas[data-xvp-bitmap]')
+    if (!cues.length && !pictures.length) return
     const look = getComputedStyle(overlay)
     if (look.display === 'none' || overlay.style.clipPath) return
-    const pictures = overlay.querySelectorAll<HTMLCanvasElement>('canvas[data-xvp-bitmap]')
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width
+      canvas.height = height
+    } else ctx.clearRect(0, 0, width, height)
     for (const picture of pictures) {
       const { left, top, width: w, height: h } = picture.style
       const [x, y, dx, dy] = [left, top, w, h].map((part) => parseFloat(part) / 100)

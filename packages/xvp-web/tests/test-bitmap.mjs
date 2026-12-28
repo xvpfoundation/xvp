@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 // Synthetic PGS display sets. A 120×32 image has two 50-pixel bars
 // separated by a transparent 20-pixel gap. A separate empty set clears it.
-function displaySet(t, show) {
+export function displaySet(t, show) {
   const segment = (type, bytes) => {
     const head = Buffer.alloc(13)
     head.write('PG')
