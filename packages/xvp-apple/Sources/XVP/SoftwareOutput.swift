@@ -198,6 +198,7 @@ final class SoftwareOutput {
     inventoryChanged = false
     return inventory
   }
+  var windowCaptions: WindowCaptions?
   private(set) var captions = CaptionTimeline()
   private(set) var broadcast = BroadcastTimeline()
   private var stopped: [UInt64] = []
@@ -359,6 +360,7 @@ final class SoftwareOutput {
   }
 
   func retire() {
+    windowCaptions = nil
     pictureOutput?.reset()
     bearer?.retire()
     bearer = nil
@@ -602,7 +604,7 @@ final class SoftwareOutput {
           }
         }
       }
-      guard let buffer = pending else { break }
+      guard var buffer = pending else { break }
       let time = buffer.presentationTimeStamp.seconds
       let now = clock.currentTime().seconds
       let beyondLimit = ready && !stepping && time > now + 0.4
@@ -670,6 +672,9 @@ final class SoftwareOutput {
           #if os(macOS) || os(tvOS)
             reserve.endBackpressure()
           #endif
+        }
+        if let windowCaptions {
+          buffer = windowCaptions.copy(buffer, cues: captions, composited: composited)
         }
         layer.sampleBufferRenderer.enqueue(buffer)
         #if os(macOS)

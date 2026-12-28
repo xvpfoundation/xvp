@@ -467,6 +467,22 @@ XVPOrder xvp_apple_v1_player_order(XVPPlayerCore *player);
 // those that a camera took on its side come decoded and upright. Ask for the deadline after
 // the last one: a picture can wait for its decoder or for room on the screen.
 void *xvp_apple_v1_player_sample(XVPPlayerCore *player, XVPLane lane);
+
+// A small window has only the picture. The callback lends one byte of coverage
+// per pixel, in rows from the top, until the call for this picture returns.
+typedef struct {
+    const uint8_t *pixels;
+    uint32_t width, height, ink, background;
+} XVPCaptionMask;
+typedef XVPCaptionMask (*XVPCaptionDraw)(void *owner, double seconds, XVPText text);
+void *xvp_apple_v1_player_captioned_picture(XVPPlayerCore *player, void *owner,
+                                            XVPCaptionDraw draw);
+// A decoder may need a picture again. Give the reader an owned copy with text.
+typedef struct XVPCaptionPool XVPCaptionPool;
+XVPCaptionPool *xvp_apple_v1_window_open(void);
+void *xvp_apple_v1_window_picture(XVPCaptionPool *pool, const void *pixels, double at,
+                                  double duration, XVPCaptionMask mask);
+void xvp_apple_v1_window_close(XVPCaptionPool *pool);
 // The next picture of the last preview, in decoding order. It is always encoded. The text of
 // the order says how to hold it: flip it left to right if it is mirrored, and then turn it
 // clockwise by so many quarters.

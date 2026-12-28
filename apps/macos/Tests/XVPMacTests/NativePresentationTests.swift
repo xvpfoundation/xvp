@@ -80,6 +80,78 @@ import Testing
     }
   }
 
+  @Test func theNativePanelShowsTheSelectedSubtitles() async throws {
+    _ = NSApplication.shared
+    let video = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .appending(path: "../../../../testdata/Clip.mp4").standardizedFileURL
+    let session = Session(isPrivate: true)
+    session.player.isMuted = true
+    let host = PlayerWindowController(session: session)
+    defer { host.discard() }
+    session.open([video])
+    host.bringToFront()
+    let player = session.player
+    let pip = player.pictureInPicture
+    for _ in 0..<120 where !pip.isPossible {
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    try #require(pip.isPossible)
+    player.pause()
+    host.window.setContentSize(CGSize(width: 960, height: 540))
+    host.window.center()
+    try await Task.sleep(for: .milliseconds(350))
+    let source = try #require(videoLayer(in: host.window.contentView?.layer))
+    let context = CIContext()
+    func pixels() -> [UInt8]? {
+      guard let frame = source.sampleBufferRenderer.displayedPixelBuffer() else { return nil }
+      let image = CIImage(cvPixelBuffer: frame)
+      let width = Int(image.extent.width)
+      let height = Int(image.extent.height)
+      var data = [UInt8](repeating: 0, count: width * height * 4)
+      context.render(
+        image, toBitmap: &data, rowBytes: width * 4, bounds: image.extent,
+        format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+      return data
+    }
+    func waitForPicture(_ name: String, _ matches: ([UInt8]) -> Bool) async throws -> [UInt8] {
+      let end = ContinuousClock.now + .seconds(3)
+      while ContinuousClock.now < end {
+        if let frame = pixels(), matches(frame) { return frame }
+        try await Task.sleep(for: .milliseconds(50))
+      }
+      let frame = try #require(pixels())
+      #expect(matches(frame), "\(name) at \(player.currentTime)")
+      return frame
+    }
+    // A completed seek can still leave the previous picture on the display layer.
+    let first = try await waitForPicture("first picture") { _ in true }
+    try await player.seek(to: 1)
+    let data = Data("WEBVTT\n\n00:00.500 --> 00:01.500\nالعربية English\n".utf8)
+    let track = try await player.addSubtitles(data, label: "Text")
+    player.selectedSubtitleTrack = track
+    let before = try await waitForPicture("original") { $0 != first }
+    pip.start()
+    try await Task.sleep(for: .seconds(1))
+    try #require(pip.isActive)
+    let half = before.count / 2
+    let shown = try await waitForPicture("subtitles in the small window") {
+      $0.suffix(half) != before.suffix(half)
+    }
+    player.subtitleDelay = 2
+    let delayed = try await waitForPicture("delayed subtitles") {
+      $0.suffix(half) != shown.suffix(half)
+    }
+    let unchanged = shown.prefix(half) == delayed.prefix(half)
+    #expect(unchanged)
+    player.subtitleDelay = 0
+    _ = try await waitForPicture("subtitles after reset") { $0 == shown }
+    try await checkReturn(of: session, source: source)
+    try await Task.sleep(for: .seconds(1))
+    _ = try await waitForPicture("original picture on return") { $0 == before }
+    #expect(!pip.isActive)
+    #expect(!session.isPlaying)
+  }
+
   @Test func playbackContinuesAcrossNativeReturn() async throws {
     _ = NSApplication.shared
     let video = URL(fileURLWithPath: #filePath).deletingLastPathComponent()

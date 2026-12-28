@@ -32,7 +32,7 @@ import VideoToolbox
     return try Self.gray(layer)
   }
 
-  static func gray(_ layer: AVSampleBufferDisplayLayer) throws -> UInt8 {
+  static func picture(_ layer: AVSampleBufferDisplayLayer) throws -> CVPixelBuffer {
     guard let shown = layer.sampleBufferRenderer.displayedPixelBuffer() else {
       throw Stalled(description: "No picture.")
     }
@@ -46,6 +46,11 @@ import VideoToolbox
     let buffer = try #require(plain)
     #expect(
       VTPixelTransferSessionTransferImage(try #require(session), from: shown, to: buffer) == 0)
+    return buffer
+  }
+
+  static func gray(_ layer: AVSampleBufferDisplayLayer) throws -> UInt8 {
+    let buffer = try picture(layer)
     CVPixelBufferLockBaseAddress(buffer, .readOnly)
     defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
     let base = try #require(CVPixelBufferGetBaseAddressOfPlane(buffer, 0))

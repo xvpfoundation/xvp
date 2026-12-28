@@ -104,7 +104,7 @@ private struct PictureArea: View {
       .accessibilityLabel(session.title)
       .accessibilityHidden(session.isMusic)
       .overlay(alignment: .top) {
-        if !session.player.secondaryCues.isEmpty {
+        if !session.player.pictureInPicture.isActive, !session.player.secondaryCues.isEmpty {
           let style =
             look.followsSystem ? SubtitleStyle.system(size: letters) : look.style(size: letters)
           Text(session.player.secondaryCues.map(\.text).joined(separator: "\n"))

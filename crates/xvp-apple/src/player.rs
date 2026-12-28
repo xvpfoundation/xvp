@@ -807,7 +807,7 @@ impl Core {
     /// One picture, or some sound that belongs together.
     fn sample(&mut self, lane: Lane) -> Option<SampleBuffer> {
         if lane == Lane::Picture {
-            return self.picture();
+            return self.picture(None);
         }
         loop {
             let packets = self.sounds()?;
@@ -820,7 +820,7 @@ impl Core {
 
     /// The next picture, encoded as it came. Only one that is not upright, or that gets
     /// subtitles drawn on it, is decoded here.
-    fn picture(&mut self) -> Option<SampleBuffer> {
+    fn picture(&mut self, window: Option<&CaptionDrawer>) -> Option<SampleBuffer> {
         if self.trouble.is_some() || self.is_full() {
             return None;
         }
@@ -837,7 +837,7 @@ impl Core {
                     continue;
                 }
                 if packet.fresh || self.begins {
-                    self.draws = self.player.draws();
+                    self.draws = window.is_some() || self.player.draws();
                     self.begins = false;
                 }
                 if packet.format.track.orientation().is_upright() && !self.draws {
@@ -873,6 +873,10 @@ impl Core {
                     self.losses = 0;
                     let drawing = self.player.drawing(at - self.offset);
                     sample.draw(drawing.iter().map(AsRef::as_ref));
+                    if let Some(window) = window {
+                        let time = at - self.offset;
+                        window.draw(&mut sample, time, &self.player.text_at(time));
+                    }
                     self.given.push((at, drawing));
                     return Some(sample);
                 }
@@ -1447,6 +1451,114 @@ pub unsafe extern "C" fn xvp_apple_v1_player_sample(player: *mut Core, output: u
         with(player, |core| {
             let lane = lane(output)?;
             core.attempt(|core| core.sample(lane)).flatten()
+        })
+    };
+    sample.map_or(ptr::null_mut(), SampleBuffer::into_raw)
+}
+
+/// A mask of text from the host, in the colors of the viewer.
+#[repr(C)]
+pub struct CaptionMask {
+    pixels: *const u8,
+    width: u32,
+    height: u32,
+    ink: u32,
+    background: u32,
+}
+
+type Draw = extern "C" fn(*mut c_void, f64, Text) -> CaptionMask;
+
+struct CaptionDrawer {
+    owner: *mut c_void,
+    draw: Draw,
+}
+
+impl CaptionDrawer {
+    #[expect(unsafe_code, reason = "the host lends the mask for this call")]
+    fn draw(&self, sample: &mut SampleBuffer, at: Time, text: &str) {
+        let mask = (self.draw)(self.owner, at.as_seconds(), text.as_bytes().into());
+        // SAFETY: The callback lends the mask until this picture is done.
+        unsafe { mask.paint(sample) };
+    }
+}
+
+impl CaptionMask {
+    #[expect(unsafe_code, reason = "the caller lends the mask")]
+    unsafe fn paint(&self, sample: &mut SampleBuffer) {
+        let mask = self;
+        if mask.pixels.is_null() || mask.width > 640 || mask.height > 320 {
+            return;
+        }
+        let size = (mask.width as usize, mask.height as usize);
+        // SAFETY: The host keeps these rows until the call for this picture returns.
+        let pixels = unsafe { slice::from_raw_parts(mask.pixels, size.0 * size.1) };
+        sample.caption(pixels, size, mask.ink, mask.background);
+    }
+}
+
+/// A pool for the reader, only while the small window has text to show.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub extern "C" fn xvp_apple_v1_window_open() -> *mut sample::Frames {
+    contain(sample::Frames::copier)
+        .flatten()
+        .map_or(ptr::null_mut(), |frames| Box::into_raw(Box::new(frames)))
+}
+
+/// # Safety
+/// The pool belongs to this caller. The reader lends the pixel buffer and mask
+/// until the call returns and releases the returned sample buffer.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_window_picture(
+    pool: *mut sample::Frames,
+    pixels: *const c_void,
+    at: f64,
+    duration: f64,
+    mask: CaptionMask,
+) -> *mut c_void {
+    let copy = contain(|| {
+        let at = Time::from_seconds(at)?;
+        let duration = Time::from_seconds(duration)?;
+        // SAFETY: The caller lends these exclusively.
+        unsafe {
+            let mut sample = pool.as_mut()?.copy(pixels, at, duration)?;
+            mask.paint(&mut sample);
+            Some(sample)
+        }
+    });
+    copy.flatten()
+        .map_or(ptr::null_mut(), SampleBuffer::into_raw)
+}
+
+/// # Safety
+/// The pool comes from `window_open` and is no longer in use.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_window_close(pool: *mut sample::Frames) {
+    if !pool.is_null() {
+        // SAFETY: This is the only owner of the pool.
+        drop(unsafe { Box::from_raw(pool) });
+    }
+}
+
+/// The next picture for a small window. The caller releases it.
+///
+/// # Safety
+/// Calls are serial. The host keeps the owner and any mask of width × height
+/// bytes alive throughout this call, and does not call the player from `draw`.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_player_captioned_picture(
+    player: *mut Core,
+    owner: *mut c_void,
+    draw: Draw,
+) -> *mut c_void {
+    let window = CaptionDrawer { owner, draw };
+    // SAFETY: The host lends the player and window exclusively.
+    let sample = unsafe {
+        with(player, |core| {
+            core.attempt(|core| core.picture(Some(&window))).flatten()
         })
     };
     sample.map_or(ptr::null_mut(), SampleBuffer::into_raw)

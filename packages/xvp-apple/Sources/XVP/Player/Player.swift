@@ -251,6 +251,7 @@ public final class Player {
       route?.choose(externalChoice == nil ? newValue?.id : nil, of: .subtitles)
       loadExternalCues()
       showExternalCues()
+      updateWindowText()
     }
   }
 
@@ -262,6 +263,7 @@ public final class Player {
     didSet {
       for route in routes { route.setSubtitleDelay(subtitleDelay) }
       showExternalCues()
+      updateWindowText()
     }
   }
 
@@ -279,12 +281,16 @@ public final class Player {
     set {
       secondaryChoice = availableSecondarySubtitles.first { $0.id == newValue?.id }?.id
       showExternalCues()
+      updateWindowText()
     }
   }
 
   /// Positive values show the second language later.
   public var secondarySubtitleDelay: TimeInterval = 0 {
-    didSet { showExternalCues() }
+    didSet {
+      showExternalCues()
+      updateWindowText()
+    }
   }
 
   /// The text in the second language at the current position.
@@ -822,6 +828,7 @@ public final class Player {
         followSystem()
         chooseKeptTracks()
         chooseFirstSubtitles()
+        if pictureInPicture.isActive, !hasWindowText { updateWindowText() }
         changeSound()
         goToTelevision()
         announceTracks()
@@ -1628,6 +1635,7 @@ public final class Player {
       externalChoice = nil
       tell(.subtitlesFailed(track, error))
     }
+    updateWindowText()
   }
 
   private func showExternalCues() {
@@ -1668,7 +1676,45 @@ public final class Player {
 
   @ObservationIgnored private var isInBackground = false
 
-  func pictureInPictureChanged() { updatePicture() }
+  func pictureInPictureChanged() {
+    updatePicture()
+    updateWindowText()
+  }
+
+  @ObservationIgnored var windowStyle = WindowText()
+
+  var hasWindowText: Bool {
+    (route as? EngineRoute)?.hasWindowText == true || classic?.software?.windowCaptions != nil
+  }
+
+  func setWindowText(_ text: WindowText?) {
+    if let engine = route as? EngineRoute { return engine.setWindowText(text) }
+    guard let output = classic?.software, text != nil || output.windowCaptions != nil else {
+      return
+    }
+    output.windowCaptions = text.map(WindowCaptions.init)
+    // The reader has no new frame to deliver while paused. Refill at the same
+    // position only for a seekable film and never interrupt an outstanding seek.
+    if status == .paused, seekTarget == nil, !isPlaying, timeline?.seekableRange != nil {
+      seek(to: currentTime)
+    }
+  }
+
+  func updateWindowText() {
+    let track = selectedSubtitleTrack
+    let bitmap = ["hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle"]
+    let text = track.map { !bitmap.contains($0.codec) } ?? false
+    guard pictureInPicture.isActive, text || secondary != nil else {
+      setWindowText(nil)
+      return
+    }
+    var lines = windowStyle
+    lines.primary = external?.timeline
+    lines.delay = subtitleDelay
+    lines.secondary = secondary?.timeline
+    lines.secondaryDelay = secondarySubtitleDelay
+    setWindowText(lines)
+  }
 
   /// Whether the source has begun and has no picture. AVPlayer says that too early.
   var hasOnlySound: Bool {

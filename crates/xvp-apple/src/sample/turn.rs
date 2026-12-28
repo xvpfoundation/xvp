@@ -264,6 +264,28 @@ impl Frames {
         turner.flatten().map(|turner| Self(turner.unlimited()))
     }
 
+    /// The reader has already turned the picture. The decoder can still refer to
+    /// its pixels, so draw on a private copy even when it is upright.
+    pub fn copier() -> Option<Self> {
+        Turner::new(Orientation::default()).map(|turner| Self(turner.unlimited()))
+    }
+
+    /// # Safety
+    /// The reader holds this pixel buffer for the duration of the call.
+    #[allow(unsafe_code)]
+    pub unsafe fn copy(
+        &mut self,
+        picture: *const c_void,
+        at: Time,
+        duration: Time,
+    ) -> Option<SampleBuffer> {
+        // SAFETY: The caller holds the picture.
+        let picture = unsafe { self.turn(picture) }?;
+        let description = picture.described(None)?;
+        let timing = Timing::new(at, duration);
+        Owned::<Sample>::decoded(&picture, &description, &timing).map(SampleBuffer)
+    }
+
     /// An upright copy.
     ///
     /// # Safety

@@ -250,8 +250,19 @@ struct PlayerCore: ~Copyable {
   }
 
   /// The next sample for a renderer, or nil if it has every one that is here, or enough.
-  func nextSample(for lane: Lane) -> CMSampleBuffer? {
-    owned(xvp_apple_v1_player_sample(pointer, lane.bridged))
+  func nextSample(for lane: Lane, captions: WindowCaptions? = nil) -> CMSampleBuffer? {
+    if lane == .picture, let captions {
+      return withExtendedLifetime(captions) {
+        let owner = Unmanaged.passUnretained(captions).toOpaque()
+        return owned(
+          xvp_apple_v1_player_captioned_picture(pointer, owner) { owner, time, text in
+            guard let owner else { return XVPCaptionMask() }
+            let captions = Unmanaged<WindowCaptions>.fromOpaque(owner).takeUnretainedValue()
+            return captions.draw(at: time, embedded: String(text))
+          })
+      }
+    }
+    return owned(xvp_apple_v1_player_sample(pointer, lane.bridged))
   }
 
   /// Whether it is time to prepare what comes after this source.

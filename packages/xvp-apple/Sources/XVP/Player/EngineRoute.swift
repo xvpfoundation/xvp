@@ -334,6 +334,14 @@ import VideoToolbox
     }
   }
 
+  private(set) var hasWindowText = false
+
+  func setWindowText(_ text: WindowText?) {
+    guard text != nil || hasWindowText else { return }
+    hasWindowText = text != nil
+    perform { $0.setWindowText(text, $1) }
+  }
+
   func setSubtitleDelay(_ delay: TimeInterval) {
     subtitleDelay = MediaTime(seconds: delay) ?? .zero
     if let track = chosen[.subtitles] { choose(track, of: .subtitles) }

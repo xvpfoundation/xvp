@@ -340,7 +340,7 @@ The message of a date range is in its `attributes`, such as `SCTE35-OUT`. `playe
 ## Limits
 
 - Video over AirPlay and FairPlay need the route `.system`.
-- Subtitles that are text are not part of the picture in Picture in Picture.
+- On Mac, iPhone and iPad, the `.engine` and `.reader` routes can show text in Picture in Picture. Both use the subtitle colors and a system font sized for the small window.
 - Picture in Picture on Apple TV needs the route `.system`.
 - There are no downloads on Apple TV. The system deletes the files of an app there whenever it needs the room.
 - Ad breaks, CMCD, session data and the events of a manifest need the route `.engine`. On `.system`, AVPlayer plays the breaks by itself.
