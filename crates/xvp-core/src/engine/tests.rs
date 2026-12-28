@@ -1746,10 +1746,28 @@ fn smooth_streaming_media_still_says_how_to_read_it() {
 
 #[test]
 fn a_page_instead_of_a_manifest_is_refused() {
-    let mut host = Host::new(|_, _| Ok(8_000));
-    host.source = ("<html>Sign in</html>").into();
-    host.play();
-    assert!(matches!(host.error, Some(Error::Media(_))));
+    let page = "The address leads to a web page.";
+    let other = "The address does not lead to a stream.";
+    for (source, reason) in [
+        ("<html>Sign in</html>", page),
+        ("\u{feff}\n<!DOCTYPE HTML><title>Sign in<br>", page),
+        ("<?xml version=\"1.0\"?>\n<!DOCTYPE html><html/>", page),
+        ("{\"error\":\"Not in your country\"}", other),
+        ("", other),
+        ("<html", page),
+        ("<html\nlang=\"en\">Sign in</html>", page),
+        ("<MPD><Period></MPD>", "Malformed DASH XML."),
+        // A manifest can name its namespace like a page.
+        (
+            "<html:MPD xmlns:html=\"a\"><html:Period></html:MPD>",
+            "Malformed DASH XML.",
+        ),
+    ] {
+        let mut host = Host::new(|_, _| Ok(8_000));
+        host.source = source.into();
+        host.play();
+        assert_eq!(host.error, Some(Error::Media(reason)), "{source}");
+    }
     // Nor may a stream reach for files of the device.
     let mut host = Host::new(|_, _| Ok(8_000));
     host.source = "#EXTM3U\n#EXTINF:2,\nfile:///etc/passwd\n#EXT-X-ENDLIST".into();
