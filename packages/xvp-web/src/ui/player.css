@@ -1423,8 +1423,7 @@ kbd {
   @media (hover: hover) {
     .bar button:not(:disabled):hover,
     ::slotted(:is(button, a):is([slot='controls'], [slot='top']):hover) {
-      background: Highlight;
-      color: HighlightText;
+      background: ButtonFace;
       border-color: Highlight;
     }
   }

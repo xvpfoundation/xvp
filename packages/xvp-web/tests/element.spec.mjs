@@ -1203,9 +1203,13 @@ test('buttons, volume, focus and subtitles stay visible in a contrast theme', as
     expect(ccOn.lines, `${colorScheme} subtitle icon`).toBe(true)
     await page.locator('#play').press('c')
     await expect(page.locator('#cc')).toHaveAttribute('aria-pressed', 'false')
-    await expect
-      .poll(() => page.locator('#cc').evaluate((el) => getComputedStyle(el).backgroundColor))
-      .not.toBe(ccOn.bg)
+    // The pointer on the button may not look like subtitles that are on.
+    await page.locator('#cc').hover()
+    const off = await page.locator('#cc').evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map(({ finished }) => finished))
+      return getComputedStyle(el).backgroundColor
+    })
+    expect(off, `${colorScheme} subtitles off`).not.toBe(ccOn.bg)
     await page.locator('#play').press('c')
     await expect(page.locator('#cc')).toHaveAttribute('aria-pressed', 'true')
 
