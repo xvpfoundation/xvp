@@ -50,6 +50,8 @@ function clear(track: TextTrack) {
  */
 export class FloatingWindow {
   private drawn?: DrawnVideo
+  private returned?: () => void
+  private retire?: () => void
   private opening?: AbortController
   /** Whether the element of the drawn picture is in the window. */
   private out = false
@@ -76,6 +78,7 @@ export class FloatingWindow {
 
   async enter() {
     if (this.open) return
+    this.retire?.()
     const { video } = this.floor
     if (!this.supports(video)) throw new Error('Picture in Picture is unavailable.')
     this.opening?.abort()
@@ -84,6 +87,7 @@ export class FloatingWindow {
       if (video) {
         await video.requestPictureInPicture()
         if (signal.aborted) await leave(video)
+        else this.follow(video)
       } else await this.enterDrawn(signal)
     } finally {
       if (this.opening?.signal === signal) this.opening = undefined
@@ -104,37 +108,58 @@ export class FloatingWindow {
       await new Promise((resolve) => setTimeout(resolve, 25))
       signal.throwIfAborted()
     }
-    files.elsewhere = true
-    files.plane.hide()
     const { look } = this.floor
     const drawn = new DrawnVideo(files.canvas, captions.overlay, () => captions.active, look)
+    files.elsewhere = true
+    files.plane.hide()
     const { element } = drawn
     element.style.cssText =
       'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:-1'
     mount.append(element)
-    try {
-      await drawn.open(signal)
-      await element.requestPictureInPicture()
-      if (signal.aborted) await leave(element)
-      signal.throwIfAborted()
-    } catch (error) {
-      files.elsewhere = this.out
-      drawn.close()
-      throw error
-    }
-    this.drawn = drawn
-    this.out = this.running = true
-    this.leaving = false
-    element.style.zIndex = ''
     const events = new AbortController()
     const on = (type: string, run: () => void) =>
       element.addEventListener(type, run, { signal: events.signal })
-    on('pause', () => this.pressed(false))
-    on('play', () => this.pressed(true))
-    on('leavepictureinpicture', () => this.left(drawn, events))
-    addEventListener('pagehide', this.exit)
-    this.floor.display.elsewhere = true
-    this.floor.floated(true)
+    // The browser can return to the tab before the request resolves.
+    let returned = false
+    const back = () => {
+      returned = true
+      if (this.drawn === drawn) this.left(drawn, events)
+    }
+    on('leavepictureinpicture', back)
+    try {
+      await drawn.open(signal)
+      const window = await element.requestPictureInPicture()
+      if (signal.aborted) await leave(element)
+      signal.throwIfAborted()
+      if (returned || document.pictureInPictureElement === null) return
+      const resize = () => {
+        if (drawn.fit(window)) this.floor.wake()
+      }
+      window?.addEventListener('resize', resize, { signal: events.signal })
+      this.drawn = drawn
+      this.returned = back
+      this.out = this.running = true
+      this.leaving = false
+      element.style.zIndex = ''
+      on('pause', () => this.pressed(false))
+      on('play', () => this.pressed(true))
+      // Paused playback has no next frame to notice a missed leave event.
+      const restored = () => {
+        if (document.pictureInPictureElement === null) back()
+      }
+      addEventListener('focus', restored, { signal: events.signal })
+      document.addEventListener('visibilitychange', restored, { signal: events.signal })
+      addEventListener('pagehide', this.exit)
+      this.floor.display.elsewhere = true
+      this.floor.floated(true)
+      if (window) resize()
+    } finally {
+      if (this.drawn !== drawn) {
+        events.abort()
+        files.elsewhere = this.out
+        drawn.close()
+      }
+    }
   }
 
   /** The window's own button acts on the element. */
@@ -146,19 +171,31 @@ export class FloatingWindow {
   }
 
   private left(drawn: DrawnVideo, events: AbortController) {
+    this.returned = this.drawn = undefined
     this.out = false
     this.floor.files.elsewhere = false
     this.floor.display.elsewhere = false
     removeEventListener('pagehide', this.exit)
+    clearTimeout(this.nudged)
+    this.nudged = 0
+    events.abort()
+    if (this.leaving) drawn.close()
+    else {
+      // Native Close can pause just after leaving. Back to Tab keeps playing.
+      // Stop listening as soon as another source or window takes over.
+      const { element } = drawn
+      element.style.zIndex = '-1'
+      const pause = () => this.pressed(false)
+      element.addEventListener('pause', pause, { once: true })
+      this.retire = () => {
+        clearTimeout(timer)
+        this.retire = undefined
+        element.removeEventListener('pause', pause)
+        drawn.close()
+      }
+      const timer = setTimeout(this.retire, 200)
+    }
     this.floor.floated(false)
-    drawn.element.style.zIndex = '-1'
-    // The button that closes the window also pauses the element, and the one that goes
-    // back to the page does not. The pause can come after this event.
-    setTimeout(() => {
-      if (this.drawn === drawn) this.drawn = undefined
-      events.abort()
-      drawn.close()
-    }, 200)
   }
 
   /** Bring the window up to date, once for each refresh of the player. */
@@ -169,6 +206,8 @@ export class FloatingWindow {
     if (!drawn || !this.out) return
     if (video || audioOnly || files.state === 'error') return void this.exit()
     const { element } = drawn
+    // The browser can restore the tab without delivering the leave event.
+    if (document.pictureInPictureElement === null) return this.returned?.()
     const playing = active?.playing ?? false
     if (playing !== this.running) {
       this.running = playing
@@ -195,7 +234,9 @@ export class FloatingWindow {
     }, 150)
     if (element.paused)
       element.play().then(
-        () => drawn.refresh(),
+        () => {
+          if (this.drawn === drawn) drawn.refresh()
+        },
         () => {},
       )
   }
@@ -222,6 +263,7 @@ export class FloatingWindow {
   }
 
   readonly exit = async () => {
+    this.retire?.()
     this.opening?.abort(new DOMException('Source closed.', 'AbortError'))
     this.opening = undefined
     const element = this.streamed ?? (this.out ? this.drawn?.element : undefined)
@@ -231,6 +273,8 @@ export class FloatingWindow {
     // A stream's element belongs to a source that can be gone in a moment.
     if (this.streamed) this.follow()
     await gone
+    if (this.drawn?.element === element && document.pictureInPictureElement === null)
+      this.returned?.()
   }
 }
 

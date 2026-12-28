@@ -33,7 +33,8 @@ export function createView() {
   }
   song.stage.append(song.cover, h('div', {}, song.title, song.artist), song.canvas)
   const awayText = h('span')
-  const away = h('div', { id: 'away', part: 'away', hidden: true }, icon('pip'), awayText)
+  const restore = h('button', { type: 'button' })
+  const away = h('div', { id: 'away', part: 'away', hidden: true }, icon('pip'), awayText, restore)
   const surface = h('div', { id: 'surface' })
   const shade = h('div', { id: 'shade', part: 'shade' })
 
@@ -115,7 +116,7 @@ export function createView() {
     '.vtt,.srt,.ass,.ssa,.ttml,.dfxp,.xml,.sub,.sup,.smi,.sami,.scc,.sbv,.mpl,.mpl2,.txt,.jss,.aqt,.pjs,.psb,.rt,.dks,.mpsub'
 
   const stage = h('div', { id: 'stage', part: 'stage', tabindex: '-1' })
-  stage.append(song.stage, screen, poster, away, surface, shade, notice, bump, start, controls)
+  stage.append(song.stage, screen, poster, surface, away, shade, notice, bump, start, controls)
   stage.append(skip, unmute, statistics, tip, menu, shortcuts, picker)
   return {
     stage,
@@ -127,6 +128,7 @@ export function createView() {
     song,
     away,
     awayText,
+    restore,
     surface,
     notice,
     status,
@@ -185,6 +187,7 @@ export function translate(view: View, words: Words) {
   view.seek.ariaLabel = transport.seek
   view.volume.ariaLabel = transport.volume
   view.awayText.textContent = words.say('floating')
+  view.restore.textContent = transport.exitPip
   view.retry.textContent = words.say('retry')
   view.live.lastElementChild!.textContent = transport.live
   view.live.ariaLabel = transport.jumpLive

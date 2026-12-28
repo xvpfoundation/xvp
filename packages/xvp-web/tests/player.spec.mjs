@@ -1,5 +1,6 @@
 import { ask, expect, loaded, loadSubtitles, test, toggle } from './browser.mjs'
 import { cutSound } from './avi-media.mjs'
+import { displaySet } from './test-bitmap.mjs'
 import { encode } from './encode.mjs'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -748,6 +749,123 @@ const inWindow = (page) =>
 const float = (page, on) => ask(page, ({ player }, open) => player.setPictureInPicture(open), on)
 const setStyle = (page, style) =>
   ask(page, ({ player }, look) => player.picture.setStyle(look), style)
+
+test('a window closed during entry leaves the player in the tab', async ({ page, browserName }) => {
+  test.skip(await windowless(page, browserName), 'This browser has no floating window.')
+  await toggle(page)
+  const state = await ask(page, async ({ player }) => {
+    const video = HTMLVideoElement.prototype
+    const request = video.requestPictureInPicture
+    video.requestPictureInPicture = async function () {
+      const result = await request.call(this)
+      await document.exitPictureInPicture()
+      return result
+    }
+    try {
+      await player.setPictureInPicture(true)
+      return player.playback.pictureInPicture
+    } finally {
+      video.requestPictureInPicture = request
+    }
+  })
+  expect(state).toBe(false)
+  await expect(page.locator('#away')).toBeHidden()
+  await expect(page.locator('#screen video')).toHaveCount(0)
+})
+
+test('the tab brings the picture back, even after several fast returns', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(await windowless(page, browserName), 'This browser has no floating window.')
+  await toggle(page)
+  for (let i = 0; i < 3; i++) {
+    await float(page, true)
+    const back = page.locator('#away button')
+    await expect(back).toHaveAccessibleName('Exit Picture in Picture')
+    await back.click()
+    await expect(page.locator('#away')).toBeHidden()
+    await expect(page.locator('#state')).toHaveText('playing')
+  }
+  await expect(page.locator('#screen video')).toHaveCount(0)
+})
+
+test('a previous floating video cannot pause the next one', async ({ page, browserName }) => {
+  test.skip(await windowless(page, browserName), 'This browser has no floating window.')
+  await toggle(page)
+  await float(page, true)
+  const state = await ask(page, async (element) => {
+    const { player } = element
+    const previous = element.shadowRoot.pictureInPictureElement
+    await player.setPictureInPicture(false)
+    await player.setPictureInPicture(true)
+    previous.pause()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    return player.playback.state
+  })
+  expect(state).toBe('playing')
+})
+
+test('a paused floating window shows and clears disc subtitles', async ({ page, browserName }) => {
+  test.skip(await windowless(page, browserName), 'This browser has no floating window.')
+  await float(page, true)
+  const white = () =>
+    ask(page, (element) => {
+      const video = element.shadowRoot.pictureInPictureElement
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.drawImage(video, 0, 0, 160, 90)
+      return Math.min(...ctx.getImageData(72, 76, 1, 1).data.slice(0, 3)) > 230
+    })
+  await expect.poll(white).toBe(false)
+  await ask(
+    page,
+    ({ player }, data) => {
+      player.subtitles.select(null)
+      player.subtitles.load(Uint8Array.from(data))
+    },
+    [...displaySet(0, true)],
+  )
+  await expect.poll(white).toBe(true)
+  await ask(page, ({ player }) => player.subtitles.setDelay(3))
+  await expect.poll(white).toBe(false)
+  await ask(page, ({ player }) => player.subtitles.setDelay(0))
+  await expect.poll(white).toBe(true)
+  await ask(page, ({ player }) => player.subtitles.load(null))
+  await expect.poll(white).toBe(false)
+  await expect(page.locator('#state')).toHaveText('paused')
+})
+
+test('a return without a leave event releases the floating video', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(await windowless(page, browserName), 'This browser has no floating window.')
+  for (const state of ['playing', 'paused']) {
+    await toggle(page)
+    await expect(page.locator('#state')).toHaveText(state)
+    await float(page, true)
+    await ask(
+      page,
+      async (element, paused) => {
+        const video = element.shadowRoot.pictureInPictureElement
+        video.addEventListener(
+          'leavepictureinpicture',
+          (event) => event.stopImmediatePropagation(),
+          {
+            capture: true,
+          },
+        )
+        if (paused) await new Promise((resolve) => setTimeout(resolve, 500))
+        await document.exitPictureInPicture()
+        if (paused) window.dispatchEvent(new Event('focus'))
+      },
+      state === 'paused',
+    )
+    await expect(page.locator('#away')).toBeHidden()
+    await expect(page.locator('#screen video')).toHaveCount(0)
+    await expect(page.locator('#state')).toHaveText(state)
+  }
+})
 
 test('the floating window takes each new shape', async ({ page, browserName }) => {
   test.skip(await windowless(page, browserName), 'This browser has no floating window.')
