@@ -148,7 +148,8 @@ extension PlayerSoundTests {
     for _ in 0..<100 where player.classic?.requestedPosition == nil { await Task.yield() }
     try breakReader(player)
     try await seek.value
-    #expect(player.activeRoute == .engine && player.status == .paused)
+    #expect(player.activeRoute == .engine)
+    #expect(player.status == .paused)
     #expect(abs(player.currentTime - 8) < 0.05, "\(player.currentTime)")
   }
 
