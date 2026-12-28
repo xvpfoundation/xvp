@@ -2,6 +2,7 @@
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 import { latest } from './data/releases.mjs'
@@ -454,7 +455,13 @@ test('local videos use the SDK without transmitting the file or its name', async
 
   // The SDK bundle, the favicon and another size of the site's poster can load meanwhile.
   const bundle = readdirSync('dist/sdk/assets').map((file) => '/sdk/assets/' + file)
-  const own = ['/sdk/index.js', '/guide/svg/favicon.svg', ...bundle, ...(await posters(page))]
+  const hash = createHash('sha256').update(readFileSync('dist/sdk/index.js')).digest('hex')
+  const own = [
+    `/sdk/index.js?v=${hash.slice(0, 10)}`,
+    '/guide/svg/favicon.svg',
+    ...bundle,
+    ...(await posters(page)),
+  ]
   const allowed = new Set(own.map((path) => local + path))
   const unexpected = []
   await page.context().route('**/*', (route) => {

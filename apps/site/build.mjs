@@ -154,22 +154,30 @@ const alone = (html) =>
 
 /** Styles and scripts carry a mark of their content, so a browser can keep them for good. */
 const marked = new Set()
+const version = (file) => {
+  const hash = createHash('sha256')
+    .update(readFileSync(out + file))
+    .digest('hex')
+  return `${file}?v=${hash.slice(0, 10)}`
+}
 const mark = (html) =>
   html.replace(
     /(<link rel="stylesheet" href="|<script type="module" src=")(\/[^"?]+)"/g,
     (_, start, file) => {
       marked.add(file)
-      const hash = createHash('sha256')
-        .update(readFileSync(out + file))
-        .digest('hex')
-      return `${start}${file}?v=${hash.slice(0, 10)}"`
+      return `${start}${version(file)}"`
     },
   )
 
 for (const [slug, page] of Object.entries(pages)) {
   const error = Object.hasOwn(errors, slug)
   const body = typeof page.body === 'function' ? page.body(context) : page.body
-  const head = error ? '<meta name="robots" content="noindex">' : metadata(slug, pages, profiles)
+  let head = error ? '<meta name="robots" content="noindex">' : metadata(slug, pages, profiles)
+  // The controls import the engine only on play. Its contents can change on their own.
+  if (page.scripts?.includes('/sdk/player.js')) {
+    const imports = { '/sdk/index.js': version('/sdk/index.js') }
+    head += `\n<script type="importmap">${JSON.stringify({ imports })}</script>`
+  }
   const html = render({ slug, page: { ...page, body }, pages, head })
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id)
   const twice = ids.find((id, index) => ids.indexOf(id) !== index)

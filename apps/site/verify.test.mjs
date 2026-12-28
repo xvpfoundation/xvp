@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { sponsors } from './data/people.mjs'
 import { qualities } from './media.mjs'
@@ -299,6 +300,15 @@ test('Web SDK selectors match elements in the companion HTML example', async () 
   const selectors = [...sample('main.js').matchAll(/querySelector\('#([\w-]+)'\)/g)]
   assert.ok(selectors.length)
   for (const [, id] of selectors) assert.ok(markup.includes('id="' + id + '"'), id)
+})
+
+test('the homepage loads the matching SDK even with an older module in cache', async () => {
+  const page = await html('/')
+  const [, map] = /<script type="importmap">(.*?)<\/script>/.exec(page) ?? []
+  assert.ok(map && page.indexOf(map) < page.indexOf('<script type="module"'))
+  const file = readFileSync('dist/sdk/index.js')
+  const hash = createHash('sha256').update(file).digest('hex').slice(0, 10)
+  assert.equal(JSON.parse(map).imports['/sdk/index.js'], '/sdk/index.js?v=' + hash)
 })
 
 test('homepage ships the managed SDK, matching codec assets and notices', async () => {
