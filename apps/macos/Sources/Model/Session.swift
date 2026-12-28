@@ -401,7 +401,7 @@ import XVP
 
   /// Open the same film again after a failure.
   func tryAgain() {
-    if let id = queue.currentItem?.id { play(id) }
+    player.play()
   }
 
   /// The window closes.

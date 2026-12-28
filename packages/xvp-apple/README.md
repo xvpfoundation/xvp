@@ -186,7 +186,7 @@ If the device goes away, the player pauses and follows the system again.
 
 ## Your own controls
 
-`PlayerView` takes any view as its controls. It hides them while the film plays. After a failure, `PlayerControls` show the reason in place of the buttons. Do the same in yours when `status` is `.failed`.
+`PlayerView` takes any view as its controls. It hides them while the film plays. After a failure, `PlayerControls` show the reason and a button to try again. Call `player.play()` to reopen the same source at the last position, or at the live edge. Do the same in yours when `status` is `.failed`.
 
 ```swift
 PlayerView(player) {

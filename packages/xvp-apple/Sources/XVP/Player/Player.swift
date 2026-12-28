@@ -1331,10 +1331,36 @@ public final class Player {
 
   // MARK: Playing
 
-  /// Play, as soon as there is something to play. After the end it starts over. After a
-  /// failure there is nothing to play until a source opens.
+  private func retry() {
+    guard opening != nil else { return }
+    keepPlace()
+    if hasStarted, let track = selectedVideoTrack { keptTracks.append((track, videoTracks)) }
+    if isLive { opening?.options.start = nil }
+    guard let request = opening else { return }
+    let next = opening(request.source, request.options)
+    guard !next.routes.isEmpty else { return }
+
+    // A caller waiting for the failed attempt must still receive its error. The new
+    // attempt keeps the queue item and any subtitle files the viewer added.
+    isReady = Gate()
+    routeFailure = nil
+    failure = nil
+    setSeekTarget(nil)
+    clock.time = next.options.start ?? 0
+    isPlaying = true
+    opening = next
+    announce(.loading)
+    startNextRoute()
+  }
+
+  /// Play as soon as the source is ready. After the end it starts over. After a failure
+  /// it tries again at the same place, or at the live edge.
   public func play() {
-    guard let route, failure == nil else { return }
+    if failure != nil {
+      retry()
+      return
+    }
+    guard let route else { return }
     pausedBySystem = nil
     // Whoever goes somewhere else first wants to play from there.
     if route.status == .ended, !(seekTarget.map(isBeforeEnd) ?? false),
