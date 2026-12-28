@@ -30,9 +30,8 @@ impl Kind {
             | "m4a" | "m4b" | "mka" | "mp2" | "mp3" | "oga" | "ogg" | "opus" | "tta" | "wav"
             | "wma" | "wv" => Self::Audio,
             "aqt" | "ass" | "dfxp" | "dks" | "jss" | "mpl" | "mpl2" | "mpsub" | "pjs" | "psb"
-            | "rt" | "sami" | "sbv" | "scc" | "smi" | "srt" | "ssa" | "sub" | "ttml" | "vtt" => {
-                Self::Subtitles
-            }
+            | "rt" | "sami" | "sbv" | "scc" | "smi" | "srt" | "ssa" | "sub" | "sup" | "ttml"
+            | "vtt" => Self::Subtitles,
             "m3u" | "pls" => Self::Playlist,
             _ => return None,
         })
@@ -438,6 +437,7 @@ mod tests {
         assert_eq!(Kind::of("Film.wmv"), Some(Kind::Video));
         assert_eq!(Kind::of("Song.flac"), Some(Kind::Audio));
         assert_eq!(Kind::of("Song.wma"), Some(Kind::Audio));
+        assert_eq!(Kind::of("Film.ar.SUP"), Some(Kind::Subtitles));
         assert_eq!(Kind::of("Film.en.srt"), Some(Kind::Subtitles));
         assert_eq!(Kind::of("List.m3u"), Some(Kind::Playlist));
         assert_eq!(Kind::of("Notes.txt"), None);
