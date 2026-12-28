@@ -40,7 +40,7 @@ Keep one player per independent session on the main actor. A new valid
 defaults to paused. Observe `state`, `currentTime` (seconds), `duration`,
 `isLive`, `wantsPlayback`, `reconnectAttempts` and `error` for subsequent
 changes. Use `play()`, `pause()`, `try await seek(to: seconds)`, `isMuted`
-and `setRate(_:)` (0.5 to 2). Read `preferredRate` for the chosen speed and `playbackRate` for the current renderer clock rate. A paused clock reads zero. Seek clamps to the available range.
+and `setRate(_:)` (0.25 to 3). Read `preferredRate` for the chosen speed and `playbackRate` for the current renderer clock rate. A paused clock reads zero. Seek clamps to the available range.
 `close()` releases the item, observers and timers. Keep security-scoped file
 access open until playback ends and the item is released.
 
@@ -475,11 +475,10 @@ own layout.
 ### Language of reader controls
 
 On iOS and macOS the XVP transport and scrubber use the SwiftUI locale.
-English, French and Spanish share the [Web player's action labels](../../../packages/xvp-web/src/labels.ts).
-The reader also offers Arabic controls. For a right-to-left embedding,
+The controls support English and Arabic. For a right-to-left embedding,
 set the SwiftUI layout direction as well as the locale.
 Regional variants follow their language. Other languages fall back to
-English. Set `XVPPlayerView(player).environment(\.locale, Locale(identifier: "fr-CA"))`
+English. Set `XVPPlayerView(player).environment(\.locale, Locale(identifier: "ar-EG"))`
 to override just the embedded player. Native AVKit controls follow the
 system. Host screens, media titles and captions keep their own language.
 

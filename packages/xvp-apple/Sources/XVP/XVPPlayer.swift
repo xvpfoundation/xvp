@@ -1214,7 +1214,7 @@ public final class XVPPlayer {
 
   /// Set a persistent playback speed. Invalid speeds leave playback unchanged.
   @discardableResult public func setRate(_ rate: Float) -> Bool {
-    guard (0.5...2).contains(rate) else { return false }
+    guard (0.25...3).contains(rate) else { return false }
     setAnyRate(rate)
     return true
   }
