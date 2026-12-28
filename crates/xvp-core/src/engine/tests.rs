@@ -1754,7 +1754,14 @@ fn a_page_instead_of_a_manifest_is_refused() {
         ("<?xml version=\"1.0\"?>\n<!DOCTYPE html><html/>", page),
         ("{\"error\":\"Not in your country\"}", other),
         ("", other),
+        ("<html", page),
+        ("<html\nlang=\"en\">Sign in</html>", page),
         ("<MPD><Period></MPD>", "Malformed DASH XML."),
+        // A manifest can name its namespace like a page.
+        (
+            "<html:MPD xmlns:html=\"a\"><html:Period></html:MPD>",
+            "Malformed DASH XML.",
+        ),
     ] {
         let mut host = Host::new(|_, _| Ok(8_000));
         host.source = source.into();

@@ -35,9 +35,11 @@ pub(crate) fn refuse_page(text: &str) -> Result<()> {
     {
         start = rest.trim_start();
     }
+    // The name has to end there. `<html:MPD>` is a manifest.
     let is = |name: &str| {
-        let start = start.get(..name.len());
-        start.is_some_and(|start| start.eq_ignore_ascii_case(name))
+        let (tag, rest) = start.split_at_checked(name.len()).unwrap_or_default();
+        let ends = rest.is_empty() || rest.starts_with([' ', '\t', '\r', '\n', '/', '>']);
+        ends && tag.eq_ignore_ascii_case(name)
     };
     if is("<!doctype html") || is("<html") {
         return Err("The address leads to a web page.");
