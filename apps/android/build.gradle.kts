@@ -10,8 +10,8 @@ android {
     defaultConfig {
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.3.0"
         // Those of the SDK. AndroidX has more, and a store would offer the app to devices on which nothing plays.
         ndk.abiFilters += listOf("arm64-v8a", "x86_64")
     }
