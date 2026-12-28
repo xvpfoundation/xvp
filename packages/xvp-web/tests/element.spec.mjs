@@ -1149,7 +1149,11 @@ test('on a phone the first touch plays, and nothing small is in the way', async 
   }
 })
 
-test('buttons, volume, focus and subtitles stay visible in a contrast theme', async ({ page }) => {
+test('buttons, volume, focus and subtitles stay visible in a contrast theme', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'WebKit does not emulate contrast themes.')
   await place(
     page,
     `<xvp-player src="${host.url}/a.mp4" preload="auto"><track kind="subtitles" srclang="en" label="English" src="${host.url}/en.vtt" default /></xvp-player>`,
