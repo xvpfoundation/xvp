@@ -14,7 +14,7 @@ export class StreamSound {
   private readonly lifetime = new AbortController()
   private readonly decoder = new FragmentAudio(this.lifetime.signal)
   private readonly scheduled = new Set<{ stop(): void }>()
-  private readonly voices: Voices
+  private voices?: Voices
   private readonly headers = new Map<number, Uint8Array<ArrayBuffer>>()
   private readonly selfContained = new WeakSet<Uint8Array<ArrayBuffer>>()
   private disabled = false
@@ -31,8 +31,7 @@ export class StreamSound {
     signal: AbortSignal,
     private readonly volume = () => video.volume,
   ) {
-    this.voices = new Voices(player.audio, () => player.equalizer.input)
-    player.setVolume(volume())
+    this.setVolume(volume())
     for (const event of ['pause', 'waiting', 'seeking', 'ended']) {
       video.addEventListener(
         event,
@@ -152,14 +151,34 @@ export class StreamSound {
     if (!this.disabled) this.queue.rollback()
   }
 
+  /** Muted autoplay needs the timeline but no sound device. */
+  setVolume(value: number) {
+    if (this.disabled || (!value && !this.voices)) return
+    this.voices ??= new Voices(this.player.audio, () => this.player.equalizer.input)
+    this.player.setVolume(value)
+    if (this.running && value) {
+      this.resume()
+      this.tick()
+    }
+  }
+
+  get blocked() {
+    return (
+      this.active &&
+      this.volume() > 0 &&
+      this.player.audio.state === 'suspended' &&
+      navigator.userActivation?.hasBeenActive === false
+    )
+  }
+
   resume() {
-    if (this.disabled) return
+    if (this.disabled || !this.volume()) return
     this.player.claimSound()
     void this.player.audio.resume().catch(() => this.native())
   }
 
   tick() {
-    if (!this.running || !this.active || this.disabled || this.video.paused) return
+    if (!this.running || !this.active || this.disabled || this.video.paused || !this.voices) return
     const { currentTime: now } = this.player.audio
     const { currentTime, playbackRate } = this.video
     // The element can stand still for a moment when its speed changes. Move
@@ -205,7 +224,7 @@ export class StreamSound {
     const { sampleRate } = this.player.audio
     const { when, trim } = this.queue
     this.shift ??= Math.round(when * sampleRate) / sampleRate - when
-    const sound = this.voices.start(buffer, when + this.shift, trim, this.rate)
+    const sound = this.voices!.start(buffer, when + this.shift, trim, this.rate)
     this.scheduled.add(sound)
     sound.source.onended = () => this.scheduled.delete(sound)
   }

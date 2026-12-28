@@ -771,7 +771,8 @@ export class StreamPlayer {
   }
   setVolume(value: number) {
     this.volume = value
-    if (this.managed || this.sound) this.output.setVolume(value)
+    if (this.managed) this.output.setVolume(value)
+    this.sound?.setVolume(value)
     this.video.volume = value
     this.video.muted = value === 0 || Boolean(this.sound?.active)
   }
@@ -988,6 +989,11 @@ export class StreamPlayer {
   private startVideo(signal: AbortSignal) {
     this.starting = undefined
     if (signal.aborted) return
+    // A muted element can start even when its separate audio clock cannot.
+    if (this.sound?.blocked) {
+      this.message = NEEDS_GESTURE
+      return this.toggle()
+    }
     const attempt = this.video.play()
     this.playRequest = attempt
     attempt.catch((error) => {

@@ -103,6 +103,25 @@ const breakOff = (res, first, last, headers) => {
 const breakStart = (res) =>
   breakOff(res, 0, 8388607, { 'Content-Range': `bytes 0-8388607/${host.size}` })
 
+test('one large network chunk cannot evict the start before the first read', async ({ page }) => {
+  await ask(
+    page,
+    async ({ player }, address) => {
+      const bytes = await (await fetch('/night-signal.mp4')).arrayBuffer()
+      const response = new Response(bytes, {
+        status: 206,
+        headers: {
+          'Content-Range': `bytes 0-${bytes.byteLength - 1}/${bytes.byteLength}`,
+          'Content-Length': String(bytes.byteLength),
+        },
+      })
+      await player.open(address, { response })
+    },
+    host.url + '/exposed.mp4',
+  )
+  expect(host.requests.filter(({ range }) => range?.startsWith('bytes=0-'))).toEqual([])
+})
+
 test('a film starts with one request, also when the page has made it', async ({ page }) => {
   const ranges = () => host.requests.map(({ range }) => range)
   await open(page, '/exposed.mp4')

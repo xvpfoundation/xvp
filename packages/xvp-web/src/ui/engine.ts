@@ -8,7 +8,8 @@ const APPLE = globalThis.navigator?.vendor?.startsWith('Apple')
 let hinted = false
 /** Load the WebAssembly of the engine beside its code, which would ask for it only afterwards. */
 function hint() {
-  if (hinted) return
+  // WebKit fetches the module again instead of reusing this preload.
+  if (hinted || APPLE) return
   hinted = true
   const href = new URL('../../generated/xvp_bg.wasm', import.meta.url).href
   document.head.append(h('link', { rel: 'preload', as: 'fetch', crossorigin: '', href }))
@@ -39,8 +40,9 @@ export class Engine {
 
   private async start() {
     hint()
-    const { createPlayer } = await import('../sdk')
-    if (APPLE) this.context ??= new AudioContext()
+    const { createPlayer, preload } = await import('../sdk')
+    // A tap while the engine loads can still bring its own running context.
+    if (APPLE) await preload({ files: false })
     const player = await createPlayer(this.screen, { audioContext: this.context })
     if (this.closed) {
       player.destroy()
@@ -55,6 +57,7 @@ export class Engine {
   unlock() {
     if (!APPLE || !navigator.userActivation?.isActive) return
     this.unlocked = true
+    if (this.player && !this.context) return
     this.context ??= new AudioContext()
     if (this.context.state !== 'running') this.context.resume().catch(() => {})
   }

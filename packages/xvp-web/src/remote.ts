@@ -345,12 +345,7 @@ export class RemoteBytes {
     try {
       let started = performance.now()
       while (flow.at < flow.end) {
-        if (flow.opening) {
-          // The answer can be faster than the engine, and ending it then would cost
-          // another request.
-          if (flow.at >= START * BLOCK) await this.asked.promise
-          if (!this.useful(flow)) return
-        }
+        if (flow.opening && !this.useful(flow)) return
         // Another answer was faster.
         if (this.complete(Math.floor(flow.at / BLOCK))) return
         const { value, done } = await reader.read()
@@ -373,6 +368,12 @@ export class RemoteBytes {
           started = now
           this.forget()
           this.pump()
+          // WebKit can deliver a whole film in one chunk. Give the readers
+          // their turn before the rest of it can evict the opening blocks.
+          if (flow.opening && flow.at < flow.end) {
+            if (flow.at === START * BLOCK) await this.asked.promise
+            if (!this.flows.has(flow) || !this.useful(flow)) return
+          }
         }
       }
     } finally {

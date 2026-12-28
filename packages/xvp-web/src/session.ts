@@ -406,11 +406,15 @@ export class Session implements XvpPlayer, Floor {
   /** Milliseconds until somebody has to look at the player again. A video element plays by
    * itself, and a look for each of its pictures would only drain a battery. */
   private rest(player: Player | StreamPlayer) {
-    const video = player instanceof StreamPlayer && !player.usesWebAudio && player.videoElement
+    const video = player instanceof StreamPlayer && player.videoElement
     // A window outside of a hidden page has a pace that timers do not keep.
     if (!video || this.display.elsewhere) return 0
     const now = performance.now()
-    let due = Math.min(now + LOOK, this.events.due)
+    // StreamAudio schedules 400 ms ahead. Leave room for pitch processing
+    // and timer jitter, and keep the hidden-page audio refill path.
+    const sound = player.usesWebAudio && player.state === 'playing'
+    if (sound && document.hidden) return 0
+    let due = Math.min(now + (sound ? 100 : LOOK), this.events.due)
     for (const entry of this.listeners.values())
       due = Math.min(due, entry.interval ? entry.due : now)
     // A picture that waits for the network comes no closer to any place.
@@ -921,7 +925,7 @@ export class Session implements XvpPlayer, Floor {
     this.navigation.interrupt()
     this.elements.unlock()
     if (this.pending || this.switching) {
-      this.files.unlock()
+      if (this.gain) this.files.unlock()
       this.resumeOnOpen = true
       return this.wake()
     }
