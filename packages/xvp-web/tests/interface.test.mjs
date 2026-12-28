@@ -53,6 +53,31 @@ test('a missing thumbnail sheet stops retrying and the next title starts clean',
   assert.equal(pictures.at(2), shown[0])
 })
 
+test('a thumbnail at the edge of its sheet keeps the part that is there', async (t) => {
+  const wait = () => new Promise((resolve) => setImmediate(resolve))
+  const shown = []
+  const pictures = new Pictures({}, (picture) => shown.push(picture))
+  const board =
+    'WEBVTT\n\n00:00.000 --> 00:10.000\nsheet.jpg#xywh=0,0,160,90\n\n' +
+    '00:10.000 --> 00:20.000\nsheet.jpg#xywh=160,0,160,90\n'
+  t.mock.method(globalThis, 'fetch', async () => new Response(board))
+  globalThis.Image = class {
+    naturalWidth = 318
+    naturalHeight = 90
+    async decode() {}
+  }
+  t.after(() => delete globalThis.Image)
+  pictures.reset('https://example.test/board.vtt')
+  await wait()
+  pictures.at(12)
+  await wait()
+  const { x, y, width, height } = shown[0]
+  assert.deepEqual([x, y, width, height], [160, 0, 158, 90])
+  pictures.at(1)
+  await wait()
+  assert.equal(shown[1].width, 160)
+})
+
 test('silence returns to the last level that could be heard', () => {
   const level = new Level(0.55)
   level.mute()

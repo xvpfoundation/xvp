@@ -85,6 +85,11 @@ nonisolated enum CaptionDownload {
     return url
   }
 
+  /// The player reads no more than this either.
+  static func limit(for url: URL) -> Int {
+    url.pathExtension.lowercased() == "sup" ? 32 << 20 : 2 << 20
+  }
+
   private final class Redirects: NSObject, URLSessionTaskDelegate {
     func urlSession(
       _ session: URLSession, task: URLSessionTask,
@@ -104,11 +109,12 @@ nonisolated enum CaptionDownload {
     config.urlCache = nil
     config.httpCookieStorage = nil
     config.urlCredentialStorage = nil
-    config.timeoutIntervalForResource = 20
+    config.timeoutIntervalForRequest = 20
+    config.timeoutIntervalForResource = 300
     let session = URLSession(configuration: config)
     defer { session.invalidateAndCancel() }
     let (bytes, response) = try await session.bytes(from: url, delegate: Redirects())
-    let limit = 2 << 20
+    let limit = limit(for: url)
     guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
       http.expectedContentLength <= limit
     else { throw URLError(.badServerResponse) }

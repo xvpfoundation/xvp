@@ -90,8 +90,8 @@ fn check_offline(state: &[u8], texts: &HashMap<String, Vec<u8>>) {
         let (first, last) = from
             .range
             .map_or((0, None), |(first, last)| (first, Some(last)));
-        let is_here =
-            from.path.starts_with("data:") || offline.find(&from.path, first, last).is_some();
+        let inline = from.path.to_ascii_lowercase().starts_with("data:");
+        let is_here = inline || offline.find(&from.path, first, last).is_some();
         assert!(is_here, "{from:?} is missing");
     };
     if !main.starts_with("#EXTM3U") {

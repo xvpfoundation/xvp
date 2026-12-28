@@ -371,6 +371,8 @@ impl Show {
             acts.push_back(Act::Tell(message.write(self.item)));
         }
         let place = self.place(moment);
+        let size = self.shape.map(|shape| (shape.width, shape.height));
+        self.scripts.fit(size);
         if let Some(position) = place
             && self.scripts.show(position).is_some()
         {

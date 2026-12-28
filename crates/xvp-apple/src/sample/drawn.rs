@@ -8,6 +8,11 @@ use crate::paint::Surface;
 use xvp_core::captions::Picture;
 
 impl SampleBuffer {
+    /// Width and height of the decoded picture in here, with square pixels.
+    pub fn extent(&self) -> Option<(u32, u32)> {
+        self.0.pixels().map(|pixels| pixels.square())
+    }
+
     /// Draw on the picture in here, the last one on top. It is decoded, and nobody has it yet.
     pub fn draw<'a>(&mut self, pictures: impl Iterator<Item = &'a Picture>) {
         let mut pictures = pictures.peekable();

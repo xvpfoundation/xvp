@@ -1,4 +1,5 @@
-import Foundation
+import AVFoundation
+import SwiftUI
 import Testing
 
 @testable import MacUI
@@ -63,6 +64,47 @@ struct OpeningMediaTests {
     session.savePlace()
     #expect(store.entries.isEmpty)
     #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "history.json").path))
+  }
+
+  @Test @MainActor func theNextFilmIsOfferedNearTheEnd() async throws {
+    let clip = AVURLAsset(
+      url: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appending(path: "../../../../testdata/Clip.mp4").standardizedFileURL)
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    // A short film offers nothing.
+    let long = AVMutableComposition()
+    let whole = CMTimeRange(start: .zero, duration: try await clip.load(.duration))
+    while long.duration.seconds < 30 {
+      try await long.insertTimeRange(whole, of: clip, at: long.duration)
+    }
+    let films = ["one.mov", "two.mov"].map { folder.appending(path: $0) }
+    let export = try #require(
+      AVAssetExportSession(asset: long, presetName: AVAssetExportPresetPassthrough))
+    try await export.export(to: films[0], as: .mov)
+    try FileManager.default.copyItem(at: films[0], to: films[1])
+    let suite = UUID().uuidString
+    let store = try #require(UserDefaults(suiteName: suite))
+    defer { store.removePersistentDomain(forName: suite) }
+    let session = Session(
+      preferences: Preferences(store: store),
+      history: History(file: folder.appending(path: "history.json")))
+    defer { session.close() }
+    session.player.isMuted = true
+    session.open(films)
+    for _ in 0..<120 where !session.canSeek { try await Task.sleep(for: .milliseconds(50)) }
+    let card = NSHostingView(rootView: UpNext(session: session))
+    let length = try #require(session.player.duration)
+    session.seek(to: length - 10, quietly: true)
+    session.player.play()
+    try await Task.sleep(for: .seconds(1))
+    let hidden = card.fittingSize.height
+    for _ in 0..<80 where card.fittingSize.height <= hidden {
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    #expect(card.fittingSize.height > hidden)
+    #expect(session.queue.currentIndex == 0)
   }
 
   @Test func droppingSubtitlesAgainKeepsTheMovieAndTrack() async throws {

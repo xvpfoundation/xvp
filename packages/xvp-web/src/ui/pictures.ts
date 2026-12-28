@@ -157,8 +157,10 @@ export class Pictures {
     }
     if (!width || !height)
       return { image, x: 0, y: 0, width: image.naturalWidth, height: image.naturalHeight }
-    if (x + width > image.naturalWidth || y + height > image.naturalHeight)
-      throw RangeError('The thumbnail lies outside its sheet.')
-    return { image, x, y, width, height }
+    // The last ones can be larger than what is left of the sheet.
+    const across = Math.min(width, image.naturalWidth - x)
+    const down = Math.min(height, image.naturalHeight - y)
+    if (across <= 0 || down <= 0) throw RangeError('The thumbnail lies outside its sheet.')
+    return { image, x, y, width: across, height: down }
   }
 }

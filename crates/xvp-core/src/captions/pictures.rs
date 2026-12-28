@@ -193,6 +193,20 @@ mod tests {
             .collect()
     }
 
+    /// The segments of a display set as they are in a file of their own.
+    fn disc(mut set: &[u8], at: i64) -> Vec<u8> {
+        let mut file = Vec::new();
+        while !set.is_empty() {
+            let size = usize::from(u16::from_be_bytes([set[1], set[2]])) + 3;
+            file.extend(b"PG");
+            file.extend(((at * 90) as u32).to_be_bytes());
+            file.extend([0; 4]);
+            file.extend(&set[..size]);
+            set = &set[size..];
+        }
+        file
+    }
+
     #[test]
     fn a_repeated_object_stays_within_the_screen_budget_in_a_disc_file() {
         let mut file = Vec::new();
@@ -222,15 +236,7 @@ mod tests {
             (2_000, studio::over()),
         ] {
             reader.read(&data, ms(at), Time::ZERO, &mut track);
-            let mut rest = &data[..];
-            while !rest.is_empty() {
-                let size = usize::from(u16::from_be_bytes([rest[1], rest[2]])) + 3;
-                file.extend(b"PG");
-                file.extend(((at * 90) as u32).to_be_bytes());
-                file.extend([0; 4]);
-                file.extend(&rest[..size]);
-                rest = &rest[size..];
-            }
+            file.extend(disc(&data, at));
             if at == 1_250 {
                 cut = file.len();
             }
@@ -258,6 +264,31 @@ mod tests {
             );
         }
         assert_eq!(parse_sup(&file[..cut.min(15)]), None);
+        // The rest makes no sense, but its size counts.
+        file.resize(Sup::MAX_BYTES, 0);
+        assert!(Sup::parse(&file).is_some());
+        file.push(0);
+        assert!(Sup::parse(&file).is_none());
+    }
+
+    #[test]
+    fn separate_disc_subtitles_lie_where_the_track_does_on_a_film_without_black_bars() {
+        let film = Track {
+            width: 1920,
+            height: 804,
+            ..Track::new(Kind::Video, 1000)
+        };
+        let data = studio::shown(100, 40, (900, 850));
+        let mut inside = Vec::new();
+        let mut reader = Pictures::new(&track("hdmv_pgs_subtitle"), Some(&film)).unwrap();
+        reader.read(&data, ms(1_000), Time::ZERO, &mut inside);
+        let mut sidecar = Sup::parse(&disc(&data, 1_000)).unwrap();
+        // The picture can come after the first screen.
+        assert_ne!(sidecar.cues_at(ms(1_000)), inside);
+        sidecar.fit((film.width, film.height));
+        assert_eq!(sidecar.cues_at(ms(1_000)), inside);
+        sidecar.fit((film.width, film.height));
+        assert!(!sidecar.update(1.));
     }
 
     #[test]

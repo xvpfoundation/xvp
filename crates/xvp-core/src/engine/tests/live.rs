@@ -1232,7 +1232,7 @@ fn random_live_sessions_keep_every_rule_and_finish() {
 /// Long runs of the lab found these.
 #[test]
 fn live_sessions_that_once_failed_now_finish() {
-    for seed in [11_440, 17_304, 20_060, 41_028, 59_132] {
+    for seed in [3_347, 11_440, 16_279, 17_304, 20_060, 41_028, 59_132] {
         session(seed);
     }
 }

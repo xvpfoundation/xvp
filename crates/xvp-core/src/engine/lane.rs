@@ -798,7 +798,7 @@ impl Lane {
                 let resource = Resource { path, range: None };
                 // Only a blocking reload may wait for news. A silent variant
                 // playlist would otherwise hold up even a seek.
-                let patience = (!more).then_some(SILENCE);
+                let patience = patience.or(reading.attempt.brief()).filter(|_| !more);
                 out.fetch(&mut reading.attempt, resource, Purpose::Playlist, patience);
             }
         }
@@ -901,7 +901,8 @@ impl Lane {
                 lock: setup_lock,
             };
             // The segment can already be here while the decoder waits for its setup.
-            need.fetch(purpose, Some(SILENCE), out);
+            let patience = patience.or(need.attempt.brief());
+            need.fetch(purpose, patience, out);
         }
         if ready(&work.media) {
             let setup = work.setup.as_ref();
@@ -1174,6 +1175,8 @@ impl Lane {
         preferences: &Preferences,
         out: &mut Outbox,
     ) -> bool {
+        // The output can just have got all of a segment that the newer lists leave out.
+        self.proceed();
         let old = std::mem::replace(&mut self.renditions, renditions);
         let new = &self.renditions;
         let same = new.len() == old.len();

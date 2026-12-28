@@ -132,8 +132,18 @@
         converter.map { _ = AudioConverterDispose($0) }
         converter = nil
         source = description
+        let cookie = description.magicCookie
+        if kind.mFramesPerPacket == 0, let cookie {
+          // FLAC has the length in each packet. A converter wants the usual one, which the
+          // system's output looks up like this.
+          var size = UInt32(MemoryLayout.size(ofValue: kind))
+          _ = cookie.withUnsafeBytes {
+            AudioFormatGetProperty(
+              kAudioFormatProperty_FormatInfo, UInt32($0.count), $0.baseAddress, &size, &kind)
+          }
+        }
         AudioConverterNew(&kind, &plain, &converter)
-        if let converter, let cookie = description.magicCookie {
+        if let converter, let cookie {
           _ = cookie.withUnsafeBytes {
             AudioConverterSetProperty(
               converter, kAudioConverterDecompressionMagicCookie, UInt32($0.count), $0.baseAddress!)

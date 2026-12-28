@@ -242,6 +242,12 @@ impl Attempt {
         at.filter(|at| *at < Duration::MAX)
     }
 
+    /// How long the first request may be silent. A server that is only slow answers a later
+    /// one, which gets as long as the host gives it.
+    fn brief(&self) -> Option<Duration> {
+        (self.retries == 0).then_some(routes::SILENCE)
+    }
+
     /// Plan another attempt, or give up. Nobody notices for `slack` that nothing arrives,
     /// so a server that asks for a pause can get one, and a network that is away can come
     /// back. Nobody tries for ever while a viewer has paused.

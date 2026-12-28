@@ -115,7 +115,7 @@ struct UpNext: View {
       session.preferences.showsUpNext, queue.advancesAutomatically, queue.hasNext,
       queue.repetition != .one, session.isPlaying, !player.isLive, player.repeatedSection == nil,
       let index = queue.currentIndex, queue.items.count > 1, let length = player.duration,
-      length > 25, (0...8).contains(length - player.currentTime)
+      length > 25, (0...8).contains(length - player.clock.time)
     {
       let next = queue.items[(index + 1) % queue.items.count]
       VStack(alignment: .leading, spacing: 7) {

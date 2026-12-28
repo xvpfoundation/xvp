@@ -532,6 +532,25 @@ fn a_silent_variant_or_setup_does_not_hold_up_a_seek() {
 }
 
 #[test]
+fn a_server_that_takes_long_to_answer_still_plays() {
+    for name in ["v0.m3u8", "init.mp4"] {
+        let service = Service::default();
+        let server = service.clone();
+        let mut world = through(&service, move |fetch, now| {
+            let slow = fetch.address.ends_with(name);
+            slow.then(|| {
+                let mut answer = server.answer(fetch, now);
+                answer.grows = vec![(now + wait(6_000), answer.body.len())];
+                answer
+            })
+        });
+        world.send(Event::Play);
+        world.run(15.);
+        assert!(world.is_playing(), "{name}: {}", world.story());
+    }
+}
+
+#[test]
 fn a_server_that_never_answers_is_an_error() {
     let mut world = through(&Service::default(), |_, _| {
         Some(Reply {

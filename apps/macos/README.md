@@ -23,7 +23,7 @@ Open a file, folder or address from Welcome. Search Recents and press Return to 
 Drag the controls to move them. Control-click them or open **Settings › Controls** to choose which tools to show. The menu at the end holds the tools that don't fit. The side panel floats over the film without resizing the picture. In smaller windows it fits above the controls.
 
 - Open **Audio** to adjust sync by up to five seconds for local files. Negative values play sound earlier and positive values play it later. Use the arrows for 10 ms steps or click the value to reset it.
-- Drop subtitles on a film or drop the film and subtitles together. The Subtitles panel also accepts direct HTTPS links to subtitle files up to 2 MiB.
+- Drop subtitles on a film or drop the film and subtitles together. The Subtitles panel also accepts direct HTTPS links to subtitle files up to 2 MiB, or 32 MiB for Blu-ray subtitles (`.sup`).
 - Search a text track to jump to a line, repeat it or synchronize it with the picture. Search covers the whole external file and lines already received from an embedded text track. Load two text files to show a second language with a separate delay.
 - Press <kbd>⌘B</kbd> to name a bookmark. Find it again under Playback or in the Chapters panel.
 - Save a local playlist as a session to reopen the same item at the same time. Export an M3U playlist to share the order alone. Both formats contain file paths.

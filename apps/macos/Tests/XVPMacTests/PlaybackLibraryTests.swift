@@ -61,6 +61,9 @@ struct PlaybackLibraryTests {
     #expect(CaptionDownload.url("https://user:pass@example.org/clip.srt") == nil)
     #expect(CaptionDownload.url("file:///private/notes.srt") == nil)
     #expect(CaptionDownload.url("http://example.org/test.srt") == nil)
+    // Pictures take far more room than text.
+    let limits = ["disc.SUP", "words.srt"].map { CaptionDownload.limit(for: URL(filePath: $0)) }
+    #expect(limits == [32 << 20, 2 << 20])
   }
 
   @Test func sessionDocumentAndPlaylistRoundTrip() async throws {

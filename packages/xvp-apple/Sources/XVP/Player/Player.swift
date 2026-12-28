@@ -1436,6 +1436,7 @@ public final class Player {
         setSeekTarget(nil)
         showPosition()
         updateSystem()
+        if needsRefill { refill() }
       }
     }
     while true {
@@ -1698,11 +1699,20 @@ public final class Player {
       return
     }
     output.windowCaptions = text.map(WindowCaptions.init)
-    // The reader has no new frame to deliver while paused. Refill at the same
-    // position only for a seekable film and never interrupt an outstanding seek.
-    if status == .paused, seekTarget == nil, !isPlaying, timeline?.seekableRange != nil {
-      seek(to: currentTime)
-    }
+    refill()
+  }
+
+  /// The picture of a seek on its way can still have the captions from before.
+  @ObservationIgnored private var needsRefill = false
+
+  /// The reader has no new frame to deliver while paused. Refill at the same
+  /// position only for a seekable film and never interrupt an outstanding seek.
+  private func refill() {
+    needsRefill = seekTarget != nil
+    guard !needsRefill, classic != nil, status == .paused, !isPlaying,
+      timeline?.seekableRange != nil
+    else { return }
+    seek(to: currentTime)
   }
 
   func updateWindowText() {

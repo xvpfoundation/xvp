@@ -112,16 +112,17 @@ XVP_TEST_MODE=production XVP_TEST_ONLY=checkWithoutFFmpeg node packages/xvp-web/
 
 ## The whole player in a storm
 
-The [storm](../lab/shared/storm.mjs) plays films and live shows in real [browsers](../lab/web/storm.mjs) and on [Android](../lab/android/storm.mjs). The servers refuse, stall, cut off and damage what they send, and the network changes its speed, all at random. In a third of the films, two seconds are lost or broken on every server. Meanwhile a random viewer seeks, pauses, and changes speed and quality. On Android the viewer also leaves the app and comes back.
+The [storm](../lab/shared/storm.mjs) plays films and live shows in real [browsers](../lab/web/storm.mjs), on [Android](../lab/android/storm.mjs) and in a window on the [Mac](../lab/apple/storm.mjs). The servers refuse, stall, cut off and damage what they send, and the network changes its speed, all at random. In a third of the films, two seconds are lost or broken on every server. Meanwhile a random viewer seeks, pauses, and changes speed and quality. On Android the viewer also leaves the app and comes back.
 
 Every picture of these streams carries its number. The storm reads it from the screen and compares it with the time that the player reports, so a wrong picture cannot go unnoticed. A session also fails if the player stands still while it says that it plays, waits although it has enough, or does not reach the end.
 
 ```sh
 npm run lab:storm -- --browser chrome,webkit,firefox --sessions 27 --seed 1
 node lab/android/storm.mjs --device emulator-5554 --sessions 27 --seed 1
+node lab/apple/storm.mjs --sessions 27 --seed 1
 ```
 
-Both need FFmpeg. The browsers need `npm run build` after a change of the Rust code, and Android needs [its tests](../packages/xvp-android/docs/building.md). A session follows from its seed, but the time that a browser takes does not, so a failure can need a few tries to come back. The trace of every failure is in `.lab/proof/storm`.
+All of them need FFmpeg. After a change of the Rust code, the browsers need `npm run build` and the Mac needs `cargo xtask macos`. Android needs [its tests](../packages/xvp-android/docs/building.md). A session follows from its seed, but the time that a browser takes does not, so a failure can need a few tries to come back. The trace of every failure is in `.lab/proof/storm`.
 
 ## Every title of the lab on Android
 

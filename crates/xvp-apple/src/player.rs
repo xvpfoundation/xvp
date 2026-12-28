@@ -1542,6 +1542,7 @@ impl CaptionMask {
         if let Some(track) = unsafe { self.pictures.as_ref() }
             && let Ok(mut track) = track.0.lock()
         {
+            track.fit(sample.extent().unwrap_or_default());
             track.update(self.seconds);
             sample.draw(track.pictures().iter().map(AsRef::as_ref));
         }

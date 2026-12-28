@@ -10,7 +10,7 @@
 //! packet of its own, and the time of the first one counts.
 
 use super::{
-    picture::{Colors, Dots, Effort, Picture, Plane, color},
+    picture::{Colors, Dots, Effort, Picture, Plane, color, is_standard},
     pictures::Screen,
 };
 use crate::time::Time;
@@ -318,17 +318,18 @@ struct Frame {
 }
 
 impl Frame {
-    fn pictures(&self, effort: &mut Effort) -> Vec<Arc<Picture>> {
+    fn pictures(&self, film: Option<f64>, effort: &mut Effort) -> Vec<Arc<Picture>> {
         let Some(colors) = &self.colors else {
             return Vec::new();
         };
-        draw(self.size, &self.parts, &self.objects, colors, None, effort)
+        draw(self.size, &self.parts, &self.objects, colors, film, effort)
     }
 }
 
 /// A seekable Blu-ray subtitle file. Only the current screen is unpacked.
 #[derive(Debug)]
 pub struct Sup {
+    film: Option<f64>,
     frames: Vec<Frame>,
     current: Option<usize>,
     pictures: Vec<Arc<Picture>>,
@@ -370,12 +371,13 @@ impl Sup {
         let mut effort = Effort::default();
         if !frames
             .iter()
-            .any(|frame| !frame.pictures(&mut effort).is_empty())
+            .any(|frame| !frame.pictures(None, &mut effort).is_empty())
         {
             return None;
         }
         frames.sort_by_key(|frame| frame.start);
         Some(Self {
+            film: None,
             frames,
             current: None,
             pictures: Vec::new(),
@@ -389,8 +391,19 @@ impl Sup {
         Some(Screen {
             start: frame.start,
             end: None,
-            pictures: frame.pictures(&mut Effort::default()),
+            pictures: frame.pictures(self.film, &mut Effort::default()),
         })
+    }
+
+    /// The film has this width and height with square pixels. A disc has black bars that a
+    /// file can lack, so the next update places the pictures anew.
+    pub fn fit(&mut self, (width, height): (u32, u32)) {
+        let known = height > 0 && !is_standard(width, height);
+        let film = known.then(|| f64::from(width) / f64::from(height));
+        if film != self.film {
+            (self.film, self.current) = (film, None);
+            self.pictures.clear();
+        }
     }
 
     /// Select the screen at this time, in seconds. True if it changed.
@@ -404,7 +417,7 @@ impl Sup {
         }
         self.current = index;
         self.pictures = index
-            .map(|i| self.frames[i].pictures(&mut Effort::default()))
+            .map(|i| self.frames[i].pictures(self.film, &mut Effort::default()))
             .unwrap_or_default();
         super::pictures::limit(&mut self.pictures);
         true

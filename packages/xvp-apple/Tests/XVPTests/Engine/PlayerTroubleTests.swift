@@ -188,6 +188,42 @@ import XVPBridge
     #expect(player.cues.first?.text == "Here")
   }
 
+  @Test func playReturnsToTheLiveEdgeAfterAFailure() async throws {
+    var files = try await StreamMaker(duration: 60).files()
+    for (name, data) in files where name.hasSuffix(".m3u8") {
+      // Without its end, a list is that of a show.
+      let list = String(decoding: data, as: UTF8.self)
+      files[name] = Data(
+        list.replacing("#EXT-X-PLAYLIST-TYPE:VOD\n", with: "")
+          .replacing("#EXT-X-ENDLIST\n", with: "").utf8)
+    }
+    let offline = Mutex(false)
+    let server = try await MediaServer(files) { _, response in
+      offline.withLock { $0 } ? .status(404) : response
+    }
+    let player = Player.undisturbed()
+    defer { player.close() }
+    player.isMuted = true
+    let url = server.url.appending(path: "index.m3u8")
+    try await player.open(url, options: options(.engine))
+    #expect(player.isLive)
+    try await player.seek(to: 10)
+    #expect(player.currentTime < 11)
+    offline.withLock { $0 = true }
+    player.receive(.status(.failed(PlaybackError(.network, "connection lost"))))
+    // Whoever is too quick tries twice.
+    player.play()
+    try await wait("fails again") {
+      if case .failed(let error) = player.status { return error.reason == .refused(status: 404) }
+      return false
+    }
+    offline.withLock { $0 = false }
+    player.play()
+    try await wait("plays") { player.status == .playing }
+    let edge = try #require(player.timeline).liveEdge
+    #expect(abs(player.currentTime - edge) < 2)
+  }
+
   @Test func afterAFailureNothingMovesUntilASourceOpens() async throws {
     let server = try await MediaServer { _ in .status(404) }
     let player = Player.undisturbed()

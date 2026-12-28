@@ -54,6 +54,8 @@ pub struct Scripts {
     wanted: [Option<usize>; 2],
     /// Show them so much later.
     delay: Time,
+    /// Width and height of the film as it is shown, once somebody knows.
+    film: Option<(u32, u32)>,
     shown: [Vec<Cue>; 2],
 }
 
@@ -206,6 +208,11 @@ impl Scripts {
         Err((at, error))
     }
 
+    /// The film is shown in this size.
+    pub fn fit(&mut self, film: Option<(u32, u32)>) {
+        self.film = film;
+    }
+
     /// What to show at a time, unless that is what is there already.
     pub fn show(&mut self, position: Time) -> Option<&[Vec<Cue>; 2]> {
         let here = self.wanted.map(|place| self.at(place, position));
@@ -241,7 +248,10 @@ impl Scripts {
     fn at(&mut self, place: Option<usize>, position: Time) -> Vec<Cue> {
         let position = position - self.delay;
         let cues = match place.map(|at| &mut self.files[at]) {
-            Some(File::Disc(disc)) => return disc.cues_at(position),
+            Some(File::Disc(disc)) => {
+                disc.fit(self.film.unwrap_or_default());
+                return disc.cues_at(position);
+            }
             Some(File::Here(cues)) => cues,
             _ => return Vec::new(),
         };
@@ -348,7 +358,29 @@ mod tests {
         scripts.choose([None, Some(0)], Time::ZERO);
         assert!(scripts.show(ms(1000)).unwrap()[1][0].picture.is_some());
         assert_eq!(scripts.next(ms(1000)), Some(ms(3000)));
+        // Who turns it off and on again does not load it twice.
+        scripts.choose([None; 2], Time::ZERO);
+        assert!(scripts.show(ms(1000)).unwrap()[1].is_empty());
+        scripts.choose([None, Some(0)], Time::ZERO);
+        assert!(scripts.show(ms(1000)).unwrap()[1][0].picture.is_some());
         assert!(scripts.load(NOW).is_none());
+    }
+
+    #[test]
+    fn a_disc_file_lies_on_a_film_without_black_bars_like_a_track_inside() {
+        let mut scripts = scripts();
+        scripts.choose([Some(0), None], Time::ZERO);
+        let (id, _) = scripts.load(NOW).unwrap();
+        load(&mut scripts, id, DISC).unwrap();
+        let mut top = |film| {
+            scripts.fit(film);
+            let shown = scripts.show(ms(1000))?;
+            Some(shown[0][0].picture.as_ref()?.place.top)
+        };
+        let whole = top(None).unwrap();
+        // The picture can come later than the file.
+        assert!(top(Some((1920, 804))).unwrap() > whole);
+        assert_eq!(top(Some((1920, 804))), None);
     }
 
     #[test]
