@@ -212,7 +212,14 @@ fn read(packet: &Packet, data: &[u8], script: &Script) -> Option<Cue> {
     }
     let start = packet.present.as_seconds();
     let end = (packet.present + packet.duration).as_seconds();
-    let (cue, _) = captions::sample(packet.format.track.codec, data, script, start, end)?;
+    let track = &packet.format.track;
+    let (mut cue, _) = captions::sample(track.codec, data, script, start, end)?;
+    if track.codec == "webvtt" && track.packing == Packing::Lines(2) {
+        let settings = packet.data.bytes()?.split(|b| *b == b'\n').nth(1)?;
+        if let Ok(line) = std::str::from_utf8(settings) {
+            cue.placement = captions::webvtt_placement(line).or(cue.placement);
+        }
+    }
     (!cue.text.is_empty()).then_some(cue)
 }
 
@@ -225,6 +232,10 @@ mod tests {
 
     /// What a viewer reads of a packet that lasts from the second second to the fourth.
     fn text(codec: &'static str, packing: Packing, data: &[u8]) -> Option<String> {
+        Some(shown(codec, packing, data)?.text)
+    }
+
+    fn shown(codec: &'static str, packing: Packing, data: &[u8]) -> Option<Cue> {
         let track = Track {
             codec,
             packing,
@@ -243,7 +254,16 @@ mod tests {
             ..packet
         };
         assert_eq!(cue(&still), None);
-        Some(shown.text)
+        Some(shown)
+    }
+
+    #[test]
+    fn webvtt_keeps_its_place_in_a_film() {
+        let read = |data: &[u8]| shown("webvtt", Packing::Lines(2), data).unwrap();
+        let outside =
+            captions::parse("WEBVTT\n\n00:02.000 --> 00:04.000 line:0 align:left\nOne").unwrap();
+        assert_eq!(read(b"name\nline:0 align:left\nOne"), outside[0]);
+        assert_eq!(read(b"\n\nOne"), read(b"name\nline:bad\nOne"));
     }
 
     #[test]

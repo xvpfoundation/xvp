@@ -207,11 +207,24 @@ fn placement<'a>(
     })
 }
 
+/// WebM stores the same settings as a WebVTT cue on a line of their own.
+pub fn webvtt_placement(settings: &str) -> Option<Placement> {
+    placement(settings.split_whitespace(), &regions::Regions::default())
+}
+
 fn timestamp(value: &str) -> Option<f64> {
+    clock(value, false)
+}
+
+fn clock(value: &str, subrip: bool) -> Option<f64> {
     // Some tools write whole seconds without a fraction.
     let value = value.trim();
     let (whole, fraction) = value.split_once([',', '.']).unwrap_or((value, "0"));
-    let mut fields = whole.rsplit(':');
+    if !subrip && value.contains(char::is_whitespace) {
+        return None;
+    }
+    let fraction = fraction.trim();
+    let mut fields = whole.rsplit(':').map(str::trim);
     let seconds = fields.next()?.parse::<u32>().ok()?;
     let minutes = fields.next()?.parse::<u32>().ok()?;
     let hours = fields.next().unwrap_or("0").parse::<u32>().ok()?;
@@ -219,7 +232,7 @@ fn timestamp(value: &str) -> Option<f64> {
         || hours > 999
         || minutes >= 60
         || seconds >= 60
-        || !(1..=3).contains(&fraction.len())
+        || !(1..=if subrip { 4 } else { 3 }).contains(&fraction.len())
         || !fraction.bytes().all(|c| c.is_ascii_digit())
     {
         return None;
@@ -323,6 +336,41 @@ pub fn parse_styled(input: &str, rate: Option<f64>) -> Option<Vec<(Cue, Option<a
     )
 }
 
+fn subrip_times(line: &str) -> Option<(f64, f64)> {
+    let (left, right) = line.split_once("-->")?;
+    let end = clock(right, true).or_else(|| clock(right.split_whitespace().next()?, true))?;
+    Some((clock(left, true)?, end))
+}
+
+/// A blank line can be missing or be part of the text. A number belongs to
+/// the next cue only just before its times and after some text of this one.
+fn subrip_body(lines: &mut std::iter::Peekable<std::str::Lines<'_>>) -> String {
+    let mut body = String::new();
+    let mut has_text = false;
+    while let Some(&line) = lines.peek() {
+        if subrip_times(line).is_some() {
+            break;
+        }
+        lines.next();
+        let text = line.trim();
+        if has_text
+            && !text.is_empty()
+            && text.bytes().all(|c| c.is_ascii_digit())
+            && lines
+                .peek()
+                .is_some_and(|next| subrip_times(next).is_some())
+        {
+            break;
+        }
+        has_text |= !text.is_empty();
+        if !body.is_empty() {
+            body.push('\n');
+        }
+        body.push_str(line);
+    }
+    body
+}
+
 fn parse_events<T>(
     input: &str,
     rate: Option<f64>,
@@ -371,7 +419,7 @@ fn parse_events<T>(
     let vtt = source.split_whitespace().next() == Some("WEBVTT");
     let mut cues = Vec::new();
     let mut regions = regions::Regions::default();
-    let mut lines = source.lines();
+    let mut lines = source.lines().peekable();
     while let Some(line) = lines.next() {
         if vtt {
             let tag = line.split_whitespace().next();
@@ -398,10 +446,8 @@ fn parse_events<T>(
                 Some(parsed)
             });
             (start, end, text)
-        } else if let Some((start, end)) = line.split_once("-->") {
-            if vtt {
-                layout = placement(end.split_whitespace().skip(1), &regions);
-            }
+        } else if vtt && let Some((start, end)) = line.split_once("-->") {
+            layout = placement(end.split_whitespace().skip(1), &regions);
             let body = lines
                 .by_ref()
                 .take_while(|s| !s.trim().is_empty())
@@ -413,6 +459,10 @@ fn parse_events<T>(
                 end.split_whitespace().next().and_then(timestamp),
                 markup::parse(&body, false),
             )
+        } else if !vtt && let Some((start, end)) = subrip_times(line) {
+            let body = subrip_body(&mut lines);
+            layout = script.resolve("", &body).0;
+            (Some(start), Some(end), markup::parse(&body, false))
         } else {
             continue;
         };
@@ -442,6 +492,41 @@ fn parse_events<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn subrip_follows_the_times_across_extra_or_missing_blank_lines() {
+        let cues =
+            parse("1\n00:00:01,000 --> 00:00:02,000\nOne\n2\n00:00:03,000 --> 00:00:04,000\nTwo")
+                .unwrap();
+        assert_eq!(cues.len(), 2);
+        assert_eq!((&*cues[0].text, &*cues[1].text), ("One", "Two"));
+        let cues = parse(
+            "00:01 --> 00:02\n\nOne\n\nMore\n\n2\n00:03 --> 00:04\n9\n\n3\n00:05 --> 00:06\n8",
+        )
+        .unwrap();
+        assert_eq!(cues.len(), 3);
+        assert_eq!(
+            (&*cues[0].text, &*cues[1].text, &*cues[2].text),
+            ("One\n\nMore", "9", "8")
+        );
+        let vtt =
+            parse("WEBVTT\n\n00:01.000 --> 00:02.000 line:0 align:start\nOne\n\nMore").unwrap();
+        assert_eq!(vtt[0].text, "One");
+        assert!(vtt[0].placement.is_some());
+    }
+
+    #[test]
+    fn subrip_times_allow_space_between_the_parts() {
+        for times in [
+            "00: 00: 01, 000 --> 00: 00: 02, 000",
+            "00:00:01,0000 --> 00:00:02,0000",
+        ] {
+            let cues = parse(&format!("1\n{times}\nOne")).unwrap();
+            assert_eq!(cues.len(), 1);
+            assert_eq!((cues[0].start, cues[0].end), (1., 2.));
+        }
+        assert!(parse("One --> Two\nNo time").is_none());
+    }
 
     #[test]
     fn signs_keep_their_place_in_files_and_in_films() {
