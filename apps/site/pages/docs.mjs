@@ -320,7 +320,7 @@ player.playbackRate = 1.5`,
     },
     design: {
       say: `<p>Three variables set the accent, the font and the corners. Every part of the player has a name for <code>::part()</code>, such as <code>pip</code>, <code>settings</code> or <code>timeline</code>.</p>
-        <p>The words follow the language of the page: English, French or Spanish. <code>labels</code> replaces the ones you choose.</p>`,
+        <p>The words follow the language of the page: English and Arabic. <code>labels</code> replaces the ones you choose.</p>`,
       show:
         sample('CSS')(
           'Colors and parts',
@@ -628,7 +628,7 @@ player.selectedSubtitleTrack = track`,
     },
     errors: {
       say: `<p>When a source fails to open, <code>open()</code> throws a <code>PlaybackError</code>. When it fails later, <code>player.status</code> holds the same thing.</p>
-        <p>The reason is one of <code>invalidSource</code>, <code>network</code>, <code>refused</code>, <code>timedOut</code>, <code>missing</code>, <code>unsupported</code>, <code>damaged</code> or <code>cancelled</code>. <code>localizedDescription</code> has a sentence for the viewer in English, Arabic, French or Spanish. <code>error.message</code> says more, in English, for your log.</p>`,
+        <p>The reason is one of <code>invalidSource</code>, <code>network</code>, <code>refused</code>, <code>timedOut</code>, <code>missing</code>, <code>unsupported</code>, <code>damaged</code> or <code>cancelled</code>. <code>localizedDescription</code> has a sentence for the viewer in English and Arabic. <code>error.message</code> says more, in English, for your log.</p>`,
       show: swift(
         'Errors',
         `do {
@@ -1208,7 +1208,7 @@ player.setSubtitleDelay(500.milliseconds) // later`,
     errors: {
       say: `<p>What the player cannot solve by itself is in <code>state.error</code>, until <code>play()</code> tries again or something else opens.</p>
         <p>An <code>XvpException</code> is one of <code>Network</code>, <code>Http</code>, <code>Blocked</code>, <code>Unsupported</code>, <code>Damaged</code>, <code>Output</code>, <code>Storage</code>, <code>NativeLibrary</code> or <code>Internal</code>. New ones can come, so a <code>when</code> needs an <code>else</code>.</p>
-        <p><code>userMessage()</code> has a sentence for the viewer in English, Arabic, French, German or Spanish. <code>code</code> and <code>attributes</code> are for your log and never name an address.</p>`,
+        <p><code>userMessage()</code> has a sentence for the viewer in English and Arabic. <code>code</code> and <code>attributes</code> are for your log and never name an address.</p>`,
       show: kotlin(
         'Errors',
         `val state by player.state.collectAsStateWithLifecycle()

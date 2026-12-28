@@ -92,14 +92,14 @@ and video still open separate playback sessions.
 `controlLabels(language, overrides)` returns a frozen set of labels for a
 host's buttons, screen reader descriptions, status text and seek controls.
 It works before player creation. English is the default and fallback for
-unknown or malformed language tags. French and Spanish include regional
-tags such as `fr-CA` and `es-MX`. Pass a complete set of overrides with
+unknown or malformed language tags. Arabic includes regional tags such
+as `ar-EG` and `ar-SA`. Pass a complete set of overrides with
 its own `language` for another translation. Formatters handle full phrases.
 
 ```ts
 import { controlLabels } from 'xvp-web'
 
-const labels = controlLabels('fr-CA', { replay: 'Recommencer' })
+const labels = controlLabels('ar-EG', { replay: 'إعادة التشغيل' })
 toolbar.lang = labels.language
 toolbar.setAttribute('aria-label', labels.group)
 player.subscribe(({ state }) => {
@@ -109,7 +109,7 @@ player.subscribe(({ state }) => {
 ```
 
 `<xvp-player>` has [words of its own](xvp-player.md#words-and-languages) and uses
-these labels, too. Open the test page with `?lang=fr` or `?lang=es` to try them. The
+these labels, too. Open the test page with `?lang=en` or `?lang=ar` to try them. The
 rest of that page remains English.
 
 ## Keyboard, pointer and directional controls

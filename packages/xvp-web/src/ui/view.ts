@@ -180,6 +180,7 @@ export type View = ReturnType<typeof createView>
 export function translate(view: View, words: Words) {
   const { transport } = words
   view.stage.lang = transport.language
+  view.stage.dir = words.rtl ? 'rtl' : 'ltr'
   view.controls.ariaLabel = transport.group
   view.seek.ariaLabel = transport.seek
   view.volume.ariaLabel = transport.volume

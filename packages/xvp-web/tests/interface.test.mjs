@@ -208,28 +208,29 @@ test('files and tracks have names that people know', () => {
 })
 
 test('a track is named with what is special about it, unless its name says so', () => {
-  const words = new Words('fr')
-  assert.equal(noted('Anglais', {}, words), 'Anglais')
+  const words = new Words('ar')
+  assert.equal(noted('الإنجليزية', {}, words), 'الإنجليزية')
   const all = { description: true, machineGenerated: true, translation: true }
+  assert.equal(noted('الإنجليزية', all, words), 'الإنجليزية (الوصف الصوتي، مولّد تلقائيًا، ترجمة)')
+  assert.equal(noted('الإنجليزية، ترجمة', { translation: true }, words), 'الإنجليزية، ترجمة')
   assert.equal(
-    noted('Anglais', all, words),
-    'Anglais (Audiodescription, Généré automatiquement, Traduction)',
+    noted('English', all, new Words('fr')),
+    'English (Audio description, Auto-generated, Translation)',
   )
-  assert.equal(noted('Anglais, traduction', { translation: true }, words), 'Anglais, traduction')
 })
 
 test('a word that is undefined is as if it was never there', () => {
-  const missing = new Words('fr', { retry: undefined, play: undefined, language: undefined })
-  const plain = new Words('fr')
+  const missing = new Words('ar', { retry: undefined, play: undefined, language: undefined })
+  const plain = new Words('ar')
   assert.equal(missing.say('retry'), plain.say('retry'))
   assert.deepEqual({ ...missing.transport }, { ...plain.transport })
-  assert.equal(translated('es', { play: undefined }).play, translated('es', {}).play)
-  const given = new Words('fr', { retry: 'Encore', play: 'Lancer' })
-  assert.equal(given.say('retry'), 'Encore')
-  assert.equal(given.transport.play, 'Lancer')
+  assert.equal(translated('ar', { play: undefined }).play, translated('ar', {}).play)
+  const given = new Words('ar', { retry: 'إعادة', play: 'ابدأ' })
+  assert.equal(given.say('retry'), 'إعادة')
+  assert.equal(given.transport.play, 'ابدأ')
   for (const wrong of [{ play: ' ' }, { play: null }, { position: 'x' }, { nothing: 'x' }]) {
-    assert.throws(() => new Words('fr', wrong), TypeError)
-    assert.throws(() => translated('fr', wrong), TypeError)
+    assert.throws(() => new Words('ar', wrong), TypeError)
+    assert.throws(() => translated('ar', wrong), TypeError)
   }
 })
 

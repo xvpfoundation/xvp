@@ -59,7 +59,7 @@ export function noted(
     track.machineGenerated && words.say('generated'),
     track.translation && words.say('translation'),
   ].filter((note) => note && !name.toLowerCase().includes(note.toLowerCase()))
-  return name + (notes.length ? ` (${notes.join(', ')})` : '')
+  return name + (notes.length ? ` (${notes.join(words.rtl ? '، ' : ', ')})` : '')
 }
 
 /** Whether a file of the page is in this language. The SDK knows it for the tracks. */

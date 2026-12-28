@@ -666,17 +666,37 @@ test('the screen stays awake only while a picture plays', async ({ page }) => {
 })
 
 test('the controls speak the page language', async ({ page }) => {
-  await page.goto('/?lang=fr')
+  await page.goto('/?lang=ar-EG')
   await expect(page.locator('#duration')).toHaveText('1:00')
-  await expect(page.locator('#stage')).toHaveAttribute('lang', 'fr')
+  await expect(page.locator('#stage')).toHaveAttribute('lang', 'ar')
   await page.locator('#stage').hover(corner)
-  await page.getByRole('button', { name: 'Réglages' }).click()
+  await page.getByRole('button', { name: 'الإعدادات' }).click()
   const menu = page.getByRole('menu')
-  await expect(menu.getByRole('menuitem', { name: /^Vitesse/ })).toBeVisible()
-  await expect(menu.getByRole('menuitem', { name: /^Sous-titres/ })).toBeVisible()
-  await menu.getByRole('menuitem', { name: 'Plus' }).click()
-  await menu.getByRole('menuitem', { name: 'Raccourcis clavier' }).click()
-  await expect(page.getByRole('dialog', { name: 'Raccourcis clavier' })).toContainText('Espace')
+  await expect(menu.getByRole('menuitem', { name: /^سرعة التشغيل/ })).toBeVisible()
+  await expect(menu.getByRole('menuitem', { name: /^الترجمة/ })).toBeVisible()
+  await expect(menu).toHaveCSS('direction', 'rtl')
+  const more = menu.getByRole('menuitem', { name: 'المزيد' })
+  await more.focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(menu.getByText('اختصارات لوحة المفاتيح')).toBeVisible()
+  const statistics = menu.getByRole('menuitemcheckbox').last()
+  await statistics.click()
+  await expect(statistics).toHaveAttribute('aria-checked', 'true')
+  await expect
+    .poll(() =>
+      statistics
+        .locator('.switch')
+        .evaluate((element) => getComputedStyle(element, '::before').translate),
+    )
+    .toBe('-14px')
+  await statistics.click()
+  await page.keyboard.press('ArrowRight')
+  await expect(more).toBeFocused()
+  await more.click()
+  await menu.getByRole('menuitem', { name: 'اختصارات لوحة المفاتيح' }).click()
+  await expect(page.getByRole('dialog', { name: 'اختصارات لوحة المفاتيح' })).toContainText(
+    'مفتاح المسافة',
+  )
 })
 
 test('touch controls, captions and settings stay in reach through rotation', async ({

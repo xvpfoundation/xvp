@@ -12,12 +12,12 @@ export async function checkControls(page, base) {
     toolbar.innerHTML =
       '<button data-xvp-focus id="first">First</button><button data-xvp-focus disabled>Off</button><button data-xvp-focus id="last">Play</button><button data-xvp-focus style="visibility:hidden">Hide</button><button data-xvp-focus aria-disabled="true">Busy</button><button data-xvp-focus id="below">Pause</button><input id="edit">'
     stage.append(toolbar)
-    const labels = window.controlLabels('es-MX', { pause: 'Detener la reproducción' })
+    const labels = window.controlLabels('ar-EG', { pause: 'أوقف التشغيل' })
     if (
       !Object.isFrozen(labels) ||
-      labels.language !== 'es' ||
-      labels.position('0:02', '1:00') !== '0:02 de 1:00' ||
-      window.controlLabels('fr-CA').fromLive('−0:05') !== '−0:05 par rapport au direct' ||
+      labels.language !== 'ar' ||
+      labels.position('0:02', '1:00') !== '0:02 من 1:00' ||
+      window.controlLabels('fr-CA').fromLive('−0:05') !== '−0:05 from live' ||
       window.controlLabels('unknown').language !== 'en'
     )
       throw Error('Label fallback failed')
@@ -79,10 +79,10 @@ export async function checkControls(page, base) {
   await page.keyboard.down('b')
   await page.keyboard.up('b')
   await moving()
-  await label('Detener la reproducción')
+  await label('أوقف التشغيل')
   await press('b')
   await paused()
-  await label('Reproducir')
+  await label('تشغيل')
   const at = () => page.evaluate(() => window.player.playback.currentTime)
   const initial = await at()
   const box = await page.locator('#stage').boundingBox()

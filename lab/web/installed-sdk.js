@@ -145,7 +145,7 @@ export async function run(token, version, checks) {
       return p.playback.decoder
     },
     'Localized controls': async () => {
-      const labels = controlLabels('fr-CA')
+      const labels = controlLabels('ar-EG')
       const action = document.createElement('button')
       action.lang = labels.language
       action.onclick = () => (p.playback.state === 'playing' ? p.pause() : p.play())
@@ -157,14 +157,14 @@ export async function run(token, version, checks) {
       try {
         await p.open(title, { protocol: 'file' })
         await motion()
-        check(action.ariaLabel === 'Mettre en pause la vidéo', 'Wrong pause label')
+        check(action.ariaLabel === 'إيقاف الفيديو مؤقتًا', 'Wrong pause label')
         action.click()
         await until(
-          (s) => s.state === 'paused' && action.textContent === 'Lire',
+          (s) => s.state === 'paused' && action.textContent === 'تشغيل',
           'Missing play label',
         )
-        check(action.ariaLabel === 'Lire la vidéo' && action.lang === 'fr', 'Wrong play label')
-        return 'French play and pause labels'
+        check(action.ariaLabel === 'تشغيل الفيديو' && action.lang === 'ar', 'Wrong play label')
+        return 'Arabic play and pause labels'
       } finally {
         stop()
         action.remove()

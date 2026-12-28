@@ -4,7 +4,6 @@
   position: relative;
   aspect-ratio: 16 / 9;
   min-width: 0;
-  direction: ltr;
   color-scheme: dark;
   border-radius: var(--xvp-radius, 0);
   overflow: hidden;
@@ -26,6 +25,18 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+/* Elapsed time and transport actions keep their physical direction. */
+#timeline,
+#time,
+#volume,
+#centre,
+#controls .row {
+  direction: ltr;
+}
+#stage[dir='rtl'] #menu :is(.left, .right) {
+  transform: scaleX(-1);
 }
 
 #stage {
@@ -1090,7 +1101,7 @@ kbd {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-  text-align: left;
+  text-align: start;
 }
 .item small,
 .stepper output {
@@ -1153,6 +1164,9 @@ kbd {
     background: var(--on-accent);
     translate: 14px;
   }
+}
+#stage[dir='rtl'] [aria-checked='true'] > .switch::before {
+  translate: -14px;
 }
 .stepper {
   gap: 4px;

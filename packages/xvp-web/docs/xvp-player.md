@@ -245,7 +245,7 @@ A row can also have a `value` beside its name, further rows behind it with `item
 
 ### Words and languages
 
-The controls speak English, French and Spanish. They follow the `lang` of the player or of the page around it, or else the language of the browser. `labels` replaces single words or, with a `language`, all of them. TypeScript knows their names as `PlayerLabels`.
+The controls speak English and Arabic. They follow the `lang` of the player or of the page around it, or else the language of the browser. `labels` replaces single words or, with a `language`, all of them. TypeScript knows their names as `PlayerLabels`.
 
 ```js
 video.labels = { more: 'Even more', skipIntro: 'Skip the opening' }

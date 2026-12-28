@@ -456,7 +456,7 @@ test('a page can open titles itself and return to that of its markup', async ({ 
 test('a page can prepare a source, and change the menu and the words', async ({ page }) => {
   await place(
     page,
-    `<xvp-player lang="fr" src="${host.url}/a.mp4" preload="none"></xvp-player>`,
+    `<xvp-player lang="ar" src="${host.url}/a.mp4" preload="none"></xvp-player>`,
     (url) => {
       new MutationObserver(() => {
         const player = document.querySelector('xvp-player')
@@ -477,14 +477,14 @@ test('a page can prepare a source, and change the menu and the words', async ({ 
     },
   )
   expect(await page.evaluate(() => window.refused)).toBe('TypeError')
-  await page.getByRole('button', { name: 'Lire la vidéo' }).click()
+  await page.getByRole('button', { name: 'تشغيل الفيديو' }).click()
   await expect.poll(() => state(page)).toBe('playing')
   expect(films()).toEqual(['/signed.mp4'])
   await toggle(page)
   await expect(page.getByRole('button', { name: 'Go', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Options' }).click()
   const menu = page.locator('#menu')
-  await expect(menu.getByRole('menuitem', { name: 'Vitesse' })).toHaveCount(0)
+  await expect(menu.getByRole('menuitem', { name: 'سرعة التشغيل' })).toHaveCount(0)
   await menu.getByRole('menuitem', { name: 'Report' }).click()
   await expect(menu).toBeHidden()
   expect(await page.evaluate(() => window.reported)).toBe(true)
