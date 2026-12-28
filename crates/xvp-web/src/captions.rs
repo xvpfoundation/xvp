@@ -168,7 +168,7 @@ impl CaptionTimeline {
     }
 
     /// Style fields are packed RGBA, relative size, keypad alignment, flags
-    /// and optional normalized anchor coordinates.
+    /// outline and shadow sizes with their colors, and optional anchor coordinates.
     pub fn appearance(&self, index: usize) -> Option<Vec<f64>> {
         let style = self.cues[*self.active.iter().rev().nth(index)?]
             .1
@@ -179,6 +179,10 @@ impl CaptionTimeline {
             f64::from(style.align),
             f64::from(style.flags),
         ];
+        for effect in [style.outline, style.shadow] {
+            let (size, color) = effect.unwrap_or((-1., 0));
+            values.extend([size, f64::from(color)]);
+        }
         if let Some(position) = style.position {
             values.extend(position);
         }
@@ -200,38 +204,17 @@ impl CaptionTimeline {
         if !start.is_finite() || !end.is_finite() || end <= start {
             return false;
         }
-        let Some((text, styles)) = captions::sample(codec, data) else {
+        let Some((cue, appearance)) = captions::sample(codec, data, &self.script, start, end)
+        else {
             return false;
         };
-        let appearance = if matches!(codec, "ass" | "ssa") {
-            std::str::from_utf8(data).ok().and_then(|packet| {
-                let mut fields = packet.splitn(9, ',');
-                let id = fields.nth(2)?;
-                self.script.event(id, fields.nth(5)?)
-            })
-        } else {
-            None
-        };
-        if self.cues.len() >= 2048 || self.bytes + text.len() > 2 * 1024 * 1024 {
+        if self.cues.len() >= 2048 || self.bytes + cue.text.len() > 2 * 1024 * 1024 {
             return false;
         }
         self.ends.clear();
-        self.bytes += text.len();
+        self.bytes += cue.text.len();
         let index = self.cues.partition_point(|(cue, _)| cue.start <= start);
-        self.cues.insert(
-            index,
-            (
-                Cue {
-                    start,
-                    end,
-                    text,
-                    styles,
-                    placement: None,
-                    picture: None,
-                },
-                appearance,
-            ),
-        );
+        self.cues.insert(index, (cue, appearance));
         self.last = None;
         true
     }
@@ -422,6 +405,39 @@ mod tests {
         assert!(packets.update(2.));
         assert_eq!(packets.family(0).as_deref(), Some("Title"));
         assert_eq!(packets.appearance(0).unwrap()[3], 1.);
+    }
+
+    #[test]
+    fn outlines_and_shadows_scale_with_the_picture() {
+        let header = "PlayResY: 400\n[V4+ Styles]\nFormat: Name, Outline, Shadow, OutlineColour, BackColour\nStyle: Main,2,1,&H000000FF,&H8000FF00";
+        let mut packets = CaptionTimeline::embedded();
+        packets.script_header(header.as_bytes());
+        assert!(packets.push(0., 1., "ass", b"0,0,Main,,0,0,0,,Title"));
+        assert!(packets.push(
+            1.,
+            1.,
+            "ass",
+            br"1,0,Main,,0,0,0,,{\bord0.5\shad0\3c&HFF0000&}Sign"
+        ));
+        assert!(packets.update(0.));
+        let style = packets.appearance(0).unwrap();
+        assert_eq!(
+            style.get(4..8),
+            Some(
+                &[
+                    2. / 400.,
+                    f64::from(0xff0000ffu32),
+                    1. / 400.,
+                    f64::from(0x00ff007fu32)
+                ][..]
+            )
+        );
+        assert!(packets.update(1.));
+        let next = packets.appearance(0).unwrap();
+        assert_eq!(
+            next.get(4..8),
+            Some(&[0.5 / 400., 65535., 0., f64::from(0x00ff007fu32)][..])
+        );
     }
 
     #[test]

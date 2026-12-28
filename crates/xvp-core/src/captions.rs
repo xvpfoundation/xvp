@@ -253,7 +253,13 @@ pub fn styled_packet(input: &str, ass: bool) -> Option<(String, Vec<StyleRun>)> 
 /// Decode a sample of a text track in a film. MOV text has its length in two bytes in
 /// front and can have boxes with styles behind. An ASS event in Matroska has fields
 /// instead of times. None if it says nothing, is damaged or is too long.
-pub fn sample(codec: &str, data: &[u8]) -> Option<(String, Vec<StyleRun>)> {
+pub fn sample(
+    codec: &str,
+    data: &[u8],
+    script: &ass::Script,
+    start: f64,
+    end: f64,
+) -> Option<(Cue, Option<ass::Appearance>)> {
     if data.len() > MAX_CUE_BYTES {
         return None;
     }
@@ -263,8 +269,27 @@ pub fn sample(codec: &str, data: &[u8]) -> Option<(String, Vec<StyleRun>)> {
     } else {
         data
     };
+    let input = std::str::from_utf8(data).ok()?;
     let ass = matches!(codec, "ass" | "ssa");
-    styled_packet(std::str::from_utf8(data).ok()?, ass)
+    let (style, body) = if ass {
+        let mut fields = input.splitn(9, ',');
+        (fields.nth(2)?, fields.nth(5)?)
+    } else {
+        ("", input)
+    };
+    let (text, styles) = markup::parse(body, ass)?;
+    let (placement, appearance) = script.resolve(style, body);
+    Some((
+        Cue {
+            start,
+            end,
+            text,
+            styles,
+            placement,
+            picture: None,
+        },
+        appearance,
+    ))
 }
 
 /// Parse a TTML segment ending at `end` on its original media clock.
@@ -285,7 +310,7 @@ pub fn parse(input: &str) -> Option<Vec<Cue>> {
 
 /// Parse with the frame rate of the video, which some old formats count in.
 pub fn parse_at(input: &str, rate: Option<f64>) -> Option<Vec<Cue>> {
-    parse_events(input, rate, false, |cue, _| cue, |cue| cue.start)
+    parse_events(input, rate, |cue, _| cue, |cue| cue.start)
 }
 
 /// Keep named styles attached when ordering sidecar events.
@@ -293,7 +318,6 @@ pub fn parse_styled(input: &str, rate: Option<f64>) -> Option<Vec<(Cue, Option<a
     parse_events(
         input,
         rate,
-        true,
         |cue, style| (cue, style),
         |event| event.0.start,
     )
@@ -302,7 +326,6 @@ pub fn parse_styled(input: &str, rate: Option<f64>) -> Option<Vec<(Cue, Option<a
 fn parse_events<T>(
     input: &str,
     rate: Option<f64>,
-    styled: bool,
     wrap: impl Fn(Cue, Option<ass::Appearance>) -> T,
     start_time: impl Fn(&T) -> f64,
 ) -> Option<Vec<T>> {
@@ -340,7 +363,11 @@ fn parse_events<T>(
     if markup {
         return older();
     }
-    let script = (styled && source.contains("[V4")).then(|| ass::Script::parse(&source));
+    let script = if source.contains("Dialogue:") {
+        ass::Script::parse(&source)
+    } else {
+        ass::Script::default()
+    };
     let vtt = source.split_whitespace().next() == Some("WEBVTT");
     let mut cues = Vec::new();
     let mut regions = regions::Regions::default();
@@ -367,7 +394,7 @@ fn parse_events<T>(
             let style = fields.next().unwrap_or("");
             let text = fields.nth(5).and_then(|t| {
                 let parsed = markup::parse(t, true)?;
-                appearance = script.as_ref().and_then(|s| s.event(style, t));
+                (layout, appearance) = script.resolve(style, t);
                 Some(parsed)
             });
             (start, end, text)
@@ -380,6 +407,7 @@ fn parse_events<T>(
                 .take_while(|s| !s.trim().is_empty())
                 .collect::<Vec<_>>()
                 .join("\n");
+            layout = layout.or_else(|| script.resolve("", &body).0);
             (
                 timestamp(start),
                 end.split_whitespace().next().and_then(timestamp),
@@ -414,6 +442,46 @@ fn parse_events<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn signs_keep_their_place_in_files_and_in_films() {
+        let cues = parse(include_str!("../../../testdata/Styled.ass")).unwrap();
+        let top = cues[0].placement.unwrap();
+        assert_eq!((top.x, top.y), (0.5, 40. / 360.));
+        assert_eq!((top.anchor_x, top.anchor_y), (0.5, 0.));
+        assert_eq!(cues[1].placement, None);
+        let header = ass::Script::parse(include_str!("../../../testdata/Styled.ass"));
+        let event = br"0,0,Default,,0,0,0,,{\an8\pos(320,40)}Yellow";
+        let (cue, _) = sample("ass", event, &header, 0., 3.5).unwrap();
+        assert_eq!(cue.placement, Some(top));
+        let (cue, _) = sample("subrip", br"{\an8}Yellow", &header, 0., 3.5).unwrap();
+        assert_eq!(cue.placement.unwrap().anchor_y, 0.);
+        let style = "[V4+ Styles]\nFormat: Name, Alignment\nStyle: Sign,8\n[Events]";
+        let script = format!("{style}\nDialogue: 0,0:00:00.00,0:00:01.00,Sign,,0,0,0,,Hello");
+        let place = parse(&script).unwrap()[0].placement.unwrap();
+        assert_eq!((place.x, place.y), (0.5, 0.05));
+    }
+
+    #[test]
+    fn keypad_anchors_are_physical_and_leave_ordinary_dialogue_alone() {
+        for key in 1..=9 {
+            let text = format!(r"{{\an{key}}}Text");
+            let body = format!("00:00:00.000 --> 00:00:01.000\n{text}");
+            let ass = format!("Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,{text}");
+            for source in [format!("WEBVTT\n\n{body}"), body, ass] {
+                let cues = parse(&source).unwrap();
+                assert_eq!(cues[0].text, "Text");
+                if key == 2 {
+                    assert_eq!(cues[0].placement, None);
+                } else {
+                    let place = cues[0].placement.unwrap();
+                    assert!(place.physical);
+                    assert_eq!(place.anchor_x, f64::from((key - 1) % 3) / 2.);
+                    assert_eq!(place.anchor_y, 1. - f64::from((key - 1) / 3) / 2.);
+                }
+            }
+        }
+    }
 
     #[test]
     fn quiet_ttml_segments_still_validate_documents_and_end_times() {
@@ -544,7 +612,9 @@ mod tests {
 
     #[test]
     fn samples_of_every_text_track_are_read() {
-        let text = |codec, data| sample(codec, data).map(|(text, _)| text);
+        let text = |codec, data| {
+            sample(codec, data, &ass::Script::default(), 0., 1.).map(|(cue, _)| cue.text)
+        };
         assert_eq!(text("mov_text", b"\0\x02HiSTYLE").as_deref(), Some("Hi"));
         // A film fills the time between two subtitles with samples that say nothing.
         assert_eq!(text("mov_text", b"\0\0"), None);

@@ -125,7 +125,21 @@ export class PaintedCaptions {
         ctx.fillRect(start, top + n * step, long, step + 0.5)
         ctx.fillStyle = color
         const at = side ? (side < 0 ? start + step / 4 : start + long - step / 4) : start + long / 2
-        ctx.fillText(line, at, top + (n + 0.53) * step)
+        const y = top + (n + 0.53) * step
+        const { outline, shadow } = cue.appearance ?? {}
+        if (shadow?.offset) {
+          const shift = shadow.offset * height
+          ctx.fillStyle = shadow.color
+          ctx.fillText(line, at + shift, y + shift)
+          ctx.fillStyle = color
+        }
+        if (outline?.radius) {
+          ctx.lineJoin = 'round'
+          ctx.lineWidth = 2 * outline.radius * height
+          ctx.strokeStyle = outline.color
+          ctx.strokeText(line, at, y)
+        }
+        ctx.fillText(line, at, y)
       }
     }
   }

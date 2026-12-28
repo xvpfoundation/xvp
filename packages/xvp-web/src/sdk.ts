@@ -278,6 +278,10 @@ export interface CaptionCue {
   readonly appearance?: {
     readonly color: string
     readonly size: number
+    /** Stroke radius as a fraction of picture height, with its RGBA color. */
+    readonly outline?: { readonly radius: number; readonly color: string }
+    /** Horizontal and vertical offset as a fraction of picture height, with its RGBA color. */
+    readonly shadow?: { readonly offset: number; readonly color: string }
     readonly family?: string
     readonly embedded: boolean
     readonly bold: boolean

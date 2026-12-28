@@ -475,7 +475,8 @@ function authoredCue(
   family: string | undefined,
   embedded: boolean,
 ): Partial<CaptionCue> {
-  const [rgba, size, keypad, flags, x, y] = style
+  const [rgba, size, keypad, flags, radius, stroke, offset, back, x, y] = style
+  const color = (value: number) => '#' + value.toString(16).padStart(8, '0')
   const anchorX = ((keypad! - 1) % 3) / 2
   const anchorY = 1 - Math.floor((keypad! - 1) / 3) / 2
   const edge = (anchor: number) => 0.05 + anchor * 0.9
@@ -486,7 +487,9 @@ function authoredCue(
     anchorY,
     align: anchorX === 0 ? 'left' : anchorX === 1 ? 'right' : 'center',
     appearance: {
-      color: '#' + rgba!.toString(16).padStart(8, '0'),
+      color: color(rgba!),
+      ...(radius! >= 0 && { outline: { radius: radius!, color: color(stroke!) } }),
+      ...(offset! >= 0 && { shadow: { offset: offset!, color: color(back!) } }),
       size: size!,
       family,
       embedded,

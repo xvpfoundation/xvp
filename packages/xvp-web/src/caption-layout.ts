@@ -118,6 +118,14 @@ export function renderCues(
     if (style) {
       box.style.fontSize = 'clamp(8px, ' + style.size * 100 + 'cqh, 120px)'
       box.style.color = style.color
+      if (style.outline) {
+        box.style.paintOrder = 'stroke fill'
+        box.style.webkitTextStroke = `${200 * style.outline.radius}cqh ${style.outline.color}`
+      }
+      if (style.shadow) {
+        const shift = style.shadow.offset * 100
+        box.style.textShadow = shift ? `${shift}cqh ${shift}cqh ${style.shadow.color}` : 'none'
+      }
       box.style.fontFamily = fonts?.get(cue) ?? 'inherit'
       if (style.bold) box.style.fontWeight = 'bold'
       if (style.italic) box.style.fontStyle = 'italic'

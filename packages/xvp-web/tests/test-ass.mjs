@@ -96,6 +96,10 @@ export async function checkAss(page) {
       cue.anchorY !== 0 ||
       cue.appearance.family !== 'codicon' ||
       cue.appearance.color !== '#ffff00ff' ||
+      cue.appearance.outline?.color !== '#000000ff' ||
+      Math.abs(cue.appearance.outline.radius - 1.6 / 360) > 0.00001 ||
+      cue.appearance.shadow?.color !== '#0000007f' ||
+      Math.abs(cue.appearance.shadow.offset - 1 / 360) > 0.00001 ||
       !cue.appearance.bold
     )
       throw Error('ASS cue ' + JSON.stringify(cue))
