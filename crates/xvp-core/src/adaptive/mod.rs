@@ -26,6 +26,25 @@ pub const MAX_MANIFEST_BYTES: usize = 8 * 1024 * 1024;
 const MAX_REFERENCE: usize = 4096;
 type Result<T> = std::result::Result<T, &'static str>;
 
+/// Refuse a web page in place of a stream. A hotel asks for the name of its guest like this.
+pub(crate) fn refuse_page(text: &str) -> Result<()> {
+    let mut start = text.trim_start_matches('\u{feff}').trim_start();
+    // XHTML can say first that it is XML.
+    if start.starts_with("<?xml")
+        && let Some((_, rest)) = start.split_once("?>")
+    {
+        start = rest.trim_start();
+    }
+    let is = |name: &str| {
+        let start = start.get(..name.len());
+        start.is_some_and(|start| start.eq_ignore_ascii_case(name))
+    };
+    if is("<!doctype html") || is("<html") {
+        return Err("The address leads to a web page.");
+    }
+    Ok(())
+}
+
 /// Match the requested language first. Several can stand there with commas in
 /// between, the best one first. Three letters mean the same as two. Within a language
 /// tier prefer the requested description role. Equal ranks keep manifest order, and

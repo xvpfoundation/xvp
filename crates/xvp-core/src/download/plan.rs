@@ -5,7 +5,9 @@ use super::{
     Document, Error, Job, MAX_FILES, PIECE, Purpose, Wishes, dash, hls, offline::path, state::sum,
 };
 use crate::{
-    adaptive::{MAX_MANIFEST_BYTES, Resource, Rung, ladder, preferred_audio_track, smooth},
+    adaptive::{
+        MAX_MANIFEST_BYTES, Resource, Rung, ladder, preferred_audio_track, refuse_page, smooth,
+    },
     address,
     engine::{self, Missing},
     map::Map,
@@ -133,14 +135,7 @@ impl Known<'_> {
             let text = String::from_utf8_lossy(&head.body);
             let utf16 = matches!(head.body.get(..2), Some([0xff, 0xfe] | [0xfe, 0xff]));
             let start = text.trim_start_matches('\u{feff}').trim_start();
-            let is_page = |name: &str| {
-                let start = start.get(..name.len());
-                start.is_some_and(|start| start.eq_ignore_ascii_case(name))
-            };
-            if is_page("<!doctype html") || is_page("<html") {
-                // A hotel asks for the name of its guest like this.
-                return Err(media("The address leads to a web page."));
-            }
+            refuse_page(&text).map_err(media)?;
             if !(utf16 || start.starts_with("#EXTM3U") || start.starts_with('<')) {
                 return film(head);
             }

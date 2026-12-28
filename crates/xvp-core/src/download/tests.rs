@@ -1098,8 +1098,18 @@ fn what_cannot_be_stored_is_refused_by_its_name() {
             plan::media("The address leads to a web page."),
         ),
         (
+            "page.m3u8",
+            "<HTML>Hotel</HTML>".to_owned(),
+            plan::media("The address leads to a web page."),
+        ),
+        (
             "none.m3u8",
             String::new(),
+            plan::media("The address does not lead to a stream."),
+        ),
+        (
+            "broken.mpd",
+            "<MPD>".to_owned(),
             plan::media("Malformed DASH XML."),
         ),
     ];

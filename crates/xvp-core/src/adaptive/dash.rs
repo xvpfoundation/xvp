@@ -6,7 +6,7 @@ use super::events::Event;
 use super::shape::dash_channels;
 use super::{
     MAX_ADDRESSES, MAX_MANIFEST_BYTES, MAX_REFERENCE, MAX_SEGMENTS, MAX_VARIANTS, Resource, Result,
-    Segment, Shape, hls::Tiles,
+    Segment, Shape, hls::Tiles, refuse_page,
 };
 use crate::{
     order::sort_by_key,
@@ -1047,6 +1047,12 @@ pub fn parse_at(
 ) -> Result<Presentation> {
     if input.len() > MAX_MANIFEST_BYTES {
         return Err(TOO_LARGE);
+    }
+    refuse_page(input)?;
+    // Whatever is no HLS playlist comes here, such as an error as JSON.
+    let start = input.trim_start_matches('\u{feff}').trim_start();
+    if !start.starts_with('<') {
+        return Err("The address does not lead to a stream.");
     }
     let doc = document(input)?;
     let root = doc.root_element();
