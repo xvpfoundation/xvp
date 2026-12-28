@@ -11,7 +11,7 @@ import { parseRuns, readTable } from '../results.mjs'
 import { latest, releases } from '../data/releases.mjs'
 import { code } from '../lib/code.mjs'
 import { github } from '../lib/layout.mjs'
-import { bars, getButton, link, more, note, number } from '../lib/ui.mjs'
+import { bars, link, more, note, number } from '../lib/ui.mjs'
 import { appWindow, fileIcons, poster, screen, streams } from '../lib/visuals.mjs'
 
 const order = [
@@ -74,20 +74,26 @@ const switcher = (current) =>
     )
     .join('')}</nav>`
 
-/** The main action, and what it needs. */
-function get(id, tool) {
-  const player = latest.players[id]
-  const needs = id === 'web' ? 'Works in a current browser' : player.detail
-  const action = tool ? { ...player, label: 'View releases' } : player
-  const source = tool
-    ? `<section class="app-source" aria-labelledby="source-title">
-        <h2 id="source-title">The ${names[id]} app is still in development</h2>
-        <p>You can build it from source with ${tool}. <a href="${github}/blob/main/apps/${id}/README.md#run-it">See the steps on GitHub</a>.</p>
-      </section>`
-    : ''
-  return `<div class="get"><div class="actions">${getButton(action)}<a class="button quiet" href="#start">Get the SDK</a></div>
-    <p>Version ${latest.version}. ${needs}.${player.brew ? ` With Homebrew: <code class="whole">${player.brew}</code>` : ''}</p></div>${source}`
+const getSDK = '<a class="go" href="#start">Get the SDK</a>'
+
+function intro(id, text, action, related = '') {
+  return `<div class="wrap page-top">
+    ${switcher(id)}
+    <h1>XVP for ${id === 'web' ? 'the web' : names[id]}</h1>
+    <p>${text}</p>
+    <div class="actions"><a class="button quiet" ${link(action)}>${action.label}</a>${related}</div>
+  </div>`
 }
+
+function inDevelopment(id, devices, tool) {
+  return intro(
+    id,
+    `XVP is still in development for ${devices}.`,
+    { label: `Build with ${tool}`, url: `${github}/blob/main/apps/${id}/README.md#run-it` },
+    `<a class="go" href="${latest.players[id].url}">View releases</a>`,
+  )
+}
+
 const guide = (id) => `/docs/${kits[id]}/`
 
 const head = (id, title, text, split = true) =>
@@ -297,12 +303,7 @@ const web = {
   styles: ['/pages/platforms.css'],
   scripts: ['/platforms.js'],
   className: 'platform web',
-  body: `<div class="wrap page-top">
-  ${switcher('web')}
-  <h1>XVP for the web</h1>
-  <p>Open a file, a stream or a channel list in a browser tab. A file from your device stays on your device.</p>
-  ${get('web')}
-</div>
+  body: `${intro('web', 'Play a file or stream in your browser. Local files stay on your device.', latest.players.web, getSDK)}
 
 <section class="wrap run" id="use" aria-labelledby="use-title">
   <div>
@@ -540,22 +541,11 @@ const macos = {
   styles: ['/pages/platforms.css'],
   scripts: ['/platforms.js'],
   className: 'platform macos',
-  body: `<div class="wrap page-top mac-intro">
-  <div class="mac-title">
-    <img draggable="false" src="/macos/icon.avif" alt="" width="256" height="256">
-    <h1>XVP for macOS</h1>
+  body: `<div class="mac-overview">
+  ${intro('macos', 'Play files and streams on a Mac with Apple silicon and macOS 15 or later.', { ...latest.players.macos, label: 'Download for Mac' })}
+  <div class="wrap mac-hero">
+    ${appWindow('player', wide, 'Playback controls and chapter markers along the bottom of the video.', { first: true })}
   </div>
-  <div class="mac-download">
-    <div class="actions">
-      ${getButton({ ...latest.players.macos, label: 'Download for Mac' })}
-      <a class="button quiet" href="#start">Get the SDK</a>
-    </div>
-    <p>${latest.players.macos.detail}</p>
-  </div>
-</div>
-
-<div class="wrap mac-hero">
-  ${appWindow('player', wide, 'Playback controls and chapter markers along the bottom of the video.', { first: true })}
 </div>
 
 <section class="chapter wrap mac-pair" id="windows" aria-labelledby="windows-title">
@@ -687,6 +677,7 @@ const macos = {
     <div class="chapter-head">
       <h2 id="measured-title">Powered by the XVP SDK</h2>
       <p>In our tests, XVP showed the first frame sooner than AVPlayer for both local files and HLS streams.${note('speed', 'How we measured', `Median time to the first frame over six runs on ${host('apple')}. Each player opened the same H.264 file in a new process. We used a build based on XVP Apple 0.1.1. For HLS, we used a 50 Mbps connection with 40 ms added per request. The libVLC 3.0.24 size includes all plugins.`)}</p>
+      ${getSDK}
     </div>
     ${dial}
   </div>
@@ -723,7 +714,6 @@ struct PlayerWindow: View {
 }`,
 })}
 
-<div class="wrap mac-platforms">${switcher('macos')}</div>
 ${works('macos')}
 
 ${next('macos', 'Next on macOS', [
@@ -764,12 +754,7 @@ const ios = {
   description: `A video player for iPhone and iPad with Picture in Picture, background audio and controls made for touch. It opens ${extra('ios')} test files that AVPlayer does not. ${latest.players.ios.detail}.`,
   styles: ['/pages/platforms.css'],
   className: 'platform ios',
-  body: `<div class="wrap page-top">
-  ${switcher('ios')}
-  <h1>XVP for iOS</h1>
-  <p>Turn the phone and the video fills it. Put it in a corner while you answer a message. It keeps playing the whole time.</p>
-  ${get('ios', 'Xcode')}
-</div>
+  body: `${inDevelopment('ios', 'iPhone and iPad with iOS 18 or later', 'Xcode')}
 
 <div class="wrap sizes">
   <figure>${screen('pocket', 'A phone on its side. The video fills it.')}<figcaption>Full screen</figcaption></figure>
@@ -788,6 +773,7 @@ const ios = {
     ['Choose where to listen', 'Headphones, a speaker or a TV.'],
     ['Come back later', 'A video goes on where you stopped.'],
   ])}
+  ${getSDK}
 </section>
 
 <section class="chapter wrap" id="measured" aria-labelledby="measured-title">
@@ -856,13 +842,9 @@ const tvos = {
   description: `A video player for Apple TV that is made for the remote. Quick presses take longer steps, and twelve of them cross ${minutes(reach)}. ${latest.players.tvos.detail}.`,
   styles: ['/pages/platforms.css'],
   className: 'platform tvos',
-  body: `<section class="theater lights-down">
-  <div class="wrap page-top">
-    ${switcher('tvos')}
-    <h1>XVP for tvOS</h1>
-    <p>The big screen deserves a player that you can work without looking down.</p>
-    ${get('tvos', 'Xcode')}
-  </div>
+  body: `${inDevelopment('tvos', 'Apple TV with tvOS 18 or later', 'Xcode')}
+
+<section class="theater lights-down">
   <div class="wrap">${screen('tv', 'A television that plays a video')}</div>
 </section>
 
@@ -879,6 +861,7 @@ const tvos = {
     ['Down', 'Goes to the menu with subtitles, sound, quality, chapters and speed.'],
     ['Back', 'Takes the controls away first, and leaves the video with the next press.'],
   ])}
+  ${getSDK}
 </section>
 
 <section class="chapter wrap" aria-labelledby="match-title">
@@ -991,12 +974,7 @@ const android = {
   description: `A video player for Android phones, tablets and TVs, and a Kotlin SDK with Compose controls. It plays files, streams and radio with one engine. ${latest.players.android.detail}.`,
   styles: ['/pages/platforms.css'],
   className: 'platform android',
-  body: `<div class="wrap page-top">
-  ${switcher('android')}
-  <h1>XVP for Android</h1>
-  <p>One app for your phone, your tablet and your TV. It opens files, streams and radio stations, and works with a finger, a keyboard or a remote.</p>
-  ${get('android', 'Android Studio')}
-</div>
+  body: `${inDevelopment('android', '64-&NoBreak;bit devices on Android 8 or later', 'Android Studio')}
 
 <div class="wrap sizes">
   <figure>${screen('tv', 'A television that plays a video')}<figcaption>On the TV</figcaption></figure>
@@ -1027,6 +1005,7 @@ const android = {
       'The remote does everything. The TV needs a 64-&NoBreak;bit system, and many still have a 32-&NoBreak;bit one.',
     ],
   ])}
+  ${getSDK}
 </section>
 
 <section class="chapter wrap" id="decoders" aria-labelledby="decoders-title">
@@ -1082,12 +1061,7 @@ const windows = {
     'A native XVP player for Windows is planned. See what comes first, and play files and streams on Windows today with the web player.',
   styles: ['/pages/platforms.css'],
   className: 'platform windows',
-  body: `<div class="wrap page-top">
-  ${switcher('windows')}
-  <h1>XVP for Windows</h1>
-  <p>A native player for Windows is planned, and this is how it begins. The web player works on Windows today.</p>
-  <div class="actions">${getButton(latest.players.web)}<a class="button quiet" href="/platforms/roadmap/">See the roadmap</a></div>
-</div>
+  body: `${intro('windows', 'A native Windows app is planned. For now, watch in your browser.', latest.players.web, '<a class="go" href="/platforms/roadmap/">See the roadmap</a>')}
 
 <section class="wrap" id="next" aria-labelledby="next-title">
   <h2 id="next-title" class="visually-hidden">What comes first</h2>
@@ -1118,12 +1092,7 @@ const linux = {
     'A native XVP player for Linux is planned. The engine already runs on Linux, and you can test it yourself. Until the player is here, use the web player.',
   styles: ['/pages/platforms.css'],
   className: 'platform linux',
-  body: `<div class="wrap page-top">
-  ${switcher('linux')}
-  <h1>XVP for Linux</h1>
-  <p>The engine already runs on Linux. The display, the sound output and the app are still to come. Until then, XVP runs in your browser.</p>
-  <div class="actions">${getButton(latest.players.web)}<a class="button quiet" href="${github}">See the source</a></div>
-</div>
+  body: `${intro('linux', 'The engine runs on Linux. A native player is planned.', latest.players.web, `<a class="go" href="${github}">See the source</a>`)}
 
 <section class="wrap run" aria-labelledby="try-title">
   <div>

@@ -890,11 +890,25 @@ test('platforms show requirements and link to the right player, guide and result
     assert.equal(await act.locator('a').getAttribute('href'), url)
     await rows.nth(index).locator('th a').click()
     await page.waitForURL(origin + 'platforms/' + id + '/')
-    await offers(page.locator('.page-top .button').first(), { url }, id)
+    const action = page.locator('.page-top .button')
+    if (['ios', 'tvos', 'android'].includes(id)) {
+      await offers(
+        action,
+        { url: `https://github.com/xvpfoundation/xvp/blob/main/apps/${id}/README.md#run-it` },
+        id,
+      )
+      await offers(
+        page.locator('.page-top').getByRole('link', { name: 'View releases' }),
+        { url },
+        id,
+      )
+    } else await offers(action, { url }, id)
     const measured = page.locator('#measured')
     const speed = page.locator('main a[href^="/benchmarks/#bench-"]')
     if (player) {
-      await page.locator('.page-top .button.quiet').click()
+      const sdk = page.locator('main a[href="#start"]')
+      assert.equal(await sdk.textContent(), 'Get the SDK')
+      await sdk.click()
       const start = await box(page, '#start-title')
       assert.ok(start.y >= 0 && start.y < page.viewportSize().height, id)
       assert.equal(await page.locator('.areas li').count(), 10)
@@ -999,17 +1013,59 @@ test('the Mac install button copies the Homebrew command on its own', async (t) 
   assert.equal(await page.evaluate(() => getSelection().toString()), latest.players.macos.brew)
 })
 
-test('the Mac download and the whole player fit on a laptop screen', async (t) => {
+test('switching platforms keeps the links, title and main action in place', async (t) => {
+  const page = await open(t)
+  const positions = async (id) => {
+    await page.goto(origin + 'platforms/' + id + '/')
+    await page.evaluate(() => document.fonts.ready)
+    return page.locator('.switch a, h1, .page-top .button').evaluateAll((items) =>
+      items.map((item) => {
+        const { x, y, height } = item.getBoundingClientRect()
+        return [x, y, height]
+      }),
+    )
+  }
+  for (const width of [320, 390, 960, 1024, 1280, 1512]) {
+    await page.setViewportSize({ width, height: 800 })
+    const web = await positions('web')
+    for (const id of ['ios', 'macos', 'tvos', 'android', 'windows', 'linux'])
+      assert.deepEqual(await positions(id), web, `${id} at ${width}`)
+  }
+})
+
+test('the Mac platform switcher, download and whole player fit on laptop screens', async (t) => {
   const page = await open(t, { viewport: { width: 1280, height: 720 } })
   await page.goto(origin + 'platforms/macos/')
+  const platforms = page.getByRole('navigation', { name: 'Platforms', exact: true })
+  assert.equal(await platforms.locator('[aria-current="page"]').textContent(), 'macOS')
+  assert.equal(await page.locator('.page-top .button').count(), 1)
   const link = page.getByRole('link', { name: 'Download for Mac', exact: true })
   assert.equal(await link.getAttribute('href'), latest.players.macos.url)
   await page.evaluate(() => document.fonts.ready)
   const picture = page.locator('.mac-hero img')
   await picture.evaluate((image) => image.decode())
-  for (const element of [link, picture]) {
-    const bounds = await element.boundingBox()
-    assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= 720)
+  for (const [width, height] of [
+    [820, 730],
+    [1280, 600],
+    [1280, 720],
+    [1366, 768],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const nav = await platforms.boundingBox()
+    const title = await box(page, 'h1')
+    assert.ok(nav.y >= (await below(page)) && nav.y + nav.height <= title.y, `${width} × ${height}`)
+    const requirements = await box(page, '.page-top p')
+    const download = await link.boundingBox()
+    assert.equal(requirements.x, download.x)
+    assert.ok(requirements.y + requirements.height < download.y)
+    for (const element of [link, picture]) {
+      const bounds = await element.boundingBox()
+      assert.ok(
+        bounds && bounds.y >= 0 && bounds.y + bounds.height <= height,
+        `${width} × ${height}`,
+      )
+    }
   }
 })
 

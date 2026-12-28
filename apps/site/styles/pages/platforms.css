@@ -33,35 +33,52 @@
     margin-block: auto;
   }
 
-  .get {
-    display: grid;
-    gap: var(--space-4);
+  .platform .page-top {
+    row-gap: var(--space-5);
+    padding-block-end: var(--space-12);
   }
-  .get > p,
+  .platform .page-top p {
+    min-height: 2lh;
+    text-wrap: balance;
+  }
+  .platform .page-top .actions {
+    gap: var(--space-4);
+    font-size: var(--type-control);
+  }
+  @media (max-width: 24rem) {
+    .platform h1 {
+      font-size: clamp(var(--type-feature), 9.5vw, var(--type-page));
+    }
+    .platform .page-top p {
+      min-height: 3lh;
+    }
+    .platform .page-top .actions {
+      flex-direction: column;
+      align-items: start;
+    }
+  }
+  @media (min-width: 40rem) and (max-height: 50rem) {
+    .platform .page-top {
+      padding-block: var(--space-8);
+    }
+  }
+  @media (min-width: 60rem) {
+    .platform .page-top {
+      grid-template-columns: 7fr minmax(24rem, 5fr);
+      column-gap: var(--space-12);
+      align-items: start;
+    }
+    .switch {
+      grid-column: 1 / -1;
+    }
+    .platform h1 {
+      grid-row: 2 / 4;
+    }
+  }
   .aside {
     max-width: 38rem;
     font-size: var(--type-label);
     color: var(--text-muted);
-  }
-  /* A command breaks only if it is longer than the line. */
-  .get .whole {
-    display: inline-block;
-    overflow-wrap: anywhere;
-  }
-  .app-source {
-    max-width: var(--text-width);
-    padding-top: var(--space-6);
-    border-top: 1px solid var(--border-subtle);
-  }
-  .app-source h2 {
-    font-size: var(--type-title);
-  }
-  .app-source p {
-    margin-top: var(--space-2);
-    color: var(--text-secondary);
-  }
-  .platform h1 {
-    max-width: 14ch;
   }
 
   /* All of them. A table on a wide screen, seven short lists on a small one. */
@@ -459,53 +476,9 @@
   }
 
   /* macOS: keep the controls close to their size in the app. */
-  .macos main {
+  .macos main > section,
+  .mac-hero {
     --page-width: 70rem;
-  }
-  .mac-intro {
-    padding-block: var(--space-8) var(--space-6);
-    align-items: center;
-  }
-  .mac-title {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-  .mac-title img {
-    width: clamp(3.75rem, 2rem + 5vw, 5.5rem);
-    margin-inline-start: -1%;
-  }
-  .mac-title h1 {
-    max-width: none;
-    font-size: clamp(1.75rem, 1rem + 3.5vw, 3.5rem);
-  }
-  .mac-download {
-    display: grid;
-    justify-items: start;
-    gap: var(--space-2);
-  }
-  .mac-download .button:not(.quiet) {
-    font-size: var(--type-body);
-    padding-inline: var(--space-6);
-  }
-  .mac-download p {
-    font-size: var(--type-label);
-    color: var(--text-secondary);
-  }
-  .mac-download .button {
-    min-height: var(--space-12);
-  }
-  @media (max-width: 25rem) {
-    .mac-download .actions {
-      width: 100%;
-      gap: var(--space-3);
-    }
-    .mac-download .button {
-      flex: auto;
-    }
-    .mac-download .button:not(.quiet) {
-      padding-inline: var(--space-4);
-    }
   }
   .mac-pair .app-window {
     display: block;
@@ -555,12 +528,6 @@
     font-size: 15cqi;
     line-height: var(--leading-title);
     letter-spacing: var(--tracking-display);
-  }
-  .mac-platforms {
-    padding-top: var(--chapter);
-  }
-  .mac-platforms + .chapter {
-    padding-top: var(--space-8);
   }
   .macos #works .lead {
     margin-top: var(--space-4);
@@ -673,22 +640,30 @@
     .mac-extensions > div {
       grid-template-columns: 12rem 1fr;
     }
-    /* Leave room for the bottom row of controls on shorter laptop screens. */
-    .mac-intro,
-    .mac-hero {
-      max-inline-size: clamp(44rem, (100svh - 14rem) * 16 / 9, var(--page-width));
-    }
-    .mac-intro {
-      grid-template-columns: 1fr auto;
-    }
-    .mac-download {
-      justify-items: end;
-    }
     .mac-performance {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .mac-utilities {
       grid-template-columns: minmax(0, 30rem) minmax(0, 20rem);
+    }
+  }
+  @media (min-width: 40rem) and (min-height: 32rem) {
+    /* Fit the player in the space left by the platform links and download. */
+    .mac-overview {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      max-height: calc(100svh - var(--header-height) - var(--space-4));
+    }
+    .mac-hero {
+      aspect-ratio: 16 / 9;
+      min-height: 0;
+      max-height: 100%;
+    }
+    .mac-hero img {
+      width: auto;
+      height: 100%;
+      margin-inline: auto;
     }
   }
   @media (min-width: 60rem) {
@@ -885,15 +860,13 @@
 
   /* tvOS: a dark room and a big screen. */
   .theater {
+    padding-block: var(--section-gap) var(--chapter);
     background: #08070a;
     color: var(--text-primary);
   }
   .theater .one-screen {
     width: min(68rem, 100%);
     margin-inline: auto;
-  }
-  .theater {
-    padding-bottom: var(--chapter);
   }
   .distance {
     display: grid;
