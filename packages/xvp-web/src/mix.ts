@@ -66,6 +66,10 @@ export class TrackMix {
   private cancelWarmup?: () => void
   spatialModel?: PanningModelType
 
+  get active() {
+    return Boolean(this.split || this.objects || this.input.gain.value !== 1)
+  }
+
   constructor(
     private readonly context: AudioContext,
     private readonly output: GainNode,

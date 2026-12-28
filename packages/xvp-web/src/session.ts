@@ -219,6 +219,8 @@ export class Session implements XvpPlayer, Floor {
   /** The file on the managed output, and the one last handed to the browser. */
   private managed?: Item
   private delegated?: Item
+  /** While Safari owns the movie, the file reader stays paused at the handoff. */
+  private movie?: StreamPlayer
   // A seek requested while the source was still opening.
   private awaited?: number
   readonly tracks: PlayerTracks
@@ -500,6 +502,10 @@ export class Session implements XvpPlayer, Floor {
     this.navigation.reset()
     this.system.clear()
     this.ahead.drop()
+    if (this.movie) {
+      this.movie = undefined
+      this.files.close(reason)
+    }
     if (!floating) awaitRelease(reason, this.floating.exit())
     this.resumeOnOpen = this.watching = false
     this.giveUp(new DOMException('Source closed.', 'AbortError'))
@@ -695,6 +701,7 @@ export class Session implements XvpPlayer, Floor {
 
   private async useManaged() {
     this.assertOpen()
+    if (this.movie && !this.ready) return this.floating.exit()
     const previous = this.active
     const request = this.request
     const item =
@@ -1111,14 +1118,118 @@ export class Session implements XvpPlayer, Floor {
   get canPictureInPicture() {
     return Boolean(!this.audioOnly && this.active?.ready && this.floating.supports(this.video))
   }
+
+  // Safari marks every captured canvas as Live. Give it the finite source when
+  // the browser can play the same picture and sound without XVP's processing.
+  private movieSource() {
+    const { files, managed } = this
+    const { media } = files
+    if (
+      navigator.vendor !== 'Apple Computer, Inc.' ||
+      !('webkitSetPresentationMode' in HTMLVideoElement.prototype) ||
+      this.active !== files ||
+      !managed ||
+      managed.software ||
+      managed.toneMapping ||
+      files.live ||
+      !media?.video ||
+      !['h264', 'hevc'].includes(media.video.codec) ||
+      (media.audio && media.audio.codec !== 'aac') ||
+      media.videoIndex !== media.videoTracks[0]?.index ||
+      media.audioIndex !== media.audioTracks[0]?.index ||
+      this.captions.hasPictures ||
+      files.needsProcessing ||
+      this.route.watching ||
+      this.sync.active ||
+      this.look.aspectRatio ||
+      (this.look.fit && this.look.fit !== 'contain') ||
+      this.canvas.style.filter ||
+      this.canvas.style.transform
+    )
+      return
+    const { source, policy } = managed
+    if (
+      source instanceof Blob &&
+      ['video/mp4', 'video/quicktime', 'video/x-m4v'].includes(source.type)
+    )
+      return source
+    if (source instanceof URL && !(policy && customized(policy))) {
+      try {
+        return castFile(source).href
+      } catch {
+        // A private address belongs only to the file reader.
+      }
+    }
+    return undefined
+  }
+
+  private async floatMovie(source: Blob | string, request: AbortController) {
+    const { files } = this
+    this.elements.unlock()
+    const start = (this.switching = { seconds: files.position })
+    this.resumeOnOpen = files.playing
+    if (files.playing) files.toggle()
+    files.plane.hide()
+    const movie = (this.movie = new StreamPlayer('file', this.wake, source, this.canvas, files, {
+      elements: this.elements,
+      start: start.seconds,
+    }))
+    try {
+      try {
+        await this.attach(movie, request, () => movie.open())
+      } catch (error) {
+        request.signal.throwIfAborted()
+        if (error instanceof DOMException && error.name === 'AbortError') throw error
+        // A server or the native decoder can decline an otherwise playable movie.
+        this.returnMovie(movie)
+        return this.floating.enter()
+      }
+      request.signal.throwIfAborted()
+      if (Math.abs(movie.position - start.seconds) > 0.05) movie.seek(start.seconds)
+      this.switching = undefined
+      if (this.resumeOnOpen) this.play()
+      await this.floating.enter()
+    } finally {
+      if (!this.floating.open) this.returnMovie(movie)
+    }
+  }
+
+  private returnMovie(movie: StreamPlayer) {
+    if (this.movie !== movie) return
+    const seconds = this.switching?.seconds ?? movie.position
+    const play = this.switching ? this.resumeOnOpen : movie.playing
+    this.switching = this.movie = undefined
+    this.resumeOnOpen = false
+    movie.close()
+    this.active = this.files
+    this.canvas.hidden = false
+    this.files.setVolume(this.gain)
+    this.files.changeRate(this.rate)
+    this.files.setAudioEnd()
+    this.repeat.restoreAudioEnd(this.files)
+    this.files.seek(seconds)
+    if (play) this.play()
+    this.wake()
+  }
+
   async setPictureInPicture(enabled: boolean) {
     this.assertOpen()
-    if (!enabled) return this.floating.exit()
+    if (!enabled) {
+      if (this.movie && this.switching && this.ready) {
+        this.ready.reject(new DOMException('Picture in Picture cancelled.', 'AbortError'))
+        this.ready = undefined
+      }
+      return this.floating.exit()
+    }
     if (this.audioOnly || !this.active?.ready) throw new Error('No current picture.')
+    const source = this.movieSource()
+    if (source && this.request && !this.floating.open) return this.floatMovie(source, this.request)
     await this.floating.enter()
   }
   floated(open: boolean) {
     if (this.disposed) return
+    const { movie } = this
+    if (!open && movie) queueMicrotask(() => this.returnMovie(movie))
     // The window takes its buttons from the page's media session.
     if (open && !this.system.active) this.borrowed = this.system.enable({ title: document.title })
     else if (!open && this.borrowed) this.system.release()
@@ -1183,12 +1294,14 @@ export class Session implements XvpPlayer, Floor {
     this.applyRate(rate)
   }
   get currentTime() {
+    if (this.movie && this.switching) return this.switching.seconds
     return this.active?.position ?? 0
   }
   set currentTime(seconds) {
     this.seek(seconds)
   }
   get duration() {
+    if (this.movie && this.switching) return this.files.duration
     return this.active?.duration ?? 0
   }
   get state(): State {
@@ -1252,7 +1365,7 @@ export class Session implements XvpPlayer, Floor {
   get playback(): Playback {
     const { active: player, stream, video } = this
     const liveWindow = stream?.liveWindow
-    const currentTime = player?.position ?? 0
+    const currentTime = this.currentTime
     const drawn = !this.audioOnly && Boolean(player) && this.files.pictured
     return {
       opening: Boolean(this.pending),
@@ -1299,7 +1412,7 @@ export class Session implements XvpPlayer, Floor {
       externalAudio: this.files.externalAudio,
       externalAudioLost: this.files.externalAudioLost,
       filterFailed: player === this.files ? this.files.filter.failed : undefined,
-      duration: player?.duration ?? 0,
+      duration: this.duration,
       live: player?.live ?? false,
       presented: player?.presented ?? 0,
       dropped: player?.dropped ?? 0,

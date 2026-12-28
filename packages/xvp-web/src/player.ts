@@ -132,6 +132,22 @@ export class Player {
   get externalAudio() {
     return Boolean(this.external)
   }
+  /** A native movie cannot reproduce the decoded track or its processing. */
+  get needsProcessing() {
+    return Boolean(
+      this.film ||
+      this.reversing ||
+      this.outputs.active ||
+      this.filter.active ||
+      this.external ||
+      this.pitch ||
+      this.delay ||
+      this.compression ||
+      this.calibration ||
+      this.device?.mix.active ||
+      this.device?.equalizer.active,
+    )
+  }
   get sound() {
     return this.external?.media ?? this.media
   }

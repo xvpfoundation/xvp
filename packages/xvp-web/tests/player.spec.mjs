@@ -750,6 +750,105 @@ const float = (page, on) => ask(page, ({ player }, open) => player.setPictureInP
 const setStyle = (page, style) =>
   ask(page, ({ player }, look) => player.picture.setStyle(look), style)
 
+// Exercise the Safari handoff with a real system window where automation supports it.
+const safariMovie = (page) =>
+  ask(page, ({ player }) => {
+    Object.defineProperty(navigator, 'vendor', { value: 'Apple Computer, Inc.' })
+    HTMLVideoElement.prototype.webkitSetPresentationMode = () => {}
+    player.subtitles.select(null)
+  })
+
+test('a finite movie keeps its timeline in Safari Picture in Picture', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(await windowless(page, browserName), 'This browser has no floating window.')
+  await safariMovie(page)
+  for (const local of [false, true]) {
+    if (local) {
+      await page.locator('#file').setInputFiles('samples/night-signal.mp4')
+      await expect(page.locator('#state')).toHaveText('paused')
+    }
+    await ask(page, ({ player }) => {
+      player.setLoop({ start: 0, end: player.duration })
+      player.seek(5)
+    })
+    await expect(page.locator('#state')).toHaveText('paused')
+    const during = await ask(page, async ({ player }) => {
+      const opening = player.setPictureInPicture(true)
+      const time = [player.currentTime, player.duration, player.playback.duration]
+      await opening
+      return time
+    })
+    expect(during).toEqual([5, 60, 60])
+    const timeline = await ask(page, ({ shadowRoot }) => {
+      const video = shadowRoot.pictureInPictureElement
+      return [video.duration, video.currentTime, video.paused]
+    })
+    expect(timeline[0]).toBeCloseTo(60, 0)
+    expect(timeline[1]).toBeCloseTo(5, 1)
+    expect(timeline[2]).toBe(true)
+    await ask(page, ({ player }) => player.seek(14))
+    await page.waitForFunction(() => Math.abs(part('video').currentTime - 14) < 0.05)
+    await page.evaluate(() => document.exitPictureInPicture())
+    await expect(page.locator('#screen video')).toHaveCount(0)
+    await expect(page.locator('#state')).toHaveText('paused')
+    expect(await ask(page, ({ player }) => player.currentTime)).toBeCloseTo(14, 1)
+  }
+})
+
+test('cancelling Safari entry leaves the file playing in the tab', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(await windowless(page, browserName), 'This browser has no floating window.')
+  await safariMovie(page)
+  await toggle(page)
+  await expect(page.locator('#state')).toHaveText('playing')
+  const result = await ask(page, async ({ player }) => {
+    const opening = player.setPictureInPicture(true).catch((error) => error.name)
+    await player.setPictureInPicture(false)
+    return opening
+  })
+  expect(result).toBe('AbortError')
+  await expect(page.locator('#state')).toHaveText('playing')
+  await expect(page.locator('#screen video')).toHaveCount(0)
+  await float(page, true)
+  await expect.poll(() => ask(page, ({ player }) => player.currentTime)).toBeGreaterThan(1)
+  await float(page, false)
+  await expect(page.locator('#state')).toHaveText('playing')
+  await expect(page.locator('#screen video')).toHaveCount(0)
+})
+
+test('a refused movie window restores the reader and replacing it never restores the old title', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(await windowless(page, browserName), 'This browser has no floating window.')
+  await safariMovie(page)
+  const denied = await ask(page, async ({ player }) => {
+    const video = HTMLVideoElement.prototype
+    const enter = video.requestPictureInPicture
+    video.requestPictureInPicture = async () => {
+      throw new DOMException('Denied', 'NotAllowedError')
+    }
+    try {
+      return await player.setPictureInPicture(true).catch((error) => error.name)
+    } finally {
+      video.requestPictureInPicture = enter
+    }
+  })
+  expect(denied).toBe('NotAllowedError')
+  await expect(page.locator('#screen video')).toHaveCount(0)
+  await expect(page.locator('#state')).toHaveText('paused')
+  await float(page, true)
+  await page.locator('#file').setInputFiles('testdata/Tracks.mkv')
+  await expect(page.locator('#name')).toHaveText('Tracks.mkv')
+  await expect(page.locator('#state')).toHaveText('paused')
+  await expect(page.locator('#screen video')).toHaveCount(0)
+  expect(await ask(page, ({ player }) => player.playback.pictureInPicture)).toBe(false)
+})
+
 test('a window closed during entry leaves the player in the tab', async ({ page, browserName }) => {
   test.skip(await windowless(page, browserName), 'This browser has no floating window.')
   await toggle(page)

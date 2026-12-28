@@ -12,6 +12,9 @@ const presets: Record<EqualizerPreset, readonly number[]> = {
 export class Equalizer {
   private bands?: BiquadFilterNode[]
   private readonly headroom: GainNode
+  get active() {
+    return Boolean(this.bands)
+  }
   constructor(
     private readonly context: AudioContext,
     readonly input: GainNode,
