@@ -1,9 +1,12 @@
 package com.xvpfoundation.xvp.ui
 
+import android.os.LocaleList
 import android.view.KeyEvent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import com.xvpfoundation.xvp.PlaybackStatus
+import com.xvpfoundation.xvp.Track
+import com.xvpfoundation.xvp.Tracks
 import com.xvpfoundation.xvp.XvpPlayer
 import com.xvpfoundation.xvp.test.SimulatedMedia
 import com.xvpfoundation.xvp.ui.Stage.Device
@@ -110,6 +113,35 @@ class PlayerKeysTest {
         press(KeyEvent.KEYCODE_0)
         assertEquals(Duration.ZERO, stage.position(player))
     }
+
+    private fun checkLanguage(device: String, expected: String, vararg languages: String) {
+        val previous = LocaleList.getDefault()
+        try {
+            LocaleList.setDefault(LocaleList.forLanguageTags(device))
+            val subtitles = languages.map { Track.Subtitles(it, language = it) }
+            val item = SimulatedMedia(tracks = Tracks(subtitles = subtitles))
+            val player = stage.play(item = item, device = Device.Tablet, hasKeys = true).player
+            press(KeyEvent.KEYCODE_C)
+            assertEquals(expected, player.state.value.tracks.currentSubtitles?.language)
+        } finally {
+            LocaleList.setDefault(previous)
+        }
+    }
+
+    @Test fun traditionalChineseInTaiwan() = checkLanguage("zh-TW", "zh-Hant", "en", "zh-Hans", "zh-Hant")
+
+    @Test fun onlyTheTracksNameTheScript() = checkLanguage("zh-TW", "zh-Hant-TW", "en", "zh-Hant-HK", "zh-Hant-TW")
+
+    @Test fun onlyTheDeviceNamesTheScript() = checkLanguage("zh-Hant-TW", "zh-TW", "en", "zh-HK", "zh-TW")
+
+    @Test
+    fun theRegionCannotOverrideTheScript() = checkLanguage("zh-Hant-TW", "zh-Hant-HK", "en", "zh-Hans-TW", "zh-Hant-HK")
+
+    @Test fun theSameRegionWins() = checkLanguage("pt-BR", "pt-BR", "en", "pt-PT", "pt-BR")
+
+    @Test fun anotherRegionStillWorks() = checkLanguage("en-US", "en-GB", "ar", "en-GB")
+
+    @Test fun theSecondLanguageAlsoCounts() = checkLanguage("de,fr", "fr-CA", "en", "fr-CA")
 
     @Test
     fun cBringsBackTheSubtitlesThatWereThere() {

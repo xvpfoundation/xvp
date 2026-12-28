@@ -1,5 +1,7 @@
 package com.xvpfoundation.xvp.ui
 
+import android.icu.util.ULocale
+import android.os.LocaleList
 import android.view.InputDevice
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -139,10 +141,29 @@ internal class PlayerKeys(
             lastSubtitles = current
             player.selectSubtitles(null)
         } else {
-            val language = Locale.getDefault().language
-            val usual = subtitles.find { it.id == lastSubtitles?.id } ?: subtitles.find { it.language == language }
-            player.selectSubtitles(usual ?: subtitles.first())
+            val tracks = subtitles
+            player.selectSubtitles(tracks.find { it.id == lastSubtitles?.id } ?: preferred(tracks))
         }
+    }
+
+    private fun preferred(tracks: List<Track.Subtitles>): Track.Subtitles {
+        val locales = LocaleList.getDefault()
+        val tagged = tracks.mapNotNull { track -> track.language?.let { track to Locale.forLanguageTag(it) } }
+        fun script(locale: Locale) = ULocale.addLikelySubtags(ULocale.forLocale(locale)).script
+        for (index in 0 until locales.size()) {
+            val device = locales[index]
+            if (device.language.isEmpty()) continue
+            val same = tagged.filter { it.second.language == device.language }
+            same.find { it.second == device }?.let { return it.first }
+            if (same.isEmpty()) continue
+            val wanted = script(device)
+            val compatible = same.filter { script(it.second) == wanted }
+            if (device.country.isNotEmpty()) {
+                compatible.find { it.second.country == device.country }?.let { return it.first }
+            }
+            compatible.firstOrNull()?.let { return it.first }
+        }
+        return tracks.first()
     }
 
     private fun toggleMuted() {
