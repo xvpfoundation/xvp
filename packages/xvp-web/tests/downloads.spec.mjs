@@ -907,7 +907,9 @@ test('a page without HTTPS hears that it cannot store anything', async ({ page }
   await serve({})
   await page.route('http://insecure.test/**', async (route) => {
     const url = route.request().url().replace('http://insecure.test', media.url)
-    await route.fulfill({ response: await route.fetch({ url }) })
+    // Firefox forwards the original Host to the local module server.
+    const response = await route.fetch({ url, headers: { host: new URL(url).host } })
+    await route.fulfill({ response })
   })
   await page.goto('http://insecure.test/')
   await page.waitForFunction(() => window.ready)
