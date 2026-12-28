@@ -17,10 +17,10 @@ const player = `<div class="theater">
       <track kind="metadata" label="thumbnails" src="/previews.vtt">
       ${poster('(min-width: 1440px) 1314px, 92vw', 'alt="" fetchpriority="high"').replace('<picture', '<picture slot="poster"')}
     </xvp-player>
-    <div class="drop-target" aria-hidden="true">Drop a video to play it<small>Nothing is uploaded</small></div>
+    <div class="drop-target" aria-hidden="true">Drop a video or subtitles<small>Nothing is uploaded</small></div>
   </div>
   <div class="file-tools" inert>
-    <input id="video-file" type="file" hidden accept="video/*,.mkv,.webm,.mov,.mp4,.m4v,.avi,.wmv,.flv,.mpg,.mpeg,.ts,.m2ts,.ogv,.3gp,.mxf,.vob,.ivf,.asf,.dv,.y4m">
+    <input id="video-file" type="file" multiple hidden accept="video/*,.mkv,.webm,.mov,.mp4,.m4v,.avi,.wmv,.flv,.mpg,.mpeg,.ts,.m2ts,.ogv,.3gp,.mxf,.vob,.ivf,.asf,.dv,.y4m,.sup,.srt,.vtt,.ass,.ssa,.ttml,.dfxp,.sub">
     <a id="open-mp4" href="/night-signal.mp4" hidden>Open the MP4</a>
     <span id="file-privacy">Your file stays on this device.</span>
     <button class="button quiet small" id="back-to-sample" hidden>Back to the sample</button>

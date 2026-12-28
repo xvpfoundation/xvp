@@ -519,6 +519,22 @@ test('local videos use the SDK without transmitting the file or its name', async
   )
   await page.keyboard.press('Escape')
 
+  // A subtitle file on its own must not replace the movie.
+  const captions = ffmpeg('-v error -i ../../testdata/sup.mkv -map 0:s:0 -c copy -f sup pipe:1')
+  const transfer = await page.evaluateHandle(
+    (bytes) => {
+      const data = new DataTransfer()
+      data.items.add(new File([Uint8Array.from(bytes)], 'private-test.SUP'))
+      return data
+    },
+    [...captions],
+  )
+  await page.locator('xvp-player').dispatchEvent('drop', { dataTransfer: transfer })
+  await transfer.dispose()
+  await page.locator('[data-xvp-bitmap]').waitFor()
+  assert.equal(await page.locator('#heading').textContent(), name)
+  await becomes(page, 'paused')
+
   /** The clip once more, changed by FFmpeg. */
   const made = (...options) =>
     ffmpeg(`-v error -i ${clip}`, options, '-movflags frag_keyframe+empty_moov -f mp4 pipe:1')
