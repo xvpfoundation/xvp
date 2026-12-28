@@ -308,6 +308,7 @@ fn draw(
     plane.show(parts.iter().filter_map(picture).collect())
 }
 
+#[derive(Debug)]
 struct Frame {
     start: Time,
     size: (u16, u16),
@@ -326,6 +327,7 @@ impl Frame {
 }
 
 /// A seekable Blu-ray subtitle file. Only the current screen is unpacked.
+#[derive(Debug)]
 pub struct Sup {
     frames: Vec<Frame>,
     current: Option<usize>,
@@ -333,9 +335,12 @@ pub struct Sup {
 }
 
 impl Sup {
+    /// Maximum size of a complete file, before unpacking.
+    pub const MAX_BYTES: usize = 32 << 20;
+
     /// Index complete display sets, including clears. Times are on the 90 kHz disc clock.
     pub fn parse(mut file: &[u8]) -> Option<Self> {
-        if file.len() > 32 << 20 {
+        if file.len() > Self::MAX_BYTES {
             return None;
         }
         let mut reader = Reader::new(None);
@@ -403,6 +408,26 @@ impl Sup {
             .unwrap_or_default();
         super::pictures::limit(&mut self.pictures);
         true
+    }
+
+    /// The first screen or clear after a position, without decoding it.
+    pub fn next_after(&self, time: Time) -> Option<Time> {
+        let next = self.frames.partition_point(|frame| frame.start <= time);
+        self.frames.get(next).map(|frame| frame.start)
+    }
+
+    /// Only the cues at this position. They share the pixels of the current screen.
+    pub fn cues_at(&mut self, time: Time) -> Vec<super::Cue> {
+        self.update(time.as_seconds());
+        let Some(index) = self.current else {
+            return Vec::new();
+        };
+        let start = self.frames[index].start.as_seconds();
+        let end = self.next_change();
+        self.pictures
+            .iter()
+            .map(|picture| super::pictures::cue(start, end, picture.clone()))
+            .collect()
     }
 
     /// The next change in seconds, or infinity after the last.

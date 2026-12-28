@@ -176,17 +176,10 @@ internal class Item(
             throw XvpException.Blocked(AccessProblem.Permission)
         }
         val script = opening.scripts.find { request.purpose == RequestPurpose.Subtitles && it.address == request.uri }
-        when {
-            script != null -> {
-                val file =
-                    loader.loadText(request, files, MOST_SUBTITLES)
-                        ?: throw XvpException.Damaged("These are no subtitles, or far too many")
-                sink.respond(file.status, file.headers - "Content-Length", file.uri)
-                sink.write(ByteBuffer.wrap(unicode(file.bytes, script.language)))
-            }
-            isLocal -> files.load(request, sink)
-            else -> loader.load(request, sink)
-        }
+        val subtitles = script?.let { SubtitleSink(sink, it.language) }
+        val output = subtitles ?: sink
+        if (isLocal) files.load(request, output) else loader.load(request, output)
+        subtitles?.finish()
     }
 
     private fun request(fetch: News.Fetch): MediaRequest {
@@ -252,12 +245,6 @@ internal class Item(
 
 /** How long a server of a stream may be silent. Rust says that only if there is another one, and for films. */
 private val PATIENCE = 15.seconds
-
-/**
- * Rust reads half of this as UTF-8, and an older file can have two bytes for each letter. A viewer who picks a film by
- * mistake does not wait for all of it, and it does not fill the memory.
- */
-private const val MOST_SUBTITLES = 4 shl 20
 
 internal val News.Fetch.Reason.purpose: RequestPurpose
     get() =

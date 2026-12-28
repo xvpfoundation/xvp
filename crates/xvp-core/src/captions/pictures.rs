@@ -134,16 +134,20 @@ fn show(cues: &mut Vec<Cue>, screen: Screen) -> bool {
     });
     if start < end {
         news |= !pictures.is_empty();
-        cues.extend(pictures.into_iter().map(|picture| Cue {
-            start,
-            end,
-            text: String::new(),
-            styles: Vec::new(),
-            placement: None,
-            picture: Some(picture),
-        }));
+        cues.extend(pictures.into_iter().map(|picture| cue(start, end, picture)));
     }
     news
+}
+
+pub(super) fn cue(start: f64, end: f64, picture: Arc<Picture>) -> Cue {
+    Cue {
+        start,
+        end,
+        text: String::new(),
+        styles: Vec::new(),
+        placement: None,
+        picture: Some(picture),
+    }
 }
 
 /// Read a Blu-ray subtitle file. Each segment has two 90 kHz times in front of it.
@@ -238,12 +242,16 @@ mod tests {
             if (1.25..2.).contains(&at) {
                 assert_eq!(sidecar.pictures().first(), track[0].picture.as_ref());
                 assert_eq!(sidecar.next_change(), 2.);
+                assert_eq!(sidecar.cues_at(ms(1_250)), track);
+                assert_eq!(sidecar.next_after(ms(1_250)), Some(ms(2_000)));
             } else {
                 assert!(sidecar.pictures().is_empty());
             }
         }
         assert_eq!(parse_sup(&file), Some(track));
         for end in cut..cut + 14 {
+            let mut partial = Sup::parse(&file[..end]).unwrap();
+            assert_eq!(times(&partial.cues_at(ms(2_000))), [(1_250, i64::MAX, 98)]);
             assert_eq!(
                 times(&parse_sup(&file[..end]).unwrap()),
                 [(1_250, i64::MAX, 98)]

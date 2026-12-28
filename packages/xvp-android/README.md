@@ -179,7 +179,7 @@ player.selectVideo(null) // the player chooses the quality again
 
 A track also says whether a machine made it (`isMachineGenerated`) and whether it is a translation (`isTranslation`), if an HLS stream tells. `displayName` and the menus of the controls show both.
 
-Subtitles can also come in files of their own, such as SRT, WebVTT, ASS or TTML:
+Subtitles can also come in files of their own. Open up to 2 MiB of text (such as SRT, WebVTT, ASS or TTML) or 32 MiB of Blu-ray subtitles (`.sup`):
 
 ```kotlin
 val film = Media(

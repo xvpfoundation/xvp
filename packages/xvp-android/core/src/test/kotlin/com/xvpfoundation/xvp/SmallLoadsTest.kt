@@ -4,6 +4,7 @@ import java.nio.ByteBuffer
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
@@ -41,6 +42,59 @@ class SmallLoadsTest {
         assertText(words.toByteArray(Charsets.UTF_16LE).let { byteArrayOf(-1, -2) + it })
         assertText("a".encodeToByteArray())
         assertText(byteArrayOf())
+    }
+
+    @Test
+    fun onlyDiscSubtitlesKeepTheirBytes(): Unit = runBlocking {
+        val request = MediaRequest("https://a.example/file", RequestPurpose.Subtitles)
+        val disc = byteArrayOf(80, 71, 0, -1, 0, 0, 1, 2, 3, 4, 22, 0, 1)
+        val wide = "字幕".toByteArray(Charsets.UTF_16)
+        for (piece in listOf(1, 2, 8192)) {
+            suspend fun read(file: ByteArray): Answer {
+                val loader = MediaLoader { _, target ->
+                    val sink = SubtitleSink(target, "en")
+                    sink.respond(200, mapOf("Content-Length" to file.size.toString()))
+                    for (at in file.indices step piece) {
+                        sink.write(ByteBuffer.wrap(file, at, minOf(piece, file.size - at)))
+                    }
+                    sink.finish()
+                }
+                return loader.answer(request)
+            }
+            assertContentEquals(disc, read(disc).bytes)
+            assertContentEquals("字幕".encodeToByteArray(), read(wide).bytes)
+            val label = "PG rated captions"
+            val older = (label + "é").toByteArray(Charsets.ISO_8859_1)
+            assertContentEquals((label + "é").encodeToByteArray(), read(older).bytes)
+            assertNull(read(wide).headers["Content-Length"])
+            assertContentEquals(byteArrayOf(80), read(byteArrayOf(80)).bytes)
+            assertContentEquals(byteArrayOf(), read(byteArrayOf()).bytes)
+            assertFailsWith<XvpException.Damaged> { read(byteArrayOf(80, 0, 0)) }
+            assertNull(load(disc, piece).first)
+        }
+    }
+
+    @Test
+    @OptIn(InternalXvpApi::class)
+    fun aDiscFileGoesStraightThroughAndStopsAtTheLimit(): Unit = runBlocking {
+        var sent = 0
+        val target = object : MediaSink {
+            override suspend fun respond(status: Int, headers: Map<String, String>, uri: String?) = Unit
+
+            override suspend fun write(bytes: ByteBuffer) {
+                sent += bytes.remaining()
+                bytes.skip()
+            }
+        }
+        val sink = SubtitleSink(target, null)
+        val piece = ByteArray(1 shl 20)
+        "PG".encodeToByteArray().copyInto(piece)
+        repeat(32) {
+            sink.write(ByteBuffer.wrap(piece))
+            assertEquals((it + 1) * piece.size, sent)
+        }
+        assertFailsWith<XvpException.Damaged> { sink.write(ByteBuffer.wrap(byteArrayOf(0))) }
+        assertEquals(32 shl 20, sent)
     }
 
     @Test

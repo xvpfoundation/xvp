@@ -44,6 +44,7 @@ class SubtitleFilesTest {
         }
         when (path) {
             "/good.srt" -> answer(words.encodeToByteArray())
+            "/disc.sup" -> answer(disc)
             "/slow.srt" -> {
                 Thread.sleep(1500)
                 answer(words.encodeToByteArray())
@@ -72,6 +73,38 @@ class SubtitleFilesTest {
     private fun count(name: String): Int = requests[name]?.get() ?: 0
 
     private fun file(name: String) = SubtitleFile(server.at(name), label = name)
+
+    // A white bar from one second to three, followed by a clear.
+    private val disc =
+        (
+            "504700015f900000000016001300800048100001800000010000000000300037504700015f9000" +
+            "000000140007000001eb8080ff504700015f9000000000150010000000c00000090020000100a0" +
+            "010000504700015f9000000000800000504700041eb00000000016000b00800048100001800000" +
+            "00504700041eb000000000800000"
+        ).hexToByteArray()
+
+    @Test
+    fun aDiscFileFollowsThePausedPlayhead(): Unit = runBlocking {
+        val _ = stage.show(player)
+        player.open(Media("file:///android_asset/Clip.mp4", start = 2.seconds))
+        withTimeout(10.seconds) { player.state.first { it.isReady } }
+        player.addSubtitles(file("disc.sup"))
+        withTimeout(10.seconds) {
+            repeat(10) {
+                val cue = player.cues.first { it.isNotEmpty() }.single()
+                assertEquals(32, cue.picture?.bitmap?.width)
+                player.setSubtitleDelay(2.seconds)
+                player.cues.first { it.isEmpty() }
+                player.setSubtitleDelay(Duration.ZERO)
+                player.cues.first { it.isNotEmpty() }
+                player.seekTo(4.seconds)
+                player.cues.first { it.isEmpty() }
+                player.seekTo(2.seconds)
+            }
+        }
+        assertEquals(1, count("disc.sup"))
+        assertTrue(failures("disc.sup").isEmpty())
+    }
 
     private fun failures(name: String): List<XvpException> =
         events.filterIsInstance<PlayerEvent.SubtitlesFailed>().filter { it.file.label == name }.map { it.error }
