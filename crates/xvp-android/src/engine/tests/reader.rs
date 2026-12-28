@@ -30,6 +30,8 @@ impl Reader for Strange {
             enabled: true,
             forced: false,
             description: false,
+            hearing_impaired: false,
+            commentary: false,
             scale: 1000,
             grain: 1,
             width: 320,

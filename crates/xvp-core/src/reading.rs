@@ -188,6 +188,7 @@ mod tests {
                 codec: "webvtt",
                 forced,
                 making: Making::default(),
+                captions: false,
                 inside: None,
             }
         };

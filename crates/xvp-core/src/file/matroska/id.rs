@@ -22,6 +22,8 @@ pub const TRACK_TYPE: u32 = 0x83;
 pub const FLAG_DEFAULT: u32 = 0x88;
 pub const FLAG_ENABLED: u32 = 0xb9;
 pub const FLAG_FORCED: u32 = 0x55aa;
+pub const FLAG_HEARING_IMPAIRED: u32 = 0x55ab;
+pub const FLAG_COMMENTARY: u32 = 0x55af;
 pub const FLAG_VISUAL_IMPAIRED: u32 = 0x55ac;
 pub const DEFAULT_DURATION: u32 = 0x23_e383;
 pub const NAME: u32 = 0x536e;
@@ -105,6 +107,8 @@ pub const CHAPTER_ATOM: u32 = 0xb6;
 pub const CHAPTER_TIME_START: u32 = 0x91;
 pub const CHAPTER_TIME_END: u32 = 0x92;
 pub const CHAPTER_FLAG_HIDDEN: u32 = 0x98;
+pub const CHAPTER_FLAG_ENABLED: u32 = 0x4598;
+pub const CHAPTER_SEGMENT_UUID: u32 = 0x6e67;
 pub const CHAPTER_DISPLAY: u32 = 0x80;
 pub const CHAP_STRING: u32 = 0x85;
 

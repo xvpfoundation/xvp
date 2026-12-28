@@ -491,8 +491,7 @@ fn offer(to: &mut Writer, offer: &Offer, scripts: &[Script]) {
         language(to, &subtitle.language);
         to.text(subtitle.codec);
         to.flag(subtitle.forced);
-        // Only those are made for viewers who cannot hear, as far as the player knows.
-        to.flag(subtitle.inside.is_some());
+        to.flag(subtitle.captions || subtitle.inside.is_some());
         making(to, subtitle.making);
         let service = subtitle.inside.map(|inside| inside.service.instream_id());
         to.maybe(service, |to, service| to.text(&service));

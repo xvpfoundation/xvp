@@ -143,6 +143,7 @@ pub fn subtitle(track: &Track) -> Option<Subtitle> {
         codec: track.codec,
         forced: track.forced,
         making: Making::default(),
+        captions: track.hearing_impaired,
         inside: None,
     })
 }
@@ -232,6 +233,17 @@ mod tests {
         let scattered = |t: &mut Track| t.packing = Packing::Transport(188);
         assert_eq!(name("mpeg2video", scattered), video("mpeg2video"));
         assert_eq!(name("subrip", |t| t.kind = Kind::Text), None);
+    }
+
+    #[test]
+    fn a_subtitle_keeps_the_caption_flag_of_the_file() {
+        for marked in [false, true] {
+            let text = track("subrip", |t| {
+                t.kind = Kind::Text;
+                t.hearing_impaired = marked;
+            });
+            assert_eq!(subtitle(&text).unwrap().captions, marked);
+        }
     }
 
     #[test]

@@ -1125,3 +1125,51 @@ fn tags_tell_the_bits_of_single_tracks() {
     assert_eq!(rates(&told), [5_000_000, 640_000]);
     assert_eq!(rates(&[tag(77, b"BPS", b"many")]), [0, 0]);
 }
+
+#[test]
+fn an_ordered_edition_can_be_the_timeline_of_the_file() {
+    let chapter = |start, end, extra: &[u8]| {
+        let parts = [
+            number(id::CHAPTER_TIME_START, start * 1_000_000_000u64),
+            number(id::CHAPTER_TIME_END, end * 1_000_000_000u64),
+            element(id::CHAPTER_DISPLAY, &element(id::CHAP_STRING, b"Scene")),
+            extra.to_vec(),
+        ];
+        element(id::CHAPTER_ATOM, &parts.concat())
+    };
+    let read = |first, second| {
+        let edition = [number(id::EDITION_FLAG_ORDERED, 1), first, second];
+        let chapters = element(id::CHAPTERS, &element(id::EDITION_ENTRY, &edition.concat()));
+        let (clusters, tracks) = film(4, 2000);
+        let body = [info(Some(4000.)), tracks, chapters, clusters.concat()].concat();
+        let bytes = [header(), element(id::SEGMENT, &body)].concat();
+        file::open(&bytes).unwrap().about().chapters.clone()
+    };
+    let first = || chapter(0u64, 2u64, &[]);
+    let second = || chapter(2u64, 4u64, &[]);
+    let chapters = read(first(), second());
+    assert_eq!(chapters.len(), 2);
+    assert_eq!(
+        (&*chapters[1].title, chapters[1].start, chapters[1].end),
+        ("Scene", 2., 4.)
+    );
+    assert!(read(second(), first()).is_empty());
+    assert!(read(first(), chapter(3, 4, &[])).is_empty());
+    assert!(read(first(), chapter(1, 4, &[])).is_empty());
+    assert!(read(chapter(1, 2, &[]), second()).is_empty());
+    assert!(read(first(), chapter(2, 4, &element(0x6e67, &[9; 16]))).is_empty());
+    assert!(read(first(), chapter(2, 4, &number(0x4598, 0))).is_empty());
+}
+
+#[test]
+fn track_roles_are_independent() {
+    for flags in 0..4 {
+        let rest = [number(0x55ab, flags & 1), number(0x55af, flags >> 1)].concat();
+        let entry = audio(b"A_AC3", &rest);
+        let (_, body) = ebml::Elements(&entry).next().unwrap();
+        let (_, track) = track::read(body, 1_000_000, file::ALONE).unwrap().unwrap();
+        assert_eq!(track.hearing_impaired, flags & 1 != 0);
+        assert_eq!(track.commentary, flags & 2 != 0);
+        assert!(!track.description && !track.forced);
+    }
+}

@@ -196,6 +196,8 @@ pub struct Subtitle {
     pub forced: bool,
     /// Who wrote them.
     pub making: Making,
+    /// The track describes sounds as well as speech.
+    pub captions: bool,
     /// Captions that the picture carries. The host decodes them, and the engine
     /// loads nothing more for them.
     pub inside: Option<Inside>,

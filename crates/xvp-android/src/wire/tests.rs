@@ -403,6 +403,7 @@ fn rust_can_say_everything() {
             generated: false,
             translated: true,
         },
+        captions: false,
         inside: None,
     };
     let missing = Quality {

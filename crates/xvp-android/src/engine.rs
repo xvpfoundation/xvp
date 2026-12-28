@@ -663,6 +663,7 @@ impl Show {
             codec: "",
             forced: script.forced,
             making: Making::default(),
+            captions: script.captions,
             inside: None,
         });
         self.texts.extend(scripts);

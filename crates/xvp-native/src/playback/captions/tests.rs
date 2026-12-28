@@ -40,6 +40,7 @@ fn captions() -> Captions {
         codec: "cea608",
         forced: false,
         making: Default::default(),
+        captions: true,
         inside: Some(FIRST),
     }]);
     captions.setup(1, &Arc::new(clip::setup(SHAPE)));

@@ -410,6 +410,7 @@ fn hls_subtitles(
                     codec: codec.name(),
                     forced: option.forced,
                     making: option.making,
+                    captions: false,
                     inside: None,
                 },
                 source: Some(Source {
@@ -428,6 +429,7 @@ fn hls_subtitles(
                 codec: caption.service.codec(),
                 forced: false,
                 making: Making::default(),
+                captions: true,
                 inside: Some(Inside {
                     group,
                     service: caption.service,
@@ -488,6 +490,7 @@ fn dash_subtitles(periods: &mut [dash::Period], base: &str, origin: Time) -> Vec
                     codec: format.name(),
                     forced: false,
                     making: Making::default(),
+                    captions: false,
                     inside: None,
                 },
                 source: Some(Source {

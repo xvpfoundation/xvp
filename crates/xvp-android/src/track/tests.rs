@@ -23,6 +23,8 @@ fn made_up(kind: Kind, codec: &'static str, config: &[u8]) -> Track {
         enabled: true,
         forced: false,
         description: false,
+        hearing_impaired: false,
+        commentary: false,
         scale: 1000,
         grain: 1,
         width: 1920,
