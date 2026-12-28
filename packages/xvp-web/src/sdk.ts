@@ -1334,7 +1334,7 @@ export interface XvpPlayer extends Disposable, AsyncDisposable {
   volume: number
   /** Silence the sound and keep `volume`. */
   muted: boolean
-  /** From 0.5 to 2. The pitch stays the same unless `sound.setPitch(null)`. */
+  /** From 0.25 to 3. The pitch stays the same unless `sound.setPitch(null)`. */
   playbackRate: number
   /** Everything there is to know about playback right now. */
   readonly playback: Playback

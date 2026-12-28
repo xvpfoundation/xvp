@@ -14,7 +14,7 @@ import type { SettingsItem } from './player'
 import { noted, shortNames, type Subtitles } from './subtitles'
 import type { Words } from './words'
 
-const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2]
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3]
 const ZOOMS = [1, 1.25, 1.5, 2, 3]
 const EQUALIZERS = ['flat', 'voice', 'bass', 'treble'] as const
 const FITS = ['contain', 'cover', 'fill'] as const
@@ -99,7 +99,7 @@ export class Settings {
   }
 
   setSpeed(rate: number) {
-    this.speed = within(rate, 0.5, 2)
+    this.speed = within(rate, 0.25, 3)
     const { player, ready } = this.media
     if (player && ready && this.paced) player.playbackRate = this.speed
     this.act.changed()

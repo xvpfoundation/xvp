@@ -216,6 +216,16 @@ test('a press that closes the menu does not start playback', async ({ page }) =>
   await expect(state(page)).toHaveText('playing')
 })
 
+test('the speed keys stop at quarter speed and triple speed', async ({ page }) => {
+  await open(page)
+  const speed = () => ask(page, ({ player }) => player.playbackRate)
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+<')
+  expect(await speed()).toBe(0.25)
+  for (let i = 0; i < 12; i++) await page.keyboard.press('Shift+>')
+  expect(await speed()).toBe(3)
+  await expect(page.locator('#bump')).toHaveText('3×')
+})
+
 test('the usual player keys skip, step, jump and change speed', async ({ page }) => {
   await open(page)
   const speed = () => ask(page, ({ player }) => player.playbackRate)

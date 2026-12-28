@@ -97,7 +97,7 @@ function heard(samples, speed) {
   return (((crossings - 1) * RATE) / (last - first)) * speed
 }
 
-for (const speed of [0.5, 0.75, 1.25, 1.5, 2])
+for (const speed of [0.25, 0.5, 0.75, 1.25, 1.5, 2, 2.5, 3])
   test(`a voice keeps its pitch at ${speed}x`, (t) => {
     const { queue, stage, feed } = setup(t, { speed, channels: 2 })
     feed(60)

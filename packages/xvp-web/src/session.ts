@@ -1193,7 +1193,7 @@ export class Session implements XvpPlayer, Floor {
 
   private applyRate(rate: number) {
     this.assertOpen()
-    if (!(rate >= 0.5 && rate <= 2)) throw new RangeError('Use a rate between 0.5 and 2.')
+    if (!(rate >= 0.25 && rate <= 3)) throw new RangeError('Use a rate between 0.25 and 3.')
     if (this.stream?.peer && rate !== 1)
       throw new Error('MediaStream playback follows the source rate.')
     const changed = rate !== this.rate

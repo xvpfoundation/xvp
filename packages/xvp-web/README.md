@@ -106,7 +106,7 @@ over, and a seek plays on from there, unless somebody paused since.
 The duration is zero until it is known, and for a live stream. Read
 `player.playback.live` to tell them apart.
 
-The volume goes from 0 to 1 and the rate from 0.5 to 2. An invalid value
+The volume goes from 0 to 1 and the rate from 0.25 to 3. An invalid value
 throws a `RangeError` and changes nothing.
 
 What nearly every application uses is on the player itself. The rest is in
