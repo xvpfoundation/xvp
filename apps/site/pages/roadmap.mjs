@@ -27,7 +27,7 @@ const bar = (id) => {
 }
 
 const today = {
-  reliability: `<p>Our storm test breaks the network at random while real browsers play, and reads every picture from the screen. It runs in three browser engines, and not yet in the apps. <a href="/benchmarks/#lab">See the last run</a>.</p>`,
+  reliability: `<p>Our storm test breaks the network at random while XVP plays, and reads every picture from the screen. It runs in three browser engines, on Android and on the Mac, and not yet on iOS and tvOS. <a href="/benchmarks/#lab">See the last run in browsers</a>.</p>`,
   light: `${bare
     .map(
       ({ name, whole, silent, none }) =>
@@ -40,7 +40,7 @@ const today = {
           .join('')}</span><b>${whole}</b></div>`,
     )
     .join('')}
-    <p>Each mark is one of our test files, played without FFmpeg. Half a mark played without sound.${android ? '' : ' On Android, the SDK comes without FFmpeg, and we have not counted there yet.'}${note('light', 'How we tested without FFmpeg', `On the web in Chrome on a Mac, with the FFmpeg files left out of the page. On the Mac with the FFmpeg reader turned off for the player.${android ? ' On Android in an emulator, without the FFmpeg add-on.' : ''}`)}</p>`,
+    <p>Each mark is one of our test files, played without FFmpeg. Half a mark played without sound.${android ? '' : ' On Android, the SDK comes without FFmpeg, and we have not counted there yet.'}${note('light', 'How we tested without FFmpeg', `On the web in Chrome on a Mac, with the FFmpeg files left out of the page. On the Mac with the FFmpeg reader turned off for the player. That Mac decodes AV1 in hardware.${android ? ' On Android in an emulator, without the FFmpeg add-on.' : ''}`)}</p>`,
   android: `${bar('ios')}${bar('android')}
     <p class="share-key"><span><i></i>Without limits</span> <span><i class="some"></i>With limits</span></p>
     <p>Features that work, of ${featureCount}.</p>`,

@@ -2,7 +2,7 @@
 
 These optional local runners produce the rows in `src/playback.csv`. The site builds from the recorded data without a browser, network access or native toolchains. Run from `apps/site` on an Apple Silicon Mac with the repository's Playwright dependency, Chrome, Swift 6.2+, VLC 3.0.24, Gradle and the native XVP builds available.
 
-Build the [Web SDK](../README.md) with `npm run pack:web` from the repository root before running the browser comparison. Start the lab server with `node lab/shared/server.mjs --media-only` from the repository root if it isn't already running. Use the same marked file for each SDK. The recorded file has SHA-256 `e39a53b7dfe6be5ee556d605b73c98db9fbfa06590455c8a4ffde260a671d0e4`. All rows of `src/playback.csv` were recorded with it on 2026-12-27, on an Apple M4 Pro.
+Build the [Web SDK](../README.md) with `npm run pack:web` from the repository root before running the browser comparison. Start the lab server with `node lab/shared/server.mjs --media-only` from the repository root if it isn't already running. Use the same marked file for each SDK. The recorded file has SHA-256 `e39a53b7dfe6be5ee556d605b73c98db9fbfa06590455c8a4ffde260a671d0e4`. All rows of `src/playback.csv` were recorded with it on 2026-12-28, on an Apple M4 Pro.
 
 ```sh
 mkdir -p .cache/bench

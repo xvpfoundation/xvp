@@ -731,7 +731,7 @@ const macos = {
   <ul class="gestures">
     <li><h3>Resize and zoom</h3><p>Pinch to resize the window or zoom in on the video in full screen.</p></li>
     <li><h3>Fast-forward</h3><p>Hold the forward button to play faster. Release to return to your previous speed.</p></li>
-    <li><h3>Full screen</h3><p>Double-tap with two fingers to enter or leave full screen.</p></li>
+    <li><h3>Largest size</h3><p>Double-tap with two fingers to make the window as large as the screen. Do it again for its normal size.</p></li>
   </ul>
 </section>
 
@@ -798,7 +798,7 @@ const macos = {
   <div class="mac-performance">
     <div class="chapter-head">
       <h2 id="measured-title">Powered by the XVP SDK</h2>
-      <p>In our tests, XVP showed the first frame sooner than AVPlayer for both local files and HLS streams.${note('speed', 'How we measured', `Median time to the first frame over six runs on ${host('apple')}. Each player opened the same H.264 file in a new process. We used a build based on XVP Apple 0.1.1. For HLS, we used a 50 Mbps connection with 40 ms added per request. The libVLC 3.0.24 size includes all plugins.`)}</p>
+      <p>In our tests, XVP showed the first frame sooner than AVPlayer for both local files and HLS streams.${note('speed', 'How we measured', `Median time to the first frame over six runs on ${host('apple')}. Each player opened the same H.264 file in a new process. We used XVP Apple 0.3.0. For HLS, we used a 50 Mbps connection with 40 ms added per request. The libVLC 3.0.24 size includes all plugins.`)}</p>
     </div>
     ${dial}
   </div>
@@ -842,10 +842,6 @@ ${next('macos', 'Next on macOS', [
   [
     'A smaller SDK option',
     'Play common formats with XVP’s file readers and Apple’s decoders, without bundling FFmpeg.',
-  ],
-  [
-    'Floating subtitles',
-    'Show text subtitles in Picture in Picture. Today, they stay in the main window.',
   ],
 ])}`,
 }

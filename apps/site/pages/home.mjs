@@ -117,10 +117,10 @@ fun Movie(address: String) {
   ],
 ]
 
-// From the test lab's own reports, .lab/proof, of 23 December 2026: random.json
-// and storm-*.json. Three random tests of 60,000 sessions each, sixteen readers
-// with a million damaged inputs each, and 84 sessions in three browser engines.
-const lab = { sessions: 180_000, damaged: '16 million', pictures: 27_579, wrong: 0 }
+// From the test lab, as in pages/benchmarks.mjs. Three random tests of 60,000 sessions
+// each, sixteen readers with a million damaged inputs each, and 84 sessions in three
+// browser engines.
+const lab = { sessions: 180_000, damaged: '16 million', pictures: 28_333, wrong: 0 }
 
 const goals = [
   ['Reliability', 'Long sessions, changing networks and changing audio routes, on every platform.'],

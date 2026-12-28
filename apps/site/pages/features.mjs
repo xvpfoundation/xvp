@@ -176,7 +176,7 @@ const limits = {
     web: '12 of our 24 test files play in full and 3 without sound, in Chrome on a Mac. 9 still need FFmpeg.',
     ios: '9 of our 24 test files play in full in the simulator with XVP’s readers and Apple’s decoders. The package still brings FFmpeg for the rest.',
     macos:
-      '12 of our 24 test files play in full on a Mac with XVP’s readers and Apple’s decoders. The package still brings FFmpeg for the rest.',
+      '14 of our 24 test files play in full with XVP’s readers and Apple’s decoders. 2 of them need a Mac that decodes AV1 in hardware. The package still brings FFmpeg for the rest.',
     tvos: '9 of our 24 test files play in full in the simulator with XVP’s readers and Apple’s decoders. The package still brings FFmpeg for the rest.',
     android:
       'The SDK contains no FFmpeg. We have not counted yet how many of our test files it plays.',
@@ -248,7 +248,7 @@ const limits = {
   'Timed ID3, ICY and event metadata': {
     web: 'Events in fragmented MP4 streams, and titles from MP3 radio. No ID3 inside MPEG-TS, and no events inside the media of streams with DRM.',
     apple:
-      'Events in HLS and DASH manifests work everywhere. ID3 titles in HLS and radio titles need the older XVPPlayer.',
+      'Song titles of radio stations, and events in HLS and DASH manifests. ID3 titles in HLS need the older XVPPlayer.',
     android:
       'Song titles of radio stations, and events in HLS playlists and DASH manifests. Not ID3 or events inside the segments of a stream.',
   },

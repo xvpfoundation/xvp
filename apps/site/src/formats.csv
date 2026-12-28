@@ -294,7 +294,7 @@ macos,mp4-h264-ac3.mp4,MP4,H.264,AC-3,AVPlayer,1,1,1
 macos,mp4-hevc-aac.mp4,MP4,HEVC,AAC,XVP,1,1,1
 macos,mp4-hevc-aac.mp4,MP4,HEVC,AAC,AVPlayer,1,1,1
 macos,mp4-av1-opus.mp4,MP4,AV1,Opus,XVP,1,1,1
-macos,mp4-av1-opus.mp4,MP4,AV1,Opus,AVPlayer,1,0,1
+macos,mp4-av1-opus.mp4,MP4,AV1,Opus,AVPlayer,1,1,1
 macos,mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,XVP,1,1,1
 macos,mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,AVPlayer,1,1,0
 macos,mov-prores-pcm.mov,QuickTime,ProRes,PCM,XVP,1,1,1
@@ -342,7 +342,7 @@ macos,mp4-h264-ac3.mp4,MP4,H.264,AC-3,AVPlayer,2,1,1
 macos,mp4-hevc-aac.mp4,MP4,HEVC,AAC,XVP,2,1,1
 macos,mp4-hevc-aac.mp4,MP4,HEVC,AAC,AVPlayer,2,1,1
 macos,mp4-av1-opus.mp4,MP4,AV1,Opus,XVP,2,1,1
-macos,mp4-av1-opus.mp4,MP4,AV1,Opus,AVPlayer,2,0,1
+macos,mp4-av1-opus.mp4,MP4,AV1,Opus,AVPlayer,2,1,1
 macos,mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,XVP,2,1,1
 macos,mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,AVPlayer,2,1,0
 macos,mov-prores-pcm.mov,QuickTime,ProRes,PCM,XVP,2,1,1
@@ -390,7 +390,7 @@ macos,mp4-h264-ac3.mp4,MP4,H.264,AC-3,AVPlayer,3,1,1
 macos,mp4-hevc-aac.mp4,MP4,HEVC,AAC,XVP,3,1,1
 macos,mp4-hevc-aac.mp4,MP4,HEVC,AAC,AVPlayer,3,1,1
 macos,mp4-av1-opus.mp4,MP4,AV1,Opus,XVP,3,1,1
-macos,mp4-av1-opus.mp4,MP4,AV1,Opus,AVPlayer,3,0,1
+macos,mp4-av1-opus.mp4,MP4,AV1,Opus,AVPlayer,3,1,1
 macos,mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,XVP,3,1,1
 macos,mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,AVPlayer,3,1,0
 macos,mov-prores-pcm.mov,QuickTime,ProRes,PCM,XVP,3,1,1

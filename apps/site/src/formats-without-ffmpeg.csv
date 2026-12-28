@@ -2,7 +2,7 @@ platform,file,container,video,audio,player,round,picture,sound
 macos,mp4-h264-aac.mp4,MP4,H.264,AAC,XVP,1,1,1
 macos,mp4-h264-ac3.mp4,MP4,H.264,AC-3,XVP,1,1,1
 macos,mp4-hevc-aac.mp4,MP4,HEVC,AAC,XVP,1,1,1
-macos,mp4-av1-opus.mp4,MP4,AV1,Opus,XVP,1,0,0
+macos,mp4-av1-opus.mp4,MP4,AV1,Opus,XVP,1,1,1
 macos,mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,XVP,1,1,1
 macos,mov-prores-pcm.mov,QuickTime,ProRes,PCM,XVP,1,1,1
 macos,mov-h264-alac.mov,QuickTime,H.264,ALAC,XVP,1,1,1
@@ -10,7 +10,7 @@ macos,mkv-h264-aac.mkv,Matroska,H.264,AAC,XVP,1,1,1
 macos,mkv-hevc-eac3.mkv,Matroska,HEVC,E-AC-3,XVP,1,1,1
 macos,mkv-h264-dts.mkv,Matroska,H.264,DTS,XVP,1,0,0
 macos,mkv-vp9-opus.mkv,Matroska,VP9,Opus,XVP,1,1,1
-macos,mkv-av1-flac.mkv,Matroska,AV1,FLAC,XVP,1,0,0
+macos,mkv-av1-flac.mkv,Matroska,AV1,FLAC,XVP,1,1,1
 macos,mkv-h264-truehd.mkv,Matroska,H.264,TrueHD,XVP,1,0,0
 macos,webm-vp8-vorbis.webm,WebM,VP8,Vorbis,XVP,1,0,0
 macos,webm-vp9-opus.webm,WebM,VP9,Opus,XVP,1,1,1
@@ -26,7 +26,7 @@ macos,mxf-mpeg2-pcm.mxf,MXF,MPEG-2,PCM,XVP,1,0,0
 macos,mp4-h264-aac.mp4,MP4,H.264,AAC,XVP,2,1,1
 macos,mp4-h264-ac3.mp4,MP4,H.264,AC-3,XVP,2,1,1
 macos,mp4-hevc-aac.mp4,MP4,HEVC,AAC,XVP,2,1,1
-macos,mp4-av1-opus.mp4,MP4,AV1,Opus,XVP,2,0,0
+macos,mp4-av1-opus.mp4,MP4,AV1,Opus,XVP,2,1,1
 macos,mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,XVP,2,1,1
 macos,mov-prores-pcm.mov,QuickTime,ProRes,PCM,XVP,2,1,1
 macos,mov-h264-alac.mov,QuickTime,H.264,ALAC,XVP,2,1,1
@@ -34,7 +34,7 @@ macos,mkv-h264-aac.mkv,Matroska,H.264,AAC,XVP,2,1,1
 macos,mkv-hevc-eac3.mkv,Matroska,HEVC,E-AC-3,XVP,2,1,1
 macos,mkv-h264-dts.mkv,Matroska,H.264,DTS,XVP,2,0,0
 macos,mkv-vp9-opus.mkv,Matroska,VP9,Opus,XVP,2,1,1
-macos,mkv-av1-flac.mkv,Matroska,AV1,FLAC,XVP,2,0,0
+macos,mkv-av1-flac.mkv,Matroska,AV1,FLAC,XVP,2,1,1
 macos,mkv-h264-truehd.mkv,Matroska,H.264,TrueHD,XVP,2,0,0
 macos,webm-vp8-vorbis.webm,WebM,VP8,Vorbis,XVP,2,0,0
 macos,webm-vp9-opus.webm,WebM,VP9,Opus,XVP,2,1,1
@@ -50,7 +50,7 @@ macos,mxf-mpeg2-pcm.mxf,MXF,MPEG-2,PCM,XVP,2,0,0
 macos,mp4-h264-aac.mp4,MP4,H.264,AAC,XVP,3,1,1
 macos,mp4-h264-ac3.mp4,MP4,H.264,AC-3,XVP,3,1,1
 macos,mp4-hevc-aac.mp4,MP4,HEVC,AAC,XVP,3,1,1
-macos,mp4-av1-opus.mp4,MP4,AV1,Opus,XVP,3,0,0
+macos,mp4-av1-opus.mp4,MP4,AV1,Opus,XVP,3,1,1
 macos,mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,XVP,3,1,1
 macos,mov-prores-pcm.mov,QuickTime,ProRes,PCM,XVP,3,1,1
 macos,mov-h264-alac.mov,QuickTime,H.264,ALAC,XVP,3,1,1
@@ -58,7 +58,7 @@ macos,mkv-h264-aac.mkv,Matroska,H.264,AAC,XVP,3,1,1
 macos,mkv-hevc-eac3.mkv,Matroska,HEVC,E-AC-3,XVP,3,1,1
 macos,mkv-h264-dts.mkv,Matroska,H.264,DTS,XVP,3,0,0
 macos,mkv-vp9-opus.mkv,Matroska,VP9,Opus,XVP,3,1,1
-macos,mkv-av1-flac.mkv,Matroska,AV1,FLAC,XVP,3,0,0
+macos,mkv-av1-flac.mkv,Matroska,AV1,FLAC,XVP,3,1,1
 macos,mkv-h264-truehd.mkv,Matroska,H.264,TrueHD,XVP,3,0,0
 macos,webm-vp8-vorbis.webm,WebM,VP8,Vorbis,XVP,3,0,0
 macos,webm-vp9-opus.webm,WebM,VP9,Opus,XVP,3,1,1

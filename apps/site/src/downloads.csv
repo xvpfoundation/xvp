@@ -1,97 +1,97 @@
 file,container,video,audio,player,code,gzip,parts
-mp4-h264-aac.mp4,MP4,H.264,AAC,XVP,1332878,539258,files_bg.wasm xvp_bg.wasm index.js
+mp4-h264-aac.mp4,MP4,H.264,AAC,XVP,1385750,561956,files_bg.wasm xvp_bg.wasm index.js
 mp4-h264-aac.mp4,MP4,H.264,AAC,Shaka Player,895021,298463,shaka.js
 mp4-h264-aac.mp4,MP4,H.264,AAC,Video.js,691794,202036,video.js
 mp4-h264-aac.mp4,MP4,H.264,AAC,Native video,0,0,
-mp4-h264-ac3.mp4,MP4,H.264,AC-3,XVP,1562150,633441,decoders_bg.wasm files_bg.wasm sound-worker-BqHU46eo.js xvp_bg.wasm index.js
+mp4-h264-ac3.mp4,MP4,H.264,AC-3,XVP,1615022,656139,decoders_bg.wasm files_bg.wasm sound-worker-BqHU46eo.js xvp_bg.wasm index.js
 mp4-h264-ac3.mp4,MP4,H.264,AC-3,Shaka Player,895021,298463,shaka.js
 mp4-h264-ac3.mp4,MP4,H.264,AC-3,Video.js,691794,202036,video.js
 mp4-h264-ac3.mp4,MP4,H.264,AC-3,Native video,0,0,
-mp4-hevc-aac.mp4,MP4,HEVC,AAC,XVP,1332878,539258,files_bg.wasm xvp_bg.wasm index.js
+mp4-hevc-aac.mp4,MP4,HEVC,AAC,XVP,1385750,561956,files_bg.wasm xvp_bg.wasm index.js
 mp4-hevc-aac.mp4,MP4,HEVC,AAC,Shaka Player,895021,298463,shaka.js
 mp4-hevc-aac.mp4,MP4,HEVC,AAC,Video.js,691794,202036,video.js
 mp4-hevc-aac.mp4,MP4,HEVC,AAC,Native video,0,0,
-mp4-av1-opus.mp4,MP4,AV1,Opus,XVP,1332878,539258,files_bg.wasm xvp_bg.wasm index.js
+mp4-av1-opus.mp4,MP4,AV1,Opus,XVP,1385750,561956,files_bg.wasm xvp_bg.wasm index.js
 mp4-av1-opus.mp4,MP4,AV1,Opus,Shaka Player,895021,298463,shaka.js
 mp4-av1-opus.mp4,MP4,AV1,Opus,Video.js,691794,202036,video.js
 mp4-av1-opus.mp4,MP4,AV1,Opus,Native video,0,0,
-mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,XVP,1563474,634025,decoders_bg.wasm files_bg.wasm picture-worker-Bd9bb98Q.js xvp_bg.wasm index.js
+mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,XVP,1616346,656723,decoders_bg.wasm files_bg.wasm picture-worker-Bd9bb98Q.js xvp_bg.wasm index.js
 mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,Shaka Player,895021,298463,shaka.js
 mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,Video.js,691794,202036,video.js
 mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,Native video,0,0,
-mov-prores-pcm.mov,QuickTime,ProRes,PCM,XVP,10223988,4032575,codec-worker-pMLIuFrV.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
+mov-prores-pcm.mov,QuickTime,ProRes,PCM,XVP,10277843,4055358,codec-worker-DcoLVX5Q.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
 mov-prores-pcm.mov,QuickTime,ProRes,PCM,Shaka Player,895021,298463,shaka.js
 mov-prores-pcm.mov,QuickTime,ProRes,PCM,Video.js,691794,202036,video.js
 mov-prores-pcm.mov,QuickTime,ProRes,PCM,Native video,0,0,
-mov-h264-alac.mov,QuickTime,H.264,ALAC,XVP,10223988,4032575,codec-worker-pMLIuFrV.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
+mov-h264-alac.mov,QuickTime,H.264,ALAC,XVP,10277843,4055358,codec-worker-DcoLVX5Q.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
 mov-h264-alac.mov,QuickTime,H.264,ALAC,Shaka Player,895021,298463,shaka.js
 mov-h264-alac.mov,QuickTime,H.264,ALAC,Video.js,691794,202036,video.js
 mov-h264-alac.mov,QuickTime,H.264,ALAC,Native video,0,0,
-mkv-h264-aac.mkv,Matroska,H.264,AAC,XVP,1332878,539258,files_bg.wasm xvp_bg.wasm index.js
+mkv-h264-aac.mkv,Matroska,H.264,AAC,XVP,1385750,561956,files_bg.wasm xvp_bg.wasm index.js
 mkv-h264-aac.mkv,Matroska,H.264,AAC,Shaka Player,895021,298463,shaka.js
 mkv-h264-aac.mkv,Matroska,H.264,AAC,Video.js,691794,202036,video.js
 mkv-h264-aac.mkv,Matroska,H.264,AAC,Native video,0,0,
-mkv-hevc-eac3.mkv,Matroska,HEVC,E-AC-3,XVP,1562150,633441,decoders_bg.wasm files_bg.wasm sound-worker-BqHU46eo.js xvp_bg.wasm index.js
+mkv-hevc-eac3.mkv,Matroska,HEVC,E-AC-3,XVP,1615022,656139,decoders_bg.wasm files_bg.wasm sound-worker-BqHU46eo.js xvp_bg.wasm index.js
 mkv-hevc-eac3.mkv,Matroska,HEVC,E-AC-3,Shaka Player,895021,298463,shaka.js
 mkv-hevc-eac3.mkv,Matroska,HEVC,E-AC-3,Video.js,691794,202036,video.js
 mkv-hevc-eac3.mkv,Matroska,HEVC,E-AC-3,Native video,0,0,
-mkv-h264-dts.mkv,Matroska,H.264,DTS,XVP,10223988,4032575,codec-worker-pMLIuFrV.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
+mkv-h264-dts.mkv,Matroska,H.264,DTS,XVP,10277843,4055358,codec-worker-DcoLVX5Q.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
 mkv-h264-dts.mkv,Matroska,H.264,DTS,Shaka Player,895021,298463,shaka.js
 mkv-h264-dts.mkv,Matroska,H.264,DTS,Video.js,691794,202036,video.js
 mkv-h264-dts.mkv,Matroska,H.264,DTS,Native video,0,0,
-mkv-vp9-opus.mkv,Matroska,VP9,Opus,XVP,1332878,539258,files_bg.wasm xvp_bg.wasm index.js
+mkv-vp9-opus.mkv,Matroska,VP9,Opus,XVP,1385750,561956,files_bg.wasm xvp_bg.wasm index.js
 mkv-vp9-opus.mkv,Matroska,VP9,Opus,Shaka Player,895021,298463,shaka.js
 mkv-vp9-opus.mkv,Matroska,VP9,Opus,Video.js,691794,202036,video.js
 mkv-vp9-opus.mkv,Matroska,VP9,Opus,Native video,0,0,
-mkv-av1-flac.mkv,Matroska,AV1,FLAC,XVP,1332878,539258,files_bg.wasm xvp_bg.wasm index.js
+mkv-av1-flac.mkv,Matroska,AV1,FLAC,XVP,1385750,561956,files_bg.wasm xvp_bg.wasm index.js
 mkv-av1-flac.mkv,Matroska,AV1,FLAC,Shaka Player,895021,298463,shaka.js
 mkv-av1-flac.mkv,Matroska,AV1,FLAC,Video.js,691794,202036,video.js
 mkv-av1-flac.mkv,Matroska,AV1,FLAC,Native video,0,0,
-mkv-h264-truehd.mkv,Matroska,H.264,TrueHD,XVP,10223988,4032575,codec-worker-pMLIuFrV.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
+mkv-h264-truehd.mkv,Matroska,H.264,TrueHD,XVP,10277843,4055358,codec-worker-DcoLVX5Q.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
 mkv-h264-truehd.mkv,Matroska,H.264,TrueHD,Shaka Player,895021,298463,shaka.js
 mkv-h264-truehd.mkv,Matroska,H.264,TrueHD,Video.js,691794,202036,video.js
 mkv-h264-truehd.mkv,Matroska,H.264,TrueHD,Native video,0,0,
-webm-vp8-vorbis.webm,WebM,VP8,Vorbis,XVP,1332878,539258,files_bg.wasm xvp_bg.wasm index.js
+webm-vp8-vorbis.webm,WebM,VP8,Vorbis,XVP,1385750,561956,files_bg.wasm xvp_bg.wasm index.js
 webm-vp8-vorbis.webm,WebM,VP8,Vorbis,Shaka Player,895021,298463,shaka.js
 webm-vp8-vorbis.webm,WebM,VP8,Vorbis,Video.js,691794,202036,video.js
 webm-vp8-vorbis.webm,WebM,VP8,Vorbis,Native video,0,0,
-webm-vp9-opus.webm,WebM,VP9,Opus,XVP,1332878,539258,files_bg.wasm xvp_bg.wasm index.js
+webm-vp9-opus.webm,WebM,VP9,Opus,XVP,1385750,561956,files_bg.wasm xvp_bg.wasm index.js
 webm-vp9-opus.webm,WebM,VP9,Opus,Shaka Player,895021,298463,shaka.js
 webm-vp9-opus.webm,WebM,VP9,Opus,Video.js,691794,202036,video.js
 webm-vp9-opus.webm,WebM,VP9,Opus,Native video,0,0,
-avi-mpeg4-mp3.avi,AVI,MPEG-4 Part 2,MP3,XVP,1563474,634025,decoders_bg.wasm files_bg.wasm picture-worker-Bd9bb98Q.js xvp_bg.wasm index.js
+avi-mpeg4-mp3.avi,AVI,MPEG-4 Part 2,MP3,XVP,1616346,656723,decoders_bg.wasm files_bg.wasm picture-worker-Bd9bb98Q.js xvp_bg.wasm index.js
 avi-mpeg4-mp3.avi,AVI,MPEG-4 Part 2,MP3,Shaka Player,895021,298463,shaka.js
 avi-mpeg4-mp3.avi,AVI,MPEG-4 Part 2,MP3,Video.js,691794,202036,video.js
 avi-mpeg4-mp3.avi,AVI,MPEG-4 Part 2,MP3,Native video,0,0,
-avi-mjpeg-pcm.avi,AVI,Motion JPEG,PCM,XVP,10223988,4032575,codec-worker-pMLIuFrV.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
+avi-mjpeg-pcm.avi,AVI,Motion JPEG,PCM,XVP,10277843,4055358,codec-worker-DcoLVX5Q.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
 avi-mjpeg-pcm.avi,AVI,Motion JPEG,PCM,Shaka Player,895021,298463,shaka.js
 avi-mjpeg-pcm.avi,AVI,Motion JPEG,PCM,Video.js,691794,202036,video.js
 avi-mjpeg-pcm.avi,AVI,Motion JPEG,PCM,Native video,0,0,
-wmv-wmv2-wma.wmv,ASF (WMV),WMV 8,WMA 2,XVP,10223988,4032575,codec-worker-pMLIuFrV.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
+wmv-wmv2-wma.wmv,ASF (WMV),WMV 8,WMA 2,XVP,10277843,4055358,codec-worker-DcoLVX5Q.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
 wmv-wmv2-wma.wmv,ASF (WMV),WMV 8,WMA 2,Shaka Player,895021,298463,shaka.js
 wmv-wmv2-wma.wmv,ASF (WMV),WMV 8,WMA 2,Video.js,691794,202036,video.js
 wmv-wmv2-wma.wmv,ASF (WMV),WMV 8,WMA 2,Native video,0,0,
-flv-h264-aac.flv,FLV,H.264,AAC,XVP,3095464,1240955,codec-worker-pMLIuFrV.js files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
+flv-h264-aac.flv,FLV,H.264,AAC,XVP,3149319,1263738,codec-worker-DcoLVX5Q.js files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
 flv-h264-aac.flv,FLV,H.264,AAC,Shaka Player,895021,298463,shaka.js
 flv-h264-aac.flv,FLV,H.264,AAC,Video.js,691794,202036,video.js
 flv-h264-aac.flv,FLV,H.264,AAC,Native video,0,0,
-ts-h264-aac.ts,MPEG-TS,H.264,AAC,XVP,10223988,4032575,codec-worker-pMLIuFrV.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
+ts-h264-aac.ts,MPEG-TS,H.264,AAC,XVP,10277843,4055358,codec-worker-DcoLVX5Q.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
 ts-h264-aac.ts,MPEG-TS,H.264,AAC,Shaka Player,895021,298463,shaka.js
 ts-h264-aac.ts,MPEG-TS,H.264,AAC,Video.js,691794,202036,video.js
 ts-h264-aac.ts,MPEG-TS,H.264,AAC,Native video,0,0,
-ts-mpeg2-ac3.ts,MPEG-TS,MPEG-2,AC-3,XVP,10453260,4126758,codec-worker-pMLIuFrV.js decoders_bg.wasm ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm sound-worker-BqHU46eo.js xvp_bg.wasm index.js
+ts-mpeg2-ac3.ts,MPEG-TS,MPEG-2,AC-3,XVP,10507115,4149541,codec-worker-DcoLVX5Q.js decoders_bg.wasm ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm sound-worker-BqHU46eo.js xvp_bg.wasm index.js
 ts-mpeg2-ac3.ts,MPEG-TS,MPEG-2,AC-3,Shaka Player,895021,298463,shaka.js
 ts-mpeg2-ac3.ts,MPEG-TS,MPEG-2,AC-3,Video.js,691794,202036,video.js
 ts-mpeg2-ac3.ts,MPEG-TS,MPEG-2,AC-3,Native video,0,0,
-mpg-mpeg2-mp2.mpg,MPEG-PS,MPEG-2,MP2,XVP,10223988,4032575,codec-worker-pMLIuFrV.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
+mpg-mpeg2-mp2.mpg,MPEG-PS,MPEG-2,MP2,XVP,10277843,4055358,codec-worker-DcoLVX5Q.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
 mpg-mpeg2-mp2.mpg,MPEG-PS,MPEG-2,MP2,Shaka Player,895021,298463,shaka.js
 mpg-mpeg2-mp2.mpg,MPEG-PS,MPEG-2,MP2,Video.js,691794,202036,video.js
 mpg-mpeg2-mp2.mpg,MPEG-PS,MPEG-2,MP2,Native video,0,0,
-mpg-mpeg1-mp2.mpg,MPEG-PS,MPEG-1,MP2,XVP,10223988,4032575,codec-worker-pMLIuFrV.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
+mpg-mpeg1-mp2.mpg,MPEG-PS,MPEG-1,MP2,XVP,10277843,4055358,codec-worker-DcoLVX5Q.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
 mpg-mpeg1-mp2.mpg,MPEG-PS,MPEG-1,MP2,Shaka Player,895021,298463,shaka.js
 mpg-mpeg1-mp2.mpg,MPEG-PS,MPEG-1,MP2,Video.js,691794,202036,video.js
 mpg-mpeg1-mp2.mpg,MPEG-PS,MPEG-1,MP2,Native video,0,0,
-mxf-mpeg2-pcm.mxf,MXF,MPEG-2,PCM,XVP,10223988,4032575,codec-worker-pMLIuFrV.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
+mxf-mpeg2-pcm.mxf,MXF,MPEG-2,PCM,XVP,10277843,4055358,codec-worker-DcoLVX5Q.js ffmpeg.mjs ffmpeg.wasm files_bg.wasm reader.mjs reader.wasm xvp_bg.wasm index.js
 mxf-mpeg2-pcm.mxf,MXF,MPEG-2,PCM,Shaka Player,895021,298463,shaka.js
 mxf-mpeg2-pcm.mxf,MXF,MPEG-2,PCM,Video.js,691794,202036,video.js
 mxf-mpeg2-pcm.mxf,MXF,MPEG-2,PCM,Native video,0,0,

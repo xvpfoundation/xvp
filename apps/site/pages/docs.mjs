@@ -573,7 +573,8 @@ Button("Next picture") { player.step(.forward) }`,
     },
     live: {
       say: `<p>Return to the live edge. To watch closer to it or further behind, set the distance before you open the stream.</p>
-        <p>${reconnects}</p>`,
+        <p>${reconnects}</p>
+        <p>While a radio station plays, <code>player.info.title</code> is the song and <code>player.info.tags["artist"]</code> the station, if the station sends them.</p>`,
       show: swift(
         'Live edge',
         `var options = PlaybackOptions()
@@ -629,7 +630,8 @@ player.selectedSubtitleTrack = track`,
     },
     errors: {
       say: `<p>When a source fails to open, <code>open()</code> throws a <code>PlaybackError</code>. When it fails later, <code>player.status</code> holds the same thing.</p>
-        <p>The reason is one of <code>invalidSource</code>, <code>network</code>, <code>refused</code>, <code>timedOut</code>, <code>missing</code>, <code>unsupported</code>, <code>damaged</code> or <code>cancelled</code>. <code>localizedDescription</code> has a sentence for the viewer in English and Arabic. <code>error.message</code> says more, in English, for your log.</p>`,
+        <p>The reason is one of <code>invalidSource</code>, <code>network</code>, <code>refused</code>, <code>timedOut</code>, <code>missing</code>, <code>unsupported</code>, <code>damaged</code> or <code>cancelled</code>. <code>localizedDescription</code> has a sentence for the viewer in English and Arabic. <code>error.message</code> says more, in English, for your log.</p>
+        <p>To try again, call <code>player.play()</code>. It opens the same source at the last position, or at the live edge. The built-in controls have a button for it.</p>`,
       show: swift(
         'Errors',
         `do {
