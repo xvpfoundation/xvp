@@ -87,14 +87,16 @@ test('same-language audio role fixtures keep distinct dispositions and segments'
   }
   assert.notDeepEqual(mixes[0], mixes[1])
   const bytes = Buffer.from(await (await get('/roles/mixes.mka')).arrayBuffer())
+  // Reading only the headers can close the pipe while Node is still writing the file.
   const probe = JSON.parse(
     execFileSync(
       'ffprobe',
       [
         '-v',
         'error',
+        '-count_packets',
         '-show_entries',
-        'stream_tags=language:stream_disposition=visual_impaired,default',
+        'stream=nb_read_packets:stream_tags=language:stream_disposition=visual_impaired,default',
         '-of',
         'json',
         'pipe:0',
@@ -102,6 +104,7 @@ test('same-language audio role fixtures keep distinct dispositions and segments'
       { input: bytes, timeout: 5000 },
     ),
   )
+  assert.ok(probe.streams.every((stream) => Number(stream.nb_read_packets) > 0))
   assert.deepEqual(
     probe.streams.map((s) => [
       s.tags.language,
