@@ -141,6 +141,40 @@ fn show(cues: &mut Vec<Cue>, screen: Screen) -> bool {
     news
 }
 
+/// Read a Blu-ray subtitle file. Each segment has two 90 kHz times in front of it.
+/// A partial last segment leaves the preceding display sets intact.
+pub fn parse_sup(mut file: &[u8]) -> Option<Vec<Cue>> {
+    // Compressed objects can be used again with a different palette. Bound the total
+    // cost of keeping the screens, independently of the size of the file.
+    let mut room = 64 * 1024 * 1024usize;
+    let mut reader = pgs::Reader::new(None);
+    let mut cues = Vec::new();
+    let clock = crate::time::Timescale::new(90_000)?;
+    while let Some(header) = file.strip_prefix(b"PG") {
+        let Some((pts, rest)) = header.split_first_chunk() else {
+            break;
+        };
+        let Some(segment) = rest.get(4..) else { break };
+        let [_, high, low, ..] = segment else { break };
+        let size = usize::from(u16::from_be_bytes([*high, *low]));
+        let Some((data, rest)) = segment.split_at_checked(3 + size) else {
+            break;
+        };
+        file = rest;
+        let start = clock.time(u32::from_be_bytes(*pts));
+        for screen in reader.read(data, start, None) {
+            for picture in &screen.pictures {
+                room = room.checked_sub(picture.size())?;
+            }
+            show(&mut cues, screen);
+            if cues.len() > super::MAX_CUES {
+                return None;
+            }
+        }
+    }
+    (!cues.is_empty()).then_some(cues)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{super::pgs::studio, *};
@@ -164,6 +198,41 @@ mod tests {
         let all = cues.iter();
         all.map(|cue| (time(cue.start), time(cue.end), width(cue)))
             .collect()
+    }
+
+    #[test]
+    fn separate_disc_subtitles_match_the_track_even_if_the_file_ends_early() {
+        let mut reader = Pictures::new(&track("hdmv_pgs_subtitle"), None).unwrap();
+        let mut track = Vec::new();
+        let mut file = Vec::new();
+        let mut cut = 0;
+        for (at, data) in [
+            (1_250, studio::shown(100, 40, (0, 0))),
+            (2_000, studio::over()),
+        ] {
+            reader.read(&data, ms(at), Time::ZERO, &mut track);
+            let mut rest = &data[..];
+            while !rest.is_empty() {
+                let size = usize::from(u16::from_be_bytes([rest[1], rest[2]])) + 3;
+                file.extend(b"PG");
+                file.extend(((at * 90) as u32).to_be_bytes());
+                file.extend([0; 4]);
+                file.extend(&rest[..size]);
+                rest = &rest[size..];
+            }
+            if at == 1_250 {
+                cut = file.len();
+            }
+        }
+        assert_eq!(times(&track), [(1_250, 2_000, 98)]);
+        assert_eq!(parse_sup(&file), Some(track));
+        for end in cut..cut + 14 {
+            assert_eq!(
+                times(&parse_sup(&file[..end]).unwrap()),
+                [(1_250, i64::MAX, 98)]
+            );
+        }
+        assert_eq!(parse_sup(&file[..cut.min(15)]), None);
     }
 
     #[test]
