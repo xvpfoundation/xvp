@@ -1,5 +1,6 @@
 import AVFoundation
 import VideoToolbox
+
 // Only the package itself sees the layer that it shows.
 @testable import XVP
 
@@ -16,7 +17,7 @@ import VideoToolbox
 }
 
 @MainActor final class XVPFilm: Film {
-  private let player = Player()
+  let player = Player()
   private let empty = CALayer()
 
   init() { player.isMuted = true }
@@ -95,5 +96,24 @@ struct NumberReader {
       let light = points.reduce(0) { $0 + Int(bytes[$1.1 * row + $1.0]) }
       return light > 110 * points.count ? number | 1 << bit : number
     }
+  }
+}
+
+/// Reads the boxes in the bottom twelfth of a picture from the fault server.
+extension NumberReader {
+  func stormNumber(in picture: CVPixelBuffer) -> Int? {
+    guard VTPixelTransferSessionTransferImage(session, from: picture, to: copy) == noErr else {
+      return nil
+    }
+    guard CVPixelBufferLockBaseAddress(copy, .readOnly) == kCVReturnSuccess else { return nil }
+    defer { CVPixelBufferUnlockBaseAddress(copy, .readOnly) }
+    guard let base = CVPixelBufferGetBaseAddressOfPlane(copy, 0) else { return nil }
+    let stride = CVPixelBufferGetBytesPerRowOfPlane(copy, 0)
+    func light(_ column: Int) -> UInt8 {
+      let x = (2 * column + 1) * Self.width / 32
+      return base.load(fromByteOffset: (23 * Self.height / 24) * stride + x, as: UInt8.self)
+    }
+    guard light(0) > 180, light(1) < 70 else { return nil }
+    return (0..<10).reduce(0) { light($1 + 2) > 128 ? $0 | (1 << $1) : $0 }
   }
 }
