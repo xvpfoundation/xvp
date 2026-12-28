@@ -111,7 +111,9 @@ The site treats every platform as equal. A page that shows evidence for only som
 
 ### Contributors
 
-`contributors.mjs` asks GitHub who has a commit on `main`. The build puts the list in the pages, and the Worker replaces it with the list of today, so a merge needs no deploy. The Worker asks at most every ten minutes in each data center, and keeps the last list when GitHub does not answer. GitHub answers 60 times an hour for each address without a token. A secret `GITHUB_TOKEN` raises that.
+`contributors.mjs` asks GitHub who has a commit on `main`. The build puts the list on the Foundation page, and the Worker replaces it with the list of today, so a merge needs no deploy. The Worker asks at most every ten minutes in each data center, and keeps the last list when GitHub does not answer. GitHub answers 60 times an hour for each address without a token. A secret `GITHUB_TOKEN` raises that.
+
+The home and Foundation pages share the sponsors in `data/people.mjs`.
 
 ### News and articles
 

@@ -223,8 +223,7 @@
     }
   }
 
-  /* ---- Contributors ---- ul.people[data-contributors] > li > a > img, and the name
-     The Worker fills it again with the people of today. */
+  /* ---- Contributors and sponsors ---- Portraits are round. Logos keep their corners. */
   .people {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
@@ -248,6 +247,9 @@
     height: 5rem;
     border-radius: 50%;
     background: var(--border-subtle);
+  }
+  .logos img {
+    border-radius: 23%;
   }
 
   /* ---- Short facts: requirements, versions, machines ---- dl.facts > div > (dt + dd) */

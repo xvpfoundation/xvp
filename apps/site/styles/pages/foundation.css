@@ -114,9 +114,6 @@
     gap: var(--space-6);
     margin-top: var(--space-10);
   }
-  .logos img {
-    border-radius: 23%;
-  }
 
   .chapter > :is(.actions, .go) {
     margin-top: var(--space-8);

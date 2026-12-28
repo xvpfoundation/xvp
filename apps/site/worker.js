@@ -85,7 +85,7 @@ export default {
     if (readable && (path === '/500' || path === '/500/')) return serverError(request)
     if (readable && path.startsWith('/people/')) return face(path.slice(8), env, ctx)
     const pageRequest = readable && path.endsWith('/')
-    const withPeople = pageRequest && (path === '/' || path === '/about/')
+    const withPeople = pageRequest && path === '/about/'
     // The list changes while the file stays the same, so the file cannot answer "not modified".
     if (withPeople) {
       request = new Request(request)

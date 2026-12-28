@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
+import { sponsors } from './data/people.mjs'
 import { qualities } from './media.mjs'
 import { hasMarkdown } from './lib/plain.mjs'
 import { local } from './origin.mjs'
@@ -102,17 +103,40 @@ test('About holds the foundation statements, its lead and its sponsor', async ()
   }
 })
 
-test('contributors are links to GitHub with a picture from this site', async () => {
+test('Home and About list the same sponsors, with contributors only on About', async () => {
   for (const path of ['/', '/about/']) {
-    const response = await fetch(origin + path)
-    // The list can change while the file does not.
-    assert.equal(response.headers.get('etag'), null, path)
-    const grid = (await response.text()).split('data-contributors>')[1].split('</ul>')[0]
-    assert.match(grid, /href="https:\/\/github\.com\/omaralbeik"/)
-    assert.doesNotMatch(grid, /githubusercontent|\[bot\]/)
-    const [, picture] = grid.match(/src="(\/people\/\d+)"/)
-    assert.match((await fetch(origin + picture)).headers.get('content-type'), /^image\//)
+    const page = await html(path)
+    if (path === '/')
+      assert.doesNotMatch(page, /data-contributors|Contributors on GitHub|\/people\/\d+/)
+    const invite = page.match(/<a class="button quiet" href="(mailto:[^"]+)">Become a sponsor<\/a>/)
+    assert.ok(invite, path)
+    const email = new URL(invite[1])
+    assert.equal(email.pathname, 'hello@xvpfoundation.com')
+    assert.equal(email.searchParams.get('subject'), 'Sponsoring the XVP Foundation')
+    const list = page.match(/<h3[^>]*>Sponsors<\/h3>\s*<ul class="people logos">([^]*?)<\/ul>/)
+    assert.ok(list, path)
+    assert.equal(list[1].match(/<li>/g)?.length, sponsors.length)
+    for (const { name, url, image } of sponsors) {
+      assert.ok(list[1].includes(`href="${url}" rel="sponsored noopener"`), name)
+      assert.ok(list[1].includes(`src="${image}"`), name)
+      assert.ok(list[1].includes(name))
+    }
   }
+  const home = await fetch(origin + '/')
+  const etag = home.headers.get('etag')
+  assert.ok(etag)
+  assert.equal((await fetch(origin + '/', { headers: { 'If-None-Match': etag } })).status, 304)
+})
+
+test('contributors are links to GitHub with a picture from this site', async () => {
+  const response = await fetch(origin + '/about/')
+  // The list can change while the file does not.
+  assert.equal(response.headers.get('etag'), null)
+  const grid = (await response.text()).split('data-contributors>')[1].split('</ul>')[0]
+  assert.match(grid, /href="https:\/\/github\.com\/omaralbeik"/)
+  assert.doesNotMatch(grid, /githubusercontent|\[bot\]/)
+  const [, picture] = grid.match(/src="(\/people\/\d+)"/)
+  assert.match((await fetch(origin + picture)).headers.get('content-type'), /^image\//)
   assert.equal((await fetch(origin + '/people/1')).status, 404)
 })
 

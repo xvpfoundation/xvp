@@ -1,24 +1,15 @@
 // The foundation: what it is for, who pays for it and who does the work.
 import { faces } from '../contributors.mjs'
-import { lead, sponsors } from '../data/people.mjs'
+import { lead } from '../data/people.mjs'
 import { github } from '../lib/layout.mjs'
-import { escape, note } from '../lib/ui.mjs'
+import { escape, note, sponsorButton, sponsorList, write } from '../lib/ui.mjs'
 import { backdrop } from '../lib/visuals.mjs'
 
-const mail = 'hello@xvpfoundation.com'
-const write = (subject) => `mailto:${mail}?subject=${encodeURIComponent(subject)}`
 const styles = ['/pages/foundation.css']
 
 /** A heading on the left and what it means on the right, one row for each. */
 const pairs = (rows) =>
   `<ul class="rows pairs">${rows.map(([name, detail]) => `<li><h3>${name}</h3><div>${detail}</div></li>`).join('')}</ul>`
-
-const logos = sponsors
-  .map(
-    ({ name, url, image }) =>
-      `<li><a href="${url}" rel="sponsored noopener"><img draggable="false" src="${image}" width="96" height="96" alt="">${escape(name)}</a></li>`,
-  )
-  .join('')
 
 const portrait = ({ name, url, image, role, about }) =>
   `<li><a href="${url}">${image ? `<img draggable="false" src="${image}" width="192" height="192" alt="">` : ''}<span><strong>${escape(name)}</strong>${role}</span></a><div><p>${about}</p></div></li>`
@@ -80,9 +71,9 @@ const about = {
   </section>
   <section id="sponsors" aria-labelledby="sponsors-title">
     <h3 id="sponsors-title">Sponsors</h3>
-    <ul class="people logos">${logos}</ul>
+    ${sponsorList}
   </section>
-  <div class="actions"><a class="go" href="${write('Sponsoring the XVP Foundation')}">Become a sponsor</a><a class="go" href="${write('Joining the XVP Foundation team')}">Join the team</a></div>
+  <div class="actions">${sponsorButton}<a class="go" href="${write('Joining the XVP Foundation team')}">Join the team</a></div>
 </div>`,
 }
 

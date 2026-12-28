@@ -4,10 +4,9 @@ import { coverage, featureCount } from '../features.mjs'
 import { formatTest, untested } from '../formats.mjs'
 import { qualities } from '../media.mjs'
 import { platforms } from '../platforms.mjs'
-import { faces } from '../contributors.mjs'
 import { latest } from '../data/releases.mjs'
 import { code } from '../lib/code.mjs'
-import { bars, more, note, number, raceKey } from '../lib/ui.mjs'
+import { bars, more, note, number, raceKey, sponsorButton, sponsorList } from '../lib/ui.mjs'
 import { everyScreen, poster, session } from '../lib/visuals.mjs'
 
 // The player is <xvp-player> of the SDK. src/home.js adds what belongs to this page.
@@ -145,7 +144,7 @@ const home = {
   styles: ['/pages/home.css'],
   scripts: ['/sdk/player.js', '/home.js'],
   className: 'home',
-  body: ({ contributors }) => `<section class="hero wrap">
+  body: `<section class="hero wrap">
   <h1>The open source<br>video engine</h1>
   <div class="hero-words">
     <p>XVP plays files and live streams on the web, Apple devices and Android. Watch with it, or build on it.</p>
@@ -236,9 +235,9 @@ const home = {
     <h2 id="foundation-title">The foundation</h2>
     <p>XVP Foundation looks after the engine and shares it with anyone who wants to build on it. It publishes the results it is proud of, and the ones it is not.</p>
   </div>
-  <h3>Contributors on GitHub</h3>
-  <ul class="people" data-contributors>${faces(contributors)}</ul>
-  <div class="actions"><a class="go" href="/about/">About the foundation</a><a class="go" href="/news/">Read the news</a></div>
+  <h3>Sponsors</h3>
+  ${sponsorList}
+  <div class="actions">${sponsorButton}<a class="go" href="/about/">About the foundation</a><a class="go" href="/news/">Read the news</a></div>
 </section>
 
 <section class="chapter wrap" aria-labelledby="get-title">
