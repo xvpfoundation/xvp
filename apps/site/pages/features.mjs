@@ -342,7 +342,8 @@ const limits = {
   },
   'Ten-band EQ and presets': {
     web: 'For files, radio and live MPEG-TS. For HLS and DASH only in Safari.',
-    apple: 'For files and DASH, also while they play. Not for HLS or protected media.',
+    apple:
+      'For files and DASH, plus HLS with mono or stereo AAC-LC. Protected streams are excluded.',
     android: 'Ten bands for everything that plays. XVP has no presets, so your app brings its own.',
   },
   'Multichannel PCM output': {
@@ -381,10 +382,10 @@ const limits = {
   'Route latency compensation': {
     web: 'Automatic where the browser reports the delay. Safari reports only part of it. Setting it by hand works for files only.',
     apple:
-      'For recordings that XVP’s own reader plays, up to 200 ms, in the older XVPPlayer. The app measures the delay.',
+      'The app supplies the correction. The engine can shift audio by up to 200 ms either way, including in HLS. Local files can opt in to a five-second range.',
   },
   'Styled ASS / SSA with embedded fonts': {
-    web: 'Fonts, color, size and position. No outlines, karaoke or animation.',
+    web: 'Fonts, colors, size, position, outlines and shadows. Karaoke and animation are unsupported.',
     apple:
       'For files that the app opens with XVP’s own reader. By default, ASS subtitles show as simple text.',
     android:
@@ -424,8 +425,9 @@ const limits = {
   'Accessible controls and focus validation': { web: review, apple: review, android: review },
   'Picture in Picture': {
     web: 'Through the browser. Not every browser offers it, and Chromium leaves out the subtitles of HLS and DASH there.',
-    ios: 'Text subtitles stay in the app. Subtitles that are stored as pictures come along.',
-    macos: 'Text subtitles stay in the app. Subtitles that are stored as pictures come along.',
+    ios: 'Text subtitles work with the engine and the separate reader. The engine also shows bitmap subtitles.',
+    macos:
+      'Text subtitles work with the engine and the separate reader. The engine also shows bitmap subtitles.',
     tvos: 'For video that AVPlayer plays, which the app can ask for.',
   },
   'Audio focus and interruption handling': {
@@ -545,7 +547,7 @@ const aliases = {
   'Quality of experience event export': 'QoE analytics',
   'Reconnect and stall statistics': 'analytics buffering',
   'Styled ASS / SSA with embedded fonts': 'libass',
-  'Playback rate from 0.5× to 2×': 'speed',
+  'Playback rate from 0.25× to 3×': 'speed',
   'Hardware decode when available': 'GPU acceleration',
   'Watch parties and synchronized viewing': 'SharePlay',
   'Release packages from one command': 'archive distribution',

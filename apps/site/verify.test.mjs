@@ -221,6 +221,33 @@ test('the Mac page downloads the latest disk image and keeps release notes avail
   assert.ok(page.includes('href="' + releases + '/latest"'))
 })
 
+test('Apple formats name the reader and decoder that worked without FFmpeg', () => {
+  const { groups } = JSON.parse(readFileSync('data/formats.json', 'utf8'))
+  const formats = groups.flatMap(({ items }) => items)
+  const rows = readFileSync('src/formats-without-ffmpeg.csv', 'utf8').trim().split('\n')
+  for (const [file, names] of [
+    ['mkv-h264-aac.mkv', ['Matroska']],
+    ['avi-mpeg4-mp3.avi', ['AVI', 'MPEG-4 Part 2']],
+    ['avi-mjpeg-pcm.avi', ['AVI', 'Motion JPEG']],
+    ['webm-vp9-opus.webm', ['WebM', 'VP9', 'Opus']],
+  ]) {
+    const plays = rows.filter((row) => row.split(',')[1] === file && row.endsWith(',1,1'))
+    assert.ok(plays.length, file)
+    for (const row of plays) {
+      const platform = { macos: 'macOS', ios: 'iOS', tvos: 'tvOS' }[row.split(',')[0]]
+      if (!platform) continue
+      for (const [index, name] of names.entries()) {
+        const { by, except } = formats.find((item) => item.name === name)
+        assert.equal(
+          except?.[platform] ?? by[1],
+          index ? 'system' : 'xvp-rust',
+          platform + ' ' + name,
+        )
+      }
+    }
+  }
+})
+
 test('the Mac page lists supported extensions and places accessibility with the app controls', async () => {
   const page = await html('/platforms/macos/')
   const { groups } = JSON.parse(readFileSync('data/formats.json', 'utf8'))

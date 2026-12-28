@@ -204,7 +204,7 @@ const shared = [
   ['HLS streams', 'HLS on demand and live'],
   ['DASH streams', 'DASH on demand and live'],
   ['Reconnects by itself', 'Reconnect after stalls or disconnects'],
-  ['Speed from 0.5× to 2×', 'Playback rate from 0.5× to 2×'],
+  ['Speed from 0.25× to 3×', 'Playback rate from 0.25× to 3×'],
   ['Subtitle files', 'External SRT, WebVTT and ASS'],
   ['Picture in Picture', 'Picture in Picture'],
   ['AirPlay or Google Cast', 'AirPlay and Google Cast controls'],
@@ -364,8 +364,8 @@ const webPanels = [
   [
     'speed',
     'Speed',
-    'Slow down a difficult passage or catch up at twice the speed.',
-    'Playback speed set to 1.25×, with presets from 0.5× to 2×.',
+    'Slow a passage to quarter speed or catch up at 3×.',
+    'The speed menu with 1.25× selected.',
   ],
 ]
 
@@ -410,7 +410,7 @@ check('web', {
     'AVI, ASF, WMV and FLV',
     'External SRT, WebVTT and ASS',
     'Chapter list and chapter jumps',
-    'Playback rate from 0.5× to 2×',
+    'Playback rate from 0.25× to 3×',
     'Queue edits, next and previous',
   ],
   planned: ['Bitstream passthrough to receivers'],

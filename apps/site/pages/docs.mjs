@@ -147,7 +147,7 @@ await player.open('/video.mp4')`,
         ),
     },
     play: {
-      say: `<p>Speed goes from 0.5 to 2, volume from 0 to 1. To start without a click, set <code>muted</code> first.</p>`,
+      say: `<p>Speed goes from 0.25 to 3, volume from 0 to 1. To start without a click, set <code>muted</code> first.</p>`,
       show: ts(
         'Play and pause',
         `player.play()

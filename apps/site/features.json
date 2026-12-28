@@ -1,5 +1,5 @@
 {
-  "checked": "2026-12-27",
+  "checked": "2026-12-28",
   "platforms": ["Web", "iOS", "macOS", "tvOS", "Android"],
   "planned": ["Windows", "Linux"],
   "sections": [
@@ -182,7 +182,7 @@
         ["Play, pause, replay and replace source", "Yes", "Yes", "Yes", "Yes", "Yes"],
         ["Seek to time", "Yes", "Yes", "Yes", "Yes", "Yes"],
         ["Relative jumps and fractional seeks", "Yes", "Yes", "Yes", "Yes", "Yes"],
-        ["Playback rate from 0.5× to 2×", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        ["Playback rate from 0.25× to 3×", "Yes", "Yes", "Yes", "Yes", "Yes"],
         ["Chapter list and chapter jumps", "Yes", "Yes", "Yes", "Yes", "Yes"],
         ["A–B section repeat", "Yes", "Yes", "Yes", "Yes", "Yes"],
         ["Step forward one frame", "Limited", "Yes", "Yes", "Yes", "Yes"],
@@ -359,7 +359,7 @@
         ],
         ["Spatial and object-based audio", "Limited", "Limited", "Limited", "Planned", "Planned"],
         ["App-selected audio output device", "Limited", "Limited", "Yes", "Planned", "Yes"],
-        ["Route latency compensation", "Limited", "Limited", "Limited", "Planned", "Yes"]
+        ["Route latency compensation", "Limited", "Limited", "Limited", "Limited", "Yes"]
       ]
     },
     {
