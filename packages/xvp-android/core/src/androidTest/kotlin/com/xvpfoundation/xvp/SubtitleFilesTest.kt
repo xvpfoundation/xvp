@@ -51,7 +51,8 @@ class SubtitleFilesTest {
             "/good.srt" -> answer(words.encodeToByteArray())
             "/sign.ttml" -> answer(sign.encodeToByteArray())
             "/captions.mp4" -> answer(withCaptions())
-            "/long.mp4" -> answer(slowCaptions())
+            "/long.mp4" -> answer(slowCaptions(16))
+            "/silent.mp4" -> answer(slowCaptions(32))
             "/moving.ass" -> answer(moving.encodeToByteArray())
             "/fonts.mkv" -> answer(withFont(File("/system/fonts/Roboto-Regular.ttf").readBytes()))
             "/damaged.mkv" -> answer(withFont(ByteArray(4096)))
@@ -238,15 +239,38 @@ class SubtitleFilesTest {
         return movie
     }
 
-    // Slow the five-second film down sixteen times. Keyframes now fall at 0, 16, 32, 48 and 64 seconds.
-    private fun slowCaptions(): ByteArray {
+    // Slow the five-second film down. The keyframes were one second apart.
+    private fun slowCaptions(factor: Int): ByteArray {
         val movie = ByteBuffer.wrap(withCaptions())
         for (box in listOf(44, 296, 2061, 2593)) {
             val scale = box + 16
             check(movie.getInt(scale) == if (box == 296) 16_000 else 1_000_000)
-            movie.putInt(scale, movie.getInt(scale) / 16)
+            movie.putInt(scale, movie.getInt(scale) / factor)
         }
         return movie.array()
+    }
+
+    @Test
+    fun enablingCaptionsAfterALongSilentSeekKeepsThePausedPicture(): Unit = runBlocking {
+        val output = stage.show(player)
+        player.open(Media(server.at("silent.mp4"), start = 1.seconds))
+        withTimeout(20.seconds) {
+            val tracks = player.state.first { it.tracks.subtitles.any { track -> track.isCaptions } }.tracks
+            val caption = tracks.subtitles.single { it.isCaptions }
+            player.selectSubtitles(null)
+            player.seekTo(127.seconds)
+            assertTrue(player.awaitReady())
+            output.hasPicture.first { it }
+            assertNull(player.state.value.tracks.currentSubtitles)
+            assertNull(player.state.value.tracks.secondSubtitles)
+            assertTrue(player.cues.value.isEmpty())
+            val shown = player.statistics().shownPictures
+            player.selectSubtitles(caption)
+            player.cues.first { it.singleOrNull()?.text == "Hi" }
+            assertEquals(127.seconds, player.position())
+            assertEquals(shown, player.statistics().shownPictures)
+        }
+        assertNull(player.state.value.error)
     }
 
     @Test
