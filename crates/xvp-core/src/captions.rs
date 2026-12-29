@@ -263,6 +263,38 @@ pub fn styled_packet(input: &str, ass: bool) -> Option<(String, Vec<StyleRun>)> 
     markup::parse(text, ass)
 }
 
+// 3GPP TS 26.245 §5.17.1.1. Style records are ordered and disjoint, so
+// one walk over the characters suffices, even when some take two UTF-16 units.
+fn mov_styles(input: &str, boxes: &[u8]) -> Option<Vec<StyleRun>> {
+    let (count, records) = fragment::unique(boxes, b"styl").ok()?.split_first_chunk()?;
+    if records.len() != 12 * usize::from(u16::from_be_bytes(*count)) {
+        return None;
+    }
+    let mut runs = Vec::new();
+    let mut chars = input.chars();
+    let (mut index, mut offset) = (0, 0u16);
+    let trim = input[..input.len() - input.trim_start().len()]
+        .encode_utf16()
+        .count() as u16;
+    let end = input.trim().encode_utf16().count() as u16;
+    let mut position = |target: u16| {
+        if target < index {
+            return None;
+        }
+        while index < target {
+            offset += chars.next()?.len_utf16() as u16;
+            index += 1;
+        }
+        Some(offset.saturating_sub(trim).min(end))
+    };
+    for row in records.as_chunks::<12>().0 {
+        let start = position(u16::from_be_bytes([row[0], row[1]]))?;
+        let end = position(u16::from_be_bytes([row[2], row[3]]))?;
+        markup::decorate(&mut runs, start, end, row[6] & 7, None);
+    }
+    Some(runs)
+}
+
 /// Decode a sample of a text track in a film. MOV text has its length in two bytes in
 /// front and can have boxes with styles behind. An ASS event in Matroska has fields
 /// instead of times. None if it says nothing, is damaged or is too long.
@@ -276,13 +308,31 @@ pub fn sample(
     if data.len() > MAX_CUE_BYTES {
         return None;
     }
-    let data = if codec == "mov_text" {
+    let (data, boxes) = if codec == "mov_text" {
         let (length, rest) = data.split_first_chunk()?;
-        rest.get(..u16::from_be_bytes(*length).into())?
+        rest.split_at_checked(usize::from(u16::from_be_bytes(*length)))?
     } else {
-        data
+        (data, &[][..])
     };
-    let input = std::str::from_utf8(data).ok()?;
+    let decoded;
+    let input =
+        if codec == "mov_text" && matches!(data.first_chunk(), Some(b"\xfe\xff" | b"\xff\xfe")) {
+            let (pairs, extra) = data[2..].as_chunks::<2>();
+            if !extra.is_empty() {
+                return None;
+            }
+            let read = if data[0] == 0xfe {
+                u16::from_be_bytes
+            } else {
+                u16::from_le_bytes
+            };
+            decoded = char::decode_utf16(pairs.iter().copied().map(read))
+                .collect::<Result<String, _>>()
+                .ok()?;
+            &decoded
+        } else {
+            std::str::from_utf8(data).ok()?
+        };
     let ass = matches!(codec, "ass" | "ssa");
     let (style, body) = if ass {
         let mut fields = input.splitn(9, ',');
@@ -290,7 +340,13 @@ pub fn sample(
     } else {
         ("", input)
     };
-    let (text, styles) = markup::parse(body, ass)?;
+    let (text, mut styles) = markup::parse(body, ass)?;
+    if !boxes.is_empty()
+        && text == input.trim()
+        && let Some(runs) = mov_styles(input, boxes)
+    {
+        styles = runs;
+    }
     let (placement, appearance) = script.resolve(style, body);
     Some((
         Cue {
@@ -598,7 +654,8 @@ mod tests {
                 styles: vec![StyleRun {
                     start: 0,
                     end: 4,
-                    flags: 2
+                    flags: 2,
+                    color: None,
                 }],
                 placement: None,
                 picture: None,
@@ -693,6 +750,35 @@ mod tests {
             packet(r"0,1,Default,,0,0,0,,{\p1}m 0 0 l 1 1{\p0}A\hB", true).as_deref(),
             Some("A\u{a0}B")
         );
+    }
+
+    #[test]
+    fn mov_text_styles_count_characters_and_end_before_the_next_one() {
+        let mut data = b"\0\x06\xf0\x9f\x99\x82ab\0\0\0\x16styl\0\x01\0\x01\0\x02\0\x01\x07\x18\xff\xff\xff\xff".to_vec();
+        let read = |bytes: &[u8]| {
+            sample("mov_text", bytes, &ass::Script::default(), 0., 1.)
+                .unwrap()
+                .0
+        };
+        for end in 8..data.len() {
+            let cue = read(&data[..end]);
+            assert_eq!(cue.text, "🙂ab");
+            assert!(cue.styles.is_empty());
+        }
+        let cue = read(&data);
+        assert_eq!(cue.styles.len(), 1);
+        let run = cue.styles[0];
+        assert_eq!((run.start, run.end, run.flags), (2, 3, 7));
+        let mut wide = b"\0\x0a\xfe\xff\xd8\x3d\xde\x42\0a\0b".to_vec();
+        wide.extend_from_slice(&data[8..]);
+        assert_eq!(read(&wide), cue);
+        data[21] = 4;
+        assert!(read(&data).styles.is_empty());
+        data[21] = 2;
+        data.extend_from_within(18..30);
+        data[11] = 34;
+        data[17] = 2;
+        assert!(read(&data).styles.is_empty());
     }
 
     #[test]

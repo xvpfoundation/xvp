@@ -48,7 +48,7 @@ fn atom<'a>(input: &mut &'a [u8]) -> Result<(&'a [u8], &'a [u8])> {
     }
 }
 
-fn unique<'a>(mut data: &'a [u8], name: &[u8; 4]) -> Result<&'a [u8]> {
+pub(super) fn unique<'a>(mut data: &'a [u8], name: &[u8; 4]) -> Result<&'a [u8]> {
     let mut found = None;
     while !data.is_empty() {
         let (tag, body) = atom(&mut data)?;
