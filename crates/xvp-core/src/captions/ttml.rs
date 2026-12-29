@@ -49,6 +49,7 @@ struct Context {
     end: Option<u128>,
     sequential: bool,
     fixed: bool,
+    hidden: bool,
     flags: u8,
     color: Option<u32>,
     reading: Option<roxmltree::NodeId>,
@@ -110,6 +111,13 @@ impl Context {
         (next.start < limit && next.end.is_none_or(|end| end <= limit)).then_some(next)
     }
 
+    fn clip(&mut self, start: u128, end: Option<u128>) {
+        self.start = self.start.max(start);
+        if let Some(end) = end {
+            self.end = Some(self.end.unwrap_or(end).min(end));
+        }
+    }
+
     // In a sequence the next sibling's offsets count from the previous end.
     // In a parallel group only the last end determines its implicit duration.
     fn advance(&mut self, latest: &mut u128, end: u128) {
@@ -135,6 +143,7 @@ fn inline<'a>(
     mut timing: Context,
     styles: &Styles,
     depth: usize,
+    change: Option<roxmltree::NodeId>,
     parts: &mut Vec<Part<'a>>,
 ) -> Option<u128> {
     if depth > 32 {
@@ -143,17 +152,15 @@ fn inline<'a>(
     let mut latest = timing.start;
     for child in parent.children() {
         if child.is_text() && !timing.sequential {
-            if child.text().is_some_and(|s| !s.trim().is_empty()) {
+            let text = child.text();
+            if !timing.fixed && text.is_some_and(|s| !s.trim().is_empty()) {
                 latest = timing.end.unwrap_or(latest);
             }
-            parts.push(Part {
-                timing,
-                text: child.text(),
-            });
-        } else if child.is_element() {
+            parts.push(Part { timing, text });
+        } else if child.is_element() && Some(child.id()) != change {
             let scope = timing.child(child, styles)?;
             let end = match child.tag_name().name() {
-                "span" => inline(child, scope, styles, depth + 1, parts)?,
+                "span" => inline(child, scope, styles, depth + 1, None, parts)?,
                 "br" if !child.has_children() => {
                     parts.push(Part {
                         timing: scope,
@@ -250,7 +257,7 @@ struct Script<'a> {
 impl Script<'_> {
     fn image(&mut self, source: &str, mut scope: Context) -> Option<()> {
         self.styles.clip(&mut scope);
-        let Some(end) = scope.end.filter(|end| *end > scope.start) else {
+        let Some(end) = scope.end.filter(|end| !scope.hidden && *end > scope.start) else {
             return Some(());
         };
         let Some(place) = self.styles.place(scope.block) else {
@@ -301,9 +308,38 @@ impl Script<'_> {
         Some(())
     }
 
-    fn paragraph(&mut self, node: Node<'_, '_>, scope: Context) -> Option<u128> {
+    fn paragraph(
+        &mut self,
+        node: Node<'_, '_>,
+        mut scope: Context,
+        parent_hidden: bool,
+    ) -> Option<u128> {
+        // A single display change on a hidden paragraph can be expressed by
+        // clipping the text. Its full duration still counts in a sequence.
+        let mut change = None;
+        let mut window = None;
+        if scope.hidden
+            && !scope.sequential
+            && node.tag_name().namespace().is_some()
+            && let Some(set) = node.children().find(|n| n.has_tag_name("set"))
+        {
+            if set.has_children()
+                || set.attribute((STYLE, "display")) != Some("auto")
+                || set.attributes().any(|a| {
+                    !matches!(
+                        (a.namespace(), a.name()),
+                        (None, "begin" | "end" | "dur") | (Some(STYLE), "display")
+                    )
+                })
+            {
+                return None;
+            }
+            change = Some(set.id());
+            window = Some(scope.timed(set)?);
+            scope.hidden = parent_hidden;
+        }
         let mut parts = Vec::new();
-        let finish = inline(node, scope, &self.styles, 0, &mut parts)?;
+        let finish = inline(node, scope, &self.styles, 0, change, &mut parts)?;
         let bytes = parts
             .iter()
             .map(|p| p.text.map_or(1, str::len) + 2 * usize::from(p.timing.reading.is_some()))
@@ -313,8 +349,15 @@ impl Script<'_> {
         }
         let mut times = Vec::new();
         for part in &mut parts {
+            if part.timing.hidden {
+                part.timing.end = Some(part.timing.start);
+                continue;
+            }
             self.styles.clip(&mut part.timing);
-            let timing = part.timing;
+            if let Some(set) = window {
+                part.timing.clip(set.start, set.end);
+            }
+            let timing = &part.timing;
             if let Some(end) = timing.end {
                 if end > timing.start {
                     for time in [timing.start, end] {
@@ -375,7 +418,7 @@ impl Script<'_> {
                     self.image(node.attribute("src").unwrap_or_default(), scope)?;
                     scope.end.unwrap_or(scope.start)
                 }
-                "p" => self.paragraph(node, scope)?,
+                "p" => self.paragraph(node, scope, timing.hidden)?,
                 _ => return None,
             };
             timing.advance(&mut latest, end);
@@ -454,6 +497,7 @@ fn document(input: &str, end: Option<u64>, images: &[&[u8]]) -> Option<Vec<Cue>>
         start: 0,
         sequential: false,
         fixed: false,
+        hidden: false,
         flags: 0,
         color: None,
         reading: None,
@@ -599,6 +643,49 @@ mod tests {
         assert_eq!((clipped[0].start, clipped[0].end), (0.5, 0.75));
         let cues = parse(r#"<tt xmlns="http://www.w3.org/ns/ttml"><body><p begin="1t" dur="15f">X</p></body></tt>"#).unwrap();
         assert_eq!((cues[0].start, cues[0].end), (1., 1.5));
+    }
+
+    #[test]
+    fn hidden_paragraphs_can_be_shown_briefly_without_shifting_the_next_cue() {
+        let xml = r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:s="http://www.w3.org/ns/ttml#styling">
+            <head><styling><style xml:id="hide" s:display="none"/></styling></head>
+            <body timeContainer="seq" end="19s">
+              <p dur="2s" style="hide">Skipped</p>
+              <p dur="6s" style="hide">First<set begin="1s" dur="2s" s:display="auto"/></p>
+              <p dur="4s" s:display="none"><set begin="2s" s:display="auto"/>Second<span style="hide">hidden</span></p>
+              <div dur="2s" style="hide"><p s:display="none"><set s:display="auto"/>Hidden ancestor</p></div>
+              <div><p dur="9s" style="hide"><set begin="1s" dur="10s" s:display="auto"/>Last</p>
+                <p dur="8s" style="hide" s:display="auto">Parallel</p></div>
+            </body></tt>"#;
+        let cues = parse(xml).unwrap();
+        let times: Vec<_> = cues.iter().map(|c| (&*c.text, c.start, c.end)).collect();
+        assert_eq!(
+            times,
+            [
+                ("First", 3., 5.),
+                ("Second", 10., 12.),
+                ("Parallel", 14., 19.),
+                ("Last", 15., 19.)
+            ]
+        );
+    }
+
+    #[test]
+    fn unsupported_display_changes_do_not_leak_text() {
+        for change in [
+            r#"<set begin="bad" s:display="auto"/>"#,
+            r#"<set s:display="auto" s:color="blue"/>"#,
+            r#"<set s:display="none"/>"#,
+            r#"<set s:display="auto">text</set>"#,
+            r#"<set s:display="auto"/><set s:display="auto"/>"#,
+            r#"<span><set s:display="auto"/></span>"#,
+        ] {
+            let xml = format!(
+                r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:s="http://www.w3.org/ns/ttml#styling">
+                <body><p dur="2s" s:display="none">{change}Hidden</p></body></tt>"#
+            );
+            assert!(super::sample(&xml, 2.).is_none(), "{change}");
+        }
     }
 
     #[test]

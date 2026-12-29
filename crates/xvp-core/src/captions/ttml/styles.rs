@@ -18,6 +18,7 @@ struct Properties {
     layout: Layout,
     color: Option<u32>,
     reading: Option<bool>,
+    hidden: Option<bool>,
     bold: Option<bool>,
     italic: Option<bool>,
     decoration: Option<(u8, u8)>,
@@ -28,6 +29,7 @@ impl Properties {
         self.layout.merge(other.layout);
         self.color = other.color.or(self.color);
         self.reading = other.reading.or(self.reading);
+        self.hidden = other.hidden.or(self.hidden);
         self.bold = other.bold.or(self.bold);
         self.italic = other.italic.or(self.italic);
         self.decoration = other.decoration.or(self.decoration);
@@ -40,6 +42,8 @@ impl Properties {
                     self.color = crate::captions::markup::color(value).or(self.color)
                 }
                 ("ruby", value) => self.reading = Some(value == "text"),
+                ("display", "none") => self.hidden = Some(true),
+                ("display", "auto") => self.hidden = Some(false),
                 ("fontWeight", "bold") => self.bold = Some(true),
                 ("fontWeight", "normal") => self.bold = Some(false),
                 ("fontStyle", "italic" | "oblique") => self.italic = Some(true),
@@ -208,6 +212,7 @@ impl Styles {
     pub(super) fn apply(&self, node: Node<'_, '_>, scope: &mut Context) -> Option<()> {
         let props = self.properties(node)?;
         scope.flags = props.apply(scope.flags);
+        scope.hidden |= props.hidden.unwrap_or(false);
         scope.color = props.color.or(scope.color);
         if let Some(reading) = props.reading {
             scope.reading = reading.then(|| node.id());
@@ -226,10 +231,7 @@ impl Styles {
     // Region activation gates the result. Cue offsets still use the body clock.
     pub(super) fn clip(&self, scope: &mut Context) {
         if let Some(region) = self.region(scope.block) {
-            scope.start = scope.start.max(region.start);
-            if let Some(end) = region.end {
-                scope.end = Some(scope.end.unwrap_or(end).min(end));
-            }
+            scope.clip(region.start, region.end);
         }
     }
 
