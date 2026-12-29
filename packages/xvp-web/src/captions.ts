@@ -179,9 +179,18 @@ export class Captions {
     if (this.disc || this.imageFile) return false
     return this.track ? !this.external && !bitmapCodec(this.track.codec) : !!this.external
   }
+  // Only a separate rendition uses the stream's single subtitle reader.
+  // CEA services share captions already decoded from the video.
+  private usesRendition(track?: SubtitleTrack) {
+    return !!track && !track.instreamId && !!this.menu()
+  }
   get availableSecond() {
-    if (!this.canLoadSecond || (this.track && this.menu())) return []
-    return this.tracks.filter((track) => track.index !== this.selected && !bitmapCodec(track.codec))
+    if (!this.canLoadSecond) return []
+    const busy = this.usesRendition(this.track)
+    return this.tracks.filter(
+      (track) =>
+        track.index !== this.selected && !bitmapCodec(track.codec) && (!busy || track.instreamId),
+    )
   }
   get subtitleError() {
     return this.error || this.other?.error || ''
@@ -282,6 +291,7 @@ export class Captions {
       index === null ||
       index === this.second ||
       this.external ||
+      (this.usesRendition(track) && this.usesRendition(this.other?.track)) ||
       (track && bitmapCodec(track.codec))
     )
       this.selectSecond(null, position)

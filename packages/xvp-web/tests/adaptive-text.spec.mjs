@@ -500,7 +500,12 @@ for (const [container, master] of [
       await seek(page, 0.8)
       await tracks.selectOption('0')
       await cues(page, 'Hello')
+      const host = page.locator('xvp-player')
+      await host.evaluate(({ player: { subtitles } }) => subtitles.selectSecond(1))
+      await cues(page, 'Hello', 'Bonjour')
       await seek(page, 2.2)
+      await cues(page, 'Hello', 'Bonjour')
+      await host.evaluate(({ player: { subtitles } }) => subtitles.selectSecond(null))
       await cues(page, 'Hello')
       await tracks.selectOption('1')
       await cues(page, 'Bonjour')
@@ -523,6 +528,40 @@ for (const [container, master] of [
   )
 }
 
+test('HLS pairs a WebVTT rendition with a service carried in the same video', async ({
+  page,
+  media,
+}, info) => {
+  serveCaptions(media.routes, info.outputPath())
+  const master = `#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",LANGUAGE="en",URI="subtitles/en.m3u8"
+#EXT-X-MEDIA:TYPE=CLOSED-CAPTIONS,GROUP-ID="cc",NAME="French",LANGUAGE="fr",INSTREAM-ID="SERVICE1"
+#EXT-X-STREAM-INF:BANDWIDTH=500000,CODECS="avc1.64001e,mp4a.40.2,wvtt",CLOSED-CAPTIONS="cc",SUBTITLES="subs"
+captions.m3u8
+`
+  media.routes.set('/paired.m3u8', (_, res) =>
+    res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' }).end(master),
+  )
+  await open(page, media, 'hls', '/paired.m3u8', 2)
+  await seek(page, 0.8)
+  const host = page.locator('xvp-player')
+  await host.evaluate(({ player: { subtitles } }) => {
+    subtitles.select(subtitles.list.find((t) => !t.instreamId).index)
+    subtitles.selectSecond(subtitles.list.find((t) => t.instreamId).index)
+  })
+  await cues(page, 'At the platform', 'Bonjour')
+  await host.evaluate(({ player: { subtitles } }) => {
+    subtitles.selectService('SERVICE1')
+    subtitles.selectSecond(subtitles.list.find((t) => !t.instreamId).index)
+  })
+  await cues(page, 'At the platform', 'Bonjour')
+  await seek(page, 2.9)
+  await cues(page, 'On the train', 'Bonjour')
+  await seek(page, 3.5)
+  await cues(page, 'On the train')
+})
+
 test('DASH exposes 608 and 708 services from the video adaptation', async ({
   page,
   media,
@@ -542,17 +581,52 @@ test('DASH exposes 608 and 708 services from the video adaptation', async ({
           </SegmentList>
         </Representation>
       </AdaptationSet>
+      <AdaptationSet id="2" contentType="text" lang="en" mimeType="text/vtt">
+        <Representation id="2" bandwidth="256"><BaseURL>subtitles/en.vtt</BaseURL></Representation>
+      </AdaptationSet>
+      <AdaptationSet id="3" contentType="text" lang="fr" mimeType="application/ttml+xml">
+        <Representation id="3" bandwidth="512"><BaseURL>subtitles/fr.ttml</BaseURL></Representation>
+      </AdaptationSet>
     </Period>
   </MPD>`
   media.routes.set('/cc.mpd', (_, res) =>
     res.writeHead(200, { 'Content-Type': 'application/dash+xml' }).end(mpd),
   )
-  await open(page, media, 'dash', '/cc.mpd', 2)
+  let loads = 0
+  page.on('request', (r) => {
+    if (r.url().endsWith('/frag0.m4s')) loads++
+  })
+  await open(page, media, 'dash', '/cc.mpd', 4)
   await seek(page, 0.8)
   const host = page.locator('xvp-player')
+  const [cc, digital, english, french] = await host.evaluate(({ player: { subtitles } }) => {
+    const index = (id) => subtitles.list.find((t) => t.instreamId === id).index
+    const text = subtitles.list.filter((t) => !t.instreamId)
+    return [index('CC1'), index('SERVICE1'), ...text.map((t) => t.index)]
+  })
+  const second = (n) =>
+    host.evaluate(({ player: { subtitles } }, index) => subtitles.selectSecond(index), n)
   await host.evaluate(({ player: { subtitles } }) => subtitles.selectService('CC1'))
   await cues(page, 'Hello')
+  await second(digital)
+  await cues(page, 'Hello', 'Bonjour')
+  await second(english)
+  await cues(page, 'Hello', 'Waiting')
+  // Only one subtitle playlist can use the engine's text scheduler.
+  await host.evaluate(({ player: { subtitles } }, index) => subtitles.select(index), french)
+  await cues(page, 'En attente')
+  expect(await host.evaluate(({ player: { subtitles } }) => subtitles.second)).toBeNull()
+  expect(
+    await host.evaluate(({ player: { subtitles } }) =>
+      subtitles.availableSecond.map((t) => t.index).sort(),
+    ),
+  ).toEqual([cc, digital].sort())
+  await second(cc)
+  await cues(page, 'En attente', 'Hello')
   await host.evaluate(({ player: { subtitles } }) => subtitles.selectService('SERVICE1'))
+  await cues(page, 'Hello', 'Bonjour')
+  expect(loads).toBe(1)
+  await second(null)
   await cues(page, 'Bonjour')
   await seek(page, 3.2)
   await cues(page)

@@ -274,7 +274,9 @@ For two languages, select a text track or load a text file. Then pass an index
 from `subtitles.availableSecond` to `subtitles.selectSecond(index)`. When
 `subtitles.canLoadSecond` is true, `subtitles.loadSecond(document)` adds a second
 language from a file. You can pair two tracks in a recording, a track and a file
-in either order, or two files. At most one track can come from an adaptive stream.
+in either order, or two files. For adaptive streams, pair two CEA services from the
+video or one service and a subtitle rendition in either order. The player reads
+one separate subtitle rendition at a time.
 
 The two languages share a delay. The second appears above ordinary dialogue in
 smaller type. Its cues have `secondary: true`. Screen readers announce only the
