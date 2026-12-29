@@ -1,4 +1,4 @@
-//! TTML text and IMSC images with parallel media timing. XML characters reach
+//! TTML text and IMSC images with parallel and sequential timing. XML characters reach
 //! the renderer as plain text, never as another caption or markup language.
 use super::{Cue, MAX_BYTES, MAX_CUE_BYTES, MAX_CUES, markup::decorate};
 use crate::order::{rank, sort_by_key};
@@ -47,6 +47,8 @@ struct Context {
     clock: Clock,
     start: u128,
     end: Option<u128>,
+    sequential: bool,
+    fixed: bool,
     flags: u8,
     color: Option<u32>,
     reading: Option<roxmltree::NodeId>,
@@ -55,7 +57,10 @@ struct Context {
 
 impl Context {
     fn child(self, node: Node<'_, '_>, styles: &Styles) -> Option<Self> {
-        let mut next = self;
+        let mut next = Self {
+            sequential: false,
+            ..self
+        };
         styles.apply(node, &mut next)?;
         let mut stop = None;
         let mut duration = None;
@@ -68,6 +73,9 @@ impl Context {
                     stop = Some(self.start.checked_add(self.clock.time(value)?)?)
                 }
                 (None, "dur", value) => duration = Some(self.clock.time(value)?),
+                (None, "timeContainer", "seq") if node.tag_name().namespace().is_some() => {
+                    next.sequential = true;
+                }
                 (None, "timeContainer", "par") | (_, "timeBase", "media") => {}
                 (_, "timeBase", "smpte") if self.clock.smpte && node.has_tag_name("tt") => {}
                 (
@@ -82,10 +90,33 @@ impl Context {
         if stop.is_some_and(|end| end < next.start) {
             return None;
         }
+        // TTML2 §12.2.5. Untimed leaves in a sequence have zero duration.
+        next.fixed = stop.is_some() || duration.is_some();
+        if self.sequential
+            && !next.fixed
+            && (matches!(node.tag_name().name(), "br" | "image")
+                || (node.has_tag_name("span") && !node.children().any(|n| n.is_element())))
+        {
+            duration = Some(0);
+        }
         let duration_end = duration.map(|d| next.start + d);
         next.end = [self.end, stop, duration_end].into_iter().flatten().min();
         let limit = self.clock.scale(LIMIT);
         (next.start < limit && next.end.is_none_or(|end| end <= limit)).then_some(next)
+    }
+
+    // In a sequence the next sibling's offsets count from the previous end.
+    // In a parallel group only the last end determines its implicit duration.
+    fn advance(&mut self, latest: &mut u128, end: u128) {
+        *latest = end.max(*latest);
+        if self.sequential {
+            self.start = *latest;
+        }
+    }
+
+    fn finish(self, latest: u128) -> u128 {
+        let limit = self.end.unwrap_or(latest);
+        if self.fixed { limit } else { latest.min(limit) }
     }
 }
 
@@ -96,33 +127,41 @@ struct Part<'a> {
 
 fn inline<'a>(
     parent: Node<'a, '_>,
-    timing: Context,
+    mut timing: Context,
     styles: &Styles,
     depth: usize,
     parts: &mut Vec<Part<'a>>,
-) -> Option<()> {
+) -> Option<u128> {
     if depth > 32 {
         return None;
     }
+    let mut latest = timing.start;
     for child in parent.children() {
-        if child.is_text() {
+        if child.is_text() && !timing.sequential {
+            if child.text().is_some_and(|s| !s.trim().is_empty()) {
+                latest = timing.end.unwrap_or(latest);
+            }
             parts.push(Part {
                 timing,
                 text: child.text(),
             });
         } else if child.is_element() {
             let scope = timing.child(child, styles)?;
-            match child.tag_name().name() {
+            let end = match child.tag_name().name() {
                 "span" => inline(child, scope, styles, depth + 1, parts)?,
-                "br" if !child.has_children() => parts.push(Part {
-                    timing: scope,
-                    text: None,
-                }),
+                "br" if !child.has_children() => {
+                    parts.push(Part {
+                        timing: scope,
+                        text: None,
+                    });
+                    scope.end.unwrap_or(scope.start)
+                }
                 _ => return None,
-            }
+            };
+            timing.advance(&mut latest, end);
         }
     }
-    Some(())
+    Some(timing.finish(latest))
 }
 
 fn render(parts: &[Part<'_>], clock: Clock, start: u128, end: u128) -> Cue {
@@ -256,9 +295,9 @@ impl Script<'_> {
         Some(())
     }
 
-    fn paragraph(&mut self, node: Node<'_, '_>, scope: Context) -> Option<()> {
+    fn paragraph(&mut self, node: Node<'_, '_>, scope: Context) -> Option<u128> {
         let mut parts = Vec::new();
-        inline(node, scope, &self.styles, 0, &mut parts)?;
+        let finish = inline(node, scope, &self.styles, 0, &mut parts)?;
         let bytes = parts
             .iter()
             .map(|p| p.text.map_or(1, str::len) + 2 * usize::from(p.timing.reading.is_some()))
@@ -302,16 +341,20 @@ impl Script<'_> {
             }
             self.cues.push(cue);
         }
-        Some(())
+        Some(finish)
     }
 
-    fn blocks(&mut self, parent: Node<'_, '_>, timing: Context, depth: usize) -> Option<()> {
+    fn blocks(&mut self, parent: Node<'_, '_>, mut timing: Context, depth: usize) -> Option<u128> {
         if depth > 32 {
             return None;
         }
+        let mut latest = timing.start;
         for node in parent.children().filter(Node::is_element) {
+            if node.has_tag_name("metadata") {
+                continue;
+            }
             let scope = timing.child(node, &self.styles)?;
-            match node.tag_name().name() {
+            let end = match node.tag_name().name() {
                 "div" => {
                     if let Some(source) = node.attribute((
                         "http://www.smpte-ra.org/schemas/2052-1/2010/smpte-tt",
@@ -319,17 +362,18 @@ impl Script<'_> {
                     )) {
                         self.image(source, scope)?;
                     }
-                    self.blocks(node, scope, depth + 1)?;
+                    self.blocks(node, scope, depth + 1)?
                 }
                 "image" if node.attribute("type") == Some("image/png") => {
                     self.image(node.attribute("src").unwrap_or_default(), scope)?;
+                    scope.end.unwrap_or(scope.start)
                 }
-                "metadata" => {}
                 "p" => self.paragraph(node, scope)?,
                 _ => return None,
-            }
+            };
+            timing.advance(&mut latest, end);
         }
-        Some(())
+        Some(timing.finish(latest))
     }
 }
 
@@ -375,11 +419,12 @@ fn document(input: &str, end: Option<u64>, images: &[&[u8]]) -> Option<Vec<Cue>>
     if !body.has_tag_name("body") || children.next().is_some() {
         return None;
     }
-    if body
-        .descendants()
-        .filter(Node::is_element)
-        .any(|n| n.tag_name().namespace() != ns)
-    {
+    if body.descendants().filter(Node::is_element).any(|n| {
+        n.tag_name().namespace() != ns
+            && !n
+                .parent_element()
+                .is_some_and(|p| p.has_tag_name("metadata"))
+    }) {
         return None;
     }
     // IMSC keeps images and text in separate tracks.
@@ -405,6 +450,8 @@ fn document(input: &str, end: Option<u64>, images: &[&[u8]]) -> Option<Vec<Cue>>
     let timing = Context {
         clock,
         start: 0,
+        sequential: false,
+        fixed: false,
         flags: 0,
         color: None,
         reading: None,
@@ -544,6 +591,55 @@ mod tests {
         assert_eq!((clipped[0].start, clipped[0].end), (0.5, 0.75));
         let cues = parse(r#"<tt xmlns="http://www.w3.org/ns/ttml"><body><p begin="1t" dur="15f">X</p></body></tt>"#).unwrap();
         assert_eq!((cues[0].start, cues[0].end), (1., 1.5));
+    }
+
+    #[test]
+    fn sequential_containers_advance_after_the_last_parallel_child() {
+        let xml = r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:m="http://www.w3.org/ns/ttml#metadata">
+            <body timeContainer="seq" begin="1s" end="12s">
+              <metadata><m:desc>Notes</m:desc></metadata>
+              <div><p begin="1s" dur="3s">Long</p><p dur="1s">Short</p></div>
+              <div begin="1s" timeContainer="seq">
+                <p begin="1s" end="3s">Later</p>
+                <p dur="2s">Next</p>
+              </div>
+              <p dur="5s">Clipped</p>
+              <p dur="1s">Past</p>
+            </body></tt>"#;
+        let cues = parse(xml).unwrap();
+        let times: Vec<_> = cues.iter().map(|c| (&*c.text, c.start, c.end)).collect();
+        assert_eq!(
+            times,
+            [
+                ("Short", 1., 2.),
+                ("Long", 2., 5.),
+                ("Later", 7., 9.),
+                ("Next", 9., 11.),
+                ("Clipped", 11., 12.)
+            ]
+        );
+    }
+
+    #[test]
+    fn sequential_spans_share_exact_frame_boundaries_and_respect_the_parent_end() {
+        let xml = r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:p="http://www.w3.org/ns/ttml#parameter"
+            p:frameRate="25"><body><p timeContainer="seq" begin="1s" dur="1s">
+              skipped<span dur="5f">A</span><br/><span>no duration</span>
+              <span><span dur="10f">B</span></span><span begin="5f" dur="10f">C</span>
+            </p></body></tt>"#;
+        let cues = parse(xml).unwrap();
+        let times: Vec<_> = cues.iter().map(|c| (&*c.text, c.start, c.end)).collect();
+        assert_eq!(times, [("A", 1., 1.2), ("B", 1.2, 1.6), ("C", 1.8, 2.)]);
+    }
+
+    #[test]
+    fn sequential_open_end_stops_at_the_segment_boundary() {
+        let xml = r#"<tt xmlns="http://www.w3.org/ns/ttml"><body timeContainer="seq">
+          <div dur="2s"><p>First</p></div><p>Last</p><p dur="1s">Past</p></body></tt>"#;
+        let cues = super::sample(xml, 3.5).unwrap();
+        let times: Vec<_> = cues.iter().map(|c| (&*c.text, c.start, c.end)).collect();
+        assert_eq!(times, [("First", 0., 2.), ("Last", 2., 3.5)]);
+        assert!(parse(&xml.replace("seq", "invalid")).is_none());
     }
 
     #[test]
