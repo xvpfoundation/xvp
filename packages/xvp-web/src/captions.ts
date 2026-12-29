@@ -360,8 +360,12 @@ export class Captions {
     this.reverseFrom = this.files.reversing ? this.time - 10 : undefined
     let timeline = (this.embedded = CaptionTimeline.embedded())
     let closed: FileCaptions | undefined
+    let changed = false
     const publish = (until: number) => {
-      if (!closed?.advance(until)) return
+      if (!closed) return
+      changed = closed.advance(until) || changed
+      if (!changed || until < (this.reverseFrom ?? this.time)) return
+      changed = false
       timeline.free()
       this.embedded = timeline = closed.snapshot('CC1')!
       this.wake()
@@ -373,7 +377,8 @@ export class Captions {
       source,
       signal,
       track.index,
-      Math.max(0, (this.reverseFrom ?? this.time) - 15),
+      // CC1 commands can leave a screen up across arbitrarily long padding.
+      track.codec === 'eia_608' ? 0 : Math.max(0, (this.reverseFrom ?? this.time) - 15),
       media.fullReader || Boolean(bitmaps),
       this.embeddedFonts && !this.fonts.requested,
       track.codec === 'dvb_teletext',
@@ -416,6 +421,7 @@ export class Captions {
               timeline.push(start, 0, track.codec, data, 0)
             )
               this.wake()
+            publish(start)
             timeline.discard_before((this.reverseFrom ?? this.time) - 1)
             this.watermark = start
             if (start > this.time + 0.5) caughtUp()

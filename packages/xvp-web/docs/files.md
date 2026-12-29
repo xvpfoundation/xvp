@@ -260,7 +260,9 @@ Audio changes restart decoding at the current position and retain play or pause 
 Selecting a separate subtitle track in the file opens an independent reader.
 This includes the CC1 channel of QuickTime closed-caption tracks (`c608`) and
 the first subtitle page in a DVB teletext track.
-A seek reads up to 15 seconds of preceding data, so it may miss an unusually long cue.
+For CC1, a seek replays the commands in that track from the start. Other
+tracks read up to 15 seconds of preceding data, so a seek can miss an
+unusually long cue.
 
 When WebCodecs plays a recording with CEA-608 or CEA-708 in the AVC, HEVC or MPEG-2
 video, the subtitle list grows as services show text. Select one by its identifier,

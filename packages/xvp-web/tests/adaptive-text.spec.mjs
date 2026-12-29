@@ -404,6 +404,40 @@ for (const codec of ['avc1', 'avc3']) {
   })
 }
 
+test('a long empty c608 sample holds the screen until the next command', async ({ page }) => {
+  // Stretch the video tenfold. Keep the first two seconds of CC1, insert
+  // a 24-second padding pair, then play the original erase at 26 seconds.
+  const source = readFileSync('testdata/Line21.mp4')
+  const erase = source.lastIndexOf('cdat') - 4
+  const buffer = Buffer.concat([source, source.subarray(erase, erase + 10)])
+  buffer.writeUInt32BE(100000, source.indexOf('mvhd') + 16)
+  buffer.writeUInt32BE(1280, source.indexOf('mdhd') + 16)
+  buffer.writeUInt32BE(30000000, source.lastIndexOf('mdhd') + 20)
+  buffer.writeUInt32BE(24000000, source.lastIndexOf('stts') + 24)
+  buffer.writeUInt32BE(4000000, source.lastIndexOf('stts') + 32)
+  buffer.writeUInt32BE(10, source.lastIndexOf('stsz') + 24)
+  buffer.writeUInt32BE(source.length, source.lastIndexOf('stco') + 20)
+  buffer.writeUInt16BE(0x8080, erase + 8)
+  const size = source.indexOf('mdat') - 4
+  buffer.writeUInt32BE(buffer.length - size, size)
+  await page.goto('/')
+  await page.locator('#file').setInputFiles({ name: 'quiet.mp4', mimeType: 'video/mp4', buffer })
+  await expect(page.locator('#name')).toHaveText('quiet.mp4')
+  const host = page.locator('xvp-player')
+  await expect
+    .poll(() => host.evaluate(({ player }) => player?.subtitles.list.map((t) => t.codec) ?? []))
+    .toContain('eia_608')
+  await move(page, 27)
+  await host.evaluate(({ player: { subtitles } }) =>
+    subtitles.select(subtitles.list.find((t) => t.codec === 'eia_608').index),
+  )
+  await cues(page)
+  await move(page, 21)
+  await cues(page, 'Hi')
+  await move(page, 27)
+  await cues(page)
+})
+
 test('a cold seek recovers both screens across a long silent recording', async ({
   page,
   media,
