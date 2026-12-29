@@ -92,3 +92,91 @@ test('a gap resets an open screen without renumbering services', () => {
   )
   media.services.close()
 })
+
+test('long seeks scan unseen commands once and preserve presentation order', async () => {
+  const media = { origin: 1, subtitles: [], video: { codec: 'mpeg2video' } }
+  const paint = Buffer.from('000001b2474139340342fffc9429fcc8e9ff', 'hex')
+  const erase = Buffer.from('000001b2474139340341fffc942cff', 'hex')
+  const at = (seconds, data = Buffer.alloc(0), key = true) => ({
+    data,
+    timestamp: (seconds + media.origin) * 1e6,
+    key,
+  })
+  const starts = []
+  const read = (source) => {
+    const { promise, resolve } = Promise.withResolvers()
+    const reader = FileServices.watch(media, resolve, (from) => {
+      starts.push(from)
+      return ReadableStream.from(source)
+    })
+    return { ...reader, ready: promise }
+  }
+  const initial = read([])
+  initial.push(at(0, paint))
+  initial.advance(1e6)
+  media.services.listen(() => {})
+  const visible = (time) => {
+    const cues = media.services.snapshot('CC1')
+    cues.update(time)
+    const text = cues.text(0)
+    cues.free()
+    return text
+  }
+  const ahead = read([
+    at(0, paint),
+    at(10),
+    at(18, erase, false),
+    at(17, paint, false),
+    at(20),
+    at(24),
+    at(60),
+  ])
+  ahead.push(at(60))
+  ahead.push(at(62, paint, false))
+  ahead.advance(61e6)
+  assert.equal(media.services.snapshot('CC1'), undefined)
+  await ahead.ready
+  assert.equal(visible(60), undefined)
+  ahead.advance(63e6)
+  assert.equal(visible(62), 'Hi')
+  const warm = read([])
+  warm.push(at(60))
+  warm.advance(61e6)
+  const back = read([at(0, paint), at(4), at(8)])
+  back.push(at(8))
+  back.advance(9e6)
+  await back.ready
+  assert.equal(visible(8), 'Hi')
+  assert.deepEqual(starts, [1, 1])
+  const skip = read([at(8, paint), at(35)])
+  skip.push(at(35))
+  skip.advance(36e6)
+  await skip.ready
+  assert.equal(visible(35), 'Hi')
+  assert.deepEqual(starts, [1, 1, 9])
+  const failed = read(
+    (async function* () {
+      yield at(36, erase)
+      throw new Error('partial file')
+    })(),
+  )
+  failed.push(at(50, paint))
+  failed.advance(Infinity)
+  await failed.ready
+  assert.equal(visible(50), 'Hi')
+  const old = read([at(50), at(59, erase)])
+  old.push(at(60))
+  const next = read([at(0, paint), at(31, erase, false), at(32)])
+  next.push(at(30))
+  next.advance(31e6)
+  await next.ready
+  assert.equal(visible(30), 'Hi')
+  const aborted = read([Promise.reject(new Error('cancelled'))])
+  aborted.push(at(65))
+  const short = read([at(0, paint)])
+  short.push(at(25))
+  short.advance(26e6)
+  await short.ready
+  assert.equal(visible(25), undefined)
+  media.services.close()
+})

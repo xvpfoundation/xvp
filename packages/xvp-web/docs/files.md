@@ -265,9 +265,11 @@ A seek reads up to 15 seconds of preceding data, so it may miss an unusually lon
 When WebCodecs plays a recording with CEA-608 or CEA-708 in the AVC, HEVC or MPEG-2
 video, the subtitle list grows as services show text. Select one by its identifier,
 for example `subtitles.selectService('CC1')`. The player reads the captions from
-the same video packets, in presentation order. With a service selected, seeking
-outside the recent history reads from up to six seconds earlier to recover lines
-already on screen. An older line may still be missing. Switching video angles
+the same video packets, in presentation order. With a service selected, a
+seek outside the recent history scans the missing compressed packets for
+earlier caption commands. Playback can resume before the scan finishes.
+A long backward seek may need to read from the beginning of the file.
+Switching video angles
 clears services from the previous angle. Switching to software video decoding
 also clears them, since that decoder does not discover services.
 

@@ -2,13 +2,15 @@ import { FileCaptions } from '../generated/xvp.js'
 import type { Packet } from './codecs'
 import type { Media } from './media'
 
-/** One decoder shared by every service carried in the same picture track.
- * Inspect only the packets that are already on their way to WebCodecs. */
+type History = (from: number) => ReadableStream<Packet>
+
+/** One decoder shared by every service carried in the same picture track. */
 export class FileServices {
   private readonly decoder: FileCaptions
   private from = Infinity
   private through = -Infinity
   private generation = 0
+  private scanning = false
   private readonly listeners = new Set<() => void>()
   revision = 0
 
@@ -16,7 +18,7 @@ export class FileServices {
     this.decoder = new FileCaptions(video.codec, video.extra ?? [])
   }
 
-  static watch(media: Media, wake: () => void) {
+  static watch(media: Media, wake: () => void, history?: History) {
     const { video } = media
     if (
       !video ||
@@ -24,7 +26,7 @@ export class FileServices {
     )
       return
     const services = (media.services ??= new FileServices(video))
-    return services.read(media, wake)
+    return services.read(media, wake, history)
   }
 
   // Services belong to one video angle. A replacement angle or a software
@@ -41,9 +43,14 @@ export class FileServices {
     return Math.max(0, Math.min(6, seconds))
   }
 
-  read({ origin, subtitles }: Media, wake: () => void) {
+  read({ origin, subtitles }: Media, wake: () => void, history?: History) {
     const generation = ++this.generation
+    if (this.scanning) {
+      this.scanning = false
+      this.through = -Infinity
+    }
     this.decoder.discard_pending()
+    let clock = -Infinity
     let last = -Infinity
     let first = true
     let skip = -Infinity
@@ -56,10 +63,15 @@ export class FileServices {
         // before this key frame. Never apply the same commands twice.
         if (time >= this.from && time <= this.through) skip = this.through
         else {
-          this.decoder.seek()
           this.revision++
-          this.from = time
-          this.through = -Infinity
+          const recover = history && this.listeners.size && time > 0
+          if (recover && time > this.through && this.through >= 0) skip = this.through
+          else {
+            this.decoder.seek()
+            this.from = time
+            this.through = -Infinity
+          }
+          if (recover) void scan(history, time)
         }
       }
       if (time <= skip) return
@@ -67,14 +79,18 @@ export class FileServices {
       last = Math.max(last, time)
       this.decoder.push(time, data)
     }
-    const advance = (timestamp: number) => {
+    const advance = (timestamp: number, recovered = false) => {
       if (generation !== this.generation) return
+      if (this.scanning) {
+        clock = timestamp
+        return
+      }
       // Only decoded output is in presentation order. An earlier B picture
       // may still follow a reference picture in the packet stream.
       const time = timestamp / 1e6 - origin
       this.through = Math.max(this.through, Math.min(time, last))
       this.from = Math.max(this.from, this.through - 30)
-      if (!this.decoder.advance(time)) return
+      if (!this.decoder.advance(time) && !recovered) return
       for (const id of this.decoder.services()) {
         if (subtitles.some((track) => track.instreamId === id)) continue
         const index = subtitles.reduce((next, track) => Math.max(next, track.index + 1), 0)
@@ -91,10 +107,47 @@ export class FileServices {
       this.revision++
       wake()
     }
+    // Playback continues at the target while a second reader looks for
+    // earlier commands. Never retain or decode those compressed pictures.
+    const scan = async (source: History, until: number) => {
+      this.scanning = true
+      let reader: ReadableStreamDefaultReader<Packet> | undefined
+      try {
+        reader = source(origin + Math.max(0, skip)).getReader()
+        let previousKey = -Infinity
+        for (;;) {
+          const { value, done } = await reader.read()
+          if (generation !== this.generation) return
+          if (done || !this.listeners.size) throw new Error('Unfinished caption scan.')
+          const time = value.timestamp / 1e6 - origin
+          if (time >= until) {
+            if (value.key) break
+            continue
+          }
+          if (time <= skip || value.data.length > 16 << 20) continue
+          if (value.key) {
+            // Bound queued data without committing an open GOP's B frames early.
+            this.decoder.advance(previousKey)
+            previousKey = time
+          }
+          this.from = Math.min(this.from, time)
+          this.decoder.push(time, value.data)
+        }
+      } catch {
+        if (generation !== this.generation) return
+        this.decoder.skip_gap(until)
+        this.from = until
+      } finally {
+        void reader?.cancel().catch(() => {})
+      }
+      this.scanning = false
+      advance(clock, true)
+    }
     return { push, advance }
   }
 
   snapshot(id: string) {
+    if (this.scanning) return
     return this.decoder.snapshot(id)
   }
 

@@ -15,7 +15,7 @@ import {
   type Planar,
   type Track,
 } from './codecs'
-import { packets } from './file'
+import { packets, storedPackets } from './file'
 import { FileServices } from './file-captions'
 import { pictureReader } from './pictures'
 import { soundReader } from './sound'
@@ -295,7 +295,9 @@ export class Segment {
       await decodeTrack(
         start,
         (from) => {
-          captions = FileServices.watch(media, this.wake)
+          captions = FileServices.watch(media, this.wake, (at) =>
+            storedPackets(file, 'video', at, signal, media.fullReader, media.videoIndex),
+          )
           const preroll = from === start ? (media.services?.lookback(from - media.origin) ?? 0) : 0
           const input = packets(
             file,

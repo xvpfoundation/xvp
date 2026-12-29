@@ -133,6 +133,11 @@ impl FileCaptions {
         self.captions.seek();
     }
 
+    /// A read before the new key frame failed. Keep its queued pictures.
+    pub fn skip_gap(&mut self, time: f64) {
+        self.captions.skip_gap(time);
+    }
+
     /// Keep known screens when a new reader replaces unshown packets.
     pub fn discard_pending(&mut self) {
         self.captions.discard_pending();

@@ -436,6 +436,15 @@ impl FileCaptions {
         self.discard_pending();
     }
 
+    /// Discard an incomplete scan without losing the commands that arrived
+    /// concurrently from the new playback position.
+    pub fn skip_gap(&mut self, time: f64) {
+        let mut pending = std::mem::take(&mut self.pending);
+        self.seek();
+        pending.retain(|(at, _)| *at >= time);
+        self.pending = pending;
+    }
+
     /// Is the caption screen at this moment still known?
     pub fn covers(&self, time: f64) -> bool {
         time <= self.through && self.state.history.front().is_some_and(|c| c.time <= time)
@@ -604,6 +613,22 @@ mod tests {
         cc.revisit(8.);
         assert!(cc.cues(CC1).is_empty());
         assert_eq!(cc.services(), &[CC1]);
+    }
+
+    #[test]
+    fn a_failed_scan_preserves_packets_queued_by_playback() {
+        let mut cc = FileCaptions::default();
+        let write = b"\0\0\x01\xb2GA94\x03\x42\xff\xfc\x94\x29\xfc\xc8\xe9\xff";
+        cc.push("mpeg2video", &[], write, 1.);
+        assert!(cc.advance(1.));
+        cc.push("mpeg2video", &[], write, 40.);
+        cc.push("mpeg2video", &[], write, 10.);
+        cc.skip_gap(40.);
+        assert!(!cc.advance(39.));
+        assert!(cc.cues(CC1).is_empty());
+        assert!(cc.advance(40.));
+        let cues = cc.cues(CC1);
+        assert_eq!((&*cues[0].text, cues[0].start), ("Hi", 40.));
     }
 
     #[test]

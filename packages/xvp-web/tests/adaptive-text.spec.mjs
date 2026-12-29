@@ -404,6 +404,61 @@ for (const codec of ['avc1', 'avc3']) {
   })
 }
 
+test('a cold seek recovers both screens across a long silent recording', async ({
+  page,
+  media,
+}, info) => {
+  const dir = info.outputPath()
+  serveCaptions(media.routes, dir)
+  const parts = [0, ...Array(18).fill(2), 1].map(
+    (n) => 'file file:captions' + n + '.ts\nduration 2\n',
+  )
+  const name = 'quiet.mp4'
+  execFileSync(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
+      '-f',
+      'concat',
+      '-safe',
+      '0',
+      '-protocol_whitelist',
+      'file,pipe',
+      '-i',
+      'pipe:0',
+      '-map',
+      '0:v:0',
+      '-c',
+      'copy',
+      '-movflags',
+      'faststart',
+      name,
+    ],
+    { cwd: dir, input: parts.join('') },
+  )
+  await page.locator('#file').setInputFiles(resolve(dir, name))
+  await expect(page.locator('#name')).toHaveText(name)
+  await move(page, 0.8)
+  const host = page.locator('xvp-player')
+  await expect.poll(() => host.evaluate(({ player }) => player.subtitles.list.length)).toBe(2)
+  await host.evaluate(({ player: { subtitles } }) => {
+    subtitles.selectService('CC1')
+    subtitles.selectSecond(subtitles.list.find((track) => track.instreamId === 'SERVICE1').index)
+  })
+  await cues(page, 'Hello', 'Bonjour')
+  await move(page, 39.8)
+  await cues(page, 'Roll')
+  await move(page, 26)
+  await cues(page, 'Hello', 'Bonjour')
+  await move(page, 39.2)
+  await cues(page)
+  await move(page, 8)
+  await cues(page, 'Hello', 'Bonjour')
+  await move(page, 39.8)
+  await cues(page, 'Roll')
+})
+
 for (const extension of ['mp4', 'ts']) {
   test(
     extension.toUpperCase() + ' recording discovers 608 and 708 services with no manifest',
