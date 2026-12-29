@@ -18,6 +18,7 @@ Then tap Night Signal, and try this:
 - Turn the device, or tap the button for the full screen.
 - Go to the home screen while the film plays. It goes on in a small window. With "Sound in the background" only the sound goes on, with buttons in the notification.
 - Pick a chapter, another sound or subtitles below the film. "Add subtitles" takes a file of your own.
+- In "Subtitles", choose a second language to see both at once. "Subtitle delay" moves both earlier or later. With TalkBack on, "Read subtitles aloud" reads new lines of the first language.
 - Close the film. Home shows it with its position, and it goes on from there.
 - Open an address with "Download" below the film. Home lists it, and it then plays in flight mode, too.
 - Open a video in another app, or share a link to one, and choose "Play with XVP".

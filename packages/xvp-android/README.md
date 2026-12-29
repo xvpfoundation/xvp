@@ -179,13 +179,17 @@ player.selectVideo(null) // the player chooses the quality again
 
 A track also says whether a machine made it (`isMachineGenerated`) and whether it is a translation (`isTranslation`), if an HLS stream tells. `displayName` and the menus of the controls show both.
 
-To show two languages in a film, choose the first with `player.selectSubtitles(track)`. Pick another text track from `player.availableSecondSubtitles()` and pass it to `player.selectSecondSubtitles(track)`. The second language lasts for this item. Pass `null` to turn it off and keep the first language.
+To show two languages, choose the first with `player.selectSubtitles(track)`. Pick another track from `player.availableSecondSubtitles()` and pass it to `player.selectSecondSubtitles(track)`. The second language lasts for this item. Pass `null` to turn it off and keep the first language.
+
+In a film, the second language can come from an embedded text track (plain text, SubRip, WebVTT, ASS, SSA or MP4 timed text), a DVB teletext subtitle page or closed captions. Embedded picture subtitles can be the first language only. A separate subtitle file can be the second language in a film or an HLS or DASH stream.
+
+CEA-608 and CEA-708 services appear in `state.tracks` as the player finds them in the video or reads them from a playlist. Standalone `c608` tracks in MP4 files remain unsupported.
 
 With TalkBack on, choose “Read subtitles aloud” in the subtitles menu to hear new lines of the first language, including forced subtitles. It starts off. To opt in from an app, pass `isSpoken = true` to `VideoSubtitles` in the `subtitles` slot of `VideoPlayer`.
 
 While subtitles are on, the subtitles menu lets the viewer move them up to three seconds earlier or later in half-second steps. The list also includes the current value set by the app with `player.setSubtitleDelay(delay)`. A positive value delays both languages.
 
-Color and emphasis come from the subtitles. The viewer’s own caption style takes precedence over colors and fonts. With a trusted Matroska film, set `Media(uri, embeddedFonts = true)` to load up to four attached fonts of at most 2 MiB each for ASS subtitles. This is off by default because Android parses the font files. An unreadable or missing font leaves the usual one.
+Color and emphasis come from the subtitles. The viewer’s own caption style takes precedence over colors and fonts. With a trusted Matroska film, set `Media(uri, embeddedFonts = true)` to load up to four attached TrueType or OpenType fonts of at most 2 MiB each for ASS or SSA subtitles. This is off by default because Android parses the font files. An unreadable or missing font leaves the usual one.
 
 Subtitles can also come in files of their own. Open up to 2 MiB of text (such as SRT, WebVTT, ASS or TTML) or 32 MiB of Blu-ray subtitles (`.sup`):
 
