@@ -108,6 +108,53 @@ pub fn position_captions(width: f64, height: f64, rows: &[f64]) -> Option<Vec<f6
     Some(placed.into_iter().flat_map(|b| b.origin).collect())
 }
 
+/// Closed captions in the pictures already read for playback.
+#[wasm_bindgen]
+pub struct FileCaptions {
+    codec: String,
+    config: Vec<u8>,
+    captions: captions::broadcast::FileCaptions,
+}
+
+#[wasm_bindgen]
+impl FileCaptions {
+    /// Begin a new video track, with its decoder configuration if available.
+    #[wasm_bindgen(constructor)]
+    pub fn new(codec: String, extra: &[u8]) -> Self {
+        Self {
+            codec,
+            config: extra.to_vec(),
+            captions: Default::default(),
+        }
+    }
+
+    /// Clear the decoder when returning to a key frame.
+    pub fn seek(&mut self) {
+        self.captions.seek();
+    }
+
+    /// True if the menu or a visible caption may have changed.
+    pub fn push(&mut self, time: f64, data: &[u8]) -> bool {
+        self.captions.push(&self.codec, &self.config, data, time);
+        self.captions.advance(time)
+    }
+
+    /// Services that have produced text.
+    pub fn services(&self) -> Vec<String> {
+        self.captions
+            .services()
+            .iter()
+            .map(|s| s.instream_id())
+            .collect()
+    }
+
+    /// Copy the bounded history for one channel.
+    pub fn snapshot(&self, id: &str) -> Option<CaptionTimeline> {
+        let service = captions::broadcast::Service::parse(id)?;
+        Some(CaptionTimeline::from_cues(self.captions.cues(service)))
+    }
+}
+
 /// A sidecar document or a bounded window of demuxed text.
 #[wasm_bindgen]
 #[derive(Default)]

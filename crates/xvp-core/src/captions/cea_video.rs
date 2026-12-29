@@ -216,6 +216,57 @@ fn extended(data: &mut &[u8]) -> Option<usize> {
     }
 }
 
+// ATSC A/53 Part 4. The same cc_data() follows an MPEG-2 user data
+// header and the registered user data in an AVC or HEVC SEI message.
+fn triplets(packets: &mut Vec<Packet>, cc: &mut &[u8], time: f64) -> Option<()> {
+    let &[flags, _] = take(cc, 2)? else {
+        return None;
+    };
+    let units = take(cc, usize::from(flags & 31) * 3)?;
+    if flags & 0x40 == 0 || cc.first()? != &0xff {
+        return Some(());
+    }
+    for &[header, a, b] in units.as_chunks::<3>().0 {
+        if header & 0xfc == 0xfc {
+            if packets.len() >= MAX_PACKETS {
+                return None;
+            }
+            packets.push((time, [header & 3, a, b]));
+        }
+    }
+
+    Some(())
+}
+
+pub(super) fn picture(codec: &str, config: &[u8], bytes: &[u8], time: f64) -> Vec<Packet> {
+    let mut scan = Scan::default();
+    let hevc = match codec {
+        "h264" | "avc1" | "avc3" => false,
+        "hevc" | "hvc1" | "hev1" => true,
+        "mpeg2video" => {
+            const TAG: &[u8] = b"\0\0\x01\xb2GA94\x03";
+            if let Some(at) = bytes.windows(TAG.len()).position(|w| w == TAG) {
+                let mut cc = &bytes[at + TAG.len()..];
+                triplets(&mut scan.packets, &mut cc, time);
+            }
+            return scan.packets;
+        }
+        _ => return Vec::new(),
+    };
+    let length = if config.first() == Some(&1) {
+        let Some(n) = config.get(if hevc { 21 } else { 4 }) else {
+            return Vec::new();
+        };
+        usize::from(n & 3) + 1
+    } else {
+        0
+    };
+    if scan.sample(bytes, time, hevc, length).is_none() {
+        scan.packets.clear();
+    }
+    scan.packets
+}
+
 impl Scan {
     fn sei(&mut self, bytes: &[u8], time: f64) -> Option<()> {
         self.sei_bytes = self.sei_bytes.checked_add(bytes.len())?;
@@ -247,21 +298,7 @@ impl Scan {
             let Some(mut cc) = payload.strip_prefix(b"\xb5\x00\x31GA94\x03") else {
                 continue;
             };
-            let &[flags, _] = take(&mut cc, 2)? else {
-                return None;
-            };
-            let units = take(&mut cc, usize::from(flags & 31) * 3)?;
-            if flags & 0x40 == 0 || cc.first()? != &0xff {
-                continue;
-            }
-            for &[header, a, b] in units.as_chunks::<3>().0 {
-                if header & 0xfc == 0xfc {
-                    if self.packets.len() >= MAX_PACKETS {
-                        return None;
-                    }
-                    self.packets.push((time, [header & 3, a, b]));
-                }
-            }
+            triplets(&mut self.packets, &mut cc, time)?;
         }
         Some(())
     }
@@ -498,6 +535,16 @@ mod tests {
         bytes.extend(units.as_flattened());
         bytes.extend([0xff, 0x80]);
         bytes
+    }
+
+    #[test]
+    fn mpeg2_uses_the_same_closed_caption_units_as_avc() {
+        let data = b"\0\0\x01\xb2GA94\x03\x41\xff\xfc\x94\x29\xff";
+        assert_eq!(
+            picture("mpeg2video", &[], data, 3.),
+            [(3., [0, 0x94, 0x29])]
+        );
+        assert!(picture("mpeg2video", &[], &data[..data.len() - 1], 3.).is_empty());
     }
 
     #[test]

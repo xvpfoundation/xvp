@@ -416,6 +416,98 @@ impl Broadcast {
     }
 }
 
+/// Caption services discovered while the file reader hands pictures to a decoder.
+/// Keep only the caption bytes, never the pictures. Decode in presentation order.
+#[derive(Default)]
+pub struct FileCaptions {
+    state: Broadcast,
+    services: Vec<Service>,
+    pending: Vec<(f64, [u8; 3])>,
+}
+
+impl FileCaptions {
+    /// A seek empties the decoder, but keeps track numbers stable.
+    pub fn seek(&mut self) {
+        self.state = Broadcast::default();
+        self.pending.clear();
+    }
+
+    /// Take one already demultiplexed picture.
+    pub fn push(&mut self, codec: &str, config: &[u8], data: &[u8], time: f64) {
+        if !time.is_finite() || data.len() > 16 << 20 {
+            return;
+        }
+        let units = cea_video::picture(codec, config, data, time);
+        if units.len() + self.pending.len() <= MAX_PREROLL_UNITS {
+            self.pending.extend(units);
+        }
+    }
+
+    /// Apply all complete screens up to a decode watermark. A B picture can
+    /// still arrive before a reference picture that was handed over first.
+    pub fn advance(&mut self, through: f64) -> bool {
+        if self.pending.is_empty() {
+            return false;
+        }
+        crate::order::sort_by_key(&mut self.pending, |p| crate::order::rank(p.0));
+        let count = self.pending.partition_point(|p| p.0 <= through);
+        if count == 0 {
+            return false;
+        }
+        let units: Vec<_> = self.pending.drain(..count).collect();
+        let start = self.state.edge;
+        let end = (units[count - 1].0 + 0.000001).max(start + 0.000001);
+        let span = Interval {
+            group: Group {
+                id: 1,
+                analog: 0x1e,
+                digital: !1,
+            },
+            epoch: 0,
+            start,
+            end,
+            offset: 0.,
+            gap: false,
+        };
+        self.state.apply(span, Some(units));
+        let mut changed = false;
+        for change in self
+            .state
+            .history
+            .iter()
+            .rev()
+            .take_while(|c| c.time >= start)
+        {
+            changed = true;
+            if let Some((_, service)) = change.target
+                && !change.text.is_empty()
+                && !self.services.contains(&service)
+            {
+                self.services.push(service);
+            }
+        }
+        changed
+    }
+
+    /// Services that have shown text, in order of discovery.
+    pub fn services(&self) -> &[Service] {
+        &self.services
+    }
+
+    /// What has appeared so far. A screen stays until an erase or a new one.
+    pub fn cues(&self, service: Service) -> Vec<Cue> {
+        let mut cues = self.state.cues(1, service);
+        for cue in cues
+            .iter_mut()
+            .rev()
+            .take_while(|c| c.end == self.state.edge)
+        {
+            cue.end = f64::INFINITY;
+        }
+        cues
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

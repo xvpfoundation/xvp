@@ -1105,6 +1105,42 @@ fn texts_at<F: Feed>(stage: &Stage<F>, at: f64) -> Vec<String> {
 }
 
 #[test]
+fn the_picture_of_a_file_can_carry_closed_captions() {
+    // Length-prefixed AVC SEI with two A/53 triplets. Paint on, then "Hi".
+    let mut film = film(40);
+    for shot in &mut film[0].shots {
+        if shot.at == SCALE || shot.at == SCALE * 35 {
+            shot.bytes =
+                b"\0\0\0\x15\x06\x04\x11\xb5\0\x31GA94\x03\x42\xff\xfc\x94\x29\xfc\xc8\xe9\xff\x80"
+                    .to_vec();
+        }
+    }
+    for bytes in files(&film) {
+        let mut stage = open(bytes);
+        start(&mut stage);
+        stage.until("playback", playing);
+        stage.run(2.);
+        let track = stage.news.iter().rev().find_map(|(_, news)| match news {
+            News::Offer(offer) => offer.subtitles.first(),
+            _ => None,
+        });
+        assert_eq!(track.map(|t| t.codec), Some("cea608"));
+        stage.send(Input::Subtitle {
+            choice: Some(0),
+            delay: Time::ZERO,
+        });
+        stage.run(0.1);
+        assert!(texts_at(&stage, 0.9).is_empty());
+        assert_eq!(texts_at(&stage, 1.1), ["Hi"]);
+        stage.seek(ms(35_000));
+        stage.until("playback", playing);
+        stage.run(0.2);
+        assert_eq!(texts_at(&stage, 35.1), ["Hi"]);
+        assert!(stage.requests.iter().all(|(_, f)| f.reason != Reason::Text));
+    }
+}
+
+#[test]
 fn two_subtitle_languages_follow_a_seek_independently() {
     use crate::playback::{
         Event,

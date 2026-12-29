@@ -14,8 +14,8 @@ use crate::playback::{
 };
 use std::{sync::Arc, time::Duration};
 use xvp_core::{
-    captions::pictures::Pictures,
-    engine::Error,
+    captions::{broadcast::FileCaptions, pictures::Pictures},
+    engine::{Error, Inside, Making, Subtitle},
     file::{File, Kind, Opening, Packing, Part, Step},
     history::History,
     memory::Memory,
@@ -91,6 +91,7 @@ pub struct Playing {
     reels: [Option<Reel>; 2],
     text: [Option<Texts>; 2],
     requested_text: usize,
+    carried: FileCaptions,
     look: Option<Look>,
     /// Where the viewer points while a picture is on its way. That one comes first, because
     /// somebody who moves on and on would never see any.
@@ -172,6 +173,7 @@ impl Playing {
             reels: [None, None],
             text: [None, None],
             requested_text: 0,
+            carried: FileCaptions::default(),
             look: None,
             next_look: None,
             seen: None,
@@ -260,6 +262,15 @@ impl Playing {
             two_subtitles: true,
             subtitles: texts
                 .filter_map(|track| names::subtitle(&tracks[*track]))
+                .chain(self.carried.services().iter().map(|&service| Subtitle {
+                    label: service.instream_id(),
+                    language: String::new(),
+                    codec: service.codec(),
+                    forced: false,
+                    making: Making::default(),
+                    captions: true,
+                    inside: Some(Inside { group: 0, service }),
+                }))
                 .collect(),
             missing: qualities(&(0..tracks.len()).filter(is_missing).collect()),
         }
@@ -377,6 +388,7 @@ impl Playing {
         self.begun = false;
         let mut until = to;
         let mut lacking = Vec::new();
+        let mut restart_picture = false;
         for lane in Lane::ALL {
             let Some(reel) = &mut self.reels[index(lane)] else {
                 continue;
@@ -391,6 +403,7 @@ impl Playing {
             let last = reel.last().filter(|_| reel.is_done());
             let edge = last.unwrap_or(reel.edge());
             if covered == to || edge > covered + ROUNDING {
+                restart_picture |= lane == Lane::Picture;
                 reel.restart(&self.file, covered, self.length);
                 reel.media = out.number();
             } else {
@@ -399,6 +412,12 @@ impl Playing {
                 reel.show(to);
             }
             reel.told = false;
+        }
+        if restart_picture {
+            self.carried.seek();
+            for slot in 0..2 {
+                self.show_carried(slot, wishes, out);
+            }
         }
         let from = History::default().since(to).max(Time::ZERO);
         let keep = (until > to).then_some((from, until));
@@ -473,6 +492,7 @@ impl Playing {
     /// The viewer wants these subtitles, or none.
     pub fn select_text(&mut self, slot: usize, wishes: &Wishes, out: &mut Outbox) {
         let choice = wishes.subtitle[slot];
+        self.show_carried(slot, wishes, out);
         let choice = choice.filter(|choice| *choice < self.lists.texts.len());
         let from = (self.position - wishes.delay[slot]).max(Time::ZERO);
         if self.text[slot].as_ref().map(|text| text.choice) == choice {
@@ -779,6 +799,7 @@ impl Playing {
             }
             self.busy = round == ROUNDS;
         }
+        self.captions(&packets[0], wishes, out);
         for (lane, packets) in Lane::ALL.into_iter().zip(packets) {
             let Some(reel) = &mut self.reels[index(lane)] else {
                 continue;
@@ -795,6 +816,59 @@ impl Playing {
                 out.push(Act::End(lane));
             }
         }
+    }
+
+    // Read only packets already going to the picture decoder. A new menu
+    // entry needs an actual line of text, not just the presence of SEI.
+    fn captions(&mut self, pictures: &[Packet], wishes: &Wishes, out: &mut Outbox) {
+        let Some(last) = pictures.last() else { return };
+        let known = self.carried.services().len();
+        for packet in pictures {
+            if packet.fresh {
+                self.carried.seek();
+            }
+            let track = &packet.format.track;
+            if matches!(track.codec, "h264" | "hevc" | "mpeg2video")
+                && let Some(data) = packet.data.bytes()
+            {
+                self.carried.push(
+                    track.codec,
+                    &track.config,
+                    data,
+                    packet.present.as_seconds(),
+                );
+            }
+        }
+        let done = self.reels[0].as_ref().is_some_and(Reel::is_done);
+        let until = if done {
+            f64::INFINITY
+        } else {
+            last.decode.as_seconds()
+        };
+        if self.carried.advance(until) {
+            if self.carried.services().len() != known {
+                out.push(Act::Tell(News::Offer(self.offer())));
+            }
+            for slot in 0..2 {
+                self.show_carried(slot, wishes, out);
+            }
+        }
+    }
+
+    fn show_carried(&self, slot: usize, wishes: &Wishes, out: &mut Outbox) {
+        let Some(index) = wishes.subtitle[slot].and_then(|i| i.checked_sub(self.lists.texts.len()))
+        else {
+            return;
+        };
+        let Some(&service) = self.carried.services().get(index) else {
+            return;
+        };
+        out.push(Act::Cues {
+            second: slot == 1,
+            from: Time::ZERO,
+            until: Time::MAX,
+            cues: Some(self.carried.cues(service)),
+        });
     }
 
     /// Learn how long the film is from what there is of it.
