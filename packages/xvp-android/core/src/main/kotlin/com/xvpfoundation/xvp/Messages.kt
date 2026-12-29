@@ -1040,7 +1040,9 @@ private class MessageReader(message: ByteArray) {
             else {
                 val base = EngineCue.Style(0, text.length, byte(), color = int(), family = text())
                 // A leading ASS override can also have contributed an inline style.
-                listOf(base) + styles.filterNot { it.color == null && (it.flags and base.flags) == it.flags }
+                listOf(base) + styles.filterNot {
+                    (it.color == null || it.color == base.color) && (it.flags and base.flags) == it.flags
+                }
             }
         return EngineCue(start, end, text, combined, place, isSecond = flags and 1 != 0, picture = picture)
     }

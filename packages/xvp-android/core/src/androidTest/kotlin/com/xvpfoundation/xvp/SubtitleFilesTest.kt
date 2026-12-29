@@ -48,6 +48,7 @@ class SubtitleFilesTest {
         when (path) {
             "/good.srt" -> answer(words.encodeToByteArray())
             "/sign.ttml" -> answer(sign.encodeToByteArray())
+            "/captions.mp4" -> answer(withCaptions())
             "/fonts.mkv" -> answer(withFont(File("/system/fonts/Roboto-Regular.ttf").readBytes()))
             "/damaged.mkv" -> answer(withFont(ByteArray(4096)))
             "/disc.sup" -> answer(disc)
@@ -134,9 +135,50 @@ class SubtitleFilesTest {
                     player.seekTo(1.seconds)
                 }
                 player.cues.first { cues -> cues.map { it.text } == listOf("One", "Eins") }
+                player.setSubtitleDelay((-2.5).seconds)
+                player.cues.first { cues -> cues.map { it.text } == listOf("Two", "Zwei") }
+                player.setSubtitleDelay(2.seconds)
+                player.cues.first { it.isEmpty() }
+                player.setSubtitleDelay(0.seconds)
+                player.selectSubtitles(tracks[1])
+                player.cues.first { it.singleOrNull()?.text == "Eins" }
+                player.selectSecondSubtitles(tracks[0])
+                player.cues.first { cues -> cues.map { it.text } == listOf("Eins", "One") }
+                player.addSubtitles(file("good.srt"))
+                player.cues.first { cues -> cues.map { it.text } == listOf("Hallo", "One") }
+                player.selectSubtitles(null)
+                player.cues.first { it.isEmpty() }
             }
             assertNull(player.state.value.error)
         }
+    }
+
+    /** Add two A/53 triplets to the first AVC SEI message. Shorten the encoder label to keep every offset. */
+    private fun withCaptions(): ByteArray {
+        val movie = instrumentation.context.assets.open("Bilingual.mp4").use { it.readBytes() }
+        val at = 3096
+        val label = movie.copyOfRange(at, at + 20)
+        check(label.copyOf(4).contentEquals("05ffff6b".hexToByteArray()))
+        val caption = "0411b50031474139340342fffc9429fcc8e9ff".hexToByteArray()
+        label[3] = (label[3] - caption.size).toByte()
+        caption.copyInto(movie, at)
+        label.copyInto(movie, at + caption.size)
+        return movie
+    }
+
+    @Test
+    fun aCaptionFoundInTheVideoCanJoinTheFirstLanguage(): Unit = runBlocking {
+        val _ = stage.show(player)
+        player.open(Media(server.at("captions.mp4"), start = 0.5.seconds))
+        withTimeout(10.seconds) {
+            val tracks = player.state.first { it.tracks.subtitles.any { track -> track.isCaptions } }.tracks
+            player.selectSubtitles(tracks.subtitles.first { it.language == "en" && !it.isCaptions })
+            val caption = player.availableSecondSubtitles().single { it.isCaptions }
+            assertEquals("application/cea-608", caption.mimeType)
+            player.selectSecondSubtitles(caption)
+            player.cues.first { cues -> cues.map { it.text } == listOf("One", "Hi") }
+        }
+        assertNull(player.state.value.error)
     }
 
     @Test
