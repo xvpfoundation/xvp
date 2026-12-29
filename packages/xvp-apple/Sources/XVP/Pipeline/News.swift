@@ -10,6 +10,7 @@ enum News: Sendable {
   case chosen(Lane, Int)
   /// The captions to show now, in place of all before.
   case cues([XVPCue])
+  case secondCues([XVPCue])
   /// The date at position zero, if the service says.
   case date(Date?)
   case metadata(TimedMetadata)
@@ -80,6 +81,7 @@ struct CoreOffer: Decodable, Equatable, Sendable {
   }
   let pictures, sounds: [Quality]
   let subtitles: [Subtitle]
+  let twoSubtitles: Bool?
 }
 
 /// Something that the service says about the whole stream.
@@ -203,7 +205,8 @@ extension News {
 
 extension News: Decodable {
   private enum Key: String, CodingKey {
-    case offer, chosen, cues, date, metadata, sessionData, about, second, lost, declined, failed
+    case offer, chosen, cues, secondCues, date, metadata, sessionData, about
+    case second, lost, declined, failed
   }
 
   private struct Choice: Decodable {
@@ -222,6 +225,7 @@ extension News: Decodable {
     case .chosen:
       let choice = try news.decode(Choice.self, forKey: key)
       self = .chosen(choice.lane == XVPLane.picture.rawValue ? .picture : .sound, choice.choice)
+    case .secondCues: self = .secondCues(try news.decode([XVPCue].self, forKey: key))
     case .cues: self = .cues(try news.decode([XVPCue].self, forKey: key))
     case .date:
       let seconds = try news.decodeIfPresent(Double.self, forKey: key)

@@ -135,6 +135,10 @@ struct PlayerCore: ~Copyable {
     xvp_apple_v1_player_subtitle(pointer, moment, bridged(choice), delay.units)
   }
 
+  func selectSecondSubtitle(_ choice: Int?, delay: MediaTime, _ moment: XVPMoment) {
+    xvp_apple_v1_player_second_subtitle(pointer, moment, bridged(choice), delay.units)
+  }
+
   func preview(at time: MediaTime?, _ moment: XVPMoment) {
     xvp_apple_v1_player_preview(pointer, moment, time?.units ?? .min)
   }

@@ -273,15 +273,19 @@ actor Pipeline {
     tell(number) { $0.core.select(choice, for: lane, $1) }
   }
 
-  /// Refill only the picture queue, keeping the displayed picture and the sound clock.
+  /// Refill the picture queue without moving the clock or interrupting the sound.
   func setWindowText(_ text: WindowText?, _ number: Int) {
     guard let source, source.number == number else { return }
     source.captions = text.map(WindowCaptions.init)
-    restore(.picture)
+    restore(.picture, replacingCaptions: true)
   }
 
   func selectSubtitle(_ choice: Int?, delay: MediaTime, _ number: Int) {
     tell(number) { $0.core.selectSubtitle(choice, delay: delay, $1) }
+  }
+
+  func selectSecondSubtitle(_ choice: Int?, delay: MediaTime, _ number: Int) {
+    tell(number) { $0.core.selectSecondSubtitle(choice, delay: delay, $1) }
   }
 
   func second(_ ad: UInt32, _ event: SecondEvent, _ number: Int) {
@@ -373,9 +377,9 @@ actor Pipeline {
   }
 
   /// Fill an output again after it dropped what it had.
-  func restore(_ lane: Lane) {
+  func restore(_ lane: Lane, replacingCaptions: Bool = false) {
     guard lane == .sound || !isPictureSuspended else { return }
-    outputs.flush(lane)
+    outputs.flush(lane, replacingCaptions: replacingCaptions)
     if let source { source.core.lost(lane, moment(of: source)) }
     loseNext(lane)
     drain()

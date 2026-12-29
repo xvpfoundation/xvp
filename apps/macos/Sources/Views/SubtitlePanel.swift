@@ -55,21 +55,7 @@ struct SubtitlePanel: View {
       }
       if player.selectedSubtitleTrack != nil, !player.availableSecondarySubtitles.isEmpty {
         PanelSection(title: String(localized: .macSecondarySubtitles)) {
-          Picker(
-            String(localized: .macSecondarySubtitles),
-            selection: Binding {
-              player.secondarySubtitleTrack?.id
-            } set: { id in
-              player.secondarySubtitleTrack = player.availableSecondarySubtitles.first {
-                $0.id == id
-              }
-            }
-          ) {
-            Text(.macOff).tag(Optional<MediaTrack.ID>.none)
-            ForEach(player.availableSecondarySubtitles) { track in
-              Text(track.title(in: player.subtitleTracks)).tag(Optional(track.id))
-            }
-          }.labelsHidden()
+          SecondarySubtitlePicker(player: player).labelsHidden()
           if player.secondarySubtitleTrack != nil {
             PanelSlider(
               title: String(localized: .macSecondaryDelay), value: $player.secondarySubtitleDelay,

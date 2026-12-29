@@ -77,7 +77,6 @@ extension Session {
   }
 
   func choose(subtitles track: MediaTrack?, quietly: Bool = false) {
-    if track == nil { player.secondarySubtitleTrack = nil }
     player.selectedSubtitleTrack = track
     if !quietly {
       notices.show(
@@ -89,12 +88,15 @@ extension Session {
 
   func toggleSubtitles() {
     if let track = player.selectedSubtitleTrack {
-      lastSubtitles = track.id
+      lastSubtitles = (track.id, player.secondarySubtitleTrack?.id)
       choose(subtitles: nil)
-    } else if let track = player.subtitleTracks.first(where: { $0.id == lastSubtitles })
+    } else if let track = player.subtitleTracks.first(where: { $0.id == lastSubtitles?.primary })
       ?? player.subtitleTracks.first
     {
       choose(subtitles: track)
+      if let other = lastSubtitles?.secondary {
+        player.secondarySubtitleTrack = player.availableSecondarySubtitles.first { $0.id == other }
+      }
     } else {
       notices.show("captions.bubble", String(localized: .macNoSubtitles), for: .seconds(1.5))
     }

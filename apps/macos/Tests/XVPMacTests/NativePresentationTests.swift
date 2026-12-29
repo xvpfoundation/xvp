@@ -143,12 +143,16 @@ import VideoToolbox
     }
     func waitForPicture(_ name: String, _ matches: (Picture) -> Bool) async throws -> Picture {
       let end = ContinuousClock.now + .seconds(3)
+      // A seek or a caption change can present a different picture on its way to the still.
+      var previous: Picture?
       while ContinuousClock.now < end {
-        if let frame = try pixels(), matches(frame) { return frame }
+        let current = try pixels()
+        if let current, current == previous, matches(current) { return current }
+        previous = current
         try await Task.sleep(for: .milliseconds(50))
       }
       let frame = try #require(try pixels())
-      #expect(matches(frame), "\(name) at \(player.currentTime)")
+      #expect(frame == previous && matches(frame), "\(name) at \(player.currentTime)")
       return frame
     }
     // A completed seek can still leave the previous picture on the display layer.

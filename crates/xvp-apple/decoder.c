@@ -88,7 +88,7 @@ typedef struct {
     RpzaPreroll rpza;
     AVCodecContext *bitmap;
     AVSubtitle sub;
-    int drain, subtitle;
+    int drain, subtitle, second_subtitle;
     double origin, audio_end;
     double picture_start, picture_end;
     double previous_video_pts;
@@ -748,8 +748,8 @@ enum TrackMode { NORMAL = 0, UNIQUE_AUDIO = 1, PICTURE = 2, SOUND = 3 };
 Decoder *xvp_decoder_open(void *source, int (*read)(void *, uint8_t *, int),
                           int64_t (*seek)(void *, int64_t, int), double start, double audio_origin,
                           double audio_end, double *duration, int video, int audio, int subtitle,
-                          int hardware, int surround, double audio_lead, int track_mode,
-                          ProcessAudio process, MapRow map, FilterFields filter,
+                          int second_subtitle, int hardware, int surround, double audio_lead,
+                          int track_mode, ProcessAudio process, MapRow map, FilterFields filter,
                           CaptionData caption, SpliceClock splice, double *fps) {
     // The default logger prints paths and untrusted stream contents to the
     // host application's standard error.
@@ -769,6 +769,7 @@ Decoder *xvp_decoder_open(void *source, int (*read)(void *, uint8_t *, int),
     }
     d->video.index = d->audio.index = -1;
     d->subtitle = subtitle;
+    d->second_subtitle = second_subtitle;
     d->hardware = hardware;
     d->live = !seek;
     d->surround = surround;
@@ -809,6 +810,10 @@ Decoder *xvp_decoder_open(void *source, int (*read)(void *, uint8_t *, int),
     if (subtitle >= 0 &&
         ((unsigned)subtitle >= d->format->nb_streams ||
          d->format->streams[subtitle]->codecpar->codec_type != AVMEDIA_TYPE_SUBTITLE))
+        goto fail;
+    if (second_subtitle >= 0 &&
+        ((unsigned)second_subtitle >= d->format->nb_streams ||
+         d->format->streams[second_subtitle]->codecpar->codec_type != AVMEDIA_TYPE_SUBTITLE))
         goto fail;
     if (subtitle >= 0 && open_bitmap(d) < 0)
         goto fail;
@@ -1596,6 +1601,8 @@ int xvp_decoder_next(Decoder *d, Sample *sample, double target, double delay, do
         if (code < 0)
             return -1;
         int i = d->packet->stream_index;
+        if (i == d->second_subtitle && subtitle_packet(d, sample))
+            return 6;
         if (i == d->subtitle) {
             if (d->bitmap) {
                 if (bitmap_packet(d, sample))

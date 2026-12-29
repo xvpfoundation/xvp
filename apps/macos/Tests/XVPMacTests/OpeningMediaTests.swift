@@ -39,6 +39,33 @@ struct OpeningMediaTests {
         == .unsupported)
   }
 
+  @Test(arguments: ["Bilingual.mkv", "Bilingual.mp4"])
+  func togglingSubtitlesRestoresBothLanguages(file: String) async throws {
+    let film = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .appending(path: "../../../../testdata/\(file)").standardizedFileURL
+    let session = Session(isPrivate: true)
+    defer { session.close() }
+    let player = session.player
+    player.isMuted = true
+    try await player.open(film)
+    let tracks = player.subtitleTracks
+    try #require(tracks.count == 2)
+    session.choose(subtitles: tracks[0])
+    player.secondarySubtitleTrack = tracks[1]
+    try #require(player.secondarySubtitleTrack == tracks[1])
+    session.toggleSubtitles()
+    #expect(player.selectedSubtitleTrack == nil && player.secondarySubtitleTrack == nil)
+    session.toggleSubtitles()
+    #expect(player.selectedSubtitleTrack == tracks[0])
+    #expect(player.secondarySubtitleTrack == tracks[1])
+    try await player.seek(to: 3.5)
+    for _ in 0..<120 where player.secondaryCues.first?.text != "Zwei" {
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    #expect(session.subtitleText == "Two")
+    #expect(player.secondaryCues.first?.text == "Zwei")
+  }
+
   @Test func opensWithCaptionsPrivately() async throws {
     let base = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
       .appending(path: "../../../../testdata/Clip.mp4").standardizedFileURL

@@ -200,6 +200,7 @@ final class SoftwareOutput {
   }
   var windowCaptions: WindowCaptions?
   private(set) var captions = CaptionTimeline()
+  private(set) var secondCaptions = CaptionTimeline()
   private(set) var broadcast = BroadcastTimeline()
   private var stopped: [UInt64] = []
   var retiring: [UInt64] { stopped.filter { xvp_apple_v1_finished($0) == 0 } }
@@ -310,6 +311,7 @@ final class SoftwareOutput {
     progress = XVPProgress()
     landed = nil
     captions = .init()
+    secondCaptions = .init()
     broadcast = .init()
     ready = false
     #if os(macOS)
@@ -560,10 +562,11 @@ final class SoftwareOutput {
             continue
           }
           if let cue = try? decodePayload(XVPCue.self, value.link) {
-            if captions.cues.count >= 256 {
-              captions = CaptionTimeline(Array(captions.cues.suffix(128)))
+            if value.code == 2 {
+              secondCaptions.appendEmbedded(cue)
+            } else {
+              captions.appendEmbedded(cue)
             }
-            captions.append(cue)
           }
           continue
         case .native:
@@ -674,7 +677,8 @@ final class SoftwareOutput {
           #endif
         }
         if let windowCaptions {
-          buffer = windowCaptions.copy(buffer, cues: captions, composited: composited)
+          buffer = windowCaptions.copy(
+            buffer, cues: captions, second: secondCaptions, composited: composited)
         }
         layer.sampleBufferRenderer.enqueue(buffer)
         #if os(macOS)
@@ -854,5 +858,12 @@ final class DisplayPump: NSObject {
   func stop() {
     link?.invalidate()
     link = nil
+  }
+}
+
+extension CaptionTimeline {
+  fileprivate mutating func appendEmbedded(_ cue: XVPCue) {
+    if cues.count >= 256 { self = CaptionTimeline(Array(cues.suffix(128))) }
+    append(cue)
   }
 }

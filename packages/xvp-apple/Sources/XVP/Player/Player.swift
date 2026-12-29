@@ -246,7 +246,7 @@ public final class Player {
     get { external?.track ?? track(chosen: .subtitles) }
     set {
       externalChoice = newValue.flatMap { $0.id.isExternal ? $0.id : nil }
-      if newValue?.id == secondaryChoice { secondaryChoice = nil }
+      if newValue == nil || newValue?.id == secondaryChoice { secondarySubtitleTrack = nil }
       needsSubtitles = false
       route?.choose(externalChoice == nil ? newValue?.id : nil, of: .subtitles)
       loadExternalCues()
@@ -267,19 +267,34 @@ public final class Player {
     }
   }
 
-  /// Text files that have been read and can play alongside the primary track.
+  /// Text tracks in a film and loaded text files, excluding the primary track.
   public var availableSecondarySubtitles: [MediaTrack] {
-    externalSubtitles.compactMap { track in
-      guard track.cues != nil, track.track.id != externalChoice else { return nil }
-      return track.track
+    let selected = selectedSubtitleTrack?.id
+    let film =
+      (route as? EngineRoute)?.twoSubtitles
+      ?? (activeRoute == .reader && classic?.software != nil && !isLive
+        && opening?.source.mayBeDASH == false
+        && opening?.source.url?.pathExtension.lowercased() != "m3u8")
+    let embedded = tracks(of: .subtitles).filter {
+      film && $0.id != selected && !$0.isInsidePicture
+        && ["subrip", "mov_text", "webvtt", "text", "ass", "ssa"].contains($0.codec)
     }
+    return embedded
+      + externalSubtitles.compactMap { track in
+        guard track.cues != nil, track.track.id != externalChoice else { return nil }
+        return track.track
+      }
   }
 
-  /// A second language, with its own time offset. The host chooses where to draw it.
+  /// A second language, with its own time offset. PlayerView shows it above the primary subtitles.
   public var secondarySubtitleTrack: MediaTrack? {
-    get { secondary?.track }
+    get { subtitleTracks.first { $0.id == secondaryChoice } }
     set {
-      secondaryChoice = availableSecondarySubtitles.first { $0.id == newValue?.id }?.id
+      let choice = availableSecondarySubtitles.first { $0.id == newValue?.id }?.id
+      guard choice != secondaryChoice else { return }
+      let wasEmbedded = secondaryChoice?.isExternal == false
+      secondaryChoice = choice
+      if wasEmbedded || choice?.isExternal == false { selectSecondSubtitle() }
       showExternalCues()
       updateWindowText()
     }
@@ -288,13 +303,25 @@ public final class Player {
   /// Positive values show the second language later.
   public var secondarySubtitleDelay: TimeInterval = 0 {
     didSet {
+      if secondaryChoice?.isExternal == false { selectSecondSubtitle() }
       showExternalCues()
       updateWindowText()
     }
   }
 
   /// The text in the second language at the current position.
-  public private(set) var secondaryCues: [XVPCue] = []
+  public var secondaryCues: [XVPCue] {
+    guard secondaryChoice?.isExternal == false else { return secondExternalCues }
+    return (route as? EngineRoute)?.secondCues ?? classic?.secondaryCues ?? []
+  }
+
+  private func selectSecondSubtitle() {
+    let index = secondaryChoice.flatMap { $0.isExternal ? nil : $0.index }
+    (route as? EngineRoute)?.selectSecondSubtitle(index, delay: secondarySubtitleDelay)
+    (route as? ClassicRoute)?.selectSecondSubtitle(index, delay: secondarySubtitleDelay)
+  }
+
+  private var secondExternalCues: [XVPCue] = []
   private var secondaryChoice: MediaTrack.ID?
   private var secondary: ExternalSubtitles? {
     guard let secondaryChoice else { return nil }
@@ -1645,7 +1672,7 @@ public final class Player {
 
   private func showExternalCues() {
     let lines = secondary?.timeline?.active(at: clock.time - secondarySubtitleDelay) ?? []
-    if secondaryCues != lines { secondaryCues = lines }
+    if secondExternalCues != lines { secondExternalCues = lines }
     let cues = external?.timeline?.active(at: clock.time - subtitleDelay) ?? []
     if externalCues != cues { externalCues = cues }
   }
@@ -1720,7 +1747,7 @@ public final class Player {
     let bitmap = ["hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle"]
     let text = track.map { !bitmap.contains($0.codec) } ?? false
     let small = pictureInPicture.isActive
-    guard external?.pictures != nil || (small && (text || secondary != nil)) else {
+    guard external?.pictures != nil || (small && (text || secondaryChoice != nil)) else {
       setWindowText(nil)
       return
     }
@@ -1729,6 +1756,7 @@ public final class Player {
     lines.primary = external?.timeline
     lines.delay = subtitleDelay
     lines.secondary = small ? secondary?.timeline : nil
+    lines.embeddedSecondary = small && secondaryChoice?.isExternal == false
     lines.secondaryDelay = secondarySubtitleDelay
     setWindowText(lines)
   }

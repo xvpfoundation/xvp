@@ -328,14 +328,15 @@ final class Outputs {
     }
   }
 
-  /// Drop what is not shown yet. The picture on the screen stays.
-  func flush(_ lane: Lane) {
+  /// Drop what is not shown yet. A paused layer can ignore a replacement with
+  /// new captions at the same time if it keeps the old picture.
+  func flush(_ lane: Lane, replacingCaptions: Bool = false) {
     stopAsking(lane)
     switch lane {
     case .picture:
       needsDrawing = false
       best = nil
-      flushPictures(keepsLast: true)
+      flushPictures(keepsLast: !replacingCaptions || speed != 0)
     case .sound:
       let hadSound = soundEnd != nil
       soundEnd = nil

@@ -11,6 +11,7 @@ struct WindowText: Sendable {
   var primary: CaptionTimeline?
   var delay: Double = 0
   var secondary: CaptionTimeline?
+  var embeddedSecondary = false
   var secondaryDelay: Double = 0
   var ink: UInt32 = 0xffff_ffff
   var background: UInt32 = 0xc800_0000
@@ -34,12 +35,15 @@ final class WindowCaptions {
 
   /// The reader has decoded the frame already. Leave it untouched when there is
   /// no line to show, and copy it before drawing if the decoder can refer to it.
-  func copy(_ picture: CMSampleBuffer, cues: CaptionTimeline, composited: Bool) -> CMSampleBuffer {
+  func copy(
+    _ picture: CMSampleBuffer, cues: CaptionTimeline, second: CaptionTimeline? = nil,
+    composited: Bool
+  ) -> CMSampleBuffer {
     let time = picture.presentationTimeStamp.seconds
     let embedded =
       text.pictures == nil && text.primary == nil && !composited
       ? cues.active(at: time - text.delay).map(\.text).joined(separator: "\n") : ""
-    let mask = draw(at: time, embedded: embedded)
+    let mask = draw(at: time, embedded: embedded, second: text.embeddedSecondary ? second : nil)
     let visible = mask.pictures.map { xvp_apple_v1_sup_visible($0, mask.seconds) != 0 } ?? false
     guard mask.pixels != nil || visible, let pixels = picture.imageBuffer else { return picture }
     if pool == nil { pool = xvp_apple_v1_window_open() }
@@ -47,17 +51,22 @@ final class WindowCaptions {
     return withExtendedLifetime((self, pixels)) {
       let raw = Unmanaged.passUnretained(pixels).toOpaque()
       guard
-        let result = xvp_apple_v1_window_picture(pool, raw, time, picture.duration.seconds, mask)
+        let result = xvp_apple_v1_window_positioned_picture(
+          pool, raw, time, picture.duration.seconds, mask, composited && text.primary == nil ? 1 : 0
+        )
       else { return picture }
       return Unmanaged<CMSampleBuffer>.fromOpaque(result).takeRetainedValue()
     }
   }
 
-  func draw(at time: Double, embedded: String) -> XVPCaptionMask {
+  func draw(at time: Double, embedded: String, second: CaptionTimeline? = nil) -> XVPCaptionMask {
     let primary = text.primary?.active(at: time - text.delay).map(\.text).joined(separator: "\n")
-    let secondary = text.secondary?.active(at: time - text.secondaryDelay).map(\.text) ?? []
-    let fallback = text.pictures == nil ? embedded : ""
-    let lines = ([primary ?? fallback] + secondary).filter { !$0.isEmpty }.joined(separator: "\n")
+    let secondary =
+      (text.secondary ?? second)?.active(at: time - text.secondaryDelay).map(\.text) ?? []
+    let fallback =
+      (text.pictures == nil && primary == nil) || text.embeddedSecondary ? embedded : ""
+    let lines = ([primary ?? "", fallback] + secondary).filter { !$0.isEmpty }.joined(
+      separator: "\n")
     if last != lines {
       last = lines
       pixels = nil

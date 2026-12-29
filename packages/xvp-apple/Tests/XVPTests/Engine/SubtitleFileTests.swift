@@ -22,6 +22,37 @@ import Testing
     }
   }
 
+  @Test(arguments: [PlaybackRoute.engine, .reader], ["mkv", "mp4"])
+  func twoLanguagesFromOneFilm(route: PlaybackRoute, format: String) async throws {
+    let file = try #require(Bundle.module.url(forResource: "Bilingual", withExtension: format))
+    var options = PlaybackOptions()
+    options.route = route
+    try await player.open(file, options: options)
+    let tracks = player.subtitleTracks
+    try #require(tracks.count == 2)
+    player.selectedSubtitleTrack = tracks[0]
+    try #require(player.availableSecondarySubtitles == [tracks[1]])
+    player.secondarySubtitleTrack = tracks[1]
+    // The reader draws the first language into each picture.
+    func primary() -> String? { (player.classic?.activeCues ?? player.cues).first?.text }
+    try await wait("both languages") {
+      primary() == "One" && self.player.secondaryCues.first?.text == "Eins"
+    }
+    try await player.seek(to: 3.5)
+    try await wait("after a seek") {
+      primary() == "Two" && self.player.secondaryCues.first?.text == "Zwei"
+    }
+    player.secondarySubtitleDelay = 1
+    try await wait("second language delayed") { self.player.secondaryCues.isEmpty }
+    player.secondarySubtitleDelay = 0
+    try await wait("second language back") { self.player.secondaryCues.first?.text == "Zwei" }
+    player.secondarySubtitleTrack = nil
+    #expect(player.secondaryCues.isEmpty)
+    try await wait("first language remains") {
+      self.player.classic?.options.secondSubtitle == nil && primary() == "Two"
+    }
+  }
+
   private func server() async throws -> MediaServer {
     var files = try await StreamMaker(duration: 3).files()
     files["en.srt"] = Self.words

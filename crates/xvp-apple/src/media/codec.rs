@@ -29,6 +29,7 @@ use xvp_native::contain;
 /// The adapter skipped one damaged packet or frame. Mirrors `DAMAGE` in `decoder.c`.
 const DAMAGE: i32 = 4;
 const PREROLL: i32 = 5;
+const SECOND_SUBTITLE: i32 = 6;
 /// External VideoToolbox failure after the system decoder's own recovery.
 const HARDWARE_LOST: i32 = -21;
 
@@ -75,7 +76,7 @@ fn cue_needed(end: f64, target: f64, delay: f64) -> bool {
 // error, so the first empty or failed decode still reports it instead of EOF.
 fn drain_before_failure(advance: f64, status: i32, code: i32) -> bool {
     advance > 0.
-        && matches!(status, 1..=3)
+        && matches!(status, 1..=3 | SECOND_SUBTITLE)
         && (code == crate::NETWORK
             || u16::try_from(code)
                 .is_ok_and(|http| xvp_core::recovery::request_delay(Some(http), 0).is_some()))
@@ -333,6 +334,7 @@ unsafe extern "C" {
         video: i32,
         audio: i32,
         subtitle: i32,
+        second_subtitle: i32,
         hardware: i32,
         surround: i32,
         audio_lead: f64,
@@ -530,6 +532,7 @@ pub(super) struct Decoder {
     audio: crate::timing::AudioBoundary,
     pitch: Option<Box<pitch::Transposition>>,
     embedded_subtitles: bool,
+    second_delay: Option<f64>,
     compositor: Option<Compositor>,
     /// For a film that a camera took on its side.
     frames: Option<Frames>,
@@ -650,6 +653,7 @@ impl Decoder {
                     .subtitle_track
                     .filter(|_| video && options.document.is_none())
                     .unwrap_or(-1),
+                options.second_subtitle.filter(|_| video).unwrap_or(-1),
                 (options.hardware && !broadcast && !options.tone_map_to_sdr && mode.is_none())
                     .into(),
                 layout,
@@ -684,6 +688,10 @@ impl Decoder {
             audio: Default::default(),
             pitch: (audio && options.pitch_semitones != 0. && !options.inspect)
                 .then(|| Box::new(pitch::Transposition::new(options.pitch_semitones))),
+            second_delay: options
+                .second_subtitle
+                .filter(|_| video)
+                .map(|_| options.second_delay),
             embedded_subtitles: video
                 && options.subtitle_track.is_some()
                 && options.document.is_none(),
@@ -820,6 +828,9 @@ impl Decoder {
         let picture = span.as_ref().map_or(target, |span| span.start);
         let history = self
             .caption_delay()
+            .into_iter()
+            .chain(self.second_delay)
+            .reduce(f64::max)
             .or(self.reader.captions.as_ref().map(|_| 0.));
         let delay = if self.role == Role::Picture {
             0.
@@ -863,6 +874,7 @@ impl Decoder {
         use xvp_core::reverse::{Decision, Window};
         if self.compositor.is_some()
             || self.embedded_subtitles
+            || self.second_delay.is_some()
             || self.reader.captions.is_some()
             || target <= 0.
         {
@@ -1014,7 +1026,10 @@ impl Decoder {
             let mut sample = Sample::default();
             let delay = self.sync.seconds();
             let captions = self.caption_delay().unwrap_or_default();
-            let advance = caption_lookahead(self.reader.input.length.is_some(), captions);
+            let advance = caption_lookahead(
+                self.reader.input.length.is_some(),
+                captions.min(self.second_delay.unwrap_or_default()),
+            );
             // SAFETY: native is uniquely owned by self and sample is writable.
             let status = unsafe {
                 xvp_decoder_next(
@@ -1126,26 +1141,37 @@ impl Decoder {
                         self.pending = Some(sample);
                     }
                 }
-                2 if !sample.text.is_null() && (1..=16384).contains(&sample.size) => {
+                2 | SECOND_SUBTITLE
+                    if !sample.text.is_null() && (1..=16384).contains(&sample.size) =>
+                {
                     // SAFETY: borrowed from the current packet until the next decoder call.
                     let bytes =
                         unsafe { std::slice::from_raw_parts(sample.text, sample.size as usize) };
                     let end = sample.pts + sample.duration;
                     // Send raw times to both displays. They each apply the
                     // correction exactly once, including after a later edit.
-                    if cue_needed(end, target, captions)
+                    let second = status == SECOND_SUBTITLE;
+                    let delay = if second {
+                        self.second_delay.unwrap_or_default()
+                    } else {
+                        captions
+                    };
+                    if cue_needed(end, target, delay)
                         && sample.pts.is_finite()
                         && let Ok(raw) = std::str::from_utf8(bytes)
                     {
-                        if let Some(compositor) = &mut self.compositor {
+                        if !second && let Some(compositor) = &mut self.compositor {
                             compositor.packet(raw, sample.ass != 0, sample.pts, sample.duration);
                         }
                         let Some(text) = xvp_core::captions::packet(raw, sample.ass != 0) else {
                             continue;
                         };
-                        tx.send(super::Event::Caption(super::json(
-                            serde_json::json!({"start":sample.pts,"end":end,"text":text}),
-                        )?))
+                        tx.send(super::Event::Caption(
+                            super::json(
+                                serde_json::json!({"start":sample.pts,"end":end,"text":text}),
+                            )?,
+                            second,
+                        ))
                         .map_err(|_| -5)?;
                     }
                 }

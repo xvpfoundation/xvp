@@ -681,6 +681,9 @@ impl Core {
                 let texts = cues.iter().filter(|cue| cue.picture.is_none());
                 json!({"cues": texts.map(cue).collect::<Vec<_>>()})
             }
+            News::SecondCues(cues) => {
+                json!({"secondCues": cues.iter().map(cue).collect::<Vec<_>>()})
+            }
             News::Date(date) => json!({"date": date.map(Time::as_seconds)}),
             News::Range { start, range } => json!({"metadata": {
                 "start": start.as_seconds(),
@@ -1040,6 +1043,7 @@ fn offered(offer: &Offer) -> Value {
         "pictures": qualities(&offer.pictures),
         "sounds": qualities(&offer.sounds),
         "subtitles": subtitles(&offer.subtitles),
+        "twoSubtitles": offer.two_subtitles,
     })
 }
 
@@ -1187,6 +1191,11 @@ events! {
     });
     /// The viewer chose subtitles, or none.
     xvp_apple_v1_player_subtitle(choice: i32, delay: i64) => Some(Event::Subtitle {
+        choice: usize::try_from(choice).ok(),
+        delay: time(delay).unwrap_or(Time::ZERO),
+    });
+    /// The viewer chose a second language, or none.
+    xvp_apple_v1_player_second_subtitle(choice: i32, delay: i64) => Some(Event::SecondSubtitle {
         choice: usize::try_from(choice).ok(),
         delay: time(delay).unwrap_or(Time::ZERO),
     });
@@ -1531,13 +1540,13 @@ impl CaptionDrawer {
     fn draw(&self, sample: &mut SampleBuffer, at: Time, text: &str) {
         let mask = (self.draw)(self.owner, at.as_seconds(), text.as_bytes().into());
         // SAFETY: The callback lends the mask until this picture is done.
-        unsafe { mask.paint(sample) };
+        unsafe { mask.paint(sample, false) };
     }
 }
 
 impl CaptionMask {
     #[expect(unsafe_code, reason = "the caller lends the mask")]
-    unsafe fn paint(&self, sample: &mut SampleBuffer) {
+    unsafe fn paint(&self, sample: &mut SampleBuffer, above: bool) {
         // SAFETY: The host holds the track as long as the text mask.
         if let Some(track) = unsafe { self.pictures.as_ref() }
             && let Ok(mut track) = track.0.lock()
@@ -1553,7 +1562,7 @@ impl CaptionMask {
         let size = (mask.width as usize, mask.height as usize);
         // SAFETY: The host keeps these rows until the call for this picture returns.
         let pixels = unsafe { slice::from_raw_parts(mask.pixels, size.0 * size.1) };
-        sample.caption(pixels, size, mask.ink, mask.background);
+        sample.caption(pixels, size, mask.ink, mask.background, above);
     }
 }
 
@@ -1578,13 +1587,29 @@ pub unsafe extern "C" fn xvp_apple_v1_window_picture(
     duration: f64,
     mask: CaptionMask,
 ) -> *mut c_void {
+    // SAFETY: The caller lends the same pool, pixels and mask.
+    unsafe { xvp_apple_v1_window_positioned_picture(pool, pixels, at, duration, mask, 0) }
+}
+
+/// # Safety
+/// The same as `xvp_apple_v1_window_picture`. Draw above a language already in the picture.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_window_positioned_picture(
+    pool: *mut sample::Frames,
+    pixels: *const c_void,
+    at: f64,
+    duration: f64,
+    mask: CaptionMask,
+    above: i32,
+) -> *mut c_void {
     let copy = contain(|| {
         let at = Time::from_seconds(at)?;
         let duration = Time::from_seconds(duration)?;
         // SAFETY: The caller lends these exclusively.
         unsafe {
             let mut sample = pool.as_mut()?.copy(pixels, at, duration)?;
-            mask.paint(&mut sample);
+            mask.paint(&mut sample, above != 0);
             Some(sample)
         }
     });

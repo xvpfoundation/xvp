@@ -98,7 +98,7 @@ import XVP
   @ObservationIgnored private var watch: Task<Void, Never>?
   /// The item that has begun, so that its files and its cover were looked for.
   @ObservationIgnored private var begun: PlaybackQueue.Item.ID?
-  @ObservationIgnored var lastSubtitles: MediaTrack.ID?
+  @ObservationIgnored var lastSubtitles: (primary: MediaTrack.ID, secondary: MediaTrack.ID?)?
   @ObservationIgnored var isStepping = false
   /// How the film played before somebody held the button to go fast.
   @ObservationIgnored var calm: (rate: Double, isPlaying: Bool)?

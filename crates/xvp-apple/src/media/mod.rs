@@ -35,7 +35,7 @@ enum Event {
     Challenge,
     Metadata(CString),
     SeekableMetadata(CString),
-    Caption(CString),
+    Caption(CString, bool),
     Screen(f64, CString),
     RadioTitle(f64, CString),
     Timed(CString),
@@ -532,7 +532,8 @@ fn poll(id: u64) -> Output {
             output.timestamp = time;
             output.link = data.into_raw();
         }
-        Some(Ok(Event::Caption(data))) => {
+        Some(Ok(Event::Caption(data, second))) => {
+            output.code = if second { 2 } else { 0 };
             output.kind = 7;
             output.link = data.into_raw();
         }

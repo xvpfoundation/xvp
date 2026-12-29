@@ -4,7 +4,7 @@ import Foundation
 struct MenuLabels {
   let settings, speed, quality, automatic, audio, subtitles, chapters, off, volume: String
   let ad, of, skipAd: String
-  let generated, translation: String
+  let generated, translation, secondLanguage: String
 
   init(_ locale: Locale) {
     let strings = PlaybackStrings(locale)
@@ -14,6 +14,7 @@ struct MenuLabels {
     automatic = strings("menu.automatic")
     audio = strings("menu.audio")
     subtitles = strings("menu.subtitles")
+    secondLanguage = strings("menu.secondLanguage")
     chapters = strings("menu.chapters")
     off = strings("menu.off")
     volume = strings("menu.volume")

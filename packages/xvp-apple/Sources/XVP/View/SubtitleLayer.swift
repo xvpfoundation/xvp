@@ -146,6 +146,15 @@ struct SubtitleLayer: View {
     let style = style(visits)
     let inPicture = player.pictureInPicture.isActive && player.hasWindowText
     GeometryReader { area in
+      if !player.secondaryCues.isEmpty, !inPicture {
+        CaptionOverlay(
+          cues: player.secondaryCues,
+          style: CaptionAppearance(
+            font: style.font, foreground: style.foreground, background: style.background,
+            window: style.window, edge: style.edge, edgeWidth: style.edgeWidth),
+          showsControls: presence.isVisible && presence.hasControls, secondary: true,
+          trailing: covered)
+      }
       if !cues.isEmpty, !inPicture {
         let picture = picture(in: area.size)
         CaptionOverlay(

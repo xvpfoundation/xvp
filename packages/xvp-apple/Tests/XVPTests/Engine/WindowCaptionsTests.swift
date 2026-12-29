@@ -85,6 +85,13 @@ import Testing
     let after = try halves(copy)
     #expect(after[0] == before[0])
     #expect(after[1] != before[1])
+    // The reader already drew the first language at the bottom.
+    let second = WindowCaptions(WindowText(embeddedSecondary: true))
+    let both = second.copy(
+      sample, cues: CaptionTimeline(), second: try await lines("German"), composited: true)
+    let added = try halves(try #require(both.imageBuffer))
+    #expect(added[0] != before[0])
+    #expect(added[1] == before[1])
     let untouched = try halves(original)
     #expect(untouched == before)
   }

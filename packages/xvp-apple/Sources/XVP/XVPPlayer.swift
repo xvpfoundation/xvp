@@ -1319,11 +1319,39 @@ public final class XVPPlayer {
     updateSecondary()
   }
 
+  func selectSubtitles(_ primary: Int?, second: Int?, delay: TimeInterval) {
+    guard software != nil else { return }
+    let first = primary.map { Int32(clamping: $0) }
+    let other = second.map { Int32(clamping: $0) }
+    guard
+      first != options.subtitleTrack || other != options.secondSubtitle
+        || delay != secondarySubtitleDelay
+    else { return }
+    if isReversing { takeLocalControl() }
+    setSubtitle(first)
+    secondarySubtitleDelay = delay
+    options.secondSubtitle = other
+    options.secondDelay = other == nil ? nil : secondarySubtitleDelay
+    seekID = UUID()
+    restartSoftware(at: requestedPosition ?? currentTime)
+  }
+
+  private func setSubtitle(_ id: Int32?) {
+    captionService = nil
+    captionServices = []
+    options.broadcastCaptions = false
+    options.subtitleTrack = id
+    external = nil
+    externalData = nil
+  }
+
   private func updateSecondary() {
-    guard secondaryTrack != nil || !secondaryCues.isEmpty else { return }
+    let embedded = options.secondSubtitle == nil ? nil : software?.secondCaptions
+    let timeline = secondaryTrack ?? embedded
+    guard timeline != nil || !secondaryCues.isEmpty else { return }
     let cues =
       connection == nil
-      ? [] : secondaryTrack?.active(at: currentTime - secondarySubtitleDelay) ?? []
+      ? [] : timeline?.active(at: currentTime - secondarySubtitleDelay) ?? []
     if secondaryCues != cues { secondaryCues = cues }
   }
 
@@ -1403,12 +1431,7 @@ public final class XVPPlayer {
     } else if kind == .audio {
       options.audioTrack = id
     } else {
-      captionService = nil
-      captionServices = []
-      options.broadcastCaptions = false
-      options.subtitleTrack = id
-      external = nil
-      externalData = nil
+      setSubtitle(id)
     }
     restartSoftware(at: isLive ? 0 : (requestedPosition ?? currentTime))
     try await awaitRestart()

@@ -346,6 +346,8 @@ void xvp_apple_v1_player_select(XVPPlayerCore *player, XVPMoment moment, XVPLane
 // A choice of -1 turns subtitles off.
 void xvp_apple_v1_player_subtitle(XVPPlayerCore *player, XVPMoment moment, int32_t choice,
                                   int64_t delay);
+void xvp_apple_v1_player_second_subtitle(XVPPlayerCore *player, XVPMoment moment, int32_t choice,
+                                         int64_t delay);
 void xvp_apple_v1_player_preview(XVPPlayerCore *player, XVPMoment moment, int64_t at);
 void xvp_apple_v1_player_prefer(XVPPlayerCore *player, XVPMoment moment,
                                 const XVPPlayerPreferences *preferences);
@@ -490,6 +492,8 @@ typedef struct XVPCaptionPool XVPCaptionPool;
 XVPCaptionPool *xvp_apple_v1_window_open(void);
 void *xvp_apple_v1_window_picture(XVPCaptionPool *pool, const void *pixels, double at,
                                   double duration, XVPCaptionMask mask);
+void *xvp_apple_v1_window_positioned_picture(XVPCaptionPool *pool, const void *pixels, double at,
+                                             double duration, XVPCaptionMask mask, int32_t above);
 void xvp_apple_v1_window_close(XVPCaptionPool *pool);
 // The next picture of the last preview, in decoding order. It is always encoded. The text of
 // the order says how to hold it: flip it left to right if it is mirrored, and then turn it

@@ -89,6 +89,8 @@ public struct XVPOptions: Encodable, Sendable {
   public var externalAudio: URL?
   /// Demuxer stream index for embedded subtitles. Nil disables them.
   public var subtitleTrack: Int32?
+  var secondSubtitle: Int32?
+  var secondDelay: TimeInterval?
   /// Read in-band CEA-608 and CEA-708 service changes using the CPU video decoder.
   /// Select a discovered service on the player to show it in the SwiftUI overlay.
   public var broadcastCaptions = false
@@ -115,7 +117,7 @@ public struct XVPOptions: Encodable, Sendable {
       || equalizer != nil || audioMix != nil
       || picture?.isNeutral == false || toneMapToSDR || fieldProcessing != nil
       || externalAudio != nil || !headers.isEmpty || videoTrack != nil || audioTrack != nil
-      || subtitleTrack != nil || broadcastCaptions
+      || subtitleTrack != nil || secondSubtitle != nil || broadcastCaptions
       || surround
       || requestTimeoutMs != nil || videoBitrate != 0 || !audioLanguage.isEmpty
   }

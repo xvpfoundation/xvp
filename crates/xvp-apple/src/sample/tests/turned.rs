@@ -298,7 +298,7 @@ fn text_in_the_small_window_only_changes_the_caption_band() {
     let time = frame.span();
     frame
         .0
-        .caption(&[255; 64 * 8], (64, 8), 0xffffffff, 0xcc000000);
+        .caption(&[255; 64 * 8], (64, 8), 0xffffffff, 0xcc000000, false);
     let after = frame.light().unwrap();
     assert_eq!(frame.span(), time);
     assert_eq!(&after[..before.len() / 2], &before[..before.len() / 2]);

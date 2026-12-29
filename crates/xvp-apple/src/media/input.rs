@@ -120,6 +120,8 @@ pub(super) struct Options {
     #[serde(skip)]
     pub sync: Arc<crate::timing::AudioDelay>,
     pub subtitle_track: Option<i32>,
+    pub second_subtitle: Option<i32>,
+    pub second_delay: f64,
     pub broadcast_captions: bool,
     pub hardware: bool,
     pub surround: bool,
@@ -158,6 +160,7 @@ impl Options {
             || self.audio_track.is_some()
             || self.external_audio.is_some()
             || self.subtitle_track.is_some()
+            || self.second_subtitle.is_some()
             || self.broadcast_captions
             || self.surround
             || self.request_timeout_ms.is_some()

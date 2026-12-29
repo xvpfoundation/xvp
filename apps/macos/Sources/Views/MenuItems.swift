@@ -33,9 +33,34 @@ struct SubtitleItems: View {
       }
     }
     .pickerStyle(.inline)
+    if player.selectedSubtitleTrack != nil, !player.availableSecondarySubtitles.isEmpty {
+      SecondarySubtitlePicker(player: player).pickerStyle(.menu)
+    }
     Button(String(localized: .macAddSubtitles)) { Task { await session.pickSubtitles() } }
     Button(String(localized: .macCaptionLink)) { session.asksForCaptionURL = true }
       .disabled(session.downloadingCaptions)
+  }
+}
+
+struct SecondarySubtitlePicker: View {
+  let player: Player
+
+  var body: some View {
+    Picker(
+      String(localized: .macSecondarySubtitles),
+      selection: Binding {
+        player.secondarySubtitleTrack?.id
+      } set: { id in
+        player.secondarySubtitleTrack = player.availableSecondarySubtitles.first {
+          $0.id == id
+        }
+      }
+    ) {
+      Text(.macOff).tag(Optional<MediaTrack.ID>.none)
+      ForEach(player.availableSecondarySubtitles) { track in
+        Text(track.title(in: player.subtitleTracks)).tag(Optional(track.id))
+      }
+    }
   }
 }
 

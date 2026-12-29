@@ -31,6 +31,11 @@ private struct MenuContent: View {
     TrackPicker(
       title: labels.subtitles, symbol: "captions.bubble", none: labels.off,
       tracks: player.subtitleTracks, selection: $player.selectedSubtitleTrack)
+    if player.selectedSubtitleTrack != nil {
+      TrackPicker(
+        title: labels.secondLanguage, symbol: "captions.bubble", none: labels.off,
+        tracks: player.availableSecondarySubtitles, selection: $player.secondarySubtitleTrack)
+    }
     if player.audioTracks.count > 1 {
       TrackPicker(
         title: labels.audio, symbol: "waveform", none: nil, tracks: player.audioTracks,

@@ -19,6 +19,8 @@ import Observation
   /// What the reader heard about that. Somebody who uses the older player can change the
   /// sound as well, and that counts until the player wants something new.
   @ObservationIgnored private var toldSound: SoundChange
+  @ObservationIgnored private var changingSubtitles: Task<Void, Never>?
+  @ObservationIgnored private var secondSubtitle: (index: Int?, delay: TimeInterval) = (nil, 0)
   @ObservationIgnored private var changingDelay: Task<Void, Never>?
   @ObservationIgnored private var nextDelay = ContinuousClock.now
   /// The reader leaves the cover out while it plays.
@@ -308,8 +310,33 @@ import Observation
       choices[kind] = kind == .subtitles ? nil : track
       return system.choose(track?.index, of: kind)
     }
+    if kind == .subtitles, let track {
+      guard track.kind == kind, tracks.contains(where: { $0.id == track }) else { return }
+    }
     choices[kind] = track
+    if kind == .subtitles, player.software != nil, !player.isLive, media?.dash == nil,
+      player.options.mode != .progressive
+    {
+      changeSubtitles()
+      return
+    }
     tasks.append(Task { [player] in try? await player.select(track, of: kind) })
+  }
+
+  func selectSecondSubtitle(_ index: Int?, delay: TimeInterval) {
+    secondSubtitle = (index, delay)
+    changeSubtitles()
+  }
+
+  // Restarting the reader clears its inventory. Apply both choices in one restart.
+  private func changeSubtitles() {
+    guard changingSubtitles == nil else { return }
+    changingSubtitles = Task { [weak self] in
+      guard let self, !Task.isCancelled else { return }
+      changingSubtitles = nil
+      player.selectSubtitles(
+        choices[.subtitles]?.index, second: secondSubtitle.index, delay: secondSubtitle.delay)
+    }
   }
 
   /// Choose a track, and come back once it plays.
@@ -463,6 +490,7 @@ import Observation
 
   func close() {
     previewing?.cancel()
+    changingSubtitles?.cancel()
     changingDelay?.cancel()
     coverSearch?.cancel()
     for task in tasks { task.cancel() }

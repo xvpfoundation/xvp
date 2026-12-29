@@ -50,7 +50,14 @@ fn draw(picture: &Picture, surface: &mut Surface<'_>) {
 impl SampleBuffer {
     /// A coverage mask from Core Text, laid out on a 640 point wide picture.
     /// Use the same color conversion and paper white as picture subtitles.
-    pub fn caption(&mut self, mask: &[u8], size: (usize, usize), ink: u32, background: u32) {
+    pub fn caption(
+        &mut self,
+        mask: &[u8],
+        size: (usize, usize),
+        ink: u32,
+        background: u32,
+        above: bool,
+    ) {
         let (w, h) = size;
         if w == 0 || h == 0 || w > 640 || h > 320 || mask.len() != w * h {
             return;
@@ -69,7 +76,12 @@ impl SampleBuffer {
         let width = (w as f64 * scale).round() as usize;
         let height = (h as f64 * scale).round() as usize;
         let x = (surface.width - width) / 2;
-        let y = surface.height - height - surface.height / 12;
+        let margin = surface.height / 12;
+        let y = if above {
+            margin
+        } else {
+            surface.height - height - margin
+        };
         let colors: [u32; 256] = std::array::from_fn(|i| {
             let foreground = ink.to_be_bytes();
             let behind = background.to_be_bytes();

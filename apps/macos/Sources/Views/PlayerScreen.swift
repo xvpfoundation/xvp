@@ -103,18 +103,6 @@ private struct PictureArea: View {
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(session.title)
       .accessibilityHidden(session.isMusic)
-      .overlay(alignment: .top) {
-        if !session.player.pictureInPicture.isActive, !session.player.secondaryCues.isEmpty {
-          let style =
-            look.followsSystem ? SubtitleStyle.system(size: letters) : look.style(size: letters)
-          Text(session.player.secondaryCues.map(\.text).joined(separator: "\n"))
-            .font(style.font).foregroundStyle(style.foreground).multilineTextAlignment(.center)
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(.black.opacity(0.75), in: .rect(cornerRadius: 6))
-            .padding(.horizontal, 16).padding(.top, session.chrome.isVisible ? 48 : 16)
-            .padding(.trailing, covered).allowsHitTesting(false)
-        }
-      }
       .overlay(alignment: .bottom) {
         SubtitleTranslation(session: session)
           .padding(.bottom, inset + letters * 1.5).padding(.trailing, covered)

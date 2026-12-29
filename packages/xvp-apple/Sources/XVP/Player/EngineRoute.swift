@@ -44,9 +44,11 @@ import VideoToolbox
   private(set) var timeline: MediaTimeline?
   private(set) var info = MediaInfo()
   private(set) var tracks: [MediaTrack] = []
+  private(set) var twoSubtitles = false
   private(set) var playing: [MediaTrack.Kind: MediaTrack.ID] = [:]
   private(set) var chosen: [MediaTrack.Kind: MediaTrack.ID] = [:]
   private(set) var cues: [XVPCue] = []
+  private(set) var secondCues: [XVPCue] = []
   private(set) var buffered: [Range<TimeInterval>] = []
   private(set) var dateRanges: [DateRange] = []
   private(set) var pictureFormat: PictureFormat?
@@ -177,11 +179,14 @@ import VideoToolbox
     case .date(let date):
       startDate = date
       timeline?.startDate = date
-    case .offer(let offer): tracks = offer.tracks
+    case .offer(let offer):
+      tracks = offer.tracks
+      twoSubtitles = offer.twoSubtitles == true
     case .chosen(let lane, let index):
       let kind = lane == .picture ? MediaTrack.Kind.video : .audio
       playing[kind] = MediaTrack.ID(kind: kind, index: index)
     case .cues(let cues): self.cues = cues
+    case .secondCues(let cues): secondCues = cues
     case .metadata(let metadata):
       if let range = DateRange(metadata) { add(range) }
       if early != nil { early?.append(metadata) } else { report(.metadata(metadata)) }
@@ -354,6 +359,11 @@ import VideoToolbox
     guard text != nil || hasWindowText else { return }
     hasWindowText = text != nil
     perform { $0.setWindowText(text, $1) }
+  }
+
+  func selectSecondSubtitle(_ index: Int?, delay: TimeInterval) {
+    let delay = MediaTime(seconds: delay) ?? .zero
+    perform { $0.selectSecondSubtitle(index, delay: delay, $1) }
   }
 
   func setSubtitleDelay(_ delay: TimeInterval) {
