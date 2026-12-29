@@ -1,4 +1,4 @@
-<h1 align="center">
+<h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="brand/svg/lockup-on-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="brand/svg/lockup-on-light.svg">
@@ -6,48 +6,48 @@
   </picture>
 </h1>
 
-<p align="center"><strong>An open source video player for the web, Apple platforms and Android.</strong></p>
+[![Check](https://github.com/xvpfoundation/xvp/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/xvpfoundation/xvp/actions/workflows/check.yml?query=branch%3Amain)
+[![Engine coverage](https://img.shields.io/codecov/c/github/xvpfoundation/xvp?label=engine%20coverage)](https://app.codecov.io/gh/xvpfoundation/xvp)
+[![Release](https://img.shields.io/github/v/release/xvpfoundation/xvp)](https://github.com/xvpfoundation/xvp/releases)
+[![License](https://img.shields.io/github/license/xvpfoundation/xvp)](LICENSE)
 
-<p align="center">
-  <a href="https://github.com/xvpfoundation/xvp/actions/workflows/check.yml?query=branch%3Amain"><img alt="Check" src="https://github.com/xvpfoundation/xvp/actions/workflows/check.yml/badge.svg?branch=main"></a>
-  <a href="https://app.codecov.io/gh/xvpfoundation/xvp"><img alt="Engine coverage" src="https://img.shields.io/codecov/c/github/xvpfoundation/xvp?label=engine%20coverage"></a>
-  <a href="https://github.com/xvpfoundation/xvp/releases"><img alt="Release" src="https://img.shields.io/github/v/release/xvpfoundation/xvp"></a>
-  <a href="https://www.npmjs.com/package/xvp-web"><img alt="npm" src="https://img.shields.io/npm/v/xvp-web"></a>
-  <a href="https://central.sonatype.com/namespace/com.xvpfoundation.xvp"><img alt="Maven Central" src="https://img.shields.io/maven-central/v/com.xvpfoundation.xvp/xvp-android"></a>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/xvpfoundation/xvp"></a>
-</p>
+**XVP is an open source video player for the web, Apple devices and Android.**
 
-XVP plays local files and network streams. One engine, written in Rust, runs in five players and in three SDKs that put the same playback into your own app.
+Play MP4, MOV, Matroska, WebM and AVI files or stream live and on-demand video over HLS, DASH and Smooth Streaming.
 
-**[Get the apps and SDKs](https://github.com/xvpfoundation/xvp/releases)** or [try it in your browser](https://xvp.app/).
+[**Try the demo**](https://xvpfoundation.com/) · [Download XVP](https://xvpfoundation.com/downloads/) · [Documentation](docs/README.md) · [Coding agents](https://xvpfoundation.com/docs/agents/) · [Benchmarks](https://xvpfoundation.com/benchmarks/)
 
-| Platform | Needs                        | Player                   | SDK                                      |
-| -------- | ---------------------------- | ------------------------ | ---------------------------------------- |
-| Web      | A browser with WebAssembly   | [Web](apps/web/)         | [TypeScript](packages/xvp-web/README.md) |
-| iOS      | iOS 18                       | [iOS](apps/ios/)         | [Swift](packages/xvp-apple/README.md)    |
-| macOS    | macOS 15, Apple silicon      | [macOS](apps/macos/)     | [Swift](packages/xvp-apple/README.md)    |
-| tvOS     | tvOS 18                      | [tvOS](apps/tvos/)       | [Swift](packages/xvp-apple/README.md)    |
-| Android  | Android 8.0, ARM64 or x86-64 | [Android](apps/android/) | [Kotlin](packages/xvp-android/README.md) |
+Drop a video and its subtitles into [xvp.app](https://xvp.app/) to play them without uploading anything.
 
-It plays HLS, DASH, Smooth Streaming, MP4, MOV, Matroska, WebM and AVI with its own readers. FFmpeg covers rarer formats. What decodes depends on the platform and the device, and each SDK guide lists the limits. Interfaces can change before 1.0, so pin the exact version.
+## Add XVP to your app
+
+[![npm](https://img.shields.io/npm/v/xvp-web)](https://www.npmjs.com/package/xvp-web)
+[![Maven Central](https://img.shields.io/maven-central/v/com.xvpfoundation.xvp/xvp-android)](https://central.sonatype.com/namespace/com.xvpfoundation.xvp)
+[![Swift versions](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fxvpfoundation%2Fxvp%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/xvpfoundation/xvp)
+[![Swift platforms](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fxvpfoundation%2Fxvp%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/xvpfoundation/xvp)
+
+The three SDKs and five players share one [Rust engine](ARCHITECTURE.md). Use the built-in controls or bring your own.
+
+| SDK guide                                | Requirements                                  | Example apps                                                 |
+| ---------------------------------------- | --------------------------------------------- | ------------------------------------------------------------ |
+| [TypeScript](packages/xvp-web/README.md) | Browser with WebAssembly                      | [Web](apps/web/)                                             |
+| [Swift](packages/xvp-apple/README.md)    | iOS 18+, macOS 15+ on Apple silicon, tvOS 18+ | [iOS](apps/ios/) · [macOS](apps/macos/) · [tvOS](apps/tvos/) |
+| [Kotlin](packages/xvp-android/README.md) | Android 8.0+ on ARM64 or x86-64               | [Android](apps/android/)                                     |
+
+[Features](https://xvpfoundation.com/platforms/features/) and [format support](https://xvpfoundation.com/formats/) vary by platform. APIs can change before 1.0, so pin the exact SDK version.
 
 ## Build from source
 
-Install the [tools](docs/development.md), then start a player from the root of the repository:
+For the web player, [install the tools](docs/development.md#web-build) and run these commands from the repository root.
 
-| Player       | Command                                                                       |
-| ------------ | ----------------------------------------------------------------------------- |
-| Web          | `npm ci && bash script/fetch-codecs.sh && npm run dev`                        |
-| macOS        | `./script/build_and_run.sh`                                                   |
-| iOS and tvOS | `cargo xtask apple`, then open the Xcode project in `apps/ios` or `apps/tvos` |
-| Android      | `gradle -p packages/xvp-android :player:installDebug`                         |
+```sh
+npm ci
+bash script/fetch-codecs.sh
+npm run dev
+```
 
-## Read more
-
-- [Documentation](docs/README.md): guides for the SDKs, development and testing
-- [Architecture](ARCHITECTURE.md): how the platforms share one engine
-- [Contributing](CONTRIBUTING.md): report a problem or send a change
+[Build a native player](apps/README.md) · [Test playback in the lab](lab/README.md) · [Contribute](CONTRIBUTING.md)
 
 ## License
 
-XVP is under the [MIT License](LICENSE) unless a file says otherwise. The [codec worker](codecs/worker.c) is under the [LGPL 2.1 or later](LICENSES/LGPL-2.1-or-later.txt). Third-party components keep their own licenses. Before you distribute a browser build, read the [codec checklist](codecs/DISTRIBUTION.md).
+XVP uses the [MIT License](LICENSE) unless otherwise noted. The [codec worker](codecs/worker.c) uses [LGPL 2.1 or later](LICENSES/LGPL-2.1-or-later.txt). Third-party licenses still apply. Read the [codec checklist](codecs/DISTRIBUTION.md) before distributing a browser build.
