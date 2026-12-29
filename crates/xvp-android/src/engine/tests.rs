@@ -1000,17 +1000,78 @@ fn both_languages_in_one_film_reach_the_view() {
 }
 
 #[test]
+fn a_seek_never_pairs_the_new_words_with_a_file_at_the_old_time() {
+    let mut desk = Desk::new();
+    let address = "file:///Bilingual.mp4";
+    desk.files.insert(address.into(), file("Bilingual.mp4"));
+    let mut film = opening(1, address);
+    film.scripts.push(Script {
+        address: "file:///words.srt".into(),
+        ..Script::default()
+    });
+    let words = "1\n00:00:00,000 --> 00:00:02,000\nUno\n\n2\n00:00:03,000 --> 00:00:05,000\nDos\n";
+    desk.files
+        .insert(film.scripts[0].address.clone(), words.into());
+    desk.send(Command::Open(Box::new(film)));
+    desk.send(Command::Subtitles {
+        choice: Some(Some(0)),
+        second: Some(2),
+        delay: Time::ZERO,
+    });
+    desk.run(200);
+    desk.send(Command::Seek {
+        number: 2,
+        to: ms(3500),
+    });
+    desk.run(200);
+    let cues = desk.heard(1, 7);
+    let frames: Vec<_> = cues
+        .iter()
+        .map(|bytes| String::from_utf8_lossy(bytes))
+        .collect();
+    assert!(
+        frames
+            .iter()
+            .any(|frame| frame.contains("One") && frame.contains("Uno"))
+    );
+    assert!(
+        frames
+            .iter()
+            .any(|frame| frame.contains("Two") && frame.contains("Dos"))
+    );
+    for frame in frames {
+        assert!(
+            !(frame.contains("One") && frame.contains("Dos")),
+            "{frame:?}"
+        );
+        assert!(
+            !(frame.contains("Two") && frame.contains("Uno")),
+            "{frame:?}"
+        );
+    }
+}
+
+#[test]
 fn two_caption_services_share_the_picture_of_a_stream() {
     let mut desk = Desk::new();
     let master = b"#EXTM3U
 #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"English\",URI=\"english.m3u8\"
 #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"s\",NAME=\"Words\",URI=\"words.m3u8\"
+#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"s\",NAME=\"Deutsch\",LANGUAGE=\"de\",URI=\"texte.m3u8\"
 #EXT-X-MEDIA:TYPE=CLOSED-CAPTIONS,GROUP-ID=\"cc\",NAME=\"English\",INSTREAM-ID=\"CC1\"
 #EXT-X-MEDIA:TYPE=CLOSED-CAPTIONS,GROUP-ID=\"cc\",NAME=\"French\",INSTREAM-ID=\"SERVICE1\"
 #EXT-X-STREAM-INF:BANDWIDTH=68355,CODECS=\"avc1.4d400c,mp4a.40.2\",AUDIO=\"a\",SUBTITLES=\"s\",CLOSED-CAPTIONS=\"cc\"
 low.m3u8";
     let address = "https://example.com/master.m3u8";
     desk.files.insert(address.into(), master.to_vec());
+    for (from, to) in [("words.m3u8", "texte.m3u8"), ("words.vtt", "texte.vtt")] {
+        let contents = String::from_utf8(file(&format!("stream/{from}"))).unwrap();
+        let words = contents
+            .replace("words.vtt", "texte.vtt")
+            .replace("Two birds at sea", "Zwei Vögel");
+        desk.files
+            .insert(format!("https://example.com/{to}"), words.into_bytes());
+    }
     for name in [
         "low.m3u8",
         "low.mp4",
@@ -1038,7 +1099,7 @@ low.m3u8";
     desk.send(Command::Open(Box::new(start)));
     let tracks = &desk.engine.show.as_ref().unwrap().texts;
     let find = |name| tracks.iter().position(|t| t.label == name).unwrap();
-    let [cc1, service, words] = ["English", "French", "Words"].map(find);
+    let [cc1, service, words, german] = ["English", "French", "Words", "Deutsch"].map(find);
     let mut show = |first, second| {
         desk.send(Command::Subtitles {
             choice: Some(Some(first)),
@@ -1055,7 +1116,57 @@ low.m3u8";
     assert_eq!(show(service, Some(cc1)), ["Bonjour", "Hi"]);
     assert_eq!(show(service, None), ["Bonjour", ""]);
     assert_eq!(show(words, Some(service)), ["Two birds at sea", "Bonjour"]);
-    assert_eq!(show(cc1, Some(words)), ["Hi", ""]);
+    assert_eq!(show(cc1, Some(words)), ["Hi", "Two birds at sea"]);
+    assert_eq!(
+        show(words, Some(german)),
+        ["Two birds at sea", "Zwei Vögel"]
+    );
+    assert_eq!(
+        show(german, Some(words)),
+        ["Zwei Vögel", "Two birds at sea"]
+    );
+    assert_eq!(show(german, None), ["Zwei Vögel", ""]);
+    assert_eq!(show(words, Some(words)), ["Two birds at sea", ""]);
+}
+
+#[test]
+fn each_pair_of_disc_subtitles_survives_switching_and_a_seek() {
+    let mut desk = Desk::new();
+    let address = "file:///Signs.mkv";
+    desk.files.insert(address.into(), file("Signs.mkv"));
+    let mut start = opening(1, address);
+    start.start = Some(ms(6000));
+    desk.send(Command::Open(Box::new(start)));
+    let pictures = |desk: &Desk| {
+        desk.engine
+            .show
+            .as_ref()
+            .unwrap()
+            .cues
+            .each_ref()
+            .map(|lane| lane.iter().filter(|cue| cue.picture.is_some()).count())
+    };
+    for (round, (first, second)) in [(0, 1), (2, 0), (1, 2)].into_iter().enumerate() {
+        let choose = |second| Command::Subtitles {
+            choice: Some(Some(first)),
+            second,
+            delay: Time::ZERO,
+        };
+        desk.send(choose(Some(second)));
+        desk.run(200);
+        assert_eq!(pictures(&desk), [1, 1]);
+        for (n, to) in [0, 6000].into_iter().enumerate() {
+            desk.send(Command::Seek {
+                number: (2 + 2 * round + n) as u32,
+                to: ms(to),
+            });
+            desk.run(200);
+            assert_eq!(pictures(&desk), if to == 0 { [0, 0] } else { [1, 1] });
+        }
+        desk.send(choose(None));
+        desk.run(200);
+        assert_eq!(pictures(&desk), [1, 0]);
+    }
 }
 
 #[test]

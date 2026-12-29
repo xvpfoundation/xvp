@@ -28,6 +28,31 @@ class DrawnSubtitlesTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
+    @Test
+    fun twoPictureTracksAreReadableAtTheSameTime(): Unit = runBlocking {
+        val view = show()
+        XvpPlayer(stage.activity).use { player ->
+            instrumentation.runOnMainSync { view.player = player }
+            player.open(Media("file:///android_asset/Signs.mkv", start = 6.seconds))
+            withTimeout(20.seconds) {
+                val tracks = player.state.first { it.isReady }.tracks.subtitles
+                assertEquals(listOf("en", "de", "fr"), tracks.map { it.language })
+                for (i in tracks.indices) {
+                    player.selectSubtitles(tracks[i])
+                    player.selectSecondSubtitles(tracks[(i + 1) % tracks.size])
+                    val both = player.cues.first { it.size == 2 }
+                    assertEquals(listOf(false, true), both.map { it.isSecond })
+                    assertTrue(both.all { it.picture != null })
+                    assertTrue(awaitYellow(view, isThere = true).isYellow())
+                    assertTrue(awaitYellow(view, isThere = true, above = true).isYellow())
+                    player.selectSecondSubtitles(null)
+                    player.cues.first { it.size == 1 }
+                    assertFalse(awaitYellow(view, isThere = false, above = true).isYellow())
+                }
+            }
+        }
+    }
+
     /** The clip has the same yellow HELLO as a Blu-ray disc, as a DVD and as television have it. */
     @Test
     fun everyKindIsOnTheDisplayAtItsPlaceInItsColor(): Unit = runBlocking {
@@ -67,14 +92,15 @@ class DrawnSubtitlesTest {
     }
 
     /** Looks at the left leg of the H until it is there or gone, but not for long. */
-    private suspend fun awaitYellow(view: XvpVideoView, isThere: Boolean): Int {
+    private suspend fun awaitYellow(view: XvpVideoView, isThere: Boolean, above: Boolean = false): Int {
         var seen = 0
         repeat(20) {
             val display = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
             val (left, top) = IntArray(2).also(view::getLocationOnScreen)
-            seen =
-                checkNotNull(display.copy(Bitmap.Config.ARGB_8888, false))
-                    .getPixel(left + 495 * view.width / 1280, top + 625 * view.height / 720)
+            val bitmap = checkNotNull(display.copy(Bitmap.Config.ARGB_8888, false))
+            val x = left + 495 * view.width / 1280
+            fun dot(y: Int) = bitmap.getPixel(x, top + y * view.height / 720)
+            seen = if (above) (515..555).firstOrNull { y -> dot(y).isYellow() }?.let(::dot) ?: 0 else dot(625)
             if (seen.isYellow() == isThere) return seen
             delay(100.milliseconds)
         }

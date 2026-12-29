@@ -365,7 +365,11 @@ impl Show {
         let place = self.place(moment);
         let size = self.shape.map(|shape| (shape.width, shape.height));
         self.scripts.fit(size);
-        if let Some(position) = place
+        // After a seek the film can show new words before the clock confirms the new place.
+        let at = place.or_else(|| {
+            (self.has_new_cues && !self.ads.is_shown()).then(|| self.director.position(moment))
+        });
+        if let Some(position) = at
             && self.scripts.show(position).is_some()
         {
             self.has_new_cues = true;
