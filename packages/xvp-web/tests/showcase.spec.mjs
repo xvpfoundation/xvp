@@ -19,6 +19,22 @@ test('Night Signal opens with named mixes, English subtitles and five chapters',
   await expect(page.locator('#text-track option:checked')).toHaveText('English')
 })
 
+test('a dropped SBV file adds subtitles without replacing the film', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('#state')).toHaveText('paused')
+  await page.evaluate(() => {
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(new File(['0:00:00.000,0:00:15.000\nDrop one\n'], 'Film.SBV'))
+    document.dispatchEvent(new DragEvent('drop', { dataTransfer }))
+  })
+  await expect(page.locator('[data-xvp-captions]')).toHaveText('Drop one')
+  await expect(page.locator('#name')).toHaveText('Night Signal')
+  await expect(page.locator('#state')).toHaveText('paused')
+  const formats = await page.locator('xvp-player input[type=file]').getAttribute('accept')
+  const files = await page.locator('#file').getAttribute('accept')
+  expect(files.split(',')).toEqual(expect.arrayContaining(formats.split(',')))
+})
+
 test('Arabic subtitles clear the phone controls and follow chapter and audio changes', async ({
   page,
 }) => {

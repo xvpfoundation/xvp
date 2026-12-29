@@ -52,6 +52,11 @@ const element = <T extends HTMLElement = HTMLElement>(id: string) =>
 const button = (id: string) => element<HTMLButtonElement>(id)
 const player = document.querySelector('xvp-player')!
 const file = element<HTMLInputElement>('file')
+const textTypes =
+  '.vtt,.srt,.ass,.ssa,.ttml,.dfxp,.xml,.sub,.sup,.smi,.sami,.scc,.sbv,.mpl,.mpl2,.txt,.jss,.aqt,.pjs,.psb,.rt,.dks,.mpsub'.split(
+    ',',
+  )
+file.accept += ',' + textTypes.join(',')
 const picker = element<HTMLSelectElement>('entry')
 const decodeMode = element<HTMLSelectElement>('decode-mode')
 const counters = element('counters')
@@ -125,7 +130,9 @@ function load(next: Choice, resume?: { seconds: number; playing: boolean }) {
 const reload = (resume?: Parameters<typeof load>[1]) => load(choice, resume)
 
 function choose(files: File[]) {
-  const subtitles = files.filter(({ name }) => /\.(sup|srt|vtt|ass|ssa|ttml|dfxp)$/i.test(name))
+  const subtitles = files.filter(({ name }) =>
+    textTypes.includes(name.slice(name.lastIndexOf('.')).toLowerCase()),
+  )
   const media = files.find((item) => !subtitles.includes(item))
   if (media) {
     if (/\.sf2$/i.test(media.name)) return void instrumentsForMidi(media)
