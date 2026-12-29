@@ -761,7 +761,7 @@ internal class PlayerCore(
         synchronized(lock) {
             val choices = item?.choices ?: return emptyList()
             val current = choices.currentSubtitles
-            choices.offered.subtitles.filter { !it.isForced && it.id != current?.id && choices.offered.canBeSecond(it) }
+            choices.offered.subtitles.filter { it.id != current?.id && choices.offered.canBeSecond(it) }
         }
 
     fun selectSecondSubtitles(track: Track.Subtitles?): Unit =

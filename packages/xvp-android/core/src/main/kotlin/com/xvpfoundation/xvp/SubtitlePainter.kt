@@ -43,11 +43,8 @@ public class SubtitlePainter {
         fun strength(moved: Float): Float = fromStrength + (toStrength - fromStrength) * moved
     }
 
-    /** A subtitle that is a picture. It stays on the video, whatever the controls do. */
-    private class Image(val bitmap: Bitmap, val place: RectF)
-
     private var blocks = emptyList<Block>()
-    private var images = emptyList<Image>()
+    private var images = emptyList<Pair<Bitmap, RectF>>()
     private var visible = CueBox(0f, 0f, 0f, 0f)
     private var moved = 1f
     private val filled = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -77,7 +74,7 @@ public class SubtitlePainter {
     ): Boolean {
         val whole = picture.run { CueBox(left, top, width(), height()) }
         val visible = whole.intersect(CueBox(0f, 0f, width, height))
-        images = cues.mapNotNull { it.imageOn(picture, visible) }
+        images = cues.visibleImages(picture, RectF(visible.left, visible.top, visible.right, visible.bottom)).filterNotNull()
         // While the picture itself moves or grows, nothing can stay where it was.
         val before = if (visible == this.visible) blocks else emptyList()
         this.visible = visible
@@ -96,7 +93,7 @@ public class SubtitlePainter {
         val homes = mutableListOf<CueBox>()
         val occupied = covered.toMutableList()
         // A disc subtitle or a TTML image can be in the other language's usual place.
-        for (image in images) occupied += image.place.run { CueBox(left, top, width(), height()) }
+        for ((_, place) in images) occupied += place.run { CueBox(left, top, width(), height()) }
         blocks =
             CueGroup.of(cues).map { group ->
                 val look = if (group.isSecond) second else first
@@ -140,7 +137,7 @@ public class SubtitlePainter {
      */
     public fun draw(canvas: Canvas, moved: Float) {
         this.moved = moved
-        for (index in images.indices) canvas.drawBitmap(images[index].bitmap, null, images[index].place, smooth)
+        for (index in images.indices) canvas.drawBitmap(images[index].first, null, images[index].second, smooth)
         if (blocks.isEmpty()) return
         val saved = canvas.save()
         canvas.clipRect(visible.left, visible.top, visible.right, visible.bottom)
@@ -154,21 +151,6 @@ public class SubtitlePainter {
             canvas.restore()
         }
         canvas.restoreToCount(saved)
-    }
-
-    /** Its place has no whole pixels. So it moves together with the video when that grows. */
-    private fun Cue.imageOn(video: RectF, visible: CueBox): Image? {
-        val picture = picture ?: return image?.let { Image(it, RectF(video)) }
-        val place = picture.on(video)
-        // A part of the video can be outside of the view, and there is nothing to read.
-        val (right, bottom) = visible.left + visible.width to visible.top + visible.height
-        if (place.width() <= visible.width) {
-            place.offset(max(visible.left - place.left, 0f) + min(right - place.right, 0f), 0f)
-        }
-        if (place.height() <= visible.height) {
-            place.offset(0f, max(visible.top - place.top, 0f) + min(bottom - place.bottom, 0f))
-        }
-        return Image(picture.bitmap, place)
     }
 
     private companion object {

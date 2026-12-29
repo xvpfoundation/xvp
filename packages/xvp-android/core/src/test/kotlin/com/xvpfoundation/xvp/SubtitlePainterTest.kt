@@ -294,10 +294,32 @@ class SubtitlePainterTest {
         assertEquals(Rect(0, 0, 640, 360), drawn())
     }
 
-    private fun sign(left: Double, top: Double, width: Double, height: Double): Cue {
+    @Test
+    fun aSecondDiscSubtitleHasItsOwnPlaceAboveTheFirstInEitherOrder() {
+        val first = sign(0.25, 0.8, 0.5, 0.1)
+        val second = sign(0.25, 0.8, 0.5, 0.1, isSecond = true)
+        layOut(first, second)
+        val both = assertNotNull(drawn())
+        assertTrue(both.top < 270)
+        assertEquals(324, both.bottom)
+        val forward = pixels()
+        layOut(second, first)
+        assertTrue(pixels().contentEquals(forward))
+        layOut(second)
+        assertEquals(Rect(160, 288, 480, 324), drawn())
+        layOut(first, sign(0.25, 0.1, 0.5, 0.1, isSecond = true))
+        assertEquals(Rect(160, 36, 480, 324), drawn())
+        val atTop = sign(0.25, 0.0, 0.5, 0.1)
+        layOut(atTop, sign(0.25, 0.0, 0.5, 0.1, isSecond = true))
+        assertEquals(Rect(160, 0, 480, 72), drawn())
+        layOut(sign(0.0, 0.0, 1.0, 1.0), sign(0.0, 0.0, 1.0, 1.0, isSecond = true))
+        assertEquals(Rect(160, 0, 480, 360), drawn())
+    }
+
+    private fun sign(left: Double, top: Double, width: Double, height: Double, isSecond: Boolean = false): Cue {
         val pixels = News.Preview.Pixels(64, 8, ByteArray(4 * 64 * 8) { -1 })
         val picture = EngineCue.Picture(1, left, top, width, height, pixels)
-        val cue = EngineCue(0.seconds, 1.seconds, "", emptyList(), null, isSecond = false, picture = picture)
+        val cue = EngineCue(0.seconds, 1.seconds, "", emptyList(), null, isSecond = isSecond, picture = picture)
         return Interpreter().cues(News.Cues(1, listOf(cue))).single()
     }
 

@@ -134,17 +134,19 @@ class OfferedTest {
     }
 
     @Test
-    fun aSecondSubtitlePlaylistCannotBeSelectedInAStream() {
+    fun anEngineOfferingOnlyOneTrackStillAcceptsAnExternalFile() {
         val offered = offer(subtitles = all.subtitles)
         assertEquals(listOf(false, false, true), offered.subtitles.map { offered.canBeSecond(it) })
         assertFalse(offered.canBeSecond(Track.Subtitles("other")))
     }
 
     @Test
-    fun aFilmOffersTextButNotPicturesAsTheSecondLanguage() {
-        val picture = all.subtitles.first().copy(codec = "hdmv_pgs_subtitle")
-        val offered = all.copy(twoSubtitles = true, subtitles = listOf(picture) + all.subtitles).tracks()
-        assertEquals(listOf(false, true, true, true), offered.subtitles.map { offered.canBeSecond(it) })
+    fun bothSlotsAcceptPicturesAndAdaptivePlaylistsButNeverOfferForcedTextAsASecondLanguage() {
+        val codecs = listOf("hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "webvtt", "wvtt", "ttml", "stpp")
+        val extra = codecs.map { all.subtitles.first().copy(codec = it) }
+        val offered = all.copy(twoSubtitles = true, subtitles = extra + all.subtitles).tracks()
+        assertEquals(codecs.size + 3, offered.subtitles.size)
+        assertEquals(List(codecs.size + 1) { true } + listOf(false, true), offered.subtitles.map(offered::canBeSecond))
     }
 
     @Test

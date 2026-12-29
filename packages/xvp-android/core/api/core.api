@@ -126,6 +126,10 @@ public final class com/xvpfoundation/xvp/CueDirection : java/lang/Enum {
 	public static fun values ()[Lcom/xvpfoundation/xvp/CueDirection;
 }
 
+public final class com/xvpfoundation/xvp/CuePictureKt {
+	public static final fun visibleImages (Ljava/util/List;Landroid/graphics/RectF;Landroid/graphics/RectF;)Ljava/util/List;
+}
+
 public final class com/xvpfoundation/xvp/CuePlacement {
 	public fun <init> (FFFFLjava/lang/Integer;Ljava/lang/Float;FLcom/xvpfoundation/xvp/CueDirection;)V
 	public synthetic fun <init> (FFFFLjava/lang/Integer;Ljava/lang/Float;FLcom/xvpfoundation/xvp/CueDirection;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

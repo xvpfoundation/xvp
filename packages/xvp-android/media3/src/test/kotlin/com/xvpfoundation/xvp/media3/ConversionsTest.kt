@@ -200,6 +200,21 @@ class ConversionsTest {
     }
 
     @Test
+    fun twoFullScreenSubtitlePicturesGetSeparatePlaces() {
+        val bitmap = Bitmap.createBitmap(2, 1, Bitmap.Config.ARGB_8888)
+        val lines = listOf(false, true).map { Cue("", 1.seconds, 2.seconds, image = bitmap, isSecond = it) }
+        val (first, second) = lines.cueGroup().cues
+        assertEquals(0.5f, first.line)
+        assertEquals(0f, second.line)
+        for (cue in listOf(first, second)) {
+            assertEquals(0.5f, cue.size)
+            assertEquals(0.5f, cue.bitmapHeight)
+            assertEquals(0.25f, cue.position)
+            assertEquals(bitmap, cue.bitmap)
+        }
+    }
+
+    @Test
     fun columnsThatGoToTheLeftCountFromTheRight() {
         val direction = CueDirection.VerticalLeft
         val placement = CuePlacement(x = 0.9f, y = 0f, anchorX = 1f, anchorY = 0f, direction = direction)

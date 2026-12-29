@@ -9,6 +9,52 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
+ * Where to draw each picture on the [video], keeping both languages in [view]. The list has one entry for each cue,
+ * null for text. The adapter of Media3 uses the same places in fractions of the video.
+ */
+@InternalXvpApi
+public fun List<Cue>.visibleImages(video: RectF, view: RectF): List<Pair<Bitmap, RectF>?> {
+    val images = map { cue ->
+        val picture = cue.picture ?: return@map cue.image?.let { it to RectF(video) }
+        val place = picture.on(video)
+        // Keep the text in sight even if the player cuts off the edges of the video.
+        if (place.width() <= view.width()) {
+            place.offset(max(view.left - place.left, 0f) + min(view.right - place.right, 0f), 0f)
+        }
+        if (place.height() <= view.height()) {
+            place.offset(0f, max(view.top - place.top, 0f) + min(view.bottom - place.bottom, 0f))
+        }
+        picture.bitmap to place
+    }
+    if (view.isEmpty || images.size < 2) return images
+    val first = RectF()
+    val second = RectF()
+    images.forEachIndexed { at, image ->
+        if (image != null) (if (this[at].isSecond) second else first).union(image.second)
+    }
+    if (!RectF.intersects(first, second) || first.isEmpty || second.isEmpty) return images
+    // Keep the parts of a sign together. Move just the second language if it fits above or below the first.
+    val above = first.top - second.height()
+    val below = first.bottom + second.height()
+    if (above >= view.top || below <= view.bottom) {
+        val move = (if (above >= view.top) above else first.bottom) - second.top
+        images.forEachIndexed { at, image -> if (this[at].isSecond) image?.second?.offset(0f, move) }
+    } else {
+        // Some tracks fill the entire frame. Give each half of the screen and preserve its aspect ratio.
+        images.forEachIndexed { at, image ->
+            val place = image?.second ?: return@forEachIndexed
+            val upper = this[at].isSecond
+            val bounds = if (upper) second else first
+            val scale = minOf(1f, view.height() / 2 / bounds.height(), view.width() / bounds.width())
+            val x = view.centerX() + (place.left - bounds.centerX()) * scale
+            val y = view.centerY() + (place.top - if (upper) bounds.bottom else bounds.top) * scale
+            place.set(x, y, x + place.width() * scale, y + place.height() * scale)
+        }
+    }
+    return images
+}
+
+/**
  * A subtitle that is a picture, as the engine gives it: only what there is to see of it, and where that lies on the
  * video.
  *

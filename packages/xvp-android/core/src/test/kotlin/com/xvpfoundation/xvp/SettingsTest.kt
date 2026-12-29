@@ -71,6 +71,8 @@ class SettingsTest {
         player.selectSubtitles(englishText)
         simulation.settle()
         assertEquals(listOf(germanText), player.availableSecondSubtitles())
+        player.selectSecondSubtitles(forced)
+        assertNull(simulation.state.tracks.secondSubtitles)
         player.selectSecondSubtitles(englishText)
         assertNull(simulation.state.tracks.secondSubtitles)
         player.selectSecondSubtitles(germanText)

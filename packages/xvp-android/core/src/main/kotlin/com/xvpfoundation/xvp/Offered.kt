@@ -10,7 +10,7 @@ internal class Offered(
     /** So many of the first [subtitles] are in the media. The others are files of their own. */
     private val inside: Int = subtitles.size,
     unsupported: List<Track> = emptyList(),
-    /** Places of text tracks in films that can also be the second language. */
+    /** Places in the media that can be the second language. */
     private val second: Set<Int> = emptySet(),
 ) {
     // Frozen here, so that all states of the player share the same lists.
@@ -50,7 +50,8 @@ internal class Offered(
     /** The track of a file, by its place in [Media.subtitles]. Null if the offer is older than the file. */
     fun file(place: Int): Track.Subtitles? = subtitles.getOrNull(inside + place)
 
-    fun canBeSecond(track: Track.Subtitles): Boolean = place(track)?.let { it >= inside || it in second } == true
+    fun canBeSecond(track: Track.Subtitles): Boolean =
+        place(track)?.let { !subtitles[it].isForced && (it >= inside || it in second) } == true
 }
 
 /** Makes tracks for the app. Their IDs come from what they are, so that they are the same after a new connection. */
@@ -92,10 +93,10 @@ internal fun News.Offer.tracks(): Offered {
         // Rust puts the files behind all others, and says nothing of their format.
         inside = subtitles.count { it.codec.isNotEmpty() },
         second =
-            subtitles.indices.filterTo(mutableSetOf()) {
+            if (twoSubtitles) subtitles.indices.toSet()
+            else subtitles.indices.filterTo(mutableSetOf()) {
                 val track = subtitles[it]
-                if (twoSubtitles) track.codec in TEXT_CODECS
-                else track.service != null && (track.codec == "cea608" || track.codec == "cea708")
+                track.service != null && (track.codec == "cea608" || track.codec == "cea708")
             },
         unsupported = missing.map { if (it.isPicture) it.video(names) else it.audio(names) },
     )
@@ -235,10 +236,6 @@ private val SOUND_TYPES =
         "wavpack" to "audio/x-wavpack",
         "tta" to "audio/x-tta",
     )
-
-/** By the names that Rust has for them. */
-private val TEXT_CODECS =
-    setOf("webvtt", "subrip", "ass", "ssa", "mov_text", "text", "dvb_teletext", "eia_608", "cea608", "cea708")
 
 private val SUBTITLE_TYPES =
     mapOf(

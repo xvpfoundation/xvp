@@ -2,6 +2,7 @@
 
 package com.xvpfoundation.xvp.media3
 
+import android.graphics.Bitmap
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Build
@@ -22,15 +23,18 @@ import com.xvpfoundation.xvp.CueDirection
 import com.xvpfoundation.xvp.CuePlacement
 import com.xvpfoundation.xvp.CueStyle
 import com.xvpfoundation.xvp.InternalXvpApi
-
-internal fun List<Cue>.cueGroup(): CueGroup =
-    if (isEmpty()) CueGroup.EMPTY_TIME_ZERO else CueGroup(map { it.media3() }, maxOf { it.start }.inWholeMicroseconds)
+import com.xvpfoundation.xvp.visibleImages
 
 @kotlin.OptIn(InternalXvpApi::class)
-private fun Cue.media3(): Media3Cue {
+internal fun List<Cue>.cueGroup(): CueGroup {
+    if (isEmpty()) return CueGroup.EMPTY_TIME_ZERO
+    val video = RectF(0f, 0f, 1f, 1f)
+    val images = visibleImages(video, video)
+    return CueGroup(mapIndexed { at, cue -> cue.media3(images[at]) }, maxOf { it.start }.inWholeMicroseconds)
+}
+
+private fun Cue.media3(image: Pair<Bitmap, RectF>?): Media3Cue {
     val cue = Media3Cue.Builder()
-    // One of the app has no place, and covers the whole video.
-    val image = visibleImage ?: image?.let { it to RectF(0f, 0f, 1f, 1f) }
     val placement = placement
     when {
         image != null -> {
