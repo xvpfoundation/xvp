@@ -186,6 +186,22 @@ export function renderCues(
     box.style.textAlign = align ?? 'center'
     group.append(box)
   }
+  // The content box excludes the controls. Leave room for both languages at
+  // large text sizes, including the 1px gaps between adjacent boxes.
+  const paired = dialogue.length > 1 && cues.some((cue) => cue.secondary)
+  overlay.style.containerType = paired ? 'size' : ''
+  if (paired) {
+    const scale = (box: HTMLElement) => (box.style.order === '-1' ? 0.85 : 1)
+    const lines = dialogue.reduce(
+      (sum, box) => sum + scale(box) * box.textContent.split('\n').length,
+      0,
+    )
+    for (const box of dialogue) {
+      const ratio = scale(box)
+      const limit = (100 * ratio) / (1.35 * lines)
+      box.style.fontSize = `min(${ratio}em, max(8px, ${limit}cqh - 1px))`
+    }
+  }
   if (announcements) {
     // The persistent text is the only accessible copy while announcing.
     // Replacing a styled box must not remove and add a still-active phrase.

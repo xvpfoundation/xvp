@@ -477,9 +477,7 @@ export class Captions {
         const family = style ? timeline.family(i) : undefined
         const alias = timeline === selected ? this.fonts.family(family) : undefined
         const cue: CaptionCue = {
-          ...((secondary || (timeline === this.external && this.track && !this.bitmaps)) && {
-            secondary: true,
-          }),
+          ...(secondary && { secondary: true }),
           start: start! + this.offset,
           end: end! + this.offset,
           text,

@@ -84,6 +84,45 @@ test('TTML follows relative timing through seeks and rejects unsafe replacements
   await expect(overlay).toHaveText('Next')
 })
 
+test('two languages fit over the controls at large sizes and grow again after a resize', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.locator('#stats').click()
+  await expect(page.locator('#state')).toHaveText('paused')
+  const host = page.locator('xvp-player')
+  await host.evaluate(({ player: { subtitles } }) => {
+    subtitles.select(null)
+    subtitles.setStyle({ size: 30 })
+    subtitles.load('WEBVTT\n\n00:00.000 --> 00:20.000\nThey sleep, and\nthey dream')
+    subtitles.loadSecond('WEBVTT\n\n00:00.000 --> 00:20.000\nSie schlafen\nund träumen')
+  })
+  const overlay = page.locator('[data-xvp-captions]')
+  const lines = overlay.locator('span')
+  await expect(lines).toHaveCount(2)
+  for (const width of [320, 640, 320, 960]) {
+    await host.evaluate(
+      (element, w) =>
+        Object.assign(element.style, { width: w + 'px', height: (w * 9) / 16 + 'px' }),
+      width,
+    )
+    await expect
+      .poll(() =>
+        overlay.evaluate((box) => {
+          const [a, b] = [...box.querySelectorAll('span')].map((e) => e.getBoundingClientRect())
+          const area = box.getBoundingClientRect()
+          return (
+            b.top >= area.top &&
+            b.bottom <= a.top &&
+            a.bottom <= area.bottom - parseFloat(getComputedStyle(box).paddingBottom) + 0.5
+          )
+        }),
+      )
+      .toBe(true)
+    if (width > 320) await expect(lines.first()).toHaveCSS('font-size', '30px')
+  }
+})
+
 test('TTML and the embedded track settle together after paused seeks', async ({ page }) => {
   await page.goto('/')
   await page.locator('#stats').click()
