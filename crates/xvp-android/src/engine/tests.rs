@@ -984,6 +984,31 @@ fn both_languages_in_one_film_reach_the_view() {
 }
 
 #[test]
+fn a_new_offer_keeps_both_the_file_and_the_language_in_the_film() {
+    let mut desk = Desk::new();
+    let mut film = opening(1, "file:///Tracks.mkv");
+    film.scripts.push(Script {
+        address: "file:///words.srt".into(),
+        ..Script::default()
+    });
+    desk.send(Command::Open(Box::new(film)));
+    let moment = desk.moment();
+    let show = desk.engine.show.as_mut().unwrap();
+    show.read(Some(Some(1)), Some(0), Time::ZERO, moment);
+    let original = show.offer.clone().unwrap();
+    let mut more = original.clone();
+    let mut other = more.subtitles[0].clone();
+    other.language = "fr".into();
+    more.subtitles.insert(0, other);
+    show.take_offer(more.clone());
+    assert_eq!((show.chosen, show.second), (Some(Some(2)), Some(1)));
+    show.take_offer(more);
+    assert_eq!((show.chosen, show.second), (Some(Some(2)), Some(1)));
+    show.take_offer(original);
+    assert_eq!((show.chosen, show.second), (Some(Some(1)), Some(0)));
+}
+
+#[test]
 fn files_with_subtitles_stand_behind_those_of_the_film() {
     let script = |name: &str, language: &str| Script {
         address: format!("https://example.com/{name}.srt"),
