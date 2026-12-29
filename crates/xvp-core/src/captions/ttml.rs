@@ -57,11 +57,16 @@ struct Context {
 
 impl Context {
     fn child(self, node: Node<'_, '_>, styles: &Styles) -> Option<Self> {
+        let mut scope = self.timed(node)?;
+        styles.apply(node, &mut scope)?;
+        Some(scope)
+    }
+
+    fn timed(self, node: Node<'_, '_>) -> Option<Self> {
         let mut next = Self {
             sequential: false,
             ..self
         };
-        styles.apply(node, &mut next)?;
         let mut stop = None;
         let mut duration = None;
         for a in node.attributes() {
@@ -243,7 +248,8 @@ struct Script<'a> {
 }
 
 impl Script<'_> {
-    fn image(&mut self, source: &str, scope: Context) -> Option<()> {
+    fn image(&mut self, source: &str, mut scope: Context) -> Option<()> {
+        self.styles.clip(&mut scope);
         let Some(end) = scope.end.filter(|end| *end > scope.start) else {
             return Some(());
         };
@@ -306,7 +312,8 @@ impl Script<'_> {
             return None;
         }
         let mut times = Vec::new();
-        for part in &parts {
+        for part in &mut parts {
+            self.styles.clip(&mut part.timing);
             let timing = part.timing;
             if let Some(end) = timing.end {
                 if end > timing.start {
@@ -441,13 +448,8 @@ fn document(input: &str, end: Option<u64>, images: &[&[u8]]) -> Option<Vec<Cue>>
     if picture && body.descendants().any(|n| n.has_tag_name("p")) {
         return None;
     }
-    let mut script = Script {
-        images,
-        styles: Styles::read(root)?,
-        ..Script::default()
-    };
     let clock = Clock::read(root)?;
-    let timing = Context {
+    let mut timing = Context {
         clock,
         start: 0,
         sequential: false,
@@ -458,8 +460,14 @@ fn document(input: &str, end: Option<u64>, images: &[&[u8]]) -> Option<Vec<Cue>>
         block: layout::Block::default(),
         end: end.map(|n| clock.scale(n)),
     }
-    .child(root, &script.styles)?
-    .child(body, &script.styles)?;
+    .timed(root)?;
+    let mut script = Script {
+        images,
+        styles: Styles::read(root, timing)?,
+        ..Script::default()
+    };
+    script.styles.apply(root, &mut timing)?;
+    let timing = timing.child(body, &script.styles)?;
     script.blocks(body, timing, 0)?;
     sort_by_key(&mut script.cues, |cue| rank(cue.start));
     Some(script.cues)
@@ -591,6 +599,36 @@ mod tests {
         assert_eq!((clipped[0].start, clipped[0].end), (0.5, 0.75));
         let cues = parse(r#"<tt xmlns="http://www.w3.org/ns/ttml"><body><p begin="1t" dur="15f">X</p></body></tt>"#).unwrap();
         assert_eq!((cues[0].start, cues[0].end), (1., 1.5));
+    }
+
+    #[test]
+    fn timed_regions_clip_the_cue_without_moving_its_clock() {
+        let xml = r#"<tt xmlns="http://www.w3.org/ns/ttml">
+            <head><layout begin="1s"><region xml:id="a" begin="1s" dur="3s"/></layout></head>
+            <body region="a" begin="1s">
+                <p end="2s">Earlier</p><p begin="2s" end="3s">Inside</p>
+                <p begin="3s">Open</p><p begin="4s" dur="1s">Past</p>
+            </body></tt>"#;
+        let cues = parse(xml).unwrap();
+        let times: Vec<_> = cues.iter().map(|c| (&*c.text, c.start, c.end)).collect();
+        assert_eq!(
+            times,
+            [("Earlier", 2., 3.), ("Inside", 3., 4.), ("Open", 4., 5.)]
+        );
+        let clipped = super::sample(xml, 4.5).unwrap();
+        assert_eq!(clipped[2].end, 4.5);
+        for bad in [r#"end="0s""#, r#"dur="not-time""#] {
+            assert!(parse(&xml.replace(r#"dur="3s""#, bad)).is_none());
+        }
+    }
+
+    #[test]
+    fn timed_picture_region_bounds_an_otherwise_open_image() {
+        let xml = image_document(r#"<div m:backgroundImage="urn:mpeg:14496-30:subs:1"/>"#)
+            .replace(r#"xml:id="a""#, r#"xml:id="a" begin="2s" end="3s""#);
+        let png = crate::base64::decode(super::RED.as_bytes()).unwrap();
+        let cues = super::with_images(&xml, 4., &[&png]).unwrap();
+        assert_eq!((cues[0].start, cues[0].end), (2., 3.));
     }
 
     #[test]

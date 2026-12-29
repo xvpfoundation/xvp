@@ -78,11 +78,17 @@ impl Properties {
     }
 }
 
+struct Region {
+    layout: Layout,
+    start: u128,
+    end: Option<u128>,
+}
+
 #[derive(Default)]
 pub(super) struct Styles {
     named: Map<String, (Properties, usize)>,
     regions: Map<String, u8>,
-    layouts: Vec<Layout>,
+    layouts: Vec<Region>,
     grid: Grid,
 }
 
@@ -105,7 +111,7 @@ fn specified(
 }
 
 impl Styles {
-    pub(super) fn read(root: Node<'_, '_>) -> Option<Self> {
+    pub(super) fn read(root: Node<'_, '_>, clock: Context) -> Option<Self> {
         let tag = |n: &Node<'_, '_>, name: &str| {
             n.tag_name().namespace() == root.tag_name().namespace() && n.has_tag_name(name)
         };
@@ -134,7 +140,9 @@ impl Styles {
             result.resolve(name, &mut pending, 0)?;
         }
         for head in root.children().filter(|n| tag(n, "head")) {
+            let header = clock.timed(head)?;
             for table in head.children().filter(|n| tag(n, "layout")) {
+                let parent = header.timed(table)?;
                 for node in table.children().filter(|n| tag(n, "region")) {
                     let Some(name) = node.attribute((XML, "id")) else {
                         continue;
@@ -152,7 +160,12 @@ impl Styles {
                         return None;
                     }
                     let properties = result.properties(node)?;
-                    result.layouts.push(properties.layout);
+                    let timing = parent.timed(node)?;
+                    result.layouts.push(Region {
+                        layout: properties.layout,
+                        start: timing.start,
+                        end: timing.end,
+                    });
                 }
             }
         }
@@ -206,14 +219,26 @@ impl Styles {
         Some(())
     }
 
+    fn region(&self, block: Block) -> Option<&Region> {
+        self.layouts.get(usize::from(block.region?))
+    }
+
+    // Region activation gates the result. Cue offsets still use the body clock.
+    pub(super) fn clip(&self, scope: &mut Context) {
+        if let Some(region) = self.region(scope.block) {
+            scope.start = scope.start.max(region.start);
+            if let Some(end) = region.end {
+                scope.end = Some(scope.end.unwrap_or(end).min(end));
+            }
+        }
+    }
+
     pub(super) fn place(&self, block: Block) -> Option<crate::captions::Place> {
-        self.layouts.get(usize::from(block.region?))?.place()
+        self.region(block)?.layout.place()
     }
 
     pub(super) fn placement(&self, block: Block) -> Option<Placement> {
-        self.layouts
-            .get(usize::from(block.region?))?
-            .placement(block)
+        self.region(block)?.layout.placement(block)
     }
 }
 
