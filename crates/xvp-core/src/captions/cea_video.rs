@@ -219,9 +219,7 @@ fn extended(data: &mut &[u8]) -> Option<usize> {
 // ATSC A/53 Part 4. The same cc_data() follows an MPEG-2 user data
 // header and the registered user data in an AVC or HEVC SEI message.
 fn triplets(packets: &mut Vec<Packet>, cc: &mut &[u8], time: f64) -> Option<()> {
-    let &[flags, _] = take(cc, 2)? else {
-        return None;
-    };
+    let flags = take(cc, 2)?[0];
     let units = take(cc, usize::from(flags & 31) * 3)?;
     if flags & 0x40 == 0 || cc.first()? != &0xff {
         return Some(());
@@ -243,6 +241,35 @@ pub(super) fn picture(codec: &str, config: &[u8], bytes: &[u8], time: f64) -> Ve
     let hevc = match codec {
         "h264" | "avc1" | "avc3" => false,
         "hevc" | "hvc1" | "hev1" => true,
+        "a53_608" => {
+            // Some readers have already unpacked cdat into A/53 triplets.
+            let (units, rest) = bytes.as_chunks::<3>();
+            if !rest.is_empty() || units.len() > MAX_PACKETS {
+                return Vec::new();
+            }
+            return units
+                .iter()
+                .enumerate()
+                .filter(|(_, unit)| unit[0] == 0xfc)
+                .map(|(i, &[_, a, b])| (time + i as f64 * 1001. / 30_000., [0, a, b]))
+                .collect();
+        }
+        "eia_608" | "c608" => {
+            // QuickTime stores one pair per NTSC frame. The sample can last
+            // longer than its pairs, with silence at the end.
+            let Some(data) = unique(bytes, b"cdat") else {
+                return Vec::new();
+            };
+            let (pairs, rest) = data.as_chunks::<2>();
+            if !rest.is_empty() || pairs.len() > MAX_PACKETS {
+                return Vec::new();
+            }
+            return pairs
+                .iter()
+                .enumerate()
+                .map(|(i, &[a, b])| (time + i as f64 * 1001. / 30_000., [0, a, b]))
+                .collect();
+        }
         "mpeg2video" => {
             const TAG: &[u8] = b"\0\0\x01\xb2GA94\x03";
             if let Some(at) = bytes.windows(TAG.len()).position(|w| w == TAG) {
@@ -535,6 +562,17 @@ mod tests {
         bytes.extend(units.as_flattened());
         bytes.extend([0xff, 0x80]);
         bytes
+    }
+
+    #[test]
+    fn a_bad_picture_or_full_queue_does_not_replace_previous_captions() {
+        let mut full = vec![(3., [0, 0x94, 0x29]); MAX_PACKETS];
+        let mut next = &b"\x41\xff\xfc\x94\x2c\xff"[..];
+        assert!(triplets(&mut full, &mut next, 4.).is_none());
+        assert_eq!(full.len(), MAX_PACKETS);
+        for codec in ["hvc1", "avc1", "vp9"] {
+            assert!(picture(codec, &[1], b"\0\0\x01\x06", 1.).is_empty());
+        }
     }
 
     #[test]

@@ -423,18 +423,44 @@ pub struct FileCaptions {
     state: Broadcast,
     services: Vec<Service>,
     pending: Vec<(f64, [u8; 3])>,
+    through: f64,
+    replay: Option<f64>,
 }
 
 impl FileCaptions {
     /// A seek empties the decoder, but keeps track numbers stable.
     pub fn seek(&mut self) {
         self.state = Broadcast::default();
+        self.through = 0.;
+        self.replay = None;
+        self.discard_pending();
+    }
+
+    /// Is the caption screen at this moment still known?
+    pub fn covers(&self, time: f64) -> bool {
+        time <= self.through && self.state.history.front().is_some_and(|c| c.time <= time)
+    }
+
+    /// Do not apply a second copy of a command when the picture reader
+    /// restarts at a key frame in a range we have already seen.
+    pub fn revisit(&mut self, time: f64) {
+        if self.covers(time) {
+            self.discard_pending();
+            self.replay = Some(self.through);
+        } else {
+            self.seek();
+        }
+    }
+
+    /// When returning inside the known history, only the unshown pictures go away.
+    pub fn discard_pending(&mut self) {
         self.pending.clear();
     }
 
-    /// Take one already demultiplexed picture.
+    /// Take one demultiplexed picture or QuickTime closed-caption sample.
     pub fn push(&mut self, codec: &str, config: &[u8], data: &[u8], time: f64) {
-        if !time.is_finite() || data.len() > 16 << 20 {
+        if !time.is_finite() || data.len() > 16 << 20 || self.replay.is_some_and(|end| time <= end)
+        {
             return;
         }
         let units = cea_video::picture(codec, config, data, time);
@@ -446,6 +472,10 @@ impl FileCaptions {
     /// Apply all complete screens up to a decode watermark. A B picture can
     /// still arrive before a reference picture that was handed over first.
     pub fn advance(&mut self, through: f64) -> bool {
+        // Infinity flushes the queue. It cannot certify an unseen range.
+        if through.is_finite() {
+            self.through = self.through.max(through);
+        }
         if self.pending.is_empty() {
             return false;
         }
@@ -455,6 +485,7 @@ impl FileCaptions {
             return false;
         }
         let units: Vec<_> = self.pending.drain(..count).collect();
+        self.through = self.through.max(units[count - 1].0);
         let start = self.state.edge;
         let end = (units[count - 1].0 + 0.000001).max(start + 0.000001);
         let span = Interval {
@@ -536,6 +567,54 @@ mod tests {
             pair(0.5, b'B', b'o'),
             pair(0.5, b'a', b't'),
         ]
+    }
+
+    #[test]
+    fn file_captions_wait_for_earlier_pictures_and_drop_unshown_ones_on_seek() {
+        let mut cc = FileCaptions::default();
+        let write = b"\0\0\x01\xb2GA94\x03\x42\xff\xfc\x94\x29\xfc\xc8\xe9\xff";
+        let erase = b"\0\0\x01\xb2GA94\x03\x41\xff\xfc\x94\x2c\xff";
+        cc.push("mpeg2video", &[], erase, 4.);
+        assert!(!cc.advance(1.));
+        cc.push("mpeg2video", &[], write, 2.);
+        assert!(cc.advance(2.));
+        cc.discard_pending();
+        cc.push("mpeg2video", &[], erase, f64::NAN);
+        assert!(!cc.advance(f64::INFINITY));
+        let cues = cc.cues(CC1);
+        assert_eq!(cues.len(), 1);
+        assert_eq!((&*cues[0].text, cues[0].end), ("Hi", f64::INFINITY));
+        cc.push("mpeg2video", &[], erase, 5.);
+        assert!(cc.advance(5.));
+        assert_eq!(cc.cues(CC1)[0].end, 5.);
+        cc.revisit(3.);
+        cc.push("mpeg2video", &[], write, 2.);
+        assert!(!cc.advance(5.));
+        assert_eq!(cc.cues(CC1).len(), 1);
+        cc.revisit(8.);
+        assert!(cc.cues(CC1).is_empty());
+        assert_eq!(cc.services(), &[CC1]);
+    }
+
+    #[test]
+    fn a_quicktime_caption_track_keeps_line_21_time_between_samples() {
+        let mut cc = FileCaptions::default();
+        let sample = b"\0\0\0\x08free\0\0\0\x0ccdat\x94\x29\xc8\xe9";
+        cc.push("eia_608", &[], sample, 1.);
+        cc.push("c608", &[], b"\0\0\0\x0acdat\x94\x2c", 2.);
+        assert!(cc.advance(2.));
+        assert_eq!(cc.services(), &[CC1]);
+        let cues = cc.cues(CC1);
+        assert_eq!(cues.len(), 1);
+        assert_eq!((&*cues[0].text, cues[0].end), ("Hi", 2.));
+        assert!((cues[0].start - 1.03337).abs() < 0.00001);
+        cc.seek();
+        for n in 0..sample.len() {
+            cc.push("c608", &[], &sample[..n], 3.);
+        }
+        cc.push("c608", &[], b"\0\0\0\x0dcdat\x94\x29\xc8\xe9x", 4.);
+        assert!(!cc.advance(f64::INFINITY));
+        assert!(cc.cues(CC1).is_empty());
     }
 
     #[test]
