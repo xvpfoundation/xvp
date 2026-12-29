@@ -107,16 +107,24 @@ internal class MenuChoices(
         val current = tracks.currentSubtitles?.takeIf { !it.isForced }
         val off = Choice(context.getString(R.string.xvp_off), current == null) { player.selectSubtitles(null) }
         val all = tracks.subtitles.filter { !it.isForced }
+        // Number names before leaving the first track out of the second list.
+        val labels = mutableMapOf<String, String>()
+        for ((title, same) in all.groupBy(::name)) {
+            same.forEachIndexed { at, track ->
+                labels[track.id] = if (same.size == 1) title else String.format(locale, "%s (%d)", title, at + 1)
+            }
+        }
+        fun title(track: Track.Subtitles) = labels[track.id] ?: name(track)
         val second = if (current == null) emptyList() else player.availableSecondSubtitles()
         return buildList {
             if (all.isNotEmpty()) add(off)
-            all.forEach { track -> add(Choice(name(track), track.id == current?.id) { player.selectSubtitles(track) }) }
+            all.forEach { track -> add(Choice(title(track), track.id == current?.id) { player.selectSubtitles(track) }) }
             if (second.isNotEmpty()) {
                 val label = context.getString(R.string.xvp_second_language)
                 val chosen = tracks.secondSubtitles
                 add(Choice("$label · ${off.text}", chosen == null) { player.selectSecondSubtitles(null) })
                 second.forEach { track ->
-                    add(Choice("$label · ${name(track)}", track.id == chosen?.id) { player.selectSecondSubtitles(track) })
+                    add(Choice("$label · ${title(track)}", track.id == chosen?.id) { player.selectSecondSubtitles(track) })
                 }
             }
             if (current != null) {

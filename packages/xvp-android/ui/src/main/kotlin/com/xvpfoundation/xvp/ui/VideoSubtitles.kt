@@ -174,9 +174,15 @@ private class SubtitlesNode(private var player: XvpPlayer, style: SubtitleStyle,
         cues = next
         val previous = spoken ?: return
         // A rolling caption often keeps the last line when it adds another.
-        val now = next.filterNot { it.isSecond }.flatMap { it.text.lines() }.filterNot { it.isBlank() }.toSet()
+        val now =
+            next.asSequence()
+                .filterNot { it.isSecond }
+                .flatMap { it.text.lineSequence() }
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toSet()
         val added = now - lines
-        if (added.isNotEmpty() || previous.lines().none { it in now }) spoken = added.joinToString("\n")
+        if (added.isNotEmpty() || previous.lineSequence().any { it !in now }) spoken = added.joinToString("\n")
         lines = now
     }
 

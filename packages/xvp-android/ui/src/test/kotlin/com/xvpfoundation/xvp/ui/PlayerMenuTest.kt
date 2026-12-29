@@ -140,6 +140,45 @@ class PlayerMenuTest {
     }
 
     @Test
+    fun tracksWithTheSameNameKeepTheirNumberInBothMenus() {
+        val one = Track.Subtitles("1", language = "en")
+        val two = Track.Subtitles("2", language = "en")
+        val tracks = Tracks(subtitles = listOf(one, two))
+        val player = stage.play(item = SimulatedMedia(tracks = tracks), device = Device.Tablet).player
+        stage.button(R.string.xvp_subtitles).performClick()
+        choose("English (2)")
+        stage.button(R.string.xvp_subtitles).performClick()
+        rule.onNodeWithText("English (2)").assertIsSelected()
+        choose("Second language · English (1)")
+        assertEquals(two, player.state.value.tracks.currentSubtitles)
+        assertEquals(one, player.state.value.tracks.secondSubtitles)
+    }
+
+    @Test
+    fun rollingCaptionsDoNotLeaveOldWordsOrRepeatAnIndentedLine() {
+        val manager = shadowOf(rule.activity.getSystemService(AccessibilityManager::class.java))
+        manager.setTouchExplorationEnabled(true)
+        val simulation = stage.play(device = Device.Tablet)
+        val spoken = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        stage.button(R.string.xvp_subtitles).performClick()
+        choose("Read subtitles aloud")
+        fun show(text: String) {
+            simulation.showCues(listOf(Cue(text, 0.seconds, 3.seconds)))
+            stage.wait(1.seconds)
+        }
+        show("One\nTwo")
+        rule.onNodeWithText("One\nTwo").assert(spoken)
+        show("Two")
+        rule.onNodeWithText("One", substring = true).assertDoesNotExist()
+        rule.onAllNodes(spoken).assertCountEquals(0)
+        show("  Two\nThree")
+        rule.onNodeWithText("Three").assert(spoken)
+        manager.setTouchExplorationEnabled(false)
+        stage.wait(1.seconds)
+        rule.onNodeWithText("  Two\nThree").assert(!spoken)
+    }
+
+    @Test
     fun talkBackCanReadNewLinesOfForcedSubtitles() {
         val manager = shadowOf(rule.activity.getSystemService(AccessibilityManager::class.java))
         manager.setTouchExplorationEnabled(true)

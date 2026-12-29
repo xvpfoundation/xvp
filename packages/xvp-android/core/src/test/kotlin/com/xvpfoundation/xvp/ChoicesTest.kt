@@ -62,6 +62,22 @@ class ChoicesTest {
     }
 
     @Test
+    fun anOldReplyCannotUndoTheNewPairOfLanguages() {
+        choices.subtitles = inside
+        choices.second = file
+        // The reply to a previous choice arrives after the viewer has swapped the tracks.
+        choices.hear(News.SubtitlesOn(1, 2))
+        assertEquals(inside, choices.currentSubtitles)
+        assertEquals(file, choices.tracks().secondSubtitles)
+        choices.hear(News.SubtitlesOn(1, 0))
+        assertEquals(2, choices.showSubtitles().second)
+        // A later fallback to the file as the first language must still remove the duplicate.
+        choices.hear(News.SubtitlesOn(1, 2))
+        assertEquals(file, choices.currentSubtitles)
+        assertNull(choices.tracks().secondSubtitles)
+    }
+
+    @Test
     fun whoSwitchesSubtitlesOffSeesNoneAtOnce() {
         choices.hear(News.SubtitlesOn(1, 0))
         choices.hidesSubtitles = true

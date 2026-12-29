@@ -80,8 +80,8 @@ internal class Choices(before: Choices? = null) {
 
     fun hear(news: News.SubtitlesOn) {
         text = offered.subtitles(news.choice)
-        if (text?.id == second?.id) second = null
         if (text?.id == subtitles?.id) isTextOnItsWay = false
+        if (currentSubtitles?.id == second?.id) second = null
     }
 
     /** Nobody can read a file, and Rust shows the next best in its place. */
