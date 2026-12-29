@@ -358,6 +358,21 @@ mod tests {
     }
 
     #[test]
+    fn unquoted_colors_and_spaces_before_ruby_keep_their_ranges() {
+        let (text, runs) = parse(
+            "<font face=Sans>前</font><font color=red><ruby>木<rt> き</rt></ruby></font>",
+            false,
+        )
+        .unwrap();
+        assert_eq!(text, "前木(き)");
+        assert_eq!(runs.len(), 1);
+        assert_eq!(
+            (runs[0].start, runs[0].end, runs[0].color),
+            (1, 5, Some(0xff0000))
+        );
+    }
+
+    #[test]
     fn colors_follow_their_tag_and_leave_only_text() {
         let (text, runs) = parse(
             r##"<font color="#ffcc00">A<c.red>🙂</c>B</font><c.not-a-color>C</c>"##,

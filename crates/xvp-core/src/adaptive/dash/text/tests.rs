@@ -19,6 +19,33 @@ fn manifest(text: &str) -> String {
 }
 
 #[test]
+fn a_caption_service_has_one_name_even_among_bad_descriptors() {
+    let input = r#"<AdaptationSet>
+        <Accessibility schemeIdUri="urn:scte:dash:cc:cea-608:2015" value="eng;fra;deu;ita;spa"/>
+        <Accessibility schemeIdUri="urn:scte:dash:cc:cea-708:2015" value="eng;fra"/>
+        <Accessibility schemeIdUri="urn:scte:dash:cc:cea-708:2015" value="0=lang:spa;64=lang:por;1=lang:rus;3=bad;4=lang:eng!;5=lang:ita"/>
+    </AdaptationSet>"#;
+    let doc = roxmltree::Document::parse(input).unwrap();
+    let services = super::closed_captions(doc.root_element());
+    let names: Vec<_> = services
+        .iter()
+        .map(|s| (s.label.as_str(), s.language.as_str()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("CC1", "eng"),
+            ("CC2", "fra"),
+            ("CC3", "deu"),
+            ("CC4", "ita"),
+            ("SERVICE1", "eng"),
+            ("SERVICE2", "fra"),
+            ("SERVICE5", "ita"),
+        ]
+    );
+}
+
+#[test]
 fn heavily_padded_inherited_labels_and_bases_keep_their_trimmed_values() {
     let padding = " ".repeat(512 * 1024);
     let reps = "<Representation/>".repeat(MAX_VARIANTS);

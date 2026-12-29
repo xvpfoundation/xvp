@@ -198,6 +198,8 @@ mod tests {
         start.extend_from_slice(&line(23, b"two")[1..]);
         assert!(reader.push(&start, 1.).is_none());
         reader.push(&line(21, b"one"), 1.04);
+        assert!(reader.push(&header(0), 0.9).is_none());
+        assert!(reader.push(&header(0), f64::NAN).is_none());
         let cue = reader.push(&header(0), 4.).unwrap();
         assert_eq!((cue.start, cue.end, &*cue.text), (1., 4., "one\ntwo"));
         assert!(reader.current(5.).is_none());
@@ -231,8 +233,16 @@ mod tests {
 
     #[test]
     fn national_letters_follow_the_page_controls() {
-        for (options, expected) in [(0, "£@←÷"), (8, "#§Äß"), (4, "#ÉÄü"), (2, "éàëç")]
-        {
+        for (options, expected) in [
+            (0, "£@←÷"),
+            (8, "#§Äß"),
+            (4, "#ÉÄü"),
+            (12, "£é°ì"),
+            (2, "éàëç"),
+            (10, "ç¡áà"),
+            (6, "#čťš"),
+            (14, "#@[~"),
+        ] {
             let mut reader = Decoder::default();
             reader.push(&header(options), 0.);
             reader.push(&line(24, b"#@[~"), 0.);
