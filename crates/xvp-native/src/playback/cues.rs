@@ -61,10 +61,10 @@ impl Cues {
         let at = time.as_seconds();
         let cues = self.at(time).map_or(&[][..], |(_, cues)| cues);
         let here = cues.iter().filter(|cue| cue.start <= at && at < cue.end);
-        let mut here: Vec<_> = here.cloned().collect();
+        let mut here: Vec<_> = here.collect();
         sort_by_key(&mut here, |cue| rank(cue.start));
         here.drain(..here.len().saturating_sub(MOST));
-        here
+        here.into_iter().map(|cue| cue.sample(at)).collect()
     }
 
     /// The same, unless the application already shows it.
@@ -81,8 +81,13 @@ impl Cues {
     pub fn next(&self, time: Time) -> Option<Time> {
         let spans = self.stretches.iter().flat_map(|(s, _)| [s.start, s.end]);
         let cues = self.at(time).map_or(&[][..], |(_, cues)| cues);
+        let at = time.as_seconds();
+        let moves = cues
+            .iter()
+            .any(|cue| cue.start <= at && at < cue.end && cue.animated());
+        let tick = moves.then(|| time + Time::from_millis(33));
         let cues = cues.iter().flat_map(|cue| [cue.start, cue.end]);
-        let all = spans.chain(cues.filter_map(Time::from_seconds));
+        let all = spans.chain(cues.filter_map(Time::from_seconds)).chain(tick);
         all.filter(|at| *at > time && *at < Time::MAX).min()
     }
 }
@@ -112,6 +117,24 @@ mod tests {
     fn texts(cues: &mut Cues, at: i64) -> Option<Vec<String>> {
         let shown = cues.show(seconds(at))?;
         Some(shown.into_iter().map(|cue| cue.text).collect())
+    }
+
+    #[test]
+    fn animated_lines_follow_the_clock_even_on_a_backward_seek() {
+        let script = "[Script Info]\nPlayResX: 400\nPlayResY: 200\n[Events]\nDialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\move(0,0,400,200)\\fad(1000,0)}Line";
+        let mut cues = Cues::default();
+        cues.add(ALWAYS, xvp_core::captions::parse(script).unwrap());
+        assert_eq!(cues.next(seconds(0)), Some(seconds(1)));
+        assert!(cues.next(seconds(1)).unwrap() < Time::from_millis(1050));
+        for ms in [1500, 2500, 1250] {
+            let at = Time::from_millis(ms);
+            let line = &cues.show(at).unwrap()[0];
+            assert_eq!(line.placement.unwrap().x, (ms - 1000) as f64 / 2000.);
+            let frame = line.appearance.as_ref().unwrap().sampled().unwrap();
+            assert_eq!(frame.opacity, ((ms - 1000) as f64 / 1000.).min(1.));
+            assert!(cues.show(at).is_none());
+        }
+        assert!(cues.next(seconds(3)).is_none());
     }
 
     #[test]

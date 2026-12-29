@@ -1227,9 +1227,7 @@ fn a_seek_keeps_the_screen_until_its_erase_even_across_key_frames() {
             if text {
                 assert_eq!(visible, ["Hi"]);
             }
-            if number < 2 {
-                assert_eq!(stage.preroll - before, 0);
-            }
+            assert_eq!(stage.preroll - before, 0, "file {number} at {to}");
         }
     }
 }
