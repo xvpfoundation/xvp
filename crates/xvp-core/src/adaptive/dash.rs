@@ -887,16 +887,24 @@ fn rendition<'a, 'input>(
         None
     }
     .map(Arc::new);
-    let list = nodes
-        .first()
-        .ok_or("DASH requires SegmentTemplate or SegmentList.")?;
+    // A file of its own is one attribute away from working, so say that first.
+    let file_here = levels
+        .split_last()
+        .is_some_and(|(_, below)| below.iter().any(|n| shared.child(*n, "BaseURL").is_some()));
+    let Some(list) = nodes.first() else {
+        return Err(if file_here {
+            NEEDS_INDEX
+        } else {
+            "DASH requires SegmentTemplate or SegmentList."
+        });
+    };
     // A fragment-only reference resolves to the current BaseURL including
     // its query. It is stripped by the host before transfer.
     if list.has_tag_name("SegmentBase") {
         if window.live || !has_base {
             return Err("SegmentBase requires a static media BaseURL.");
         }
-        let (a, b) = range(attr("indexRange").ok_or("Missing DASH index range.")?)?;
+        let (a, b) = range(attr("indexRange").ok_or(NEEDS_INDEX)?)?;
         let index_range = Resource::new("#", Some((a, b)))?;
         // The setup of such a file is what comes before its index.
         let init = match init {
@@ -1035,6 +1043,9 @@ fn sooner(wait: &mut Option<Time>, other: Time) {
 /// These limits are for the manifest as a whole, and not for one quality.
 const TOO_LARGE: &str = "DASH manifest too large.";
 const TOO_MANY: &str = "Too many DASH segments.";
+/// A file alone, or a SegmentBase without its index range, is one attribute short.
+const NEEDS_INDEX: &str =
+    "DASH requires SegmentTemplate, SegmentList or a SegmentBase with indexRange.";
 
 /// Why a manifest is refused without a key system.
 pub(crate) const PROTECTED: &str = "Protected DASH requires a configured key system.";

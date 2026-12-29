@@ -372,6 +372,8 @@ fn film(sets: &[&str]) -> Result<Presentation> {
             "plays" => template.to_owned(),
             "locked" => format!("<ContentProtection/>{template}"),
             "whole" => "<BaseURL>film.webm</BaseURL>".to_owned(),
+            "indexless" => "<BaseURL>film.webm</BaseURL><SegmentBase/>".to_owned(),
+            "none" => String::new(),
             "endless" => template.replace('2', "0"),
             "long" => template
                 .replace('2', "1")
@@ -406,12 +408,19 @@ fn a_quality_that_nobody_can_read_costs_only_itself() {
 #[test]
 fn a_film_without_a_readable_picture_or_sound_says_why() {
     let why = |sets: &[&str]| film(sets).err().unwrap();
-    let whole = "DASH requires SegmentTemplate or SegmentList.";
+    // A file alone and a SegmentBase without indexRange both name the attribute.
+    let whole = "DASH requires SegmentTemplate, SegmentList or a SegmentBase with indexRange.";
     assert_eq!(why(&["video whole", "video locked"]), whole);
     assert_eq!(why(&["video locked", "video whole"]), PROTECTED);
     // Nobody wants to see a film without its sound, or to hear one without its picture.
     assert_eq!(why(&["video plays", "audio locked"]), PROTECTED);
     assert_eq!(why(&["video whole", "audio plays"]), whole);
+    assert_eq!(why(&["video indexless", "audio plays"]), whole);
+    // A Representation with neither a file nor segments keeps the old message.
+    assert_eq!(
+        why(&["video none", "audio plays"]),
+        "DASH requires SegmentTemplate or SegmentList."
+    );
     // A quality that is left out says nothing about what is missing.
     assert_eq!(
         why(&["video whole", "video plays", "audio locked"]),

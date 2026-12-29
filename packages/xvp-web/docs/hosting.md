@@ -195,7 +195,8 @@ the `main` role plays, or else the first in the manifest, in the best
 quality up to 160 kbit/s.
 Use segment templates, lists or a static SegmentBase with an explicit
 index range. Flat and hierarchical sidx indexes are supported. Without an
-`Initialization`, the file starts with it, right before the index.
+`Initialization`, the file starts with it, right before the index. A film in one
+file looks like `<Representation id="v"><BaseURL>film.mp4</BaseURL><SegmentBase indexRange="832-1239"/></Representation>`.
 A child SegmentList can override timing or numbering while inheriting
 the full list of URLs. Supplying any SegmentURL children replaces the
 entire inherited list. For a live open repeat, supply one address per
