@@ -1,8 +1,9 @@
 //! TTML2 §10.4.4.2. Resolve local references once, in declaration order.
 //! Only bounded placement and known decorations can reach the renderer.
 use super::{
-    Context, STYLE,
-    layout::{Block, Layout},
+    Context,
+    layout::{Block, Grid, Layout},
+    styling,
 };
 use crate::captions::Placement;
 use crate::map::Map;
@@ -15,6 +16,8 @@ const MAX_REFERENCES: usize = 32;
 #[derive(Clone, Copy, Default)]
 struct Properties {
     layout: Layout,
+    color: Option<u32>,
+    reading: Option<bool>,
     bold: Option<bool>,
     italic: Option<bool>,
     decoration: Option<(u8, u8)>,
@@ -23,14 +26,20 @@ struct Properties {
 impl Properties {
     fn merge(&mut self, other: Self) {
         self.layout.merge(other.layout);
+        self.color = other.color.or(self.color);
+        self.reading = other.reading.or(self.reading);
         self.bold = other.bold.or(self.bold);
         self.italic = other.italic.or(self.italic);
         self.decoration = other.decoration.or(self.decoration);
     }
 
-    fn inline(&mut self, node: Node<'_, '_>) {
-        for a in node.attributes().filter(|a| a.namespace() == Some(STYLE)) {
+    fn inline(&mut self, node: Node<'_, '_>, grid: Grid) {
+        for a in node.attributes().filter(|a| styling(a.namespace())) {
             match (a.name(), a.value()) {
+                ("color", value) => {
+                    self.color = crate::captions::markup::color(value).or(self.color)
+                }
+                ("ruby", value) => self.reading = Some(value == "text"),
                 ("fontWeight", "bold") => self.bold = Some(true),
                 ("fontWeight", "normal") => self.bold = Some(false),
                 ("fontStyle", "italic" | "oblique") => self.italic = Some(true),
@@ -53,7 +62,7 @@ impl Properties {
                         self.decoration = Some((mask, flags));
                     }
                 }
-                (name, value) => self.layout.set(name, value),
+                (name, value) => self.layout.set(name, value, grid),
             }
         }
     }
@@ -74,10 +83,12 @@ pub(super) struct Styles {
     named: Map<String, (Properties, usize)>,
     regions: Map<String, u8>,
     layouts: Vec<Layout>,
+    grid: Grid,
 }
 
 fn specified(
     node: Node<'_, '_>,
+    grid: Grid,
     mut lookup: impl FnMut(&str) -> Option<Properties>,
 ) -> Option<Properties> {
     let mut result = Properties::default();
@@ -89,7 +100,7 @@ fn specified(
             result.merge(lookup(name)?);
         }
     }
-    result.inline(node);
+    result.inline(node, grid);
     Some(result)
 }
 
@@ -115,7 +126,10 @@ impl Styles {
                 }
             }
         }
-        let mut result = Self::default();
+        let mut result = Self {
+            grid: Grid::read(root),
+            ..Self::default()
+        };
         while let Some((&name, _)) = pending.first() {
             result.resolve(name, &mut pending, 0)?;
         }
@@ -161,7 +175,7 @@ impl Styles {
         // a missing definition. Neither can expand into unbounded work.
         let node = pending.remove(name)?;
         let mut height = 1;
-        let value = specified(node, |id| {
+        let value = specified(node, self.grid, |id| {
             let (style, levels) = self.resolve(id, pending, depth + 1)?;
             height = height.max(levels + 1);
             Some(style)
@@ -175,12 +189,16 @@ impl Styles {
     }
 
     fn properties(&self, node: Node<'_, '_>) -> Option<Properties> {
-        specified(node, |name| self.named.get(name).map(|v| v.0))
+        specified(node, self.grid, |name| self.named.get(name).map(|v| v.0))
     }
 
     pub(super) fn apply(&self, node: Node<'_, '_>, scope: &mut Context) -> Option<()> {
         let props = self.properties(node)?;
         scope.flags = props.apply(scope.flags);
+        scope.color = props.color.or(scope.color);
+        if let Some(reading) = props.reading {
+            scope.reading = reading.then(|| node.id());
+        }
         scope.block.align = props.layout.align.or(scope.block.align);
         if let Some(name) = node.attribute("region") {
             scope.block.region = self.regions.get(name).copied();

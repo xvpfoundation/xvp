@@ -303,6 +303,22 @@ impl CaptionTimeline {
         )
     }
 
+    /// Whether a sidecar has authored appearance, including cues outside the current time.
+    pub fn has_styles(&self) -> bool {
+        self.cues.iter().any(|entry| entry.1.is_some())
+    }
+
+    /// RGBA per decoration run, or zero to inherit the viewer's foreground.
+    pub fn colors(&self, index: usize) -> Option<Vec<u32>> {
+        let cue = &self.cues[*self.active.iter().rev().nth(index)?].0;
+        cue.styles.iter().any(|s| s.color.is_some()).then(|| {
+            cue.styles
+                .iter()
+                .map(|s| s.color.map_or(0, |c| c << 8 | 255))
+                .collect()
+        })
+    }
+
     /// UTF-16 start, end and decoration bits for each styled range.
     pub fn styles(&self, index: usize) -> Option<Vec<u16>> {
         let cue = &self.cues[*self.active.iter().rev().nth(index)?].0;
@@ -403,11 +419,25 @@ mod tests {
     }
 
     #[test]
+    fn colors_follow_utf16_runs_and_authored_styles_are_known_before_playback() {
+        let mut track = CaptionTimeline::parse(
+            "WEBVTT\n\n00:01.000 --> 00:03.000\n<c.red>山</c><b>B</b>\n",
+            None,
+        )
+        .unwrap();
+        assert!(!track.has_styles());
+        assert!(track.update(1.));
+        assert_eq!(track.colors(0), Some(vec![0xff0000ff, 0]));
+        assert_eq!(track.colors(1), None);
+    }
+
+    #[test]
     fn styles_follow_the_correct_event_after_seek_ordering_and_eviction() {
         let header = "[V4+ Styles]\nFormat: Name, Fontname, Bold\nStyle: Main,Title,-1\n[Events]\n";
         let mut track = CaptionTimeline::parse(&format!(
             "{header}Dialogue: 0,0:00:02.00,0:00:05.00,Main,,0,0,0,,Later\nDialogue: 0,0:00:00.00,0:00:04.00,Missing,,0,0,0,,Earlier"
         ), None).unwrap();
+        assert!(track.has_styles());
         assert!(track.update(3.));
         assert_eq!(track.family(0), None);
         assert_eq!(track.family(1).as_deref(), Some("Title"));

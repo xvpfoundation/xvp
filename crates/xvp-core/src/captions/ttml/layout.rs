@@ -1,4 +1,4 @@
-//! Text regions with horizontal writing and percentage geometry.
+//! Horizontal text regions use fractions of the root container.
 //! Unsupported geometry keeps the text in the ordinary dialogue stack.
 use crate::captions::{Direction, Placement, percentage};
 
@@ -26,15 +26,57 @@ pub(super) struct Layout {
     pub align: Option<Align>,
 }
 
-fn pair(value: &str) -> Option<[f64; 2]> {
+#[derive(Clone, Copy, Default)]
+pub(super) struct Grid {
+    pixels: Option<[f64; 2]>,
+    cells: Option<[f64; 2]>,
+}
+
+fn pair(value: &str, parse: impl Fn(&str, usize) -> Option<f64>) -> Option<[f64; 2]> {
     let mut parts = value.split_ascii_whitespace();
-    let (x, None) = percentage(parts.next()?)? else {
-        return None;
-    };
-    let (y, None) = percentage(parts.next()?)? else {
-        return None;
-    };
+    let x = parse(parts.next()?, 0)?;
+    let y = parse(parts.next()?, 1)?;
     parts.next().is_none().then_some([x, y])
+}
+
+fn length(value: &str) -> Option<f64> {
+    if !value.bytes().all(|c| c.is_ascii_digit() || c == b'.') {
+        return None;
+    }
+    value.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+impl Grid {
+    pub fn read(root: roxmltree::Node<'_, '_>) -> Self {
+        let pixels = root
+            .attributes()
+            .find(|a| a.name() == "extent" && super::styling(a.namespace()))
+            .and_then(|a| {
+                pair(a.value(), |v, _| {
+                    length(v.strip_suffix("px")?).filter(|n| *n > 0.)
+                })
+            });
+        let cells = pair(
+            super::parameter(root, "cellResolution").unwrap_or("32 15"),
+            |v, _| v.parse::<u32>().ok().filter(|n| *n > 0).map(f64::from),
+        );
+        Self { pixels, cells }
+    }
+
+    fn pair(self, value: &str) -> Option<[f64; 2]> {
+        pair(value, |v, axis| {
+            if let Some(px) = v.strip_suffix("px") {
+                return Some(length(px)? / self.pixels?[axis]);
+            }
+            if let Some(cells) = v.strip_suffix('c') {
+                return Some(length(cells)? / self.cells?[axis]);
+            }
+            let (n, None) = percentage(v)? else {
+                return None;
+            };
+            Some(n)
+        })
+    }
 }
 
 impl Layout {
@@ -46,10 +88,10 @@ impl Layout {
         self.align = other.align.or(self.align);
     }
 
-    pub fn set(&mut self, name: &str, value: &str) {
+    pub fn set(&mut self, name: &str, value: &str, grid: Grid) {
         match name {
-            "origin" => self.origin = Some(pair(value).unwrap_or([-1.; 2])),
-            "extent" => self.extent = Some(pair(value).unwrap_or_default()),
+            "origin" => self.origin = Some(grid.pair(value).unwrap_or([-1.; 2])),
+            "extent" => self.extent = Some(grid.pair(value).unwrap_or_default()),
             "displayAlign" => {
                 self.anchor = Some(match value {
                     "before" => 0.,
@@ -155,6 +197,29 @@ mod tests {
         assert_eq!(b, at("B2"));
         let c = at("C");
         assert_eq!((c.y, c.anchor_y, c.align), (0.375, 1., 0.5));
+    }
+
+    #[test]
+    fn regions_can_mix_pixels_cells_and_percentages() {
+        for (root, origin, extent) in [
+            (r#"s:extent="1920px 1080px""#, "192px 108px", "1536px 20%"),
+            (r#"p:cellResolution="20 10""#, "2c 1c", "80% 2c"),
+        ] {
+            let xml = format!(
+                r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:s="http://www.w3.org/ns/ttml#styling" xmlns:p="http://www.w3.org/ns/ttml#parameter" {root}>
+            <head><layout><region xml:id="a" s:origin="{origin}" s:extent="{extent}"/></layout></head>
+            <body><p region="a" dur="1s">Top</p></body></tt>"#
+            );
+            let cues = parse(&xml).unwrap();
+            let at = cues[0].placement.unwrap();
+            assert_eq!((at.x, at.y, at.size), (0.1, 0.1, Some(0.8)));
+        }
+        let cues = document(
+            r#"<region xml:id="a" s:origin="2c 1c" s:extent="28c 3c"/>"#,
+            "<p>A</p>",
+        )
+        .unwrap();
+        assert_eq!(cues[0].placement.unwrap().size, Some(0.875));
     }
 
     #[test]

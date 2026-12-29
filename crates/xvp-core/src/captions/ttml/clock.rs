@@ -1,9 +1,7 @@
 //! TTML2 §I.2.2 media time. Use one scale for the document so that
 //! adding two frame offsets gives the same boundary as one longer offset.
-use super::{LIMIT, SECOND, TT};
+use super::{LIMIT, SECOND, parameter};
 use roxmltree::Node;
-
-const PARAMETER: &str = "http://www.w3.org/ns/ttml#parameter";
 
 #[derive(Clone, Copy)]
 pub(super) struct Clock {
@@ -12,6 +10,8 @@ pub(super) struct Clock {
     subdivisions: u64,
     frame: u64,
     tick: u64,
+    pub(super) smpte: bool,
+    drop_ntsc: bool,
 }
 
 fn digits(value: &str) -> Option<u64> {
@@ -45,16 +45,19 @@ fn positive(text: &str) -> Option<u64> {
 impl Clock {
     pub(super) fn read(root: Node<'_, '_>) -> Option<Self> {
         // Preserve the restricted clock syntax of unnamespaced sidecars.
-        if root.tag_name().namespace() != Some(TT) {
+        if root.tag_name().namespace().is_none() {
             return Some(Self {
                 units: 1,
                 nominal: 0,
                 subdivisions: 1,
                 frame: 0,
                 tick: 0,
+                smpte: false,
+                drop_ntsc: false,
             });
         }
-        let attr = |name| root.attribute((PARAMETER, name));
+        let attr = |name| parameter(root, name);
+        let smpte = attr("timeBase") == Some("smpte");
         let nominal = positive(attr("frameRate").unwrap_or("30"))?;
         let subdivisions = positive(attr("subFrameRate").unwrap_or("1"))?;
         let mut ratio = attr("frameRateMultiplier")
@@ -62,9 +65,14 @@ impl Clock {
             .split_ascii_whitespace();
         let numerator = positive(ratio.next()?)?;
         let denominator = positive(ratio.next()?)?;
-        if ratio.next().is_some() || attr("dropMode").is_some_and(|s| s != "nonDrop") {
+        if ratio.next().is_some() || attr("markerMode").is_some_and(|s| s != "continuous") {
             return None;
         }
+        let drop_ntsc = match attr("dropMode") {
+            Some("dropNTSC") if smpte && nominal == 30 => true,
+            Some("nonDrop") | None => false,
+            _ => return None,
+        };
         let ticks = positive(attr("tickRate").unwrap_or("1"))?;
         let units = nominal
             .checked_mul(numerator)?
@@ -82,6 +90,8 @@ impl Clock {
             subdivisions,
             frame,
             tick,
+            smpte,
+            drop_ntsc,
         })
     }
 
@@ -113,6 +123,9 @@ impl Clock {
             if frames >= self.nominal || sub >= self.subdivisions {
                 return None;
             }
+            if self.drop_ntsc && minutes % 10 != 0 && seconds == "00" && frames < 2 {
+                return None;
+            }
             let fraction = u128::from(frames) * u128::from(self.frame)
                 + u128::from(sub) * u128::from(self.frame / self.subdivisions);
             (
@@ -128,7 +141,21 @@ impl Clock {
         if seconds >= 60 * SECOND {
             return None;
         }
-        self.scale((hours * 3600 + minutes * 60) * SECOND + seconds)
+        let minutes = hours * 60 + minutes;
+        let elapsed = u128::from(minutes * 60 * SECOND + seconds);
+        if self.smpte {
+            // SMPTE numbers pictures, even when the effective frame rate is fractional.
+            let skipped = if self.drop_ntsc {
+                2 * (minutes - minutes / 10)
+            } else {
+                0
+            };
+            return (elapsed * u128::from(self.nominal))
+                .checked_sub(u128::from(skipped * SECOND))?
+                .checked_mul(u128::from(self.frame))?
+                .checked_add(fraction);
+        }
+        self.scale(minutes * 60 * SECOND + seconds)
             .checked_add(fraction)
     }
 

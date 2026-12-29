@@ -6,6 +6,33 @@ use roxmltree::{Document, Node, ParsingOptions};
 
 const TT: &str = "http://www.w3.org/ns/ttml";
 const STYLE: &str = "http://www.w3.org/ns/ttml#styling";
+
+fn dfxp(ns: &str) -> bool {
+    matches!(
+        ns,
+        "http://www.w3.org/2006/04/ttaf1" | "http://www.w3.org/2006/10/ttaf1"
+    )
+}
+
+fn styling(ns: Option<&str>) -> bool {
+    ns == Some(STYLE)
+        || ns.is_some_and(|s| {
+            s.split_once('#')
+                .is_some_and(|(base, kind)| dfxp(base) && matches!(kind, "style" | "styling"))
+        })
+}
+
+fn parameter<'a>(node: Node<'a, '_>, name: &str) -> Option<&'a str> {
+    node.attributes()
+        .find(|a| {
+            a.name() == name
+                && a.namespace().is_some_and(|s| {
+                    s.strip_suffix("#parameter")
+                        .is_some_and(|base| base == TT || dfxp(base))
+                })
+        })
+        .map(|a| a.value())
+}
 const SECOND: u64 = 1_000_000_000;
 const LIMIT: u64 = 1_000 * 3_600 * SECOND;
 
@@ -21,6 +48,8 @@ struct Context {
     start: u128,
     end: Option<u128>,
     flags: u8,
+    color: Option<u32>,
+    reading: Option<roxmltree::NodeId>,
     block: layout::Block,
 }
 
@@ -40,6 +69,7 @@ impl Context {
                 }
                 (None, "dur", value) => duration = Some(self.clock.time(value)?),
                 (None, "timeContainer", "par") | (_, "timeBase", "media") => {}
+                (_, "timeBase", "smpte") if self.clock.smpte && node.has_tag_name("tt") => {}
                 (
                     _,
                     "begin" | "end" | "dur" | "timeContainer" | "timeBase" | "repeatCount"
@@ -100,9 +130,15 @@ fn render(parts: &[Part<'_>], clock: Clock, start: u128, end: u128) -> Cue {
     let mut styles = Vec::new();
     let mut units = 0;
     let mut space = false;
+    let mut reading = None;
     for part in parts {
         if part.timing.start > start || part.timing.end.is_some_and(|stop| stop <= start) {
             continue;
+        }
+        if reading != part.timing.reading && reading.is_some() {
+            text.push(')');
+            units += 1;
+            reading = None;
         }
         let Some(value) = part.text else {
             text.push('\n');
@@ -110,6 +146,15 @@ fn render(parts: &[Part<'_>], clock: Clock, start: u128, end: u128) -> Cue {
             space = false;
             continue;
         };
+        if reading != part.timing.reading {
+            if value.trim().is_empty() {
+                continue;
+            }
+            text.push('(');
+            units += 1;
+            space = false;
+            reading = part.timing.reading;
+        }
         let offset = text.len();
         let leading = space;
         for c in value.chars() {
@@ -130,9 +175,13 @@ fn render(parts: &[Part<'_>], clock: Clock, start: u128, end: u128) -> Cue {
                 units + u16::from(leading),
                 next,
                 part.timing.flags,
+                part.timing.color,
             );
         }
         units = next;
+    }
+    if reading.is_some() {
+        text.push(')');
     }
     Cue {
         start: clock.seconds(start),
@@ -158,7 +207,7 @@ impl Script {
         inline(node, scope, &self.styles, 0, &mut parts)?;
         let bytes = parts
             .iter()
-            .map(|p| p.text.map_or(1, str::len))
+            .map(|p| p.text.map_or(1, str::len) + 2 * usize::from(p.timing.reading.is_some()))
             .sum::<usize>();
         if bytes > MAX_CUE_BYTES {
             return None;
@@ -241,7 +290,9 @@ fn document(input: &str, end: Option<u64>) -> Option<Vec<Cue>> {
     .ok()?;
     let root = doc.root_element();
     let ns = root.tag_name().namespace();
-    if root.tag_name().name() != "tt" || !matches!(ns, None | Some(TT)) {
+    if root.tag_name().name() != "tt"
+        || ns.is_some_and(|s| s != TT && !dfxp(s.strip_suffix('#').unwrap_or(s)))
+    {
         return None;
     }
     // Image-based IMSC can contain no text. Do not treat those samples
@@ -281,6 +332,8 @@ fn document(input: &str, end: Option<u64>) -> Option<Vec<Cue>> {
         clock,
         start: 0,
         flags: 0,
+        color: None,
+        reading: None,
         block: layout::Block::default(),
         end: end.map(|n| clock.scale(n)),
     }
@@ -385,6 +438,57 @@ mod tests {
         assert_eq!((clipped[0].start, clipped[0].end), (0.5, 0.75));
         let cues = parse(r#"<tt xmlns="http://www.w3.org/ns/ttml"><body><p begin="1t" dur="15f">X</p></body></tt>"#).unwrap();
         assert_eq!((cues[0].start, cues[0].end), (1., 1.5));
+    }
+
+    #[test]
+    fn readings_and_colors_follow_timed_spans() {
+        let xml = r##"<tt xmlns:s="http://www.w3.org/ns/ttml#styling">
+        <head><styling><style xml:id="reading" s:ruby="text" s:color="#ffff00"/></styling></head>
+        <body><p dur="2s" s:color="cyan">🌅<span s:ruby="container"><span s:ruby="base">漢字</span><span style="reading" begin="1s">かんじ</span><span style="reading"></span></span><span s:fontStyle="italic">です</span></p></body></tt>"##;
+        let cues = parse(xml).unwrap();
+        assert_eq!(cues[0].text, "🌅漢字です");
+        assert_eq!(cues[1].text, "🌅漢字(かんじ)です");
+        let runs = &cues[1].styles;
+        assert_eq!(runs[0].color, Some(0x00ffff));
+        assert!(runs.iter().any(|r| r.color == Some(0xffff00)));
+        assert_eq!(
+            (runs.last().unwrap().start, runs.last().unwrap().flags),
+            (9, 2)
+        );
+    }
+
+    #[test]
+    fn archived_dfxp_uses_its_own_style_and_parameter_namespaces() {
+        for version in ["04", "10"] {
+            for suffix in ["", "#"] {
+                let base = format!("http://www.w3.org/2006/{version}/ttaf1");
+                let xml = format!(
+                    r#"<tt xmlns="{base}{suffix}" xmlns:s="{base}#style" xmlns:p="{base}#parameter" p:frameRate="25">
+                <head><layout><region xml:id="t" s:origin="0% 0%" s:extent="50% 20%"/></layout></head>
+                <body><p dur="25f" region="t" s:fontWeight="bold" s:fontStyle="italic">Old</p></body></tt>"#
+                );
+                let cues = parse(&xml).unwrap();
+                assert_eq!(cues[0].end, 1.);
+                assert_eq!(cues[0].styles[0].flags, 3);
+                assert_eq!(cues[0].placement.unwrap().size, Some(0.5));
+            }
+        }
+    }
+
+    #[test]
+    fn smpte_counts_picture_numbers_and_refuses_discontinuities() {
+        let doc = |args: &str, start: &str| {
+            parse(&format!(
+                r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:p="http://www.w3.org/ns/ttml#parameter" p:timeBase="smpte" {args}><body><p begin="{start}" dur="1f">A</p></body></tt>"#
+            ))
+        };
+        let pal = r#"p:frameRate="25" p:dropMode="nonDrop""#;
+        assert_eq!(doc(pal, "00:00:01:05").unwrap()[0].start, 1.2);
+        let ntsc = r#"p:frameRate="30" p:frameRateMultiplier="1000 1001" p:dropMode="dropNTSC""#;
+        assert!((doc(ntsc, "01:00:00:00").unwrap()[0].start - 3599.9964).abs() < 1e-6);
+        assert!(doc(ntsc, "00:01:00:01").is_none());
+        assert!(doc(ntsc, "00:10:00:00").is_some());
+        assert!(doc(r#"p:markerMode="discontinuous""#, "00:00:01:05").is_none());
     }
 
     #[test]
