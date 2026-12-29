@@ -99,6 +99,7 @@ struct Change {
     time: f64,
     target: Option<(usize, Service)>,
     text: String,
+    rows: Vec<cea608::Rows>,
 }
 
 #[derive(Default)]
@@ -228,20 +229,31 @@ impl Broadcast {
         result
     }
 
-    fn record(&mut self, time: f64, target: Option<(usize, Service)>, text: String) {
-        self.bytes += text.len();
-        self.history.push_back(Change { time, target, text });
+    fn record(
+        &mut self,
+        time: f64,
+        target: Option<(usize, Service)>,
+        text: String,
+        rows: Vec<cea608::Rows>,
+    ) {
+        self.bytes += text.len() + size_of_val(rows.as_slice());
+        self.history.push_back(Change {
+            time,
+            target,
+            text,
+            rows,
+        });
         while self.history.len() > 8192 || self.bytes > super::MAX_BYTES {
             let Some(old) = self.history.pop_front() else {
                 break;
             };
-            self.bytes -= old.text.len();
+            self.bytes -= old.text.len() + size_of_val(old.rows.as_slice());
         }
     }
 
     fn reset(&mut self, at: f64) {
         if self.active.take().is_some() {
-            self.record(at, None, String::new());
+            self.record(at, None, String::new(), Vec::new());
         }
         self.screens = None;
     }
@@ -327,10 +339,11 @@ impl Broadcast {
                     return;
                 }
                 let Some(screens) = &self.screens else { return };
+                let mut rows = Vec::new();
                 let (service, text) = if cc != 0 {
                     let n = cc.trailing_zeros() as u8;
                     cc &= cc - 1;
-                    (Service::Analog(n), screens.analog.text(n))
+                    (Service::Analog(n), screens.analog.read(n, &mut rows))
                 } else {
                     let n = dtv.trailing_zeros() as u8;
                     dtv &= dtv - 1;
@@ -338,7 +351,7 @@ impl Broadcast {
                 };
                 changes -= 1;
                 budget = budget.saturating_sub(text.len());
-                self.record(time, Some((group.id, service)), text);
+                self.record(time, Some((group.id, service)), text, rows);
             }
         }
         if packets.len() <= MAX_PREROLL_UNITS {
@@ -363,27 +376,38 @@ impl Broadcast {
     /// codes. Identical consecutive screens are one continuous cue.
     pub fn cues(&self, group: usize, service: Service) -> Vec<Cue> {
         let mut cues = Vec::<Cue>::new();
-        let mut visible = false;
+        let mut previous: Option<&Change> = None;
+        let mut visible = 0;
         for event in &self.history {
             if event.target.is_some_and(|id| id != (group, service)) {
                 continue;
             }
-            if visible && let Some(last) = cues.last_mut() {
-                if last.text == event.text {
-                    continue;
-                }
-                last.end = event.time;
+            if previous.is_some_and(|p| p.text == event.text && p.rows == event.rows) {
+                continue;
             }
-            visible = !event.text.is_empty();
-            if visible {
+            previous = Some(event);
+            for cue in &mut cues[visible..] {
+                cue.end = event.time;
+            }
+            visible = cues.len();
+            let mut add = |text: &str, placement| {
                 cues.push(Cue {
                     start: event.time,
                     end: self.edge,
-                    text: event.text.clone(),
+                    text: text.to_owned(),
                     styles: Vec::new(),
-                    placement: None,
+                    placement,
                     picture: None,
-                });
+                })
+            };
+            if event.rows.is_empty() && !event.text.is_empty() {
+                add(&event.text, None);
+            }
+            let mut from = 0;
+            for rows in &event.rows {
+                let end = usize::from(rows.end);
+                add(&event.text[from..end], Some(rows.placement()));
+                from = end + 1;
             }
         }
         cues.retain(|c| c.start < c.end);
@@ -467,6 +491,51 @@ mod tests {
         ] {
             assert_eq!(Service::parse(id), None, "{id}");
         }
+    }
+
+    #[test]
+    fn separate_speakers_keep_their_rows_and_columns_in_pop_and_paint_modes() {
+        for mode in [0x20, 0x29] {
+            let mut cc = Broadcast::default();
+            let mut pairs = vec![
+                pair(0.5, 0x14, mode),
+                pair(0.5, 0x11, 0x40),
+                pair(0.5, b'H', b'i'),
+                pair(0.5, 0x14, 0x7c),
+                pair(0.5, b'O', b'K'),
+            ];
+            if mode == 0x20 {
+                pairs.push(pair(0.5, 0x14, 0x2f));
+            }
+            pairs.push(pair(1.5, 0x14, 0x2c));
+            cc.apply(span(0.), Some(pairs));
+            let cues = cc.cues(1, CC1);
+            assert_eq!(cues.len(), 2);
+            let top = cues[0].placement.unwrap();
+            let bottom = cues[1].placement.unwrap();
+            assert!(top.y < 0.3 && top.x < 0.25 && bottom.y > 0.7 && bottom.x > 0.75);
+            assert_eq!((&*cues[0].text, &*cues[1].text), ("Hi", "OK"));
+            assert!(cues.iter().all(|c| (c.start, c.end) == (0.5, 1.5)));
+        }
+    }
+
+    #[test]
+    fn rolling_text_stays_at_its_base_row() {
+        let mut cc = Broadcast::default();
+        cc.apply(
+            span(0.),
+            Some(vec![
+                pair(0., 0x14, 0x25),
+                pair(0., b'O', b'n'),
+                pair(1., 0x14, 0x2d),
+                pair(1., b'I', b'n'),
+            ]),
+        );
+        let cues = cc.cues(1, CC1);
+        assert_eq!(cues[1].text, "On\nIn");
+        let at = cues[0].placement.unwrap();
+        assert_eq!(at.anchor_y, 1.);
+        assert_eq!(cues[1].placement, Some(at));
     }
 
     #[test]
@@ -555,8 +624,8 @@ mod tests {
         assert!(cc.screens.is_none());
         assert!(cc.cues(1, CC1).last().unwrap().end < 2.);
         let target = Some((1, CC1));
-        cc.record(2., target, "A".repeat(super::super::MAX_BYTES));
-        cc.record(3., target, "B".into());
+        cc.record(2., target, "A".repeat(super::super::MAX_BYTES), Vec::new());
+        cc.record(3., target, "B".into(), Vec::new());
         assert_eq!(cc.history.len(), 1);
         assert_eq!(cc.bytes, 1);
     }

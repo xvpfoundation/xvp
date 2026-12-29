@@ -32,6 +32,40 @@ fn glyph(cell: u8) -> char {
     }
 }
 
+/// Consecutive rows with the same indentation. Keep the grid coordinates compact in history.
+#[derive(PartialEq)]
+pub(super) struct Rows {
+    pub end: u16,
+    first: u8,
+    last: u8,
+    column: u8,
+    end_column: u8,
+    roll: bool,
+}
+
+impl Rows {
+    pub fn placement(&self) -> super::Placement {
+        let bottom = self.roll || self.last >= 7;
+        let row = if bottom { self.last + 1 } else { self.first };
+        let right = self.column >= COLS as u8 / 2;
+        let edge = if right { self.end_column } else { self.column };
+        // The caption grid occupies the title-safe area. Anchor roll-up at the baseline.
+        super::Placement {
+            x: 0.05 + 0.9 * f64::from(edge) / COLS as f64,
+            y: 0.1 + 0.8 * f64::from(row) / ROWS as f64,
+            anchor_x: f64::from(right),
+            anchor_y: f64::from(bottom),
+            align: f64::from(right),
+            physical: true,
+            logical_anchor: false,
+            direction: super::Direction::Horizontal,
+            size: None,
+            line: None,
+            region: None,
+        }
+    }
+}
+
 struct Screen {
     rows: [[u8; COLS]; ROWS],
     row: usize,
@@ -49,15 +83,33 @@ impl Default for Screen {
 }
 
 impl Screen {
-    fn text(&self) -> String {
+    fn text(&self, roll: bool, groups: &mut Vec<Rows>) -> String {
         let mut out = String::new();
-        for row in &self.rows {
+        for (index, row) in self.rows.iter().enumerate() {
             let line = row.trim_ascii();
             if !line.is_empty() {
                 if !out.is_empty() {
                     out.push('\n');
                 }
                 out.extend(line.iter().copied().map(glyph));
+                let column = (COLS - row.trim_ascii_start().len()) as u8;
+                let last = if roll { self.row } else { index } as u8;
+                if let Some(group) = groups.last_mut()
+                    && (roll || (group.last + 1 == last && group.column == column))
+                {
+                    group.end = out.len() as u16;
+                    group.last = last;
+                    group.end_column = group.end_column.max(column + line.len() as u8);
+                } else {
+                    groups.push(Rows {
+                        end: out.len() as u16,
+                        first: index as u8,
+                        last,
+                        column,
+                        end_column: column + line.len() as u8,
+                        roll,
+                    });
+                }
             }
         }
         out
@@ -281,12 +333,16 @@ impl Decoder {
     }
 
     pub(super) fn text(&self, channel: u8) -> String {
+        self.read(channel, &mut Vec::new())
+    }
+
+    pub(super) fn read(&self, channel: u8, groups: &mut Vec<Rows>) -> String {
         if !(1..=4).contains(&channel) {
             return String::new();
         }
         let index = usize::from(channel - 1);
         let service = &self.fields[index / 2].channels[index % 2];
-        service.screens[service.front].text()
+        service.screens[service.front].text(matches!(service.mode, Mode::Roll(_)), groups)
     }
 }
 
