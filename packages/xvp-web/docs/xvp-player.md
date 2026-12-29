@@ -86,7 +86,7 @@ Someone who turns a phone sideways while a video plays gets the whole screen. An
 
 The keys work while the focus is inside the player. With `keys="page"` they work everywhere on the page, except in fields and in elements that use the same keys. `keys="none"` turns them off.
 
-The settings hold the quality, camera angle, speed, sound tracks, subtitles and their look, chapters, repeat, the picture and its colors, and statistics. Only what the title offers is there. With the attribute `remember`, the player keeps the volume and the look of subtitles in this browser for the next visit.
+The settings hold the quality, camera angle, speed, sound tracks, subtitles and their look, chapters, repeat, the picture and its colors, and statistics. Only what the title offers is there. With the attribute `remember`, the player keeps the volume, subtitle appearance and preferred subtitle language (or Off) in this browser for the next visit. A title without that language uses its usual defaults. Players inside frames store nothing.
 
 **Picture in Picture** is the floating window of the system, the same as for every other video. The button is there only if the browser can open that window for this title. Firefox can since version 153, but not on Android. An older one opens it only with a button of its own, which it shows on streams.
 

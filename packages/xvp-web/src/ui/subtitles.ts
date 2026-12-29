@@ -83,7 +83,7 @@ export class Subtitles {
   private lastSecond: number | null = null
   /** What the viewer decided for this and the next titles: a language, or only the ones for
    * everybody. */
-  private wish?: string | null
+  wish?: string | null
   private asked = 0
   private reading?: AbortController
 

@@ -41,7 +41,7 @@ const FORWARDED = [
 ] as const satisfies (keyof PlayerEvents)[]
 
 type Side = 'back' | 'forward' | 'middle'
-type Memory = { volume: number; muted: boolean; look: Look }
+type Memory = { volume: number; muted: boolean; look: Look; language?: string | null }
 
 /** The player that can be heard. Two at once are only noise. */
 let loudest: Media | undefined
@@ -624,14 +624,17 @@ export class Interface {
   }
   private restore() {
     if (!this.element.hasAttribute('remember')) return
-    const { volume, muted, look } = recall<Memory>(MEMORY)
+    const { volume, muted, look, language } = recall<Memory>(MEMORY)
     if (volume && !this.element.hasAttribute('muted')) this.level.follow(volume, Boolean(muted))
     Object.assign(this.subtitles.look, look)
+    if (language === null || (typeof language === 'string' && language.length <= 128))
+      this.subtitles.wish = language
   }
   private remember() {
     if (!this.element.hasAttribute('remember') || this.silenced) return
     const { heard: volume, muted } = this.level
-    keep(MEMORY, { volume, muted, look: this.subtitles.look } satisfies Memory)
+    const { look, wish: language } = this.subtitles
+    keep(MEMORY, { volume, muted, look, language } satisfies Memory)
   }
 
   /** Answer a key or a gesture on the picture itself. */
@@ -756,6 +759,10 @@ export class Interface {
           ? timeline.time(position)
           : clock(position),
     )
+    const time = live
+      ? view.current.textContent
+      : view.current.textContent + ' / ' + view.duration.textContent + ', ' + view.time.dataset.tip
+    if (view.time.ariaLabel !== time) view.time.ariaLabel = time
     write(view.chapter, live ? '' : (timeline.chapterAt(position)?.title ?? ''))
   }
 
@@ -769,7 +776,10 @@ export class Interface {
     hide(view.cc, !list.length)
     view.cc.classList.toggle('on', on)
     view.cc.ariaPressed = String(on)
-    face(view.cc, 'captions', this.words.say(on ? 'subtitlesOff' : 'subtitlesOn'))
+    const menu = list.length > 1
+    view.cc.ariaHasPopup = menu ? 'menu' : null
+    face(view.cc, 'captions', this.words.say('subtitles'))
+    view.cc.dataset.tip = this.words.say(menu ? 'subtitles' : on ? 'subtitlesOff' : 'subtitlesOn')
 
     const { activeMarker } = (ready && media.now) || {}
     hide(view.skip, !activeMarker)

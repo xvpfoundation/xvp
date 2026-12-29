@@ -165,7 +165,7 @@ export class XvpPlayerElement extends Base {
   declare preload: string
   /** `page` or `none`. */
   declare keys: string
-  /** Keep the volume and the look of subtitles for the next visit. */
+  /** Keep the volume, subtitle language and subtitle appearance for the next visit. */
   declare remember: boolean
   /** Show only the picture, without controls, keys and gestures. */
   declare nocontrols: boolean

@@ -376,6 +376,66 @@ test('tracks bring subtitles, chapters and pictures, also later', async ({ page 
   expect(await state(page)).toBe('paused')
 })
 
+for (const [lang, subtitles, action] of [
+  ['en', 'Subtitles', 'Show the time left'],
+  ['ar', 'الترجمة', 'عرض الوقت المتبقي'],
+]) {
+  test('the names of captions and time explain the buttons in ' + lang, async ({ page }) => {
+    await place(
+      page,
+      '<xvp-player lang="' +
+        lang +
+        '" src="' +
+        host.url +
+        '/clip.mp4" preload="auto">' +
+        '<track kind="subtitles" srclang="en" label="English" src="' +
+        host.url +
+        '/en.vtt"/>' +
+        '</xvp-player>',
+    )
+    const cc = page.locator('#cc')
+    await expect(cc).toHaveAccessibleName(subtitles)
+    await expect(cc).not.toHaveAttribute('aria-haspopup')
+    await cc.click()
+    await expect(cc).toHaveAccessibleName(subtitles)
+    await expect(cc).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('#time')).toHaveAccessibleName(new RegExp('0:00.*0:04.*' + action))
+  })
+}
+
+test('remember keeps a language and off, independent of track order', async ({ page }) => {
+  await place(
+    page,
+    '<xvp-player remember src="' +
+      host.url +
+      '/clip.mp4" preload="auto">' +
+      '<track kind="subtitles" srclang="en" label="English" default src="' +
+      host.url +
+      '/en.vtt"/>' +
+      '<track kind="subtitles" srclang="fr" label="Français" src="' +
+      host.url +
+      '/fr.vtt"/>' +
+      '</xvp-player>',
+  )
+  const cue = page.locator('[data-xvp-captions]')
+  const cc = page.locator('#cc')
+  await expect(cue).toHaveText('Hello')
+  await cc.click()
+  await page.getByRole('menuitemradio', { name: 'Français' }).click()
+  await expect(cue).toHaveText('Bonjour')
+  await page.reload()
+  await expect(cue).toHaveText('Bonjour')
+  await expect(cc).toHaveAttribute('aria-haspopup', 'menu')
+  await ask(page, (player) => player.querySelector('[srclang=fr]').remove())
+  await expect(cue).toHaveText('Hello')
+  await cc.press('c')
+  await expect(cue).toBeEmpty()
+  await page.reload()
+  await expect.poll(() => state(page)).toBe('paused')
+  await expect(cue).toBeEmpty()
+  await expect(cc).toHaveAttribute('aria-pressed', 'false')
+})
+
 test('a list moves on by itself and leaves out what does not play', async ({ page }) => {
   await place(page, '<xvp-player></xvp-player>')
   await expect(page.locator('#play')).toBeHidden()
