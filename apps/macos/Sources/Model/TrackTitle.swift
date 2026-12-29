@@ -3,6 +3,17 @@ import XVP
 
 extension MediaTrack {
   func title(in tracks: [MediaTrack]) -> String {
+    let number = (tracks.firstIndex { $0.id == id } ?? 0) + 1
+    let title = menuTitle(number: number)
+    guard kind == .subtitles,
+      tracks.enumerated().contains(where: { index, track in
+        track.id != id && track.menuTitle(number: index + 1) == title
+      })
+    else { return title }
+    return String(localized: .macTrackNotes(title, String(localized: .macTrackNumber(number))))
+  }
+
+  private func menuTitle(number: Int) -> String {
     let title: String
     if !label.isEmpty {
       title = label
@@ -13,7 +24,7 @@ extension MediaTrack {
     } else if let size {
       title = String(localized: .macTrackHeight(Int(size.height)))
     } else {
-      title = String(localized: .macTrackNumber((tracks.firstIndex { $0.id == id } ?? 0) + 1))
+      title = String(localized: .macTrackNumber(number))
     }
 
     var notes: [String] = []
