@@ -139,7 +139,12 @@ export function renderCues(
           .trim()
     }
     content(box, cue)
-    if (cue.x === undefined) {
+    if (cue.secondary) {
+      box.style.order = '-1'
+      box.style.fontSize = '0.85em'
+      box.setAttribute('aria-hidden', 'true')
+    }
+    if (cue.secondary || cue.x === undefined) {
       dialogue.push(box)
       fragment.append(box)
       continue

@@ -26,18 +26,19 @@ test('software seeks transfer at most one predecessor and paint the frame coveri
           bytes: 0,
         }
         window.seekJobs.push(job)
-        this.addEventListener(
-          'message',
-          ({ data }) => {
-            const frame = data.value
-            if (!(frame instanceof VideoFrame)) return
+        // A pending read can draw and close a frame before the next listener runs.
+        const receive = this.onmessage
+        this.onmessage = function (event) {
+          const { value, extra = [] } = event.data
+          for (const frame of [value, ...extra]) {
+            if (!(frame instanceof VideoFrame)) continue
             jobs.set(frame, job)
-            if (job.firstPaint !== undefined) return
+            if (job.firstPaint !== undefined) continue
             job.timestamps.push(frame.timestamp)
             job.bytes += frame.allocationSize()
-          },
-          { capture: true },
-        )
+          }
+          return receive.call(this, event)
+        }
       }
       return post.call(this, message, ...args)
     }

@@ -295,6 +295,10 @@ footer {
   }
 }
 @media (pointer: coarse) {
+  /* The settings sheet and fullscreen picture reach both edges of the screen. */
+  :root {
+    scrollbar-gutter: auto;
+  }
   #library-filters select {
     padding-inline: 8px 26px;
     background-position: right 5px center;

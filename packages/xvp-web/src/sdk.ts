@@ -272,6 +272,8 @@ export interface CaptionRun {
 /** One subtitle text on screen. Places are fractions of the picture from 0 to 1, before the player
  * moves cues apart that would overlap. */
 export interface CaptionCue {
+  /** True for the second language of a film. */
+  readonly secondary?: boolean
   /** Canonical embedded or adaptive track language when declared. */
   readonly language?: string
   /** Applied ASS or SSA style. Font family is an untrusted label, size a fraction of picture height. */
@@ -1159,6 +1161,7 @@ export interface PlayerEvents {
   subtitleschange: {
     readonly tracks: readonly SubtitleTrack[]
     readonly selected: number | null
+    readonly second: number | null
   }
   /** The source played to its end. */
   ended: { readonly currentTime: number }
@@ -1180,6 +1183,12 @@ export interface PlayerSubtitles {
   readonly list: readonly SubtitleTrack[]
   /** Selected file track or adaptive text rendition. Null when switched off. */
   readonly selected: number | null
+  /** Other embedded text tracks that can play with the current one. */
+  readonly availableSecond: readonly SubtitleTrack[]
+  /** Index of the second embedded language, or null when off. */
+  readonly second: number | null
+  /** Select a different embedded text track from availableSecond. Null removes it. */
+  selectSecond(index: number | null): void
   /** The track that suits a viewer of these languages best, such as `navigator.languages`.
    * With `forced`, it is one for everybody, such as the words of an alien, in the language of
    * the sound. Undefined if none suits. This selects nothing. */

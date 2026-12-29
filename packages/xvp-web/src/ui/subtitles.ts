@@ -80,6 +80,7 @@ export class Subtitles {
   private chosen?: Choice | null
   /** The ones to turn back on. */
   private last?: Choice
+  private lastSecond: number | null = null
   /** What the viewer decided for this and the next titles: a language, or only the ones for
    * everybody. */
   private wish?: string | null
@@ -140,6 +141,7 @@ export class Subtitles {
     this.asked++
     this.files = [...files]
     this.chosen = this.last = undefined
+    this.lastSecond = null
     this.delay = 0
   }
   /** The title is open. Show what the page or the viewer wants. */
@@ -158,13 +160,21 @@ export class Subtitles {
   }
 
   /** Turn them off, or the last ones back on. The ones for everybody stay. */
-  toggle() {
+  async toggle() {
     const { list, last } = this
+    const subtitles = this.media.player?.subtitles
     const always = this.track(navigator.languages, true)
-    if (this.on) return this.choose(always?.index === this.current?.index ? undefined : always)
+    if (this.on) {
+      this.lastSecond = subtitles?.second ?? null
+      subtitles?.selectSecond(null)
+      return this.choose(always?.index === this.current?.index ? undefined : always)
+    }
     const same = list.find(({ index, file }) => last && index === last.index && file === last.file)
     const other = list.find(({ forced }) => !forced)
-    return this.choose(same ?? this.suited(navigator.languages) ?? other ?? always ?? list[0])
+    await this.choose(same ?? this.suited(navigator.languages) ?? other ?? always ?? list[0])
+    if (subtitles?.availableSecond.some(({ index }) => index === this.lastSecond))
+      subtitles.selectSecond(this.lastSecond)
+    this.lastSecond = null
   }
   /** The first of these languages that there is, in the source or in a file beside it. */
   private suited(languages: readonly string[]) {
@@ -273,6 +283,30 @@ export class Subtitles {
     this.changed()
   }
 
+  private secondLanguage(): Row[] {
+    const subtitles = this.media.ready && this.media.player?.subtitles
+    if (!subtitles || !subtitles.availableSecond.length) return []
+    const available = subtitles.availableSecond
+    const choices = this.list.filter((one) => available.some(({ index }) => index === one.index))
+    const off = this.words().say('off')
+    const selected = choices.find((one) => one.index === subtitles.second)
+    const row = (label: string, index: number | null): Row => ({
+      label,
+      checked: subtitles.second === index,
+      run: () => {
+        subtitles.selectSecond(index)
+        this.changed()
+      },
+    })
+    return [
+      {
+        label: this.words().say('secondLanguage'),
+        value: selected?.label ?? off,
+        items: () => [row(off, null), ...choices.map((one) => row(one.label, one.index!))],
+      },
+    ]
+  }
+
   /** The page of the settings menu. */
   rows(): Row[] {
     const words = this.words()
@@ -303,6 +337,7 @@ export class Subtitles {
         checked: same(one),
         run: () => void this.choose(one),
       })),
+      ...this.secondLanguage(),
       {
         symbol: 'add',
         label: words.say('addSubtitles'),

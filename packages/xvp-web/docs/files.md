@@ -259,7 +259,12 @@ player.subtitles.setStyle({ size: 24, announce: true })
 Audio changes restart decoding at the current position and retain play or pause intent.
 Selecting an embedded subtitle opens an independent, paced reader. A seek reads up to
 15 seconds of preceding data, so an unusually long cue may be missed after seeking.
-Use `subtitles.select(null)` to turn it off.
+For two languages in a film, select a text track, then pass the index of another
+track from `subtitles.availableSecond` to `subtitles.selectSecond(index)`. The two
+tracks share the same delay. Cues from the second track have `secondary: true`.
+Screen readers announce only the primary track. Use `subtitles.selectSecond(null)`
+to keep just the primary track, or `subtitles.select(null)` to turn both off.
+
 Captions take a `size` in pixels, or any CSS length. With `container-type: inline-size` on
 an element around the player, `clamp(15px, 2.5cqw, 42px)` lets them grow with it.
 

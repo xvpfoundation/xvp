@@ -18,6 +18,19 @@ export class SubtitleControls implements PlayerSubtitles {
     return this.captions.selected
   }
 
+  get availableSecond() {
+    return this.captions.availableSecond.map((track) => ({ ...track }))
+  }
+
+  get second() {
+    return this.captions.second
+  }
+
+  selectSecond(index: number | null) {
+    this.stage.assertOpen()
+    this.captions.selectSecond(index, this.position)
+  }
+
   preferred(languages: readonly string[], forced = false) {
     const { list } = this
     const sound = this.stage.active?.tracks.find(

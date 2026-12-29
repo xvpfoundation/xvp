@@ -132,6 +132,46 @@ test('the list of shortcuts gives the focus back to the gear', async ({ page }) 
   await expect(state(page)).toHaveText('paused')
 })
 
+for (const film of ['Bilingual.mkv', 'Bilingual.mp4']) {
+  test(`two languages in ${film} stay together after a seek`, async ({ page }) => {
+    await open(page)
+    await page.locator('#file').setInputFiles('testdata/' + film)
+    await expect(page.locator('#name')).toHaveText(film)
+    await ask(page, ({ player }) => {
+      player.pause()
+      player.subtitles.select(player.subtitles.list[0].index)
+    })
+    const overlay = page.locator('[data-xvp-captions]')
+    await expect(overlay).toHaveText('One')
+    await settings(page, /^Subtitles/, /^Second language/)
+    const choices = menuOf(page).getByRole('menuitemradio')
+    await expect(choices).toHaveCount(2)
+    await choices.last().click()
+    await expect(overlay).toHaveText('OneEins')
+    const lines = await overlay
+      .locator('span')
+      .evaluateAll((spans) => spans.map((span) => span.getBoundingClientRect().toJSON()))
+    expect(lines[1].bottom).toBeLessThanOrEqual(lines[0].top)
+    expect(
+      await ask(page, ({ player }) =>
+        player.playback.activeCues.map((cue) => [cue.text, Boolean(cue.secondary)]),
+      ),
+    ).toEqual([
+      ['One', false],
+      ['Eins', true],
+    ])
+    await seek(page, 3.5)
+    await expect(overlay).toHaveText('TwoZwei')
+    await page.keyboard.press('c')
+    await expect(overlay).toBeEmpty()
+    await page.keyboard.press('c')
+    await expect(overlay).toHaveText('TwoZwei')
+    await settings(page, /^Subtitles/, /^Second language/)
+    await choices.first().click()
+    await expect(overlay).toHaveText('Two')
+  })
+}
+
 test('subtitles from a file turn on and off like any other', async ({ page }) => {
   await open(page)
   const menu = menuOf(page)

@@ -21,6 +21,7 @@ export class Captions {
   private authored = false
   private embeddedFonts = false
   private prior?: CaptionTimeline
+  private other?: Captions
   private track?: SubtitleTrack
   private reader?: TextReader
   private reconnect?: SubtitleTrack
@@ -120,7 +121,7 @@ export class Captions {
     if (!target) return
     const pending = new Map<string, CaptionCue>()
     for (const cue of this.cues)
-      if (cue.text.trim()) pending.set((cue.language ?? '') + ' ' + cue.text, cue)
+      if (!cue.secondary && cue.text.trim()) pending.set((cue.language ?? '') + ' ' + cue.text, cue)
     for (const node of Array.from(target.children))
       if (!pending.delete((node.getAttribute('lang') ?? '') + ' ' + node.textContent)) node.remove()
     for (const { text, language } of pending.values()) {
@@ -136,15 +137,42 @@ export class Captions {
     return this.cues
   }
   /** Where the texts change next, as of the last update. */
-  get next() {
+  get next(): number {
     const texts = [this.external, this.segment].map((timeline) => timeline?.next() ?? Infinity)
-    return (
-      Math.min(...texts, this.disc?.next ?? Infinity, this.reader?.next ?? Infinity) + this.offset
-    )
+    const next = Math.min(...texts, this.disc?.next ?? Infinity, this.reader?.next ?? Infinity)
+    return Math.min(next + this.offset, this.other?.next ?? Infinity)
   }
   get selected() {
     return this.track?.index ?? null
   }
+  get second() {
+    return this.other?.selected ?? null
+  }
+  get availableSecond() {
+    if (!this.track || this.menu() || this.disc || this.external) return []
+    return this.tracks.filter((track) => track.index !== this.selected && !bitmapCodec(track.codec))
+  }
+  get subtitleError() {
+    return this.error || this.other?.error || ''
+  }
+
+  selectSecond(index: number | null, position: number) {
+    if (index === this.second) return
+    if (index === null) {
+      this.other?.reset()
+      this.other = undefined
+    } else {
+      if (!this.availableSecond.some((track) => track.index === index))
+        throw new RangeError('Choose a different text track from this film.')
+      // Each track owns its reader, buffered cues and cancellation on a seek.
+      this.other ??= new Captions(this.files, this.wake)
+      this.other.offset = this.offset
+      this.other.select(index, position)
+    }
+    this.dirty = true
+    this.wake()
+  }
+
   get hasPictures() {
     return Boolean(this.bitmaps || this.disc)
   }
@@ -169,6 +197,7 @@ export class Captions {
           'XVP cannot read this as SRT, WebVTT, ASS, TTML or another subtitle format.',
         )
     }
+    if (text !== null) this.selectSecond(null, 0)
     this.external?.free()
     this.disc?.close()
     this.external = next
@@ -180,6 +209,7 @@ export class Captions {
   delay(seconds: number, position: number) {
     if (!Number.isFinite(seconds) || Math.abs(seconds) > 600)
       throw new RangeError('Subtitle delay must be within ten minutes.')
+    if (this.other) this.other.offset = seconds
     this.offset = seconds
     this.reader?.delay(seconds)
     this.dirty = true
@@ -190,6 +220,7 @@ export class Captions {
   select(index: number | null, position: number) {
     const track = this.tracks.find((t) => t.index === index)
     if (index !== null && !track) throw new RangeError('Unknown subtitle track.')
+    if (index === null || index === this.second) this.selectSecond(null, position)
     if (this.track !== track) this.fonts.clear()
     this.track = track
     this.restart(position)
@@ -197,6 +228,7 @@ export class Captions {
   }
 
   seek(position: number) {
+    this.other?.seek(position)
     // A reader follows the playhead by itself.
     if (this.track && !this.reader) this.restart(position)
   }
@@ -310,7 +342,12 @@ export class Captions {
     void read()
   }
 
-  update(position: number, video?: HTMLVideoElement) {
+  update(position: number, video?: HTMLVideoElement, secondary = false) {
+    if (this.other) {
+      const before = this.other.active
+      this.other.update(position, video, true)
+      if (before !== this.other.active) this.dirty = true
+    }
     if (this.layout) fitCues(this.layout.plane, video ?? this.files.canvas)
     if (this.reader?.signal.aborted) {
       this.stop()
@@ -392,6 +429,7 @@ export class Captions {
         const family = style ? timeline.family(i) : undefined
         const alias = timeline === selected ? this.fonts.family(family) : undefined
         const cue: CaptionCue = {
+          ...(secondary && { secondary: true }),
           start: start! + this.offset,
           end: end! + this.offset,
           text,
@@ -413,6 +451,7 @@ export class Captions {
         cues.push(cue)
       }
     }
+    if (this.other) cues.push(...this.other.active)
     if (
       this.cues.length === cues.length &&
       cues.every((cue, i) => {
@@ -420,6 +459,7 @@ export class Captions {
         return (
           !cue.appearance &&
           !old.appearance &&
+          cue.secondary === old.secondary &&
           cue.text === old.text &&
           cue.language === old.language &&
           cue.size === old.size &&
@@ -453,6 +493,7 @@ export class Captions {
     )
       return
     this.cues = cues
+    if (secondary) return
     this.layout?.observer.disconnect()
     this.layout = renderCues(this.overlay, cues, aliases, this.announcements)
     this.updateAnnouncements()
@@ -462,6 +503,8 @@ export class Captions {
   }
 
   reset(reason?: DOMException) {
+    this.other?.reset(reason)
+    this.other = undefined
     this.stop(reason)
     this.fonts.clear()
     this.track = undefined

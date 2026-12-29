@@ -463,9 +463,9 @@ export class Session implements XvpPlayer, Floor {
     const source = stream ?? (active && files.media)
     const revision = stream ? stream.revision : files.externalAudio
     this.events.compare('trackschange', [source, revision], () => ({ tracks: this.tracks.list }))
-    const { tracks, selected } = this.captions
-    const parts = tracks.length ? [source, tracks.length, selected] : [undefined, 0, null]
-    const event = () => ({ tracks: this.subtitles.list, selected })
+    const { tracks, selected, second } = this.captions
+    const parts = tracks.length ? [source, tracks.length, selected, second] : [undefined, 0, null]
+    const event = () => ({ tracks: this.subtitles.list, selected, second })
     this.events.compare('subtitleschange', parts, event)
   }
 
@@ -1394,7 +1394,7 @@ export class Session implements XvpPlayer, Floor {
       programTime: stream?.programTime,
       catchingUp: liveWindow && stream?.catchingUp,
       activeCues: this.captions.active,
-      subtitleError: this.captions.error,
+      subtitleError: this.captions.subtitleError,
       reversing: this.files.reversing,
       decoder:
         stream && !this.files.reversing
