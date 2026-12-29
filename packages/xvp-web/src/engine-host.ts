@@ -77,7 +77,7 @@ export class EngineHost {
   private readonly given = new Set<number>()
   private readonly writing = new Set<Writing>()
   /** The subtitles that the viewer has open. */
-  private reader?: EngineText
+  private readonly readers: EngineText[] = []
   /** Pictures for the timeline. */
   private readonly pictures: EnginePictures
   /** Where the engine moved the playhead to. */
@@ -581,14 +581,19 @@ export class EngineHost {
           free: () => inside.free(),
         }
       : {
-          open: (delay: number) =>
-            (this.reader = new EngineText(this.engine, signal, index, delay)),
+          open: (delay: number, second: boolean) => {
+            const reader = new EngineText(this.engine, signal, index, second)
+            this.readers[Number(second)] = reader
+            reader.delay(delay)
+            return reader
+          },
         }
     this.output.subtitle(label, language, codec, forced, generated, translated, plan)
   }
 
-  cues(from: number, until: number, cues?: CaptionTimeline) {
-    if (this.reader) this.reader.take(from, until, cues)
+  cues(second: boolean, from: number, until: number, cues?: CaptionTimeline) {
+    const reader = this.readers[Number(second)]
+    if (reader) reader.take(from, until, cues)
     else cues?.free()
     this.output.textChanged()
   }

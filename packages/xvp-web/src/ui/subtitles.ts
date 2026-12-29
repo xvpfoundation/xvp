@@ -372,12 +372,9 @@ export class Subtitles {
     return this.list.filter(({ index, file }) => {
       if (!file) return availableSecond.some((track) => track.index === index)
       const other = file.source
-      if (
-        other === source ||
-        (address(other) && address(source) && String(other) === String(source))
+      return (
+        other !== source && !(address(other) && address(source) && String(other) === String(source))
       )
-        return false
-      return !/\.sup(?:[?#]|$)/i.test(other instanceof File ? other.name : String(other))
     })
   }
 

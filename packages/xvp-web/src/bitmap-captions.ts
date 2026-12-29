@@ -6,6 +6,50 @@ export function bitmapCodec(codec: string) {
   return ['hdmv_pgs_subtitle', 'dvd_subtitle', 'dvb_subtitle'].includes(codec)
 }
 
+// All regions of a display set move together. Only scale the main image
+// when both sets would otherwise need more than the height of the picture.
+function placeImages(overlay: HTMLElement) {
+  const view = overlay.getBoundingClientRect()
+  if (!view.height) return
+  const layers = [...overlay.querySelectorAll<HTMLElement>('[data-xvp-image-layer]')].sort(
+    (a, b) => Number(a.dataset.xvpImageLayer) - Number(b.dataset.xvpImageLayer),
+  )
+  const boxes = layers
+    .map((layer) => {
+      layer.style.transform = ''
+      let top = view.height,
+        bottom = 0
+      for (const canvas of layer.querySelectorAll('canvas')) {
+        const area = canvas.getBoundingClientRect()
+        top = Math.min(top, area.top - view.top)
+        bottom = Math.max(bottom, area.bottom - view.top)
+      }
+      return { layer, top, bottom, height: bottom - top }
+    })
+    .filter((box) => box.height > 0)
+  const [first, second] = boxes
+  if (first && second && first.top < second.bottom && second.top < first.bottom) {
+    const room = Math.max(0, view.height - 2)
+    const total = first.height + second.height * 0.85
+    const scale = Math.min(1, room / total)
+    let bottom = Math.min(view.height, Math.max(first.bottom, total * scale + 2))
+    for (const [box, factor] of [
+      [first, scale],
+      [second, scale * 0.85],
+    ] as const) {
+      box.layer.style.transform =
+        'translateY(' + (bottom - box.bottom * factor) + 'px) scale(' + factor + ')'
+      box.top = bottom - box.height * factor
+      bottom = box.top - 2
+    }
+  }
+  let inset = 0
+  for (const { top } of boxes)
+    if (top > view.height / 2 && top < view.height)
+      inset = Math.max(inset, Math.ceil(view.height - top) + 4)
+  overlay.style.setProperty('--xvp-bitmap-inset', inset + 'px')
+}
+
 class BitmapPlane {
   private viewport = document.createElement('div')
   protected plane = this.viewport.appendChild(document.createElement('div'))
@@ -13,9 +57,10 @@ class BitmapPlane {
   private overlay?: HTMLElement
   private observer = new ResizeObserver(() => this.reserveDialogue())
 
-  constructor(private readonly inset = '--xvp-bitmap-inset') {
+  constructor(second: boolean) {
+    this.viewport.dataset.xvpImageLayer = second ? '1' : '0'
     this.viewport.style.cssText =
-      'position:absolute;inset:0;container-type:size;pointer-events:none;z-index:-1'
+      'position:absolute;inset:0;container-type:size;pointer-events:none;z-index:-1;transform-origin:center top'
     this.viewport.setAttribute('aria-hidden', 'true')
     this.observer.observe(this.viewport)
     this.observer.observe(this.plane)
@@ -25,26 +70,18 @@ class BitmapPlane {
   attach(overlay: HTMLElement, picture: HTMLCanvasElement | HTMLVideoElement) {
     this.overlay = overlay
     if (!this.plane.childElementCount) {
-      this.viewport.remove()
-      overlay.style.removeProperty(this.inset)
+      if (this.viewport.parentElement) {
+        this.viewport.remove()
+        placeImages(overlay)
+      }
       return
     }
     if (this.viewport.parentElement !== overlay) overlay.prepend(this.viewport)
     fitCues(this.plane, picture)
   }
 
-  // Reserve space above lower-half image regions for unpositioned
-  // dialogue. Letterboxing changes this distance when the host resizes.
   protected reserveDialogue() {
-    if (!this.overlay || !this.viewport.isConnected) return
-    const viewport = this.viewport.getBoundingClientRect()
-    let inset = 0
-    for (const canvas of this.plane.children) {
-      const area = canvas.getBoundingClientRect()
-      if (area.top > viewport.top + viewport.height / 2 && area.top < viewport.bottom)
-        inset = Math.max(inset, Math.ceil(viewport.bottom - area.top) + 4)
-    }
-    this.overlay.style.setProperty(this.inset, inset + 'px')
+    if (this.overlay && this.viewport.isConnected) placeImages(this.overlay)
   }
 
   protected region(
@@ -70,8 +107,8 @@ class BitmapPlane {
 
   close() {
     this.observer.disconnect()
-    this.overlay?.style.removeProperty(this.inset)
     this.viewport.remove()
+    if (this.overlay) placeImages(this.overlay)
     this.plane.replaceChildren()
   }
 }
@@ -84,8 +121,11 @@ export class ImscPictures extends BitmapPlane {
   private pending: ImscRegion[] = []
   private decoding = false
 
-  constructor(private readonly wake: () => void) {
-    super('--xvp-imsc-inset')
+  constructor(
+    private readonly wake: () => void,
+    second: boolean,
+  ) {
+    super(second)
   }
 
   update(
@@ -131,8 +171,11 @@ export class ImscPictures extends BitmapPlane {
 
 /** A file stays seekable for as long as it is selected. */
 export class DiscPictures extends BitmapPlane {
-  constructor(private readonly track: DiscCaptions) {
-    super('--xvp-disc-inset')
+  constructor(
+    private readonly track: DiscCaptions,
+    second: boolean,
+  ) {
+    super(second)
   }
 
   get next() {

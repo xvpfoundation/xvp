@@ -1,7 +1,7 @@
 import { expect, loadSubtitles, seek, test, toggle } from './browser.mjs'
 
 import { styledFixture } from './test-ass.mjs'
-import { displaySet } from './test-bitmap.mjs'
+import { bitmapFixture, displaySet } from './test-bitmap.mjs'
 
 test('a second ASS language keeps its attached font until the viewer opts out', async ({
   page,
@@ -40,6 +40,55 @@ test('a second ASS language keeps its attached font until the viewer opts out', 
       () => [...document.fonts].filter((f) => f.family.includes('XvpSubtitle')).length,
     ),
   ).toBe(0)
+})
+
+test('two bitmap languages stack, seek and clear independently', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('#stats').click()
+  await expect(page.locator('#state')).toHaveText('paused')
+  await page
+    .locator('#file')
+    .setInputFiles({ name: 'both.mkv', mimeType: 'video/x-matroska', buffer: bitmapFixture() })
+  await expect(page.locator('#name')).toHaveText('both.mkv')
+  const host = page.locator('xvp-player')
+  await expect.poll(() => host.evaluate(({ player }) => player?.subtitles.list.length)).toBe(3)
+  await seek(page, 1.3)
+  await host.evaluate(({ player: { subtitles } }) => {
+    subtitles.select(subtitles.list[0].index)
+    subtitles.selectSecond(subtitles.list[1].index)
+  })
+  const pictures = page.locator('[data-xvp-bitmap]')
+  const paired = async () => {
+    await expect(pictures).toHaveCount(2)
+    await expect
+      .poll(() =>
+        pictures.evaluateAll((images) => {
+          const [a, b] = images
+            .map((image) => image.getBoundingClientRect())
+            .sort((left, right) => left.top - right.top)
+          return a.height > 0 && a.height < b.height && a.bottom <= b.top
+        }),
+      )
+      .toBe(true)
+  }
+  await paired()
+  await host.evaluate(({ player: { subtitles } }) =>
+    subtitles.selectSecond(subtitles.list[2].index),
+  )
+  await paired()
+  await seek(page, 2.7)
+  await expect(pictures).toHaveCount(0)
+  await seek(page, 1.3)
+  await paired()
+  await host.evaluate(
+    ({ player: { subtitles } }, bytes) => subtitles.loadSecond(Uint8Array.from(bytes)),
+    [...displaySet(0, true)],
+  )
+  await paired()
+  await host.evaluate(({ player: { subtitles } }) => subtitles.selectSecond(null))
+  await expect(pictures).toHaveCount(1)
+  await host.evaluate(({ player: { subtitles } }) => subtitles.select(null))
+  await expect(pictures).toHaveCount(0)
 })
 
 test('dropping a disc subtitle file keeps the current title', async ({ page }) => {

@@ -1189,15 +1189,15 @@ export interface PlayerSubtitles {
   readonly selected: number | null
   /** Whether a selected subtitle carries authored ASS or SSA styles. */
   readonly hasStyles: boolean
-  /** Whether a second text document can play with this selection. */
+  /** Whether a second subtitle document can play with this selection. */
   readonly canLoadSecond: boolean
-  /** Text tracks that can play with the current subtitle. */
+  /** Subtitle tracks that can play with the current subtitle. */
   readonly availableSecond: readonly SubtitleTrack[]
   /** Index of the second track, or null for a document or when off. */
   readonly second: number | null
   /** Select a track from availableSecond. Null clears any second language. */
   selectSecond(index: number | null): void
-  /** Supply a second text document. The same limits and encoding rules apply as for load(). */
+  /** Supply a second subtitle document. The same limits and encoding rules apply as for load(). */
   loadSecond(
     document: string | ArrayBuffer | Uint8Array,
     encoding?: string,

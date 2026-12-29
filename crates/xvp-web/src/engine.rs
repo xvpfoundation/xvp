@@ -106,7 +106,7 @@ extern "C" {
     );
     /// The chosen subtitles for a stretch, or none if they could not be loaded.
     #[wasm_bindgen(method)]
-    fn cues(this: &Host, from: f64, until: f64, cues: Option<CaptionTimeline>);
+    fn cues(this: &Host, second: bool, from: f64, until: f64, cues: Option<CaptionTimeline>);
     /// The captions inside the picture have changed.
     #[wasm_bindgen(method)]
     fn captioned(this: &Host);
@@ -459,10 +459,14 @@ impl StreamEngine {
     }
 
     /// The viewer chose subtitles, or none, and how much later to show them.
-    pub fn subtitle(&mut self, index: Option<u32>, delay: f64) {
+    pub fn subtitle(&mut self, index: Option<u32>, delay: f64, second: bool) {
         let track = index.map(|index| index as usize);
         let delay = Time::from_seconds(delay).unwrap_or_default();
-        self.handle(Event::Subtitle { track, delay });
+        self.handle(if second {
+            Event::SecondSubtitle { track, delay }
+        } else {
+            Event::Subtitle { track, delay }
+        });
     }
 
     /// The time that the host was asked to wait has passed.
@@ -890,9 +894,14 @@ impl StreamEngine {
                 host.outputs(format(&video), format(&audio));
             }
             Command::Subtitles(list) => self.list(&list),
-            Command::Cues { from, until, cues } => {
+            Command::Cues {
+                second,
+                from,
+                until,
+                cues,
+            } => {
                 let cues = cues.map(CaptionTimeline::from_cues);
-                host.cues(from.as_seconds(), until.as_seconds(), cues);
+                host.cues(second, from.as_seconds(), until.as_seconds(), cues);
             }
             Command::Timeline {
                 start,

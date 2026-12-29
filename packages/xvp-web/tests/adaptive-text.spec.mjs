@@ -163,6 +163,18 @@ function serveMedia(routes, dir) {
         ),
     )
   }
+  serve(
+    '/languages.m3u8',
+    hls,
+    master
+      .replace('CODECS="', 'CODECS="wvtt,stpp.ttml.im1t,')
+      .replace(
+        '#EXT-X-STREAM-INF:',
+        '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",LANGUAGE="en",URI="subtitles/en.m3u8"\n' +
+          '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="French",LANGUAGE="fr",URI="subtitles/fr.m3u8"\n' +
+          '#EXT-X-STREAM-INF:SUBTITLES="subs",',
+      ),
+  )
   addMaster('/master.m3u8', 'wvtt', 'en', 'English')
   addMaster('/imsc.m3u8', 'stpp.ttml.im1t', 'fr', 'Français')
   serve(
@@ -610,6 +622,39 @@ captions.m3u8
   await cues(page, 'On the train')
 })
 
+for (const [protocol, path, words] of [
+  ['hls', '/languages.m3u8', ['At the platform', 'On the train']],
+  ['dash', '/fragmented.mpd', ['Departure', 'On board']],
+]) {
+  test(
+    protocol + ' keeps two separate subtitle renditions through seeks and a delay',
+    async ({ page, media }) => {
+      const tracks = await open(page, media, protocol, path, 2)
+      await seek(page, 0.8)
+      await tracks.selectOption('0')
+      const host = page.locator('xvp-player')
+      await host.evaluate(({ player: { subtitles } }) => subtitles.selectSecond(1))
+      await cues(page, words[0], 'Départ')
+      await seek(page, 2.95)
+      await cues(page, words[1], 'En route')
+      await host.evaluate(({ player: { subtitles } }) => subtitles.setDelay(2.15))
+      await cues(page, words[0], 'Départ')
+      await host.evaluate(({ player: { subtitles } }) => subtitles.setDelay(0))
+      await cues(page, words[1], 'En route')
+      await page.locator('#play').press('c')
+      await cues(page)
+      await page.locator('#play').press('c')
+      await cues(page, words[1], 'En route')
+      await seek(page, 0.8)
+      await cues(page, words[0], 'Départ')
+      await host.evaluate(({ player: { subtitles } }) => subtitles.selectSecond(null))
+      await cues(page, words[0])
+      await tracks.selectOption('')
+      await cues(page)
+    },
+  )
+}
+
 test('DASH exposes 608 and 708 services from the video adaptation', async ({
   page,
   media,
@@ -660,15 +705,17 @@ test('DASH exposes 608 and 708 services from the video adaptation', async ({
   await cues(page, 'Hello', 'Bonjour')
   await second(english)
   await cues(page, 'Hello', 'Waiting')
-  // Only one subtitle playlist can use the engine's text scheduler.
   await host.evaluate(({ player: { subtitles } }, index) => subtitles.select(index), french)
+  await cues(page, 'En attente', 'Waiting')
+  expect(await host.evaluate(({ player: { subtitles } }) => subtitles.second)).toBe(english)
+  await second(null)
   await cues(page, 'En attente')
   expect(await host.evaluate(({ player: { subtitles } }) => subtitles.second)).toBeNull()
   expect(
     await host.evaluate(({ player: { subtitles } }) =>
       subtitles.availableSecond.map((t) => t.index).sort(),
     ),
-  ).toEqual([cc, digital].sort())
+  ).toEqual([cc, digital, english].sort())
   await second(cc)
   await cues(page, 'En attente', 'Hello')
   await host.evaluate(({ player: { subtitles } }) => subtitles.selectService('SERVICE1'))
@@ -973,6 +1020,11 @@ test('a malformed WVTT payload leaves the other MP4 subtitle track usable', asyn
   await cues(page)
   await tracks.selectOption('1')
   await cues(page, 'Départ')
+  const host = page.locator('xvp-player')
+  await host.evaluate(({ player: { subtitles } }) => subtitles.selectSecond(0))
+  await expect(page.locator('#track-error')).toHaveText('Could not load the subtitle track.')
+  await cues(page, 'Départ')
+  await host.evaluate(({ player: { subtitles } }) => subtitles.selectSecond(null))
   await seek(page, 2.8)
   await cues(page, 'En route')
   await expect(page.locator('#track-error')).toBeEmpty()

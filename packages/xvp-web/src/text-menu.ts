@@ -20,7 +20,7 @@ export interface TextReader {
 export interface TextPlan {
   /** The name of captions inside the picture. */
   readonly instreamId?: string
-  open(delay: number): TextReader
+  open(delay: number, second: boolean): TextReader
   free?(): void
 }
 
@@ -41,7 +41,7 @@ export class TextMenu {
   }
 
   /** Follow a track. Texts appear this many seconds later than they should. */
-  open(index: number, delay: number) {
-    return this.plans[index]!.open(delay)
+  open(index: number, delay: number, second = false) {
+    return this.plans[index]!.open(delay, second)
   }
 }

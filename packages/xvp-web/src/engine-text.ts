@@ -24,14 +24,13 @@ export class EngineText implements TextReader {
     private readonly engine: StreamEngine,
     readonly signal: AbortSignal,
     private readonly index: number,
-    delay: number,
+    private readonly second: boolean,
   ) {
-    engine.subtitle(index, delay)
     signal.addEventListener('abort', this.close, { once: true })
   }
 
   delay(seconds: number) {
-    if (!this.closed) this.engine.subtitle(this.index, seconds)
+    if (!this.closed) this.engine.subtitle(this.index, seconds, this.second)
   }
 
   readonly close = () => {
@@ -40,7 +39,7 @@ export class EngineText implements TextReader {
     this.signal.removeEventListener('abort', this.close)
     for (const { cues } of this.stretches) cues?.free()
     this.stretches = []
-    if (!this.signal.aborted) this.engine.subtitle(undefined, 0)
+    if (!this.signal.aborted) this.engine.subtitle(undefined, 0, this.second)
   }
 
   take(from: number, until: number, cues?: CaptionTimeline) {

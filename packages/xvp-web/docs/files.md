@@ -271,13 +271,12 @@ already on screen. An older line may still be missing. Switching video angles
 clears services from the previous angle. Switching to software video decoding
 also clears them, since that decoder does not discover services.
 
-For two languages, select a text track or load a text file. Then pass an index
+For two languages, select a subtitle track or load a subtitle file. Then pass an index
 from `subtitles.availableSecond` to `subtitles.selectSecond(index)`. When
 `subtitles.canLoadSecond` is true, `subtitles.loadSecond(document)` adds a second
 language from a file. You can pair two tracks in a recording, a track and a file
-in either order, or two files. For adaptive streams, pair two CEA services from the
-video or one service and a subtitle rendition in either order. The player reads
-one separate subtitle rendition at a time.
+in either order, or two files. For HLS and DASH, pair two subtitle renditions, two
+CEA services from the video, or one of each in either order.
 
 The two languages share a delay. The second appears above ordinary dialogue in
 smaller type. Its cues have `secondary: true`. Screen readers announce only the
@@ -310,7 +309,9 @@ the software decoder independently of the video decoder. The player places
 each image relative to the fitted picture. A later display or clear event
 replaces the preceding image. Subtitle delay and hiding affect both the
 image and any text sidecar. Plain dialogue moves above images in the lower
-half of the viewport when space permits. Authored WebVTT positions can
+half of the viewport when space permits. With two image tracks, the player
+moves the second above the first if they would overlap, reducing their size
+when needed. Authored WebVTT positions can
 still overlap the bitmap. Only text appears in `playback.activeCues` or
 screen-reader announcements. Use a transcript or text track for accessibility.
 

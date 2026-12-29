@@ -54,7 +54,7 @@ export class Captions {
     private readonly files: Player,
     private readonly wake: () => void,
     private readonly menu: () => TextMenu | undefined = () => undefined,
-    private readonly secondary = false,
+    private readonly destination?: HTMLElement,
     // Both languages paint in one overlay. An alias lives only as long as its cue.
     private readonly aliases = new WeakMap<CaptionCue, string>(),
   ) {
@@ -62,7 +62,7 @@ export class Captions {
     // Keep distinct dialogue boxes separated even when the browser
     // rounds adjacent fractional edges in opposite directions.
     this.overlay.style.cssText =
-      'position:absolute;inset:0;pointer-events:none;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;row-gap:1px;justify-content:end;align-items:center;padding-bottom:max(var(--xvp-caption-inset,6%),var(--xvp-bitmap-inset,0px),var(--xvp-disc-inset,0px),var(--xvp-imsc-inset,0px));text-align:center;white-space:pre-line;overflow-wrap:anywhere;line-height:1.35'
+      'position:absolute;inset:0;pointer-events:none;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;row-gap:1px;justify-content:end;align-items:center;padding-bottom:max(var(--xvp-caption-inset,6%),var(--xvp-bitmap-inset,0px));text-align:center;white-space:pre-line;overflow-wrap:anywhere;line-height:1.35'
     this.style({})
   }
 
@@ -176,21 +176,11 @@ export class Captions {
     return !!(this.external?.has_styles() || this.embedded?.has_styles() || this.other?.hasStyles)
   }
   get canLoadSecond() {
-    if (this.disc || this.imageFile) return false
-    return this.track ? !this.external && !bitmapCodec(this.track.codec) : !!this.external
-  }
-  // Only a separate rendition uses the stream's single subtitle reader.
-  // CEA services share captions already decoded from the video.
-  private usesRendition(track?: SubtitleTrack) {
-    return !!track && !track.instreamId && !!this.menu()
+    return this.track ? !this.external && !this.disc : !!(this.external || this.disc)
   }
   get availableSecond() {
     if (!this.canLoadSecond) return []
-    const busy = this.usesRendition(this.track)
-    return this.tracks.filter(
-      (track) =>
-        track.index !== this.selected && !bitmapCodec(track.codec) && (!busy || track.instreamId),
-    )
+    return this.tracks.filter((track) => track.index !== this.selected)
   }
   get subtitleError() {
     return this.error || this.other?.error || ''
@@ -203,7 +193,7 @@ export class Captions {
     }
     if (index === this.second) return
     if (!this.availableSecond.some((track) => track.index === index))
-      throw new RangeError('Choose a different text track from this film.')
+      throw new RangeError('Choose a different subtitle track from this film.')
     // Closing a stream reader also cancels the rendition in the engine.
     // Reuse the slot so the old one closes before the next one opens.
     if (this.other?.track) return this.other.select(index, position)
@@ -212,15 +202,15 @@ export class Captions {
     this.replaceSecond(next)
   }
 
-  loadSecond(document: string, language?: string) {
-    if (!this.canLoadSecond) throw new RangeError('Choose a text subtitle first.')
+  loadSecond(document: string | Uint8Array, language?: string) {
+    if (!this.canLoadSecond) throw new RangeError('Choose a subtitle first.')
     const next = this.secondTrack()
     next.load(document, language)
     this.replaceSecond(next)
   }
 
   private secondTrack() {
-    const next = new Captions(this.files, this.wake, this.menu, true, this.aliases)
+    const next = new Captions(this.files, this.wake, this.menu, this.overlay, this.aliases)
     next.offset = this.offset
     next.authored = this.authored
     next.embeddedFonts = this.embeddedFonts
@@ -234,8 +224,13 @@ export class Captions {
     this.wake()
   }
 
-  get hasPictures() {
-    return Boolean(this.bitmaps || this.disc || this.imageFile || this.images)
+  private get secondary() {
+    return !!this.destination
+  }
+  get hasPictures(): boolean {
+    return Boolean(
+      this.bitmaps || this.disc || this.imageFile || this.images || this.other?.hasPictures,
+    )
   }
   get tracks(): readonly SubtitleTrack[] {
     return this.menu()?.tracks ?? this.files.media?.subtitles ?? []
@@ -248,7 +243,7 @@ export class Captions {
       if (text.byteLength > 32 << 20) throw new RangeError('Blu-ray subtitles exceed 32 MiB.')
       const track = DiscCaptions.parse(text)
       if (!track) throw new Error('XVP cannot read these Blu-ray subtitles.')
-      disc = new DiscPictures(track)
+      disc = new DiscPictures(track, this.secondary)
     } else if (text !== null) {
       if (text.length > 2 * 1024 * 1024) throw new RangeError('Subtitles exceed 2 MiB.')
       // Some old formats count frames of the video.
@@ -287,13 +282,7 @@ export class Captions {
   select(index: number | null, position: number) {
     const track = this.tracks.find((t) => t.index === index)
     if (index !== null && !track) throw new RangeError('Unknown subtitle track.')
-    if (
-      index === null ||
-      index === this.second ||
-      this.external ||
-      (this.usesRendition(track) && this.usesRendition(this.other?.track)) ||
-      (track && bitmapCodec(track.codec))
-    )
+    if (index === null || index === this.second || this.external || this.disc)
       this.selectSecond(null, position)
     if (this.track !== track) this.fonts.clear()
     this.track = track
@@ -345,7 +334,7 @@ export class Captions {
     if (!track || !source || !media || menu || track.instreamId) prior?.free()
     if (track && menu) {
       this.time = position - this.offset
-      this.reader = menu.open(track.index, this.offset)
+      this.reader = menu.open(track.index, this.offset, this.secondary)
       return
     }
     if (track?.instreamId)
@@ -372,7 +361,9 @@ export class Captions {
       this.embedded = timeline = closed.snapshot('CC1')!
       this.wake()
     }
-    const bitmaps = bitmapCodec(track.codec) ? (this.bitmaps = new BitmapCaptions()) : undefined
+    const bitmaps = bitmapCodec(track.codec)
+      ? (this.bitmaps = new BitmapCaptions(this.secondary))
+      : undefined
     const reader = textPackets(
       source,
       signal,
@@ -445,7 +436,7 @@ export class Captions {
   }
 
   update(position: number, video?: HTMLVideoElement) {
-    const { secondary } = this
+    const { secondary, destination = this.overlay } = this
     if (this.other) {
       const { active, images } = this.other
       this.other.update(position, video)
@@ -515,7 +506,7 @@ export class Captions {
         this.bitmaps.update(
           this.time,
           (this.reverseFrom ?? this.time) - 1,
-          this.overlay,
+          destination,
           this.files.canvas,
         )
       } catch {
@@ -523,8 +514,8 @@ export class Captions {
         this.error = 'Could not render the subtitle image.'
       }
     }
-    this.disc?.update(this.time, this.overlay, video ?? this.files.canvas)
-    this.imsc?.attach(this.overlay, video ?? this.files.canvas)
+    this.disc?.update(this.time, destination, video ?? this.files.canvas)
+    this.imsc?.attach(destination, video ?? this.files.canvas)
     const changed = this.external?.update(this.time)
     const selected = this.segment ?? this.prior ?? this.embedded
     const packets = selected?.update(this.time)
@@ -583,13 +574,10 @@ export class Captions {
       }
     }
     if (this.other) cues.push(...this.other.active)
-    if (this.other?.images) images.push(...this.other.images)
     if (images.length || this.images) {
       this.images = images.length ? images : undefined
-      if (!secondary) {
-        this.imsc ??= new ImscPictures(this.wake)
-        this.imsc.update(images, this.overlay, video ?? this.files.canvas)
-      }
+      this.imsc ??= new ImscPictures(this.wake, secondary)
+      this.imsc.update(images, destination, video ?? this.files.canvas)
     }
     if (
       this.cues.length === cues.length &&
@@ -637,9 +625,11 @@ export class Captions {
     this.layout?.observer.disconnect()
     this.layout = renderCues(this.overlay, cues, this.aliases, this.announcements)
     this.updateAnnouncements()
-    this.bitmaps?.attach(this.overlay, this.files.canvas)
-    this.disc?.attach(this.overlay, video ?? this.files.canvas)
-    this.imsc?.attach(this.overlay, video ?? this.files.canvas)
+    for (const language of [this, this.other]) {
+      language?.bitmaps?.attach(this.overlay, this.files.canvas)
+      language?.disc?.attach(this.overlay, video ?? this.files.canvas)
+      language?.imsc?.attach(this.overlay, video ?? this.files.canvas)
+    }
     if (this.layout) fitCues(this.layout.plane, video ?? this.files.canvas)
   }
 
