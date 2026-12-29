@@ -189,6 +189,7 @@ fn render(parts: &[Part<'_>], clock: Clock, start: u128, end: u128) -> Cue {
         text,
         styles,
         placement: None,
+        appearance: None,
         picture: None,
     }
 }

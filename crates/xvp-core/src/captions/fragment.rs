@@ -214,6 +214,7 @@ impl Output {
                 text,
                 styles,
                 placement,
+                appearance: None,
                 picture: None,
             })?;
         }

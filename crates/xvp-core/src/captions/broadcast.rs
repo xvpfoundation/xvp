@@ -397,6 +397,7 @@ impl Broadcast {
                     text: text.to_owned(),
                     styles: Vec::new(),
                     placement,
+                    appearance: None,
                     picture: None,
                 })
             };

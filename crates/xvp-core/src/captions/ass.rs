@@ -109,7 +109,7 @@ struct Style {
 }
 
 /// Static properties of a single event. Dimensions are fractions of the picture.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Appearance {
     /// Requested family. Use only as a key into the file's approved font map.
     pub family: Option<String>,

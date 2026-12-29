@@ -44,6 +44,8 @@ pub struct Cue {
     pub styles: Vec<StyleRun>,
     /// Optional caption placement, normalized to the video.
     pub placement: Option<Placement>,
+    /// Named ASS or SSA styling shared by copies of this cue.
+    pub appearance: Option<Arc<ass::Appearance>>,
     /// What to show in place of a text, for a subtitle that is a picture.
     pub picture: Option<Arc<Picture>>,
 }
@@ -356,6 +358,7 @@ pub fn sample(
             text,
             styles,
             placement,
+            appearance: appearance.clone().map(Arc::new),
             picture: None,
         },
         appearance,
@@ -380,7 +383,15 @@ pub fn parse(input: &str) -> Option<Vec<Cue>> {
 
 /// Parse with the frame rate of the video, which some old formats count in.
 pub fn parse_at(input: &str, rate: Option<f64>) -> Option<Vec<Cue>> {
-    parse_events(input, rate, |cue, _| cue, |cue| cue.start)
+    parse_events(
+        input,
+        rate,
+        |mut cue, style| {
+            cue.appearance = style.map(Arc::new);
+            cue
+        },
+        |cue| cue.start,
+    )
 }
 
 /// Keep named styles attached when ordering sidecar events.
@@ -459,6 +470,7 @@ fn parse_events<T>(
                 text,
                 styles,
                 placement: None,
+                appearance: None,
                 picture: None,
             };
             cues.push(wrap(cue, None));
@@ -536,6 +548,7 @@ fn parse_events<T>(
                     text,
                     placement: layout,
                     styles,
+                    appearance: None,
                     picture: None,
                 },
                 appearance,
@@ -659,6 +672,7 @@ mod tests {
                     color: None,
                 }],
                 placement: None,
+                appearance: None,
                 picture: None,
             }
         );
@@ -780,6 +794,20 @@ mod tests {
         data[11] = 34;
         data[17] = 2;
         assert!(read(&data).styles.is_empty());
+    }
+
+    #[test]
+    fn native_packets_and_sidecar_files_keep_the_same_script_style() {
+        let header = "PlayResY: 400\n[V4+ Styles]\nFormat: Name, Outline, Shadow, Alignment\nStyle: Main,3,2,8\n[Events]";
+        let script = ass::Script::parse(header);
+        let (cue, style) = sample("ass", b"0,0,Main,,0,0,0,,One", &script, 1., 2.).unwrap();
+        let file = format!("{header}\nDialogue: 0,0:00:01.00,0:00:02.00,Main,,0,0,0,,One");
+        let text = parse(&file).unwrap();
+        assert_eq!(cue.appearance.as_deref(), style.as_ref());
+        assert_eq!(cue.appearance, text[0].appearance);
+        let named = cue.appearance.unwrap();
+        assert_eq!(named.outline.unwrap().0, 3. / 400.);
+        assert_eq!(named.shadow.unwrap().0, 2. / 400.);
     }
 
     #[test]

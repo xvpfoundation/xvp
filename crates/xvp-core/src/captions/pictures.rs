@@ -146,6 +146,7 @@ pub(super) fn cue(start: f64, end: f64, picture: Arc<Picture>) -> Cue {
         text: String::new(),
         styles: Vec::new(),
         placement: None,
+        appearance: None,
         picture: Some(picture),
     }
 }

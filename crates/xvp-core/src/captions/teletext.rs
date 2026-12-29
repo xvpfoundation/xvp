@@ -106,6 +106,7 @@ impl Decoder {
             text,
             styles: Vec::new(),
             placement: None,
+            appearance: None,
             picture: None,
         })
     }
