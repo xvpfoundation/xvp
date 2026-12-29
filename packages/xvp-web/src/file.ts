@@ -449,7 +449,13 @@ export function textPackets(
       const until = 'reached' in sample ? sample.reached : sample.timestamp
       const at = until / 1e6 - origin
       if ('data' in sample)
-        yield { start: at, duration: sample.duration / 1e6, data: sample.data, lines }
+        yield {
+          start: at,
+          duration: sample.duration / 1e6,
+          data: sample.data,
+          lines,
+          cdat: codec === 'eia_608',
+        }
       yield { start: at, duration: 0, data: new Uint8Array() }
     }
   }

@@ -347,6 +347,34 @@ async function cues(page, ...lines) {
     .toEqual(lines.sort())
 }
 
+for (const codec of ['avc1', 'avc3']) {
+  test('QuickTime c608 with ' + codec + ' applies pairs and timed erases', async ({ page }) => {
+    // avc1 uses the file reader. avc3 goes through FFmpeg and returns A/53 triplets.
+    const buffer = readFileSync('testdata/Line21.mp4')
+    buffer.write(codec, buffer.indexOf('avc1', buffer.indexOf('stsd')))
+    await page.goto('/')
+    await page.locator('#file').setInputFiles({ name: 'closed.mp4', mimeType: 'video/mp4', buffer })
+    await expect(page.locator('#name')).toHaveText('closed.mp4')
+    await expect
+      .poll(() =>
+        page
+          .locator('xvp-player')
+          .evaluate(({ player }) => player.subtitles.list.map((t) => t.codec)),
+      )
+      .toContain('eia_608')
+    await move(page, 0.8)
+    const host = page.locator('xvp-player')
+    await host.evaluate(({ player: { subtitles } }) => {
+      subtitles.select(subtitles.list.find((t) => t.codec === 'eia_608').index)
+    })
+    await cues(page, 'Hi')
+    await move(page, 2.4)
+    await cues(page)
+    await move(page, 1)
+    await cues(page, 'Hi')
+  })
+}
+
 for (const extension of ['mp4', 'ts']) {
   test(
     extension.toUpperCase() + ' recording discovers 608 and 708 services with no manifest',

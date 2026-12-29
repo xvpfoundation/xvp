@@ -560,6 +560,7 @@ async function openJob({
         ![
           'hdmv_pgs_subtitle',
           'dvd_subtitle',
+          'eia_608',
           'dvb_subtitle',
           'subrip',
           'webvtt',

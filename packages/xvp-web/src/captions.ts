@@ -7,7 +7,7 @@ import {
   type ImscRegion,
 } from './bitmap-captions'
 import { decorations, fitCues, renderCues } from './caption-layout'
-import { CaptionTimeline, DiscCaptions } from '../generated/xvp.js'
+import { CaptionTimeline, DiscCaptions, FileCaptions } from '../generated/xvp.js'
 import { NeedsFFmpeg } from './codecs'
 import { textPackets } from './file'
 import type { TextMenu, TextReader } from './text-menu'
@@ -353,7 +353,14 @@ export class Captions {
     // A forward decoder must read earlier cues before the first backward
     // step. Keep a bounded lookbehind instead of reopening it every frame.
     this.reverseFrom = this.files.reversing ? this.time - 10 : undefined
-    const timeline = (this.embedded = CaptionTimeline.embedded())
+    let timeline = (this.embedded = CaptionTimeline.embedded())
+    let closed: FileCaptions | undefined
+    const publish = (until: number) => {
+      if (!closed?.advance(until)) return
+      timeline.free()
+      this.embedded = timeline = closed.snapshot('CC1')!
+      this.wake()
+    }
     const bitmaps = bitmapCodec(track.codec) ? (this.bitmaps = new BitmapCaptions()) : undefined
     const reader = textPackets(
       source,
@@ -368,7 +375,10 @@ export class Captions {
         while (!signal.aborted) {
           const { value, done } = await reader.read()
           if (signal.aborted) return
-          if (done) return caughtUp()
+          if (done) {
+            publish(Infinity)
+            return caughtUp()
+          }
           const { start, duration, data } = value
           if (value.fonts) {
             timeline.script_header(data)
@@ -380,6 +390,10 @@ export class Captions {
           } else if (value.bitmap && bitmaps) {
             bitmaps.push(value, (this.reverseFrom ?? this.time) - 1)
             this.wake()
+          } else if (data.length && track.codec === 'eia_608') {
+            closed ??= new FileCaptions(value.cdat ? 'c608' : 'a53_608', [])
+            closed.push(start, data)
+            publish(start + duration)
           } else if (duration > 0) {
             if (
               start + duration > (this.reverseFrom ?? this.time) &&
@@ -404,6 +418,7 @@ export class Captions {
           this.wake()
         }
       } finally {
+        closed?.free()
         await reader.cancel().catch(() => {})
       }
     }

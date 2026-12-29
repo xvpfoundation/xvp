@@ -54,6 +54,8 @@ export type TextPacket = {
   /** Lines before the text, including the settings of WebVTT in WebM. */
   lines?: number
   fonts?: Uint8Array<ArrayBuffer>[]
+  /** Raw QuickTime cdat atoms. The general demuxer unpacks A/53 triplets. */
+  cdat?: boolean
   bitmap?: true
   start: number
   duration: number
