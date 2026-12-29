@@ -130,8 +130,14 @@ import Testing
     let track = try await player.addSubtitles(data, label: "Text")
     player.selectedSubtitleTrack = track
     let before = try await waitForPicture("original") { $0 != first }
+    // A seek can flush the layer. The new picture can arrive before the panel is ready again.
+    let deadline = ContinuousClock.now + .seconds(1)
+    while !pip.isPossible {
+      try #require(ContinuousClock.now < deadline)
+      try await Task.sleep(for: .milliseconds(50))
+    }
     pip.start()
-    try await Task.sleep(for: .seconds(1))
+    try await Task.sleep(until: deadline, clock: .continuous)
     try #require(pip.isActive)
     let half = before.count / 2
     let shown = try await waitForPicture("subtitles in the small window") {
