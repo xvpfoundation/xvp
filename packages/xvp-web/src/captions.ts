@@ -38,6 +38,7 @@ export class Captions {
   private lastChecked?: SubtitleTrack
   private segment?: CaptionTimeline
   private fileRevision = -1
+  private unlisten?: () => void
   private request?: AbortController
   private resume?: () => void
   private watermark = 0
@@ -303,6 +304,8 @@ export class Captions {
     this.reader = undefined
     this.segment = undefined
     this.fileRevision = -1
+    this.unlisten?.()
+    this.unlisten = undefined
     this.request?.abort(reason)
     this.request = undefined
     this.resume?.()
@@ -335,6 +338,7 @@ export class Captions {
       this.reader = menu.open(track.index, this.offset)
       return
     }
+    if (track?.instreamId) this.unlisten = media?.services?.listen()
     if (!track || !source || !media || track.instreamId) return
     this.time = position - this.offset
     this.prior = prior

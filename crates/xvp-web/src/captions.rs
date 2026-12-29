@@ -133,10 +133,19 @@ impl FileCaptions {
         self.captions.seek();
     }
 
-    /// True if the menu or a visible caption may have changed.
-    pub fn push(&mut self, time: f64, data: &[u8]) -> bool {
+    /// Keep known screens when a new reader replaces unshown packets.
+    pub fn discard_pending(&mut self) {
+        self.captions.discard_pending();
+    }
+
+    /// Queue the captions of one encoded packet in decode order.
+    pub fn push(&mut self, time: f64, data: &[u8]) {
         self.captions.push(&self.codec, &self.config, data, time);
-        self.captions.advance(time)
+    }
+
+    /// Apply commands through a decoded picture, or all remaining commands at EOF.
+    pub fn advance(&mut self, through: f64) -> bool {
+        self.captions.advance(through)
     }
 
     /// Services that have produced text.
@@ -456,6 +465,34 @@ impl CaptionTimeline {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_captions_wait_for_earlier_b_pictures_and_flush_at_eof() {
+        let mut file = FileCaptions::new("mpeg2video".into(), &[]);
+        let erase = b"\0\0\x01\xb2GA94\x03\x41\xff\xfc\x94\x2c\xff";
+        let paint = b"\0\0\x01\xb2GA94\x03\x42\xff\xfc\x94\x29\xfc\xc8\xe9\xff";
+        file.push(0.100, erase);
+        file.push(0.033, paint);
+        assert!(file.services().is_empty());
+        assert!(file.advance(0.033));
+        assert_eq!(file.services(), ["CC1"]);
+        let mut visible = file.snapshot("CC1").unwrap();
+        visible.update(0.033);
+        assert_eq!(visible.text(0).as_deref(), Some("Hi"));
+        assert_eq!(visible.layout(0).unwrap()[..2], [0.033, f64::INFINITY]);
+        assert!(file.advance(f64::INFINITY));
+        let mut shown = file.snapshot("CC1").unwrap();
+        shown.update(0.099);
+        assert_eq!(shown.layout(0).unwrap()[..2], [0.033, 0.100]);
+        shown.update(0.100);
+        assert_eq!(shown.count(), 0);
+        file.push(1., paint);
+        file.discard_pending();
+        assert!(!file.advance(f64::INFINITY));
+        file.seek();
+        assert_eq!(file.services(), ["CC1"]);
+        assert!(file.snapshot("CC0").is_none());
+    }
 
     #[test]
     fn geometry_is_bounded_and_preserves_fixed_dialogue() {

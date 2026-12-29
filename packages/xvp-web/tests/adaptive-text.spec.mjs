@@ -413,6 +413,22 @@ for (const extension of ['mp4', 'ts']) {
         await cues(page, 'Hello', 'Bonjour')
         expect(await services()).toEqual(['CC1', 'CC4', 'SERVICE1', 'SERVICE63'])
       }
+      if (extension === 'mp4')
+        await page.evaluate(() => {
+          const decode = VideoDecoder.prototype.decode
+          VideoDecoder.prototype.decode = function (chunk) {
+            if (chunk.type === 'key') {
+              window.seekKey = chunk.timestamp
+              VideoDecoder.prototype.decode = decode
+            }
+            decode.call(this, chunk)
+          }
+        })
+      // A seek past the key frame at 4s needs the line that began before it.
+      await move(page, 5)
+      await cues(page, 'Roll')
+      if (extension === 'mp4')
+        expect(await page.evaluate(() => window.seekKey)).toBeGreaterThanOrEqual(4e6)
       await move(page, 3.2)
       await cues(page)
       await move(page, 0.8)

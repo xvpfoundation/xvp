@@ -21,6 +21,33 @@ import { pictureReader } from './pictures'
 import { soundReader } from './sound'
 import { Flow, closeDecoder, copyAudio, decodeTrack, fileDecoder } from './decode'
 
+// The caption reader has already seen these packets. Keep just the last
+// group of pictures needed to decode the target. For a very long group,
+// hand it to the decoder rather than retaining unbounded compressed data.
+function skipPictures(input: ReadableStream<EncodedVideoChunk>, target: number) {
+  const held: EncodedVideoChunk[] = []
+  let bytes = 0
+  let ready = false
+  const flush = (output: TransformStreamDefaultController<EncodedVideoChunk>) => {
+    for (const chunk of held) output.enqueue(chunk)
+    held.length = 0
+    ready = true
+  }
+  return input.pipeThrough(
+    new TransformStream<EncodedVideoChunk, EncodedVideoChunk>({
+      transform(chunk, output) {
+        if (ready) return output.enqueue(chunk)
+        if (chunk.type === 'key' && chunk.timestamp <= target * 1e6) held.length = bytes = 0
+        held.push(chunk)
+        bytes += chunk.byteLength
+        if (chunk.timestamp >= target * 1e6 || held.length >= 240 || bytes >= 16 << 20)
+          flush(output)
+      },
+      flush,
+    }),
+  )
+}
+
 export type ExternalAudio = { file: Source; media: Media }
 
 type TrackFailure = (track: Track, error: unknown) => void
@@ -261,22 +288,27 @@ export class Segment {
         () => this.video.wait(),
         output,
       )
+    let captions: ReturnType<typeof FileServices.watch>
     let config = media.videoDecoder
     this.awaitingPicture = true
     try {
       await decodeTrack(
         start,
-        (from) =>
-          packets(
+        (from) => {
+          captions = FileServices.watch(media, this.wake)
+          const preroll = from === start ? (media.services?.lookback(from - media.origin) ?? 0) : 0
+          const input = packets(
             file,
             'video',
-            from,
+            from - preroll,
             signal,
             media.fullReader,
             media.videoIndex,
             !this.film && from === start ? this.queue : undefined,
-            FileServices.watch(media, this.wake),
-          ),
+            captions?.push,
+          )
+          return preroll ? skipPictures(input, from) : input
+        },
         (hardware) => {
           const chosen: VideoDecoderConfig = hardware
             ? { ...config, hardwareAcceleration: 'prefer-hardware' }
@@ -284,7 +316,8 @@ export class Segment {
           const to = {
             error: (error: unknown) => this.video.fail(error),
             output: (frame: VideoFrame) => {
-              if (this.video.repeats(frame.timestamp)) return frame.close()
+              if (signal.aborted || this.video.repeats(frame.timestamp)) return frame.close()
+              captions?.advance(frame.timestamp)
               // Later seeks begin with what works.
               media.videoDecoder = config = chosen
               output(frame)
@@ -297,6 +330,7 @@ export class Segment {
         this.video,
         () => lastDecoder(media, 'video'),
       )
+      if (!signal.aborted) captions?.advance(Infinity)
     } finally {
       this.pictured()
     }

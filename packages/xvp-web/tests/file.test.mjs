@@ -12,9 +12,56 @@ const load = (path) => server.ssrLoadModule('/packages/xvp-web/' + path)
 const { default: init } = await load('generated/xvp.js')
 const { default: initFiles } = await load('generated/files.js')
 const { describeFile, storedPackets } = await load('src/file.ts')
+const { FileServices } = await load('src/file-captions.ts')
 await server.close()
 await init({ module_or_path: await readFile('packages/xvp-web/generated/xvp_bg.wasm') })
 await initFiles({ module_or_path: await readFile('packages/xvp-web/generated/files_bg.wasm') })
+
+test('a replaced packet reader cannot publish an unshown caption or erase', () => {
+  const media = { video: { codec: 'mpeg2video' }, origin: 2, subtitles: [] }
+  const erase = { timestamp: 2100000, data: Buffer.from('000001b2474139340341fffc942cff', 'hex') }
+  const paint = {
+    timestamp: 2033000,
+    data: Buffer.from('000001b2474139340342fffc9429fcc8e9ff', 'hex'),
+  }
+  let changes = 0
+  const read = () => FileServices.watch(media, () => changes++)
+  const first = read()
+  first.push(erase)
+  first.push(paint)
+  assert.deepEqual(media.subtitles, [])
+  first.advance(paint.timestamp)
+  assert.equal(media.subtitles[0].instreamId, 'CC1')
+  const visible = (time) => {
+    const cues = media.services.snapshot('CC1')
+    cues.update(time)
+    const text = cues.text(0)
+    cues.free()
+    return text
+  }
+  assert.equal(visible(0.04), 'Hi')
+  assert.equal(media.services.lookback(10), 0)
+  const stop = media.services.listen()
+  assert.equal(media.services.lookback(10), 6)
+  assert.equal(media.services.lookback(2), 2)
+  assert.equal(media.services.lookback(paint.timestamp / 1e6 - media.origin), 0)
+  stop()
+  assert.equal(media.services.lookback(2), 0)
+  const next = read()
+  first.advance(Infinity)
+  next.push(paint)
+  next.advance(2200000)
+  assert.equal(visible(0.2), 'Hi')
+  next.push({ ...erase, timestamp: 2300000 })
+  next.advance(Infinity)
+  assert.equal(visible(0.31), undefined)
+  assert.equal(changes, 2)
+  assert.equal(media.subtitles.length, 1)
+  media.services.close()
+  next.push(paint)
+  next.advance(Infinity)
+  assert.equal(changes, 2)
+})
 
 /** An element of Matroska: a name in hexadecimal digits, and a number, a text or
  * other elements. */

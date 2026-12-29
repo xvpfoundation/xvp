@@ -9,6 +9,7 @@ export class FileServices {
   private from = Infinity
   private through = -Infinity
   private generation = 0
+  private listeners = 0
   revision = 0
 
   constructor(video: NonNullable<Media['video']>) {
@@ -26,11 +27,25 @@ export class FileServices {
     return services.read(media, wake)
   }
 
+  listen() {
+    this.listeners++
+    return () => this.listeners--
+  }
+
+  // A seek outside the known interval can miss a line that began before
+  // the key frame. Only look back when somebody is reading these captions.
+  lookback(seconds: number) {
+    if (!this.listeners || (seconds >= this.from && seconds <= this.through)) return 0
+    return Math.max(0, Math.min(6, seconds))
+  }
+
   read({ origin, subtitles }: Media, wake: () => void) {
     const generation = ++this.generation
+    this.decoder.discard_pending()
+    let last = -Infinity
     let first = true
     let skip = -Infinity
-    return ({ timestamp, data }: Packet) => {
+    const push = ({ timestamp, data }: Packet) => {
       if (generation !== this.generation || data.length > 16 << 20) return
       const time = timestamp / 1e6 - origin
       if (first) {
@@ -39,17 +54,25 @@ export class FileServices {
         // before this key frame. Never apply the same commands twice.
         if (time >= this.from && time <= this.through) skip = this.through
         else {
-          // A short forward seek can jump to the next key frame before
-          // video read-ahead reaches it. Keep a still-visible screen then.
-          if (time < this.from || time > this.through + 2) this.decoder.seek()
+          this.decoder.seek()
           this.revision++
-          this.from = this.through = time
+          this.from = time
+          this.through = -Infinity
         }
       }
       if (time <= skip) return
-      this.through = Math.max(this.through, time)
+      this.from = Math.min(this.from, time)
+      last = Math.max(last, time)
+      this.decoder.push(time, data)
+    }
+    const advance = (timestamp: number) => {
+      if (generation !== this.generation) return
+      // Only decoded output is in presentation order. An earlier B picture
+      // may still follow a reference picture in the packet stream.
+      const time = timestamp / 1e6 - origin
+      this.through = Math.max(this.through, Math.min(time, last))
       this.from = Math.max(this.from, this.through - 30)
-      if (!this.decoder.push(time, data)) return
+      if (!this.decoder.advance(time)) return
       for (const id of this.decoder.services()) {
         if (subtitles.some((track) => track.instreamId === id)) continue
         const index = subtitles.reduce((next, track) => Math.max(next, track.index + 1), 0)
@@ -66,6 +89,7 @@ export class FileServices {
       this.revision++
       wake()
     }
+    return { push, advance }
   }
 
   snapshot(id: string) {

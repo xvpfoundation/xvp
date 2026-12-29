@@ -263,8 +263,9 @@ reads up to 15 seconds of preceding data, so it may miss an unusually long cue.
 When WebCodecs plays a recording with CEA-608 or CEA-708 in the AVC, HEVC or MPEG-2
 video, the subtitle list grows as services show text. Select one by its identifier,
 for example `subtitles.selectService('CC1')`. The player reads the captions from
-the same video packets. A seek outside the recent history may miss a caption that
-started before the first key frame read after the seek. Software video decoding
+the same video packets, in presentation order. With a service selected, seeking
+outside the recent history reads from up to six seconds earlier to recover lines
+already on screen. An older line may still be missing. Software video decoding
 does not discover these services.
 
 For two languages, select a text track or load a text file. Then pass an index
