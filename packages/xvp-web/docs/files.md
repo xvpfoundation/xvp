@@ -414,7 +414,7 @@ the host fallback. Track changes and shutdown release registered faces.
 The worker accepts a script header up to 256 KiB and at most four single-face
 TrueType or OpenType attachments up to 2 MiB each and 4 MiB total. Matching
 uses Windows Unicode family records and one face per family. Font collections,
-embedded sidecar data, exact script margins, outlines, complex positioning,
+embedded sidecar data, exact script margins, complex positioning,
 karaoke and animations are outside this subset.
 
 [TTML](https://www.w3.org/TR/ttml2/#timing) supports parallel
@@ -448,7 +448,7 @@ It rejects missing, duplicate and circular style definitions.
 
 For horizontal text, define up to 128 named regions in `head/layout`.
 Give each `region` an `xml:id` and set `tts:origin` and `tts:extent` in
-percentages, either inline or through named styles. For example, a region
+percentages, cells, or pixels with a pixel extent on the root, either inline or through named styles. For example, a region
 with origin `10% 12%` and extent `70% 20%` starts one tenth of the way
 across the fitted video and spans 70% of its width. Select it with
 `region` on `body`, `div` or `p`. A nearer selection overrides its parent.
@@ -461,7 +461,12 @@ Paragraph alignment overrides the region default. Collision handling can
 move boxes. Missing regions, unsupported units, vertical writing modes and
 rectangles outside the picture fall back to ordinary dialogue. Text can
 grow beyond the requested height. Fixed clipping, per-span regions, region
-timing, padding, animation, overlines and images remain outside this subset.
+timing, padding, animation and overlines remain outside this subset.
+
+For image-only IMSC subtitles, supply a PNG in a timed region as embedded data
+or as an MP4 subsample in an `stpp` track. The browser decodes the PNG at
+its original size and scales it to the region on the fitted picture. A broken
+image does not stop the next one. XVP fetches no images named by a URL.
 
 Timed spans split a paragraph into at most 64 intervals. Each paragraph
 allows 16 KiB of text. Limits on XML nodes, nesting, processing work and

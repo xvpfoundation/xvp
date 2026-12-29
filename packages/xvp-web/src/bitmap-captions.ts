@@ -48,7 +48,7 @@ class BitmapPlane {
   }
 
   protected region(
-    rgba: Uint8ClampedArray<ArrayBuffer>,
+    pixels: Uint8ClampedArray<ArrayBuffer> | ImageBitmap,
     w: number,
     h: number,
     x: number,
@@ -63,7 +63,8 @@ class BitmapPlane {
     canvas.style.cssText = `position:absolute;left:${100 * x}%;top:${100 * y}%;width:${100 * width}%;height:${100 * height}%`
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('No subtitle canvas available.')
-    ctx.putImageData(new ImageData(rgba, w, h), 0, 0)
+    if (pixels instanceof Uint8ClampedArray) ctx.putImageData(new ImageData(pixels, w, h), 0, 0)
+    else ctx.drawImage(pixels, 0, 0)
     this.plane.append(canvas)
   }
 
@@ -72,6 +73,59 @@ class BitmapPlane {
     this.overlay?.style.removeProperty(this.inset)
     this.viewport.remove()
     this.plane.replaceChildren()
+  }
+}
+
+export type ImscRegion = { png: Uint8Array; place: Float64Array }
+
+/** Only one decode at a time. A seek replaces the pending images, including
+ * any that the browser is still decoding. */
+export class ImscPictures extends BitmapPlane {
+  private pending: ImscRegion[] = []
+  private decoding = false
+
+  constructor(private readonly wake: () => void) {
+    super('--xvp-imsc-inset')
+  }
+
+  update(
+    regions: ImscRegion[],
+    overlay: HTMLElement,
+    picture: HTMLCanvasElement | HTMLVideoElement,
+  ) {
+    this.pending = [...regions]
+    this.plane.replaceChildren()
+    this.attach(overlay, picture)
+    if (!this.decoding) void this.decode()
+  }
+
+  private async decode() {
+    this.decoding = true
+    while (this.pending.length) {
+      const current = this.pending
+      const { png, place } = current.shift()!
+      let bitmap: ImageBitmap | undefined
+      try {
+        bitmap = await createImageBitmap(
+          new Blob([png as Uint8Array<ArrayBuffer>], { type: 'image/png' }),
+        )
+        const [x, y, width, height, w, h] = place
+        if (current !== this.pending || bitmap.width !== w || bitmap.height !== h) continue
+        this.region(bitmap, w, h, x!, y!, width!, height!)
+        this.reserveDialogue()
+        this.wake()
+      } catch {
+        // A damaged image must not suppress the next one.
+      } finally {
+        bitmap?.close()
+      }
+    }
+    this.decoding = false
+  }
+
+  override close() {
+    this.pending = []
+    super.close()
   }
 }
 

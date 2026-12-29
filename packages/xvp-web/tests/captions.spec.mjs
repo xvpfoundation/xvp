@@ -84,6 +84,49 @@ test('TTML follows relative timing through seeks and rejects unsafe replacements
   await expect(overlay).toHaveText('Next')
 })
 
+test('IMSC images follow the picture, delay and seeks without leaving empty text cues', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.locator('#stats').click()
+  await expect(page.locator('#state')).toHaveText('paused')
+  await page.locator('#text-track').selectOption('')
+  const png =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='
+  const document =
+    '<tt xmlns="http://www.w3.org/ns/ttml" xmlns:s="http://www.w3.org/ns/ttml#styling" s:extent="4px 4px">' +
+    '<head><layout><region xml:id="r" s:origin="1px 2px" s:extent="1px 1px"/></layout></head>' +
+    '<body><div region="r" begin="1s" end="3s"><image type="image/png" s:extent="1px 1px" src="data:image/png;base64,' +
+    png +
+    '"/></div></body></tt>'
+  expect(await loadSubtitles(page, document)).toBe('')
+  const host = page.locator('xvp-player')
+  const image = page.locator('[data-xvp-bitmap]')
+  await expect(image).toHaveCount(0)
+  await seek(page, 2)
+  await expect(image).toBeVisible()
+  expect(
+    await image.evaluate((canvas) => [
+      canvas.style.left,
+      canvas.style.top,
+      canvas.style.width,
+      canvas.style.height,
+      ...canvas.getContext('2d').getImageData(0, 0, 1, 1).data,
+    ]),
+  ).toEqual(['25%', '50%', '25%', '25%', 255, 0, 0, 255])
+  expect(await host.evaluate(({ player }) => player.playback.activeCues)).toEqual([])
+  await host.evaluate(({ player }) => player.subtitles.setDelay(3))
+  await expect(image).toHaveCount(0)
+  await seek(page, 5)
+  await expect(image).toBeVisible()
+  await seek(page, 7)
+  await expect(image).toHaveCount(0)
+  await seek(page, 5)
+  await expect(image).toBeVisible()
+  expect(await loadSubtitles(page, null)).toBe('')
+  await expect(image).toHaveCount(0)
+})
+
 test('two languages fit over the controls at large sizes and grow again after a resize', async ({
   page,
 }) => {

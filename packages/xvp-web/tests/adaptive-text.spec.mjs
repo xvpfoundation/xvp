@@ -588,6 +588,77 @@ for (const [index, { codec, lines }] of fragmented.entries()) {
   })
 }
 
+test('a DASH image subsample gives way to text and returns after a seek', async ({
+  page,
+  media,
+}) => {
+  const xml =
+    '<tt xmlns="http://www.w3.org/ns/ttml" xmlns:s="http://www.w3.org/ns/ttml#styling" ' +
+    'xmlns:m="http://www.smpte-ra.org/schemas/2052-1/2010/smpte-tt" s:extent="4px 4px">' +
+    '<head><layout><region xml:id="r" s:origin="1px 2px" s:extent="1px 1px"/></layout></head>' +
+    '<body region="r"><div m:backgroundImage="urn:mpeg:14496-30:subs:1"/>' +
+    '<div begin="0.5s" m:backgroundImage="urn:mpeg:14496-30:subs:2"/></body></tt>'
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
+    'base64',
+  )
+  const payload = bytes(xml, 'bad', png)
+  const subs = box(
+    'subs',
+    0x01000000,
+    1,
+    1,
+    Buffer.of(0, 3),
+    ...[xml.length, 3, png.length].flatMap((size) => [size, Buffer.alloc(6)]),
+  )
+  const moof = (offset) =>
+    box(
+      'moof',
+      box('mfhd', 0, 1),
+      box(
+        'traf',
+        box('tfhd', 0x020000, 1),
+        box('tfdt', 0, 0),
+        box('trun', 0x301, 1, offset, 2000, payload.length),
+        subs,
+      ),
+    )
+  media.routes.set('/subtitles/stpp-1.m4s', (_, res) =>
+    res
+      .writeHead(200, { 'Content-Type': 'application/mp4' })
+      .end(bytes(moof(moof(0).length + 8), box('mdat', payload))),
+  )
+  const tracks = await open(page, media, 'dash', '/fragmented.mpd')
+  await seek(page, 0.8)
+  await tracks.selectOption('1')
+  const image = page.locator('[data-xvp-bitmap]')
+  await expect(image).toBeVisible()
+  expect(
+    await image.evaluate((canvas) => [...canvas.getContext('2d').getImageData(0, 0, 1, 1).data]),
+  ).toEqual([255, 0, 0, 255])
+  await seek(page, 2.8)
+  await cues(page, 'En route')
+  await expect(image).toHaveCount(0)
+  await seek(page, 0.8)
+  await expect(image).toBeVisible()
+  await tracks.selectOption('')
+  await expect(image).toHaveCount(0)
+})
+
+test('switching a second DASH language keeps the local file playing', async ({ page, media }) => {
+  await open(page, media, 'dash')
+  await seek(page, 0.8)
+  expect(await loadSubtitles(page, 'WEBVTT\n\n00:00.000 --> 00:05.500\nLocal\n')).toBe('')
+  const choose = (index) =>
+    page.locator('xvp-player').evaluate(({ player }, n) => player.subtitles.selectSecond(n), index)
+  await choose(1)
+  await cues(page, 'Local', 'En attente')
+  await choose(0)
+  await cues(page, 'Local', 'Waiting')
+  await choose(null)
+  await cues(page, 'Local')
+})
+
 test('a malformed WVTT payload leaves the other MP4 subtitle track usable', async ({
   page,
   media,

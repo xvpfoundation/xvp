@@ -1,5 +1,11 @@
 import { CaptionFonts } from './caption-fonts'
-import { BitmapCaptions, bitmapCodec, DiscPictures } from './bitmap-captions'
+import {
+  BitmapCaptions,
+  bitmapCodec,
+  DiscPictures,
+  ImscPictures,
+  type ImscRegion,
+} from './bitmap-captions'
 import { decorations, fitCues, renderCues } from './caption-layout'
 import { CaptionTimeline, DiscCaptions } from '../generated/xvp.js'
 import { NeedsFFmpeg } from './codecs'
@@ -18,6 +24,9 @@ export class Captions {
   private disc?: DiscPictures
   private embedded?: CaptionTimeline
   private bitmaps?: BitmapCaptions
+  private imsc?: ImscPictures
+  private images?: ImscRegion[]
+  private imageFile = false
   private fonts = new CaptionFonts()
   private authored = false
   private embeddedFonts = false
@@ -49,7 +58,7 @@ export class Captions {
     // Keep distinct dialogue boxes separated even when the browser
     // rounds adjacent fractional edges in opposite directions.
     this.overlay.style.cssText =
-      'position:absolute;inset:0;pointer-events:none;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;row-gap:1px;justify-content:end;align-items:center;padding-bottom:max(var(--xvp-caption-inset,6%),var(--xvp-bitmap-inset,0px),var(--xvp-disc-inset,0px));text-align:center;white-space:pre-line;overflow-wrap:anywhere;line-height:1.35'
+      'position:absolute;inset:0;pointer-events:none;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;row-gap:1px;justify-content:end;align-items:center;padding-bottom:max(var(--xvp-caption-inset,6%),var(--xvp-bitmap-inset,0px),var(--xvp-disc-inset,0px),var(--xvp-imsc-inset,0px));text-align:center;white-space:pre-line;overflow-wrap:anywhere;line-height:1.35'
     this.style({})
   }
 
@@ -163,7 +172,7 @@ export class Captions {
     return !!(this.external?.has_styles() || this.embedded?.has_styles() || this.other?.hasStyles)
   }
   get canLoadSecond() {
-    if (this.disc) return false
+    if (this.disc || this.imageFile) return false
     return this.track ? !this.external && !bitmapCodec(this.track.codec) : !!this.external
   }
   get availableSecond() {
@@ -182,6 +191,9 @@ export class Captions {
     if (index === this.second) return
     if (!this.availableSecond.some((track) => track.index === index))
       throw new RangeError('Choose a different text track from this film.')
+    // Closing a stream reader also cancels the rendition in the engine.
+    // Reuse the slot so the old one closes before the next one opens.
+    if (this.other?.track) return this.other.select(index, position)
     const next = this.secondTrack()
     next.select(index, position)
     this.replaceSecond(next)
@@ -210,7 +222,7 @@ export class Captions {
   }
 
   get hasPictures() {
-    return Boolean(this.bitmaps || this.disc)
+    return Boolean(this.bitmaps || this.disc || this.imageFile || this.images)
   }
   get tracks(): readonly SubtitleTrack[] {
     return this.menu()?.tracks ?? this.files.media?.subtitles ?? []
@@ -237,6 +249,7 @@ export class Captions {
     this.external?.free()
     this.disc?.close()
     this.external = next
+    this.imageFile = next?.has_pictures() ?? false
     this.language = captionLanguage(language)
     this.disc = disc
     this.dirty = true
@@ -392,9 +405,9 @@ export class Captions {
   update(position: number, video?: HTMLVideoElement) {
     const { secondary } = this
     if (this.other) {
-      const before = this.other.active
+      const { active, images } = this.other
       this.other.update(position, video)
-      if (before !== this.other.active) this.dirty = true
+      if (active !== this.other.active || images !== this.other.images) this.dirty = true
     }
     if (this.layout) fitCues(this.layout.plane, video ?? this.files.canvas)
     if (this.reader?.signal.aborted) {
@@ -457,12 +470,16 @@ export class Captions {
       }
     }
     this.disc?.update(this.time, this.overlay, video ?? this.files.canvas)
+    this.imsc?.attach(this.overlay, video ?? this.files.canvas)
     const changed = this.external?.update(this.time)
     const selected = this.segment ?? this.prior ?? this.embedded
     const packets = selected?.update(this.time)
     if (!changed && !packets && !this.dirty) return
     this.dirty = false
     const cues: CaptionCue[] = []
+    const images: ImscRegion[] = []
+    // Limit the whole display to the same pixel budget as a bitmap subtitle.
+    let pixels = 2048 * 2048
     const aliases = new Map<CaptionCue, string>()
     for (const timeline of [selected, this.external]) {
       if (!timeline) continue
@@ -472,6 +489,17 @@ export class Captions {
         const [start, end, x, y, anchorX, anchorY, size, align, direction, index, lines, scroll] =
           timeline.layout(i)!
         const text = timeline.text(i)!
+        if (!text) {
+          const place = timeline.picture_place(i)
+          if (place && place[4]! * place[5]! <= pixels) {
+            const png = timeline.picture(i)
+            if (png) {
+              images.push({ png, place })
+              pixels -= place[4]! * place[5]!
+            }
+          }
+          continue
+        }
         const mirror = (align === 4 || align === 5) && rightToLeft(text)
         const style = this.authored ? timeline.appearance(i) : undefined
         const family = style ? timeline.family(i) : undefined
@@ -500,6 +528,14 @@ export class Captions {
       }
     }
     if (this.other) cues.push(...this.other.active)
+    if (this.other?.images) images.push(...this.other.images)
+    if (images.length || this.images) {
+      this.images = images.length ? images : undefined
+      if (!secondary) {
+        this.imsc ??= new ImscPictures(this.wake)
+        this.imsc.update(images, this.overlay, video ?? this.files.canvas)
+      }
+    }
     if (
       this.cues.length === cues.length &&
       cues.every((cue, i) => {
@@ -548,6 +584,7 @@ export class Captions {
     this.updateAnnouncements()
     this.bitmaps?.attach(this.overlay, this.files.canvas)
     this.disc?.attach(this.overlay, video ?? this.files.canvas)
+    this.imsc?.attach(this.overlay, video ?? this.files.canvas)
     if (this.layout) fitCues(this.layout.plane, video ?? this.files.canvas)
   }
 
@@ -559,6 +596,9 @@ export class Captions {
     this.track = undefined
     this.external?.free()
     this.external = undefined
+    this.imageFile = false
+    this.imsc?.close()
+    this.imsc = this.images = undefined
     this.disc?.close()
     this.disc = undefined
     this.offset = 0
