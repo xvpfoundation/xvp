@@ -2,6 +2,9 @@ package com.xvpfoundation.xvp.ui
 
 import android.content.Context
 import android.content.Intent
+import android.icu.text.MeasureFormat
+import android.icu.util.Measure
+import android.icu.util.MeasureUnit
 import android.provider.Settings
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -12,12 +15,16 @@ import com.xvpfoundation.xvp.Track
 import com.xvpfoundation.xvp.XvpPlayer
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.DurationUnit
 
 /** The pages of the menu. [All] leads to the others. */
 internal enum class MenuPage(@param:StringRes val title: Int, @param:DrawableRes val icon: Int) {
     All(R.string.xvp_settings, R.drawable.xvp_settings),
     Quality(R.string.xvp_quality, R.drawable.xvp_quality),
     Subtitles(R.string.xvp_subtitles, R.drawable.xvp_subtitles),
+    Delay(R.string.xvp_subtitle_delay, R.drawable.xvp_subtitles),
     Audio(R.string.xvp_audio, R.drawable.xvp_audio),
     Speed(R.string.xvp_speed, R.drawable.xvp_speed),
     Chapters(R.string.xvp_chapters, R.drawable.xvp_chapters),
@@ -67,6 +74,7 @@ internal class MenuChoices(
             MenuPage.All -> all()
             MenuPage.Quality -> qualities()
             MenuPage.Subtitles -> subtitles()
+            MenuPage.Delay -> delays()
             MenuPage.Audio -> audio()
             MenuPage.Speed -> speeds()
             MenuPage.Chapters -> chapters()
@@ -109,6 +117,10 @@ internal class MenuChoices(
                     add(Choice("$label · ${name(track)}", track.id == chosen?.id) { player.selectSecondSubtitles(track) })
                 }
             }
+            if (current != null) {
+                val page = MenuPage.Delay
+                add(Choice(context.getString(page.title), detail = delay(state.subtitleDelay), page = page))
+            }
             look()?.let { add(it) }
         }
     }
@@ -130,6 +142,19 @@ internal class MenuChoices(
             val text = if (it == 1f) context.getString(R.string.xvp_usual_speed) else it.asSpeed(context, locale)
             Choice(text, it == state.speed) { player.setSpeed(it) }
         }
+
+    private fun delays(): List<Choice> =
+        ((-6..6).map { (it * 500).milliseconds } + state.subtitleDelay).distinct().sorted().map {
+            Choice(delay(it), it == state.subtitleDelay) { player.setSubtitleDelay(it) }
+        }
+
+    private fun delay(offset: Duration): String {
+        if (offset == Duration.ZERO) return context.getString(R.string.xvp_in_sync)
+        val amount = Measure(offset.absoluteValue.toDouble(DurationUnit.SECONDS), MeasureUnit.SECOND)
+        val numbers = android.icu.text.NumberFormat.getInstance(locale).apply { maximumFractionDigits = 9 }
+        val text = MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.WIDE, numbers).format(amount)
+        return context.getString(if (offset.isNegative()) R.string.xvp_earlier else R.string.xvp_later, text)
+    }
 
     private fun chapters(): List<Choice> =
         state.chapters.map { Choice(it.title, it == chapter, it.start.asClock(locale)) { player.seekTo(it.start) } }

@@ -62,6 +62,10 @@
     <string name="xvp_automatic">تلقائي</string>
     <string name="xvp_automatic_now">تلقائي (%1$s)</string>
     <string name="xvp_usual_speed">عادية</string>
+    <string name="xvp_subtitle_delay">توقيت الترجمة</string>
+    <string name="xvp_in_sync">متزامنة</string>
+    <string name="xvp_earlier">أبكر بمقدار %1$s</string>
+    <string name="xvp_later">لاحقًا بمقدار %1$s</string>
     <string name="xvp_subtitle_settings">الحجم والنمط</string>
     <string name="xvp_back">رجوع</string>
 

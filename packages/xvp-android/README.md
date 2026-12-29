@@ -181,6 +181,8 @@ A track also says whether a machine made it (`isMachineGenerated`) and whether i
 
 To show two languages in a film, choose the first with `player.selectSubtitles(track)`. Pick another text track from `player.availableSecondSubtitles()` and pass it to `player.selectSecondSubtitles(track)`. The second language lasts for this item. Pass `null` to turn it off and keep the first language.
 
+While subtitles are on, the subtitles menu lets the viewer move them up to three seconds earlier or later in half-second steps. The list also includes the current value set by the app with `player.setSubtitleDelay(delay)`. A positive value delays both languages.
+
 Subtitles can also come in files of their own. Open up to 2 MiB of text (such as SRT, WebVTT, ASS or TTML) or 32 MiB of Blu-ray subtitles (`.sup`):
 
 ```kotlin

@@ -99,7 +99,14 @@ public fun PlayerControls(
     var menu by remember(player) { mutableStateOf(emptyList<MenuPage>()) }
     val pages = playback.menuPages
     // An ad has nothing to choose, and the next item may have other languages or none.
-    val hasNoMenu = !isVisible || pages.isEmpty() || menu.any { it != MenuPage.All && it !in pages }
+    val hasNoMenu =
+        !isVisible || pages.isEmpty() || menu.any {
+            when (it) {
+                MenuPage.All -> false
+                MenuPage.Delay -> playback.tracks.currentSubtitles?.isForced != false
+                else -> it !in pages
+            }
+        }
 
     LaunchedEffect(hasNoMenu) { if (hasNoMenu) menu = emptyList() }
     if (menu.isNotEmpty() || timeline.isScrubbing) LaunchedEffect(state) { state.hold() }

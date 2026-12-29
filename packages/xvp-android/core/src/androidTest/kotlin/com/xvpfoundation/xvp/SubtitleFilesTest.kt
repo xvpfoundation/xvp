@@ -84,6 +84,33 @@ class SubtitleFilesTest {
         ).hexToByteArray()
 
     @Test
+    fun twoLanguagesStayTogetherAcrossSeeksAndTrackChanges(): Unit = runBlocking {
+        val _ = stage.show(player)
+        for (format in listOf("mkv", "mp4")) {
+            val film = Media("file:///android_asset/Bilingual.$format")
+            player.open(film)
+            withTimeout(30.seconds) {
+                val tracks = player.state.first { it.media == film && it.isReady }.tracks.subtitles
+                assertEquals(2, tracks.size)
+                player.selectSubtitles(tracks[0])
+                player.selectSecondSubtitles(tracks[1])
+                repeat(10) {
+                    player.cues.first { cues -> cues.map { it.text } == listOf("One", "Eins") }
+                    player.seekTo(3.5.seconds)
+                    val pair = player.cues.first { cues -> cues.map { it.text } == listOf("Two", "Zwei") }
+                    assertEquals(listOf(false, true), pair.map { it.isSecond })
+                    player.selectSecondSubtitles(null)
+                    player.cues.first { cues -> cues.singleOrNull()?.text == "Two" }
+                    player.selectSecondSubtitles(tracks[1])
+                    player.seekTo(1.seconds)
+                }
+                player.cues.first { cues -> cues.map { it.text } == listOf("One", "Eins") }
+            }
+            assertNull(player.state.value.error)
+        }
+    }
+
+    @Test
     fun aDiscFileFollowsThePausedPlayhead(): Unit = runBlocking {
         val _ = stage.show(player)
         player.open(Media("file:///android_asset/Clip.mp4", start = 2.seconds))

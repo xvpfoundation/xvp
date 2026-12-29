@@ -68,7 +68,8 @@ class PlayerMenuTest {
     fun itLeadsToAllThereIsToChoose() {
         stage.play(listOf(Films.house, Films.river), device = Device.Tablet)
         stage.button(R.string.xvp_settings).performClick()
-        for (page in MenuPage.entries - MenuPage.All) stage.words(page.title).assertIsDisplayed()
+        for (page in MenuPage.entries - MenuPage.All - MenuPage.Delay) stage.words(page.title).assertIsDisplayed()
+        stage.words(R.string.xvp_subtitle_delay).assertDoesNotExist()
         stage.words(R.string.xvp_automatic_now, "1080p").assertIsDisplayed() // what is chosen now
         stage.words(R.string.xvp_usual_speed).assertIsDisplayed()
     }
@@ -100,6 +101,28 @@ class PlayerMenuTest {
         rule.onNodeWithText("Arabic").assertIsSelected()
         choose("Off")
         assertNull(player.state.value.tracks.currentSubtitles)
+    }
+
+    @Test
+    fun adjustSubtitlesFromTheDelayChosenByTheApp() {
+        val player = stage.play(device = Device.Tablet).player
+        player.setSubtitleDelay(0.125.seconds)
+        stage.button(R.string.xvp_subtitles).performClick()
+        rule.onNodeWithText("Subtitle delay").assertDoesNotExist()
+        choose("Arabic")
+        stage.button(R.string.xvp_subtitles).performClick()
+        choose("Subtitle delay")
+        rule.onNodeWithText("0.125 seconds later").assertIsSelected()
+        choose("1.5 seconds earlier")
+        assertEquals((-1.5).seconds, player.state.value.subtitleDelay)
+        stage.button(R.string.xvp_subtitles).performClick()
+        choose("Subtitle delay")
+        choose("3 seconds later")
+        assertEquals(3.seconds, player.state.value.subtitleDelay)
+        stage.button(R.string.xvp_subtitles).performClick()
+        choose("Subtitle delay")
+        choose("In sync")
+        assertEquals(0.seconds, player.state.value.subtitleDelay)
     }
 
     @Test
@@ -159,7 +182,10 @@ class PlayerMenuTest {
         assertEquals(emptyList(), pages(isLive = true)) // nobody can hear faster than somebody speaks
         val simple = Tracks(video = Films.tracks.video.take(1), audio = Films.tracks.audio.take(1))
         assertEquals(listOf(MenuPage.Speed, MenuPage.Repeat), pages(simple))
-        assertEquals(MenuPage.entries - MenuPage.All - MenuPage.Chapters - MenuPage.Playlist, pages(Films.tracks))
+        assertEquals(
+            MenuPage.entries - MenuPage.All - MenuPage.Delay - MenuPage.Chapters - MenuPage.Playlist,
+            pages(Films.tracks),
+        )
     }
 
     @Test
