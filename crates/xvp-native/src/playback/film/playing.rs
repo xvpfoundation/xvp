@@ -98,6 +98,8 @@ pub struct Playing {
     /// The key picture that the viewer sees for the timeline.
     seen: Option<Seen>,
     cover: Option<Part>,
+    /// Next attached font, or none unless the app asked for fonts.
+    font: Option<usize>,
     /// Whether outputs get copies of what the file has, because that is scattered there.
     copies: bool,
     /// How long the film is, as far as anybody knows, and what the application heard.
@@ -174,6 +176,7 @@ impl Playing {
             next_look: None,
             seen: None,
             cover,
+            font: wishes.preferences.embedded_fonts.then_some(0),
             copies,
             length,
             told: length,
@@ -197,7 +200,7 @@ impl Playing {
         if let Some(picture) = picture {
             out.push(Act::Tell(News::Cover(Piece::all(picture))));
         }
-        playing.show_cover(reads, out);
+        playing.show_attachments(reads, out);
         playing.position = playing.clamp(wishes.start);
         for lane in Lane::ALL {
             let choice = playing.choice(lane, wishes);
@@ -1097,7 +1100,7 @@ impl Playing {
             });
         }
         if reads.has_dropped(Reason::Preview) {
-            (self.cover, self.opening) = (None, None);
+            (self.cover, self.opening, self.font) = (None, None, None);
             if self.look.take().is_some() {
                 self.seen = None;
                 out.push(Act::Tell(News::Preview(None)));
@@ -1160,12 +1163,12 @@ impl Playing {
         }
         if let Some(look) = &mut self.look {
             look.read(reads, self.reach, self.nearby, now, out);
-        } else if let Some(cover) = self.cover {
-            let end = cover.offset + cover.size as u64;
-            if let State::Missing(at) = reads.state(cover.offset, end) {
+        } else if let Some(part) = self.attachment() {
+            let end = part.offset + part.size as u64;
+            if let State::Missing(at) = reads.state(part.offset, end) {
                 reads.read(at, end, Reason::Preview, now, out);
             } else {
-                self.show_cover(reads, out);
+                self.show_attachments(reads, out);
             }
         }
     }
@@ -1178,12 +1181,21 @@ impl Playing {
         }
     }
 
-    fn show_cover(&mut self, reads: &Reads, out: &mut Outbox) {
-        if let Some(cover) = self.cover
-            && let Some(piece) = reads.view(cover.offset, cover.size)
+    fn attachment(&self) -> Option<Part> {
+        self.cover
+            .or_else(|| self.file.about().fonts.get(self.font?).copied())
+    }
+
+    fn show_attachments(&mut self, reads: &Reads, out: &mut Outbox) {
+        while let Some(part) = self.attachment()
+            && let Some(piece) = reads.view(part.offset, part.size)
         {
-            self.cover = None;
-            out.push(Act::Tell(News::Cover(piece)));
+            if self.cover.take().is_some() {
+                out.push(Act::Tell(News::Cover(piece)));
+            } else if let Some(next) = &mut self.font {
+                *next += 1;
+                out.push(Act::Tell(News::Font(piece)));
+            }
         }
     }
 
@@ -1210,9 +1222,10 @@ impl Playing {
         let most = twice.map_or(AROUND, |twice| twice.min(AROUND));
         let around = rest.filter(|_| others && ahead <= most);
         let around = around.map(|from| (from, u64::MAX));
-        let cover = self.cover;
-        let cover = cover.map(|cover| (cover.offset, cover.offset + cover.size as u64));
-        let rests = around.into_iter().chain(cover).chain(self.lesson());
+        let part = self
+            .attachment()
+            .map(|part| (part.offset, part.offset + part.size as u64));
+        let rests = around.into_iter().chain(part).chain(self.lesson());
         let needs: Vec<_> = reels.chain(look).chain(rests).collect();
         reads.hold(&needs, rest);
     }

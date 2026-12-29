@@ -97,6 +97,7 @@ mod tests {
             styles: Vec::new(),
             placement: None,
             picture: None,
+            appearance: None,
         }
     }
 

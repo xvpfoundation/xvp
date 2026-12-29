@@ -167,6 +167,7 @@ fn kotlin_can_say_everything() {
             headers: true,
         }),
         breaks: true,
+        embedded_fonts: false,
         plays: false,
         rate: 1.25,
         scripts: vec![script(), Script::default()],
@@ -190,6 +191,7 @@ fn kotlin_can_say_everything() {
         date: Time::ZERO,
         client_data: None,
         breaks: false,
+        embedded_fonts: false,
         plays: true,
         rate: 1.,
         scripts: Vec::new(),
@@ -435,6 +437,7 @@ fn rust_can_say_everything() {
         styles: vec![StyleRun {
             start: 0,
             end: 5,
+            color: None,
             flags: 3,
         }],
         placement: Some(Placement {
@@ -455,6 +458,7 @@ fn rust_can_say_everything() {
             }),
         }),
         picture: None,
+        appearance: None,
     };
     let plain = Cue {
         start: 0.,
@@ -463,6 +467,7 @@ fn rust_can_say_everything() {
         styles: Vec::new(),
         placement: None,
         picture: None,
+        appearance: None,
     };
     let (first, second) = (&[placed][..], &[plain][..]);
     let drawn = &Drawn::default();

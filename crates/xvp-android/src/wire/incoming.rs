@@ -137,6 +137,8 @@ pub struct Opening {
     pub client_data: Option<ClientData>,
     /// Whether to play the ads that it announces.
     pub breaks: bool,
+    /// Whether to load fonts attached to the film.
+    pub embedded_fonts: bool,
     /// Whether to play as soon as it can.
     pub plays: bool,
     /// How fast. This counts for everything from now on, so what only gets ready does not say it.
@@ -368,6 +370,7 @@ fn choice(from: &mut Reader<'_>) -> Option<Option<usize>> {
 }
 
 fn opening(from: &mut Reader<'_>) -> Option<Opening> {
+    let options;
     Some(Opening {
         item: from.number()?,
         address: Address {
@@ -397,7 +400,14 @@ fn opening(from: &mut Reader<'_>) -> Option<Opening> {
                 headers: from.flag()?,
             })
         })?,
-        breaks: from.flag()?,
+        breaks: {
+            options = from.byte()?;
+            if options > 3 {
+                return None;
+            }
+            options & 1 != 0
+        },
+        embedded_fonts: options & 2 != 0,
         plays: from.flag()?,
         rate: from.real()?,
         scripts: from.list(script)?,

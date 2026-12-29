@@ -438,6 +438,30 @@ fn the_rest_of_what_a_file_says_comes_once_even_at_the_end_of_the_film() {
 }
 
 #[test]
+fn attached_fonts_only_come_when_the_application_asks() {
+    let film = film(60);
+    let bytes = vec![3; 600_000];
+    let data = [element(0x4660, b"font/ttf"), element(0x465c, &bytes)].concat();
+    let attachments = element(0x1941_a469, &element(0x61a7, &data));
+    let movie = matroska_and(&film, INDEXED, &[(0x1941_a469, attachments)]);
+    for embedded_fonts in [false, true] {
+        let mut stage = open(movie.clone());
+        stage.send(Input::Prefer(Preferences {
+            embedded_fonts,
+            ..Preferences::default()
+        }));
+        start(&mut stage);
+        stage.run(20.);
+        let fonts = stage.news.iter().filter_map(|(_, news)| match news {
+            News::Font(font) => font.bytes(),
+            _ => None,
+        });
+        let wanted = embedded_fonts.then_some(bytes.as_slice());
+        assert!(fonts.eq(wanted), "{}", stage.story());
+    }
+}
+
+#[test]
 fn what_lies_behind_the_media_comes_after_the_first_pictures() {
     let film = film(60);
     let text = |id: u32, text: &str| element(id, text.as_bytes());

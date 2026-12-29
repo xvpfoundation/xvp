@@ -40,6 +40,7 @@ fn opening(item: u32, address: &str) -> Opening {
         date: ms(1_800_000_000_000),
         client_data: None,
         breaks: false,
+        embedded_fonts: false,
         plays: false,
         rate: 1.,
         scripts: Vec::new(),

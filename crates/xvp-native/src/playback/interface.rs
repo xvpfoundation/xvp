@@ -313,6 +313,8 @@ pub enum News {
     },
     /// A cover picture as JPEG or PNG.
     Cover(Piece),
+    /// A font attached to a film. Only with [Preferences::embedded_fonts].
+    Font(Piece),
     /// An answer to [`Event::Preview`] or [`Event::Thumbnail`]. None if there is no picture.
     Preview(Option<Preview>),
     /// The second player has something to do, which shows the breaks of a stream.

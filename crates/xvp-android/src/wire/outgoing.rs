@@ -187,7 +187,12 @@ impl Message<'_> {
                 let all: Vec<_> = first.chain(second).collect();
                 to.list(all.into_iter(), |to, (it, is_second)| {
                     cue(to, it, drawn);
-                    to.flag(is_second);
+                    to.byte(u8::from(is_second) | (u8::from(it.appearance.is_some()) << 1));
+                    if let Some(style) = &it.appearance {
+                        to.byte(style.flags);
+                        to.int(style.rgba.rotate_right(8) as i32);
+                        to.text(style.family.as_deref().unwrap_or_default());
+                    }
                 });
             }
             Self::Preview { number, picture } => {
@@ -434,6 +439,13 @@ fn news_of(to: &mut Writer, item: u32, news: &News, number: u32) {
                 to.text(&chapter.title);
             });
         }
+        News::Font(font) => {
+            start(31);
+            let bytes = font.bytes().unwrap_or_default();
+            let family = xvp_core::captions::ass::font_family(bytes);
+            to.text(family.as_deref().unwrap_or_default());
+            to.bytes(if family.is_some() { bytes } else { &[] });
+        }
         News::Cover(image) => {
             start(11);
             to.bytes(image.bytes().unwrap_or_default());
@@ -524,7 +536,10 @@ fn cue(to: &mut Writer, cue: &Cue, drawn: &Drawn) {
     to.list(cue.styles.iter(), |to, style| {
         to.int(style.start.into());
         to.int(style.end.into());
-        to.byte(style.flags);
+        to.byte(style.flags | (u8::from(style.color.is_some()) << 7));
+        if let Some(rgb) = style.color {
+            to.int((0xff00_0000 | rgb) as i32);
+        }
     });
     to.maybe(cue.placement.as_ref(), |to, place| {
         to.real(place.x);

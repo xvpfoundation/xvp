@@ -295,6 +295,7 @@ impl Wishes {
             surface: Some((self.width, self.height)).filter(|(w, h)| *w > 0 && *h > 0),
             overload: Some(self.overload).filter(|height| *height > 0),
             licences: false,
+            embedded_fonts: false,
             alternatives: false,
             history: History::new(Some(self.history).filter(|n| *n != u32::MAX))?,
             distance: time(self.distance),
@@ -663,6 +664,7 @@ impl Core {
                     ..Task::default()
                 };
             }
+            News::Font(_) => return Task::default(),
             News::Cover(image) => {
                 self.data = image.bytes().unwrap_or_default().to_vec();
                 return Task {

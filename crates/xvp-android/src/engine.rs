@@ -235,7 +235,8 @@ struct Show {
 
 impl Show {
     fn new(opening: Opening, readers: Option<&Readers>) -> Self {
-        let preferences = preferences(&opening.wishes);
+        let mut preferences = preferences(&opening.wishes);
+        preferences.embedded_fonts = opening.embedded_fonts;
         let is_local = opening.address.file.is_some();
         let address = opening.address.text;
         let source = Source {
@@ -780,6 +781,7 @@ impl Show {
         self.is_open = true;
         let preferences = Preferences {
             memory: self.preferences.memory,
+            embedded_fonts: self.preferences.embedded_fonts,
             ..preferences
         };
         if self.preferences != preferences {
@@ -864,6 +866,7 @@ fn preferences(wishes: &Wishes) -> Preferences {
         // This is the first height that is too much.
         overload: wishes.height.map(|height| height.saturating_add(1)),
         licences: false,
+        embedded_fonts: false,
         alternatives: false,
         history: History::new(Some(wishes.history)).unwrap_or_default(),
         distance: wishes.distance,
