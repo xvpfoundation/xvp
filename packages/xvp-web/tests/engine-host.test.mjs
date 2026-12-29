@@ -19,6 +19,7 @@ const { EngineHost } = await load('src/engine-host.ts')
 const { TextMenu } = await load('src/text-menu.ts')
 const { MediaOutput } = await load('src/media-source.ts')
 const { BroadcastReader } = await load('src/engine-text.ts')
+const { PaintedCaptions } = await load('src/painted-captions.ts')
 const { Captions } = await load('src/captions.ts')
 const { MediaError, NeedsFFmpeg } = await load('src/codecs.ts')
 await server.close()
@@ -1103,6 +1104,97 @@ test('captions inside the picture are decoded once for every change', () => {
   stop.abort()
   assert.equal(reader.update(1), undefined)
   assert.equal(freed, 2)
+})
+
+test('a floating window stacks paired images and draws the current karaoke fill', (t) => {
+  const calls = []
+  const gradient = { addColorStop: (at, color) => calls.push([at, color]) }
+  const ctx = {
+    save() {},
+    restore() {},
+    translate() {},
+    fillRect() {},
+    clearRect() {},
+    measureText: (text) => ({ width: text.length * 10 }),
+    createLinearGradient: () => gradient,
+    strokeText() {
+      calls.push(this.strokeStyle)
+    },
+    rotate: (r) => calls.push(r),
+    scale: (x, y) => calls.push([x, y]),
+    fillText() {
+      calls.push([this.fillStyle, this.globalAlpha])
+    },
+    drawImage(image, x, y, w, h) {
+      calls.push([image.name, y, h])
+    },
+  }
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+  globalThis.getComputedStyle = () => ({ fontFamily: 'sans-serif', getPropertyValue: () => '' })
+  t.after(() => {
+    delete globalThis.document
+    delete globalThis.getComputedStyle
+  })
+  const pictures = ['first', 'second'].map((name) => ({
+    name,
+    style: { top: '70%', height: '20%', left: '0%', width: '100%' },
+  }))
+  const layers = pictures.map((image, i) => ({
+    dataset: { xvpImageLayer: String(i) },
+    querySelectorAll: () => [image],
+  }))
+  const overlay = {
+    dataset: {},
+    style: {},
+    querySelectorAll: (selector) => (selector.startsWith('canvas') ? pictures : layers),
+  }
+  const captions = new PaintedCaptions(overlay)
+  captions.render([], 200, 100)
+  assert.deepEqual(calls.splice(0), [
+    ['first', 70, 20],
+    ['second', 51, 17],
+  ])
+  layers.length = 0
+  captions.render(
+    [
+      {
+        text: 'Song',
+        x: 0.5,
+        y: 0.5,
+        anchorX: 0.5,
+        anchorY: 0.5,
+        appearance: {
+          size: 0.07,
+          color: 'red',
+          opacity: 0.25,
+          rotation: 90,
+          scale: [2, 1],
+          outline: { radius: 0.01, color: 'black' },
+          syllables: [
+            { start: 0, end: 2, progress: 0.5, secondary: 'blue', outline: true },
+            { start: 2, end: 4, progress: 0, secondary: 'blue', outline: false },
+          ],
+        },
+      },
+    ],
+    200,
+    100,
+  )
+  assert.ok(calls.includes(-Math.PI / 2))
+  assert.ok(calls.some((c) => c[0] === 0.5 && c[1] === 'transparent'))
+  assert.equal(calls.at(-2), gradient)
+  assert.deepEqual(
+    calls.find((c) => c[0] === 2),
+    [2, 1],
+  )
+  assert.deepEqual(
+    calls.filter((c) => c[0] === 0.25),
+    [
+      [0.25, 'red'],
+      [0.25, 'blue'],
+    ],
+  )
+  assert.deepEqual(calls.at(-1), [gradient, 0.25])
 })
 
 test('a reconnect restores a late language by identity unless text was turned off', (t) => {

@@ -8,45 +8,60 @@ export function bitmapCodec(codec: string) {
 
 // All regions of a display set move together. Only scale the main image
 // when both sets would otherwise need more than the height of the picture.
-function placeImages(overlay: HTMLElement) {
-  const view = overlay.getBoundingClientRect()
-  if (!view.height) return
+export function imageLayers(overlay: HTMLElement, height: number, view?: DOMRect) {
   const layers = [...overlay.querySelectorAll<HTMLElement>('[data-xvp-image-layer]')].sort(
     (a, b) => Number(a.dataset.xvpImageLayer) - Number(b.dataset.xvpImageLayer),
   )
   const boxes = layers
     .map((layer) => {
-      layer.style.transform = ''
-      let top = view.height,
+      if (view) layer.style.transform = ''
+      let top = height,
         bottom = 0
-      for (const canvas of layer.querySelectorAll('canvas')) {
-        const area = canvas.getBoundingClientRect()
-        top = Math.min(top, area.top - view.top)
-        bottom = Math.max(bottom, area.bottom - view.top)
+      const images = layer.querySelectorAll('canvas')
+      for (const canvas of images) {
+        if (view) {
+          const area = canvas.getBoundingClientRect()
+          top = Math.min(top, area.top - view.top)
+          bottom = Math.max(bottom, area.bottom - view.top)
+        } else {
+          // A floating window fits the picture independently of the page.
+          const y = (parseFloat(canvas.style.top) * height) / 100
+          top = Math.min(top, y)
+          bottom = Math.max(bottom, y + (parseFloat(canvas.style.height) * height) / 100)
+        }
       }
-      return { layer, top, bottom, height: bottom - top }
+      return { layer, images, top, bottom, height: bottom - top, scale: 1, shift: 0 }
     })
     .filter((box) => box.height > 0)
   const [first, second] = boxes
   if (first && second && first.top < second.bottom && second.top < first.bottom) {
-    const room = Math.max(0, view.height - 2)
+    const room = Math.max(0, height - 2)
     const total = first.height + second.height * 0.85
     const scale = Math.min(1, room / total)
-    let bottom = Math.min(view.height, Math.max(first.bottom, total * scale + 2))
+    let bottom = Math.min(height, Math.max(first.bottom, total * scale + 2))
     for (const [box, factor] of [
       [first, scale],
       [second, scale * 0.85],
     ] as const) {
-      box.layer.style.transform =
-        'translateY(' + (bottom - box.bottom * factor) + 'px) scale(' + factor + ')'
+      box.scale = factor
+      box.shift = bottom - box.bottom * factor
       box.top = bottom - box.height * factor
       bottom = box.top - 2
     }
   }
+  return boxes
+}
+
+function placeImages(overlay: HTMLElement) {
+  const view = overlay.getBoundingClientRect()
+  if (!view.height) return
   let inset = 0
-  for (const { top } of boxes)
+  for (const { layer, top, shift, scale } of imageLayers(overlay, view.height, view)) {
+    if (scale !== 1 || shift)
+      layer.style.transform = 'translateY(' + shift + 'px) scale(' + scale + ')'
     if (top > view.height / 2 && top < view.height)
       inset = Math.max(inset, Math.ceil(view.height - top) + 4)
+  }
   overlay.style.setProperty('--xvp-bitmap-inset', inset + 'px')
 }
 
