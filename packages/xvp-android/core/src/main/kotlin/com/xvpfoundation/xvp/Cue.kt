@@ -26,7 +26,7 @@ internal constructor(
     public val isSecond: Boolean,
     /** What the engine has in place of an image. It is a lot smaller. */
     internal val picture: CuePicture?,
-    internal val appearance: EngineCue.Appearance? = null,
+    internal val appearance: EngineCue.Appearance?,
 ) {
     public constructor(
         text: String,
@@ -36,7 +36,7 @@ internal constructor(
         placement: CuePlacement? = null,
         image: Bitmap? = null,
         isSecond: Boolean = false,
-    ) : this(text, start, end, styles, placement, image, isSecond, picture = null)
+    ) : this(text, start, end, styles, placement, image, isSecond, picture = null, appearance = null)
 
     /** For subtitles that are pictures, such as those of a disc. It covers the whole video. */
     public val image: Bitmap?
