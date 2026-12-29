@@ -8,6 +8,7 @@ import android.icu.util.MeasureUnit
 import android.provider.Settings
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.runtime.MutableState
 import com.xvpfoundation.xvp.Chapter
 import com.xvpfoundation.xvp.PlayerState
 import com.xvpfoundation.xvp.Repeat
@@ -46,11 +47,11 @@ internal class Choice(
 )
 
 /** The pages with something to choose. An ad has none, and neither has a film that cannot play. */
-internal val PlayerState.menuPages: List<MenuPage>
-    get() = buildList {
+internal fun PlayerState.menuPages(canSpeak: Boolean = false): List<MenuPage> =
+    buildList {
         if (ad != null || media == null || error?.canRetry == false) return@buildList
         if (tracks.video.size > 1) add(MenuPage.Quality)
-        if (tracks.subtitles.any { !it.isForced }) add(MenuPage.Subtitles)
+        if (tracks.subtitles.any { !it.isForced || canSpeak }) add(MenuPage.Subtitles)
         if (tracks.audio.size > 1) add(MenuPage.Audio)
         if (!isLive) add(MenuPage.Speed)
         if (chapters.isNotEmpty()) add(MenuPage.Chapters)
@@ -65,6 +66,7 @@ internal class MenuChoices(
     private val state: PlayerState,
     private val chapter: Chapter?,
     private val settings: List<PlayerSetting>,
+    private val spoken: MutableState<Boolean>? = null,
 ) {
     private val locale = context.resources.configuration.locales[0]
     private val tracks = state.tracks
@@ -84,7 +86,7 @@ internal class MenuChoices(
 
     private fun all(): List<Choice> {
         val pages =
-            state.menuPages.map { page ->
+            state.menuPages(spoken != null).map { page ->
                 val chosen = of(page).find { it.isSelected == true }?.text // to see it without going there
                 Choice(context.getString(page.title), detail = chosen, icon = page.icon, page = page)
             }
@@ -107,7 +109,7 @@ internal class MenuChoices(
         val all = tracks.subtitles.filter { !it.isForced }
         val second = if (current == null) emptyList() else player.availableSecondSubtitles()
         return buildList {
-            add(off)
+            if (all.isNotEmpty()) add(off)
             all.forEach { track -> add(Choice(name(track), track.id == current?.id) { player.selectSubtitles(track) }) }
             if (second.isNotEmpty()) {
                 val label = context.getString(R.string.xvp_second_language)
@@ -120,6 +122,10 @@ internal class MenuChoices(
             if (current != null) {
                 val page = MenuPage.Delay
                 add(Choice(context.getString(page.title), detail = delay(state.subtitleDelay), page = page))
+            }
+            spoken?.let {
+                val label = if (it.value) R.string.xvp_stop_reading_subtitles else R.string.xvp_read_subtitles
+                add(Choice(context.getString(label)) { it.value = !it.value })
             }
             look()?.let { add(it) }
         }

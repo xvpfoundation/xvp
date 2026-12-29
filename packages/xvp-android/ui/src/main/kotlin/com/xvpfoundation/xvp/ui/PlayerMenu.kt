@@ -71,8 +71,11 @@ internal fun PlayerMenu(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val spoken = LocalSpokenSubtitles.current
     val choices =
-        remember(context, player, state, chapter, settings) { MenuChoices(context, player, state, chapter, settings) }
+        remember(context, player, state, chapter, settings, spoken) {
+            MenuChoices(context, player, state, chapter, settings, spoken)
+        }
     AnimatedContent(
         targetState = pages,
         modifier =

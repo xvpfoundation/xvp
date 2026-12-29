@@ -4,16 +4,20 @@
 package com.xvpfoundation.xvp.ui
 
 import android.graphics.RectF
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.CaptioningManager
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.CacheDrawModifierNode
 import androidx.compose.ui.geometry.Offset
@@ -29,7 +33,9 @@ import androidx.compose.ui.node.SemanticsModifierNode
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import com.xvpfoundation.xvp.Cue
@@ -45,14 +51,33 @@ import kotlinx.coroutines.launch
 /**
  * Draws [XvpPlayer.cues] where they want to be, inside the picture and without covering each other. Each line runs in
  * the direction of its own text, also in an app of the other direction.
+ *
+ * @param isSpoken asks TalkBack to read new lines of the first language. Off unless the viewer has asked for it.
  */
 @Composable
 public fun VideoSubtitles(
     player: XvpPlayer,
     modifier: Modifier = Modifier,
     style: SubtitleStyle = rememberSubtitleStyle(),
+    isSpoken: Boolean = LocalSpokenSubtitles.current?.value == true,
 ) {
-    Box(modifier then SubtitlesElement(player, style))
+    Box(modifier then SubtitlesElement(player, style, isSpoken))
+}
+
+internal val LocalSpokenSubtitles = staticCompositionLocalOf<MutableState<Boolean>?> { null }
+
+@Composable
+internal fun rememberSpokenSubtitles(): MutableState<Boolean>? {
+    val context = LocalContext.current
+    val manager = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
+    var enabled by remember(manager) { mutableStateOf(manager?.isTouchExplorationEnabled == true) }
+    DisposableEffect(manager) {
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled = it }
+        manager?.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager?.removeTouchExplorationStateChangeListener(listener) }
+    }
+    val spoken = rememberSaveable { mutableStateOf(false) }
+    return if (enabled) spoken else null
 }
 
 /** What the viewer chose in the caption settings of the device. It follows when they change. */
@@ -81,27 +106,30 @@ public fun rememberSubtitleStyle(): SubtitleStyle {
     return style
 }
 
-private data class SubtitlesElement(val player: XvpPlayer, val style: SubtitleStyle) :
+private data class SubtitlesElement(val player: XvpPlayer, val style: SubtitleStyle, val isSpoken: Boolean) :
     ModifierNodeElement<SubtitlesNode>() {
-    override fun create() = SubtitlesNode(player, style)
+    override fun create() = SubtitlesNode(player, style, isSpoken)
 
     override fun update(node: SubtitlesNode) {
         node.style = style
-        node.renew(player)
+        node.renew(player, isSpoken)
     }
 
     override fun InspectorInfo.inspectableProperties() {
         name = "subtitles"
         properties["style"] = style
+        properties["isSpoken"] = isSpoken
     }
 }
 
 /** Reads the cues itself, so that nothing has to be composed when somebody speaks. */
-private class SubtitlesNode(private var player: XvpPlayer, style: SubtitleStyle) :
+private class SubtitlesNode(private var player: XvpPlayer, style: SubtitleStyle, isSpoken: Boolean) :
     DelegatingNode(), LayoutAwareModifierNode, SemanticsModifierNode {
 
     var style: SubtitleStyle by mutableStateOf(style)
     private var cues: List<Cue> by mutableStateOf(emptyList())
+    private var spoken: String? by mutableStateOf(if (isSpoken) "" else null)
+    private var lines = emptySet<String>()
     private var tracks: Tracks by mutableStateOf(Tracks())
     private var video: VideoSize? by mutableStateOf(null)
 
@@ -133,21 +161,33 @@ private class SubtitlesNode(private var player: XvpPlayer, style: SubtitleStyle)
         frame = null
     }
 
-    fun renew(player: XvpPlayer) {
-        if (player === this.player) return
+    fun renew(player: XvpPlayer, isSpoken: Boolean) {
+        if (player === this.player && isSpoken == (spoken != null)) return
+        spoken = if (isSpoken) "" else null
+        lines = emptySet()
         this.player = player
         if (isAttached) follow()
+    }
+
+    private fun show(next: List<Cue>) {
+        cues = next
+        val previous = spoken ?: return
+        // A rolling caption often keeps the last line when it adds another.
+        val now = next.filterNot { it.isSecond }.flatMap { it.text.lines() }.filterNot { it.isBlank() }.toSet()
+        val added = now - lines
+        if (added.isNotEmpty() || previous.lines().none { it in now }) spoken = added.joinToString("\n")
+        lines = now
     }
 
     private fun follow() {
         following?.cancel()
         // At once, because a preview has no second frame.
-        cues = player.cues.value
+        show(player.cues.value)
         tracks = player.state.value.tracks
         video = player.state.value.videoSize
         following =
             coroutineScope.launch {
-                launch { player.cues.collect { cues = it } }
+                launch { player.cues.collect { show(it) } }
                 player.state.collect {
                     tracks = it.tracks
                     video = it.videoSize
@@ -195,9 +235,11 @@ private class SubtitlesNode(private var player: XvpPlayer, style: SubtitleStyle)
     }
 
     override fun SemanticsPropertyReceiver.applySemantics() {
-        // To be found, not to be spoken by itself. It would talk over the film.
-        val words = cues.joinToString("\n") { it.text }
-        if (words.isNotBlank()) text = AnnotatedString(words)
+        val words = spoken ?: cues.joinToString("\n") { it.text }
+        if (words.isNotBlank()) {
+            text = AnnotatedString(words)
+            if (spoken != null) liveRegion = LiveRegionMode.Polite
+        }
     }
 
     private companion object {

@@ -66,6 +66,8 @@
     <string name="xvp_in_sync">متزامنة</string>
     <string name="xvp_earlier">أبكر بمقدار %1$s</string>
     <string name="xvp_later">لاحقًا بمقدار %1$s</string>
+    <string name="xvp_read_subtitles">قراءة الترجمة بصوت عالٍ</string>
+    <string name="xvp_stop_reading_subtitles">إيقاف قراءة الترجمة</string>
     <string name="xvp_subtitle_settings">الحجم والنمط</string>
     <string name="xvp_back">رجوع</string>
 

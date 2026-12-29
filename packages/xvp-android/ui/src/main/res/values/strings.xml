@@ -67,11 +67,13 @@
     <string name="xvp_usual_speed">Normal</string>
     <!-- Such as: 1.5× -->
     <string name="xvp_speed_value" translatable="false">%1$s×</string>
-    <!-- Leads to the caption settings of Android -->
     <string name="xvp_subtitle_delay">Subtitle delay</string>
     <string name="xvp_in_sync">In sync</string>
     <string name="xvp_earlier">%1$s earlier</string>
     <string name="xvp_later">%1$s later</string>
+    <string name="xvp_read_subtitles">Read subtitles aloud</string>
+    <string name="xvp_stop_reading_subtitles">Stop reading subtitles</string>
+    <!-- Leads to the caption settings of Android -->
     <string name="xvp_subtitle_settings">Size and style</string>
     <string name="xvp_back">Back</string>
 

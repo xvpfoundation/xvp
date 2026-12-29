@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -76,8 +77,10 @@ public fun VideoPlayer(
             Box(Modifier.fillMaxSize(), content = poster)
         }
         Spacer(Modifier.matchParentSize().drawBehind { frame.shade?.invoke(this) })
-        subtitles()
-        if (!isInPictureInPicture()) controls(rememberControlsState(player))
+        CompositionLocalProvider(LocalSpokenSubtitles provides rememberSpokenSubtitles()) {
+            subtitles()
+            if (!isInPictureInPicture()) controls(rememberControlsState(player))
+        }
     }
 }
 

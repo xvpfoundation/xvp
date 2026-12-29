@@ -3,7 +3,9 @@ package com.xvpfoundation.xvp.ui
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import android.view.accessibility.AccessibilityManager
 import android.provider.Settings
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import com.xvpfoundation.xvp.Ad
+import com.xvpfoundation.xvp.Cue
 import com.xvpfoundation.xvp.PlaybackQueue
 import com.xvpfoundation.xvp.PlayerState
 import com.xvpfoundation.xvp.Repeat
@@ -137,6 +140,33 @@ class PlayerMenuTest {
     }
 
     @Test
+    fun talkBackCanReadNewLinesOfForcedSubtitles() {
+        val manager = shadowOf(rule.activity.getSystemService(AccessibilityManager::class.java))
+        manager.setTouchExplorationEnabled(true)
+        val forced = Track.Subtitles("1", language = "de", isForced = true)
+        val tracks = Tracks(subtitles = listOf(forced), currentSubtitles = forced)
+        val simulation = stage.play(item = SimulatedMedia(tracks = tracks))
+        val spoken = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        val first = Cue("Hallo", 0.seconds, 3.seconds)
+        simulation.showCues(listOf(first))
+        stage.wait(1.seconds)
+        rule.onNodeWithText("Hallo").assert(!spoken)
+        stage.button(R.string.xvp_subtitles).performClick()
+        choose("Read subtitles aloud")
+        rule.onNodeWithText("Hallo").assert(spoken)
+        val second = Cue("Guten Tag", 1.seconds, 3.seconds)
+        simulation.showCues(listOf(first, second, Cue("Good day", 1.seconds, 3.seconds, isSecond = true)))
+        stage.wait(1.seconds)
+        rule.onNodeWithText("Guten Tag").assert(spoken)
+        simulation.showCues(listOf(second))
+        stage.wait(1.seconds)
+        rule.onNodeWithText("Guten Tag").assert(spoken)
+        stage.button(R.string.xvp_subtitles).performClick()
+        choose("Stop reading subtitles")
+        rule.onNodeWithText("Guten Tag").assert(!spoken)
+    }
+
+    @Test
     fun thoseThatEverybodyShouldReadAreNoChoice() {
         val forced = Track.Subtitles("1", language = "de", isForced = true)
         val tracks = Tracks(subtitles = listOf(forced), currentSubtitles = forced)
@@ -177,8 +207,8 @@ class PlayerMenuTest {
     @Test
     fun thereAreOnlyPagesWithAChoice() {
         fun pages(tracks: Tracks = Tracks(), isLive: Boolean = false) =
-            PlayerState(queue = PlaybackQueue(listOf(Films.house)), tracks = tracks, isLive = isLive).menuPages
-        assertEquals(emptyList(), PlayerState().menuPages)
+            PlayerState(queue = PlaybackQueue(listOf(Films.house)), tracks = tracks, isLive = isLive).menuPages()
+        assertEquals(emptyList(), PlayerState().menuPages())
         assertEquals(emptyList(), pages(isLive = true)) // nobody can hear faster than somebody speaks
         val simple = Tracks(video = Films.tracks.video.take(1), audio = Films.tracks.audio.take(1))
         assertEquals(listOf(MenuPage.Speed, MenuPage.Repeat), pages(simple))

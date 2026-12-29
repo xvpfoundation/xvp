@@ -119,7 +119,7 @@ private fun SmallButtons(
     focus: PlayerFocus,
     onMenu: (List<MenuPage>) -> Unit,
 ) {
-    val pages = state.menuPages
+    val pages = state.menuPages(LocalSpokenSubtitles.current != null)
     if (state.isMuted) {
         val label = stringResource(R.string.xvp_unmute)
         PlayerButton(R.drawable.xvp_unmute, label, { player.setMuted(false) }, colors = colors)

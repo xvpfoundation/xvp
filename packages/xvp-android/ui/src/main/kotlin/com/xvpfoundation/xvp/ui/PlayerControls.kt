@@ -97,7 +97,7 @@ public fun PlayerControls(
     var isFullscreen by remember { mutableStateOf(false) }
     // The open page is the last one. The ones before are where "back" leads to.
     var menu by remember(player) { mutableStateOf(emptyList<MenuPage>()) }
-    val pages = playback.menuPages
+    val pages = playback.menuPages(LocalSpokenSubtitles.current != null)
     // An ad has nothing to choose, and the next item may have other languages or none.
     val hasNoMenu =
         !isVisible || pages.isEmpty() || menu.any {
