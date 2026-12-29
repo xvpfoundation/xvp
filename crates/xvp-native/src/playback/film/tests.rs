@@ -1191,10 +1191,10 @@ fn a_quicktime_caption_track_can_be_chosen_and_cleared() {
 fn a_seek_keeps_the_screen_until_its_erase_even_across_key_frames() {
     let mut film = film(46);
     for shot in &mut film[0].shots {
-        if [SCALE, 32 * SCALE].contains(&shot.at) {
+        if [SCALE, 18 * SCALE, 32 * SCALE].contains(&shot.at) {
             shot.bytes = PAINT_HI.to_vec();
         }
-        if [5 * SCALE, 39 * SCALE].contains(&shot.at) {
+        if [5 * SCALE, 30 * SCALE, 39 * SCALE].contains(&shot.at) {
             shot.bytes =
                 b"\0\0\0\x12\x06\x04\x0e\xb5\0\x31GA94\x03\x41\xff\xfc\x94\x2c\xff\x80".to_vec();
         }
@@ -1209,6 +1209,8 @@ fn a_seek_keeps_the_screen_until_its_erase_even_across_key_frames() {
             delay: Time::ZERO,
         });
         for (to, text) in [
+            (29, true),
+            (31, false),
             (35, true),
             (41, false),
             (37, true),

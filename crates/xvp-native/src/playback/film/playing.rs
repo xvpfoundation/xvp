@@ -394,15 +394,16 @@ impl Playing {
                 .is_some_and(|n| n < self.carried.services().len())
         });
         let cold = selected && !self.carried.covers(to.as_seconds());
-        // A caption can begin several key frames before the new position.
-        // Bound the extra reads on a server by the usual subtitle allowance.
-        let before = Time::from_seconds(self.lead().min(6.)).unwrap_or_default();
+        // A paint command stays in force until replaced or erased. Scan the
+        // missing interval, even if it spans many groups of pictures.
+        let resume =
+            Time::from_seconds(self.carried.resume_at(to.as_seconds())).unwrap_or_default();
         for lane in Lane::ALL {
             let Some(reel) = &mut self.reels[index(lane)] else {
                 continue;
             };
             let held = held.iter().filter(|held| held.lane == lane);
-            let captions = (lane == Lane::Picture && cold).then(|| (to - before).max(Time::ZERO));
+            let captions = (lane == Lane::Picture && cold).then_some(resume);
             let covered = if captions.is_some() {
                 to
             } else {
@@ -419,7 +420,7 @@ impl Playing {
                 restart_picture |= lane == Lane::Picture;
                 reel.restart(&self.file, covered, self.length, captions);
                 if lane == Lane::Picture {
-                    self.carried.revisit(to.as_seconds());
+                    self.carried.revisit(captions.unwrap_or(to).as_seconds());
                 }
                 reel.media = out.number();
             } else {

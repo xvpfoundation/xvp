@@ -441,6 +441,16 @@ impl FileCaptions {
         time <= self.through && self.state.history.front().is_some_and(|c| c.time <= time)
     }
 
+    /// Resume scanning a forward gap after the last complete screen. Earlier
+    /// pictures at the preceding key frame must not repeat a paint command.
+    pub fn resume_at(&self, time: f64) -> f64 {
+        if time > self.through {
+            self.through
+        } else {
+            0.
+        }
+    }
+
     /// Do not apply a second copy of a command when the picture reader
     /// restarts at a key frame in a range we have already seen.
     pub fn revisit(&mut self, time: f64) {
