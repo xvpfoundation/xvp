@@ -93,8 +93,7 @@ export class PaintedCaptions {
         cue,
         lines,
         font: ctx.font,
-        color:
-          own?.color ?? (look.getPropertyValue('--caption-color') || whole?.color || look.color),
+        color: look.getPropertyValue('--caption-color') || own?.color || whole?.color || look.color,
         step,
         width: wide,
         rtl: RIGHT_TO_LEFT.test(cue.text),

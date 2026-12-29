@@ -25,12 +25,21 @@ function content(box: HTMLElement, cue: CaptionCue) {
   if (offset < cue.text.length) box.append(cue.text.slice(offset))
 }
 
-export function decorations(data?: Uint16Array, colors?: Uint32Array): CaptionRun[] | undefined {
+export function decorations(
+  data?: Uint16Array,
+  colors?: Uint32Array,
+  base?: number,
+): CaptionRun[] | undefined {
   if (!data) return
   const runs: CaptionRun[] = []
   for (let i = 0; i < data.length; i += 3) {
     const flags = data[i + 2]!
-    const color = colors?.[i / 3]
+    let color = colors?.[i / 3]
+    // ASS also applies a leading primary override to the whole line.
+    // Inherit that color and its alpha instead of painting it twice.
+    if (color && base !== undefined)
+      color = color >>> 8 === base >>> 8 ? undefined : ((color & ~255) | (base & 255)) >>> 0
+    if (!color && !flags) continue
     runs.push({
       start: data[i]!,
       end: data[i + 1]!,
@@ -41,7 +50,7 @@ export function decorations(data?: Uint16Array, colors?: Uint32Array): CaptionRu
       strike: !!(flags & 8),
     })
   }
-  return runs
+  return runs.length ? runs : undefined
 }
 
 type Group = { element: HTMLElement; cue: CaptionCue }
@@ -123,7 +132,7 @@ export function renderCues(
     const style = cue.appearance
     if (style) {
       box.style.fontSize = 'clamp(8px, ' + style.size * 100 + 'cqh, 120px)'
-      box.style.color = style.color
+      box.style.color = 'var(--caption-color, ' + style.color + ')'
       if (style.outline) {
         if (style.outline.radius) box.style.background = 'var(--caption-outlined-background)'
         box.style.paintOrder = 'stroke fill'

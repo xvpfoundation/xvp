@@ -515,7 +515,9 @@ export class Captions {
           continue
         }
         const mirror = (align === 4 || align === 5) && rightToLeft(text)
-        const style = this.authored ? timeline.appearance(i) : undefined
+        const appearance = timeline.appearance(i)
+        const style = this.authored ? appearance : undefined
+        const colors = appearance && !style ? undefined : timeline.colors(i)
         const family = style ? timeline.family(i) : undefined
         const alias = timeline === selected ? this.fonts.family(family) : undefined
         const cue: CaptionCue = {
@@ -524,7 +526,7 @@ export class Captions {
           end: end! + this.offset,
           text,
           ...(language && { language }),
-          runs: decorations(timeline.styles(i), timeline.colors(i)),
+          runs: decorations(timeline.styles(i), colors, style?.[0]),
           size: size || undefined,
           align: align === undefined ? undefined : alignment.get(align),
           line: lines === undefined ? index : undefined,

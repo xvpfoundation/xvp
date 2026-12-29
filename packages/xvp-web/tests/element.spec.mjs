@@ -1199,6 +1199,27 @@ test('ASS styles survive size and title changes until turned off', async ({ page
   expect(size).toBeCloseTo(640 * 0.0255 * 1.25, 1)
 })
 
+test('ASS inline colors preserve opacity and respect viewer choices', async ({ page }) => {
+  const script = readFileSync('testdata/Styled.ass', 'utf8').replace(
+    'Yellow',
+    '{\\1a&H80&}Yellow {\\1c&H0000FF&}red',
+  )
+  await place(page, '<xvp-player preload="auto" src="' + host.url + '/clip.mp4"></xvp-player>')
+  await expect.poll(() => state(page)).toBe('paused')
+  await ask(page, ({ player }, text) => player.subtitles.load(text), script)
+  const overlay = page.locator('[data-xvp-captions]')
+  const yellow = overlay.getByText('Yellow')
+  const red = overlay.getByText('red', { exact: true })
+  await expect(yellow).toHaveCSS('color', 'rgba(255, 255, 0, 0.498)')
+  await expect(red).toHaveCSS('color', 'rgba(255, 0, 0, 0.498)')
+  await ask(page, ({ player }) => player.subtitles.setStyle({ color: 'lime', authored: true }))
+  await expect(yellow).toHaveCSS('color', 'rgb(0, 255, 0)')
+  await expect(red).toHaveCSS('color', 'rgb(0, 255, 0)')
+  await ask(page, ({ player }) => player.subtitles.setStyle({ authored: false }))
+  await expect(overlay.getByText('Yellow red')).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await expect(red).toHaveCount(0)
+})
+
 test('speaker colors survive nested styles until the viewer sets a color', async ({ page }) => {
   await place(page, '<xvp-player preload="auto" src="' + host.url + '/clip.mp4"></xvp-player>')
   await expect.poll(() => state(page)).toBe('paused')
