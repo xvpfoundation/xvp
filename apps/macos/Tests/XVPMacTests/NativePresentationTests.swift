@@ -140,13 +140,12 @@ import Testing
     try await Task.sleep(until: deadline, clock: .continuous)
     try #require(pip.isActive)
     let half = before.count / 2
+    // A different frame also changes the bottom half. Only the subtitles may change.
     let shown = try await waitForPicture("subtitles in the small window") {
-      $0.suffix(half) != before.suffix(half)
+      $0.prefix(half) == before.prefix(half) && $0.suffix(half) != before.suffix(half)
     }
     player.subtitleDelay = 2
-    let delayed = try await waitForPicture("delayed subtitles") {
-      $0.suffix(half) != shown.suffix(half)
-    }
+    let delayed = try await waitForPicture("delayed subtitles") { $0 == before }
     let unchanged = shown.prefix(half) == delayed.prefix(half)
     #expect(unchanged)
     player.subtitleDelay = 0
