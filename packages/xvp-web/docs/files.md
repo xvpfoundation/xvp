@@ -267,8 +267,9 @@ video, the subtitle list grows as services show text. Select one by its identifi
 for example `subtitles.selectService('CC1')`. The player reads the captions from
 the same video packets, in presentation order. With a service selected, seeking
 outside the recent history reads from up to six seconds earlier to recover lines
-already on screen. An older line may still be missing. Software video decoding
-does not discover these services.
+already on screen. An older line may still be missing. Switching video angles
+clears services from the previous angle. Switching to software video decoding
+also clears them, since that decoder does not discover services.
 
 For two languages, select a text track or load a text file. Then pass an index
 from `subtitles.availableSecond` to `subtitles.selectSecond(index)`. When

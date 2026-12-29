@@ -353,7 +353,7 @@ test('DVB teletext shows and clears a page across seeks', async ({ page }) => {
   await page.locator('#file').setInputFiles('testdata/Teletext.ts')
   await expect(page.locator('#name')).toHaveText('Teletext.ts')
   await expect
-    .poll(() => host.evaluate(({ player }) => player.subtitles.list.map((t) => t.codec)))
+    .poll(() => host.evaluate(({ player }) => player?.subtitles.list.map((t) => t.codec) ?? []))
     .toContain('dvb_teletext')
   await move(page, 0.8)
   await host.evaluate(({ player: { subtitles } }) => subtitles.select(subtitles.list[0].index))
@@ -376,7 +376,7 @@ for (const codec of ['avc1', 'avc3']) {
       .poll(() =>
         page
           .locator('xvp-player')
-          .evaluate(({ player }) => player.subtitles.list.map((t) => t.codec)),
+          .evaluate(({ player }) => player?.subtitles.list.map((t) => t.codec) ?? []),
       )
       .toContain('eia_608')
     await move(page, 0.8)
@@ -416,8 +416,12 @@ for (const extension of ['mp4', 'ts']) {
             '0:a:0',
             '-map',
             '0:a:0',
+            '-map',
+            '0:v:0',
             '-c',
             'copy',
+            '-bsf:v:1',
+            'filter_units=remove_types=6',
             '-movflags',
             'faststart',
             name,
@@ -476,10 +480,54 @@ for (const extension of ['mp4', 'ts']) {
         expect(await page.evaluate(() => window.seekKey)).toBeGreaterThanOrEqual(4e6)
       await move(page, 3.2)
       await cues(page)
+      await host.evaluate(({ player: { subtitles } }) => subtitles.setDelay(1))
+      await cues(page, 'Hello', 'Bonjour')
+      await host.evaluate(({ player: { subtitles } }) => subtitles.setDelay(0))
+      await cues(page)
       await move(page, 0.8)
       await cues(page, 'Hello', 'Bonjour')
       await host.evaluate(({ player: { subtitles } }) => subtitles.selectService('CC4'))
       await cues(page, 'World', 'Bonjour')
+      if (extension === 'mp4') {
+        // Only the first video angle carries closed captions.
+        const selection = await host.evaluate(async ({ player: { tracks, subtitles } }) => {
+          const angles = tracks.list.filter((t) => t.kind === 'video')
+          await tracks.select('video', angles[1].index)
+          return [subtitles.selected, subtitles.second]
+        })
+        expect(selection).toEqual([null, null])
+        expect(await services()).toEqual([])
+        await cues(page)
+        await host.evaluate(({ player: { tracks } }) => tracks.select('video', null))
+        await expect.poll(services).toContain('CC1')
+        expect(await loadSubtitles(page, 'WEBVTT\n\n00:00.000 --> 00:05.000\nLocal\n')).toBe('')
+        await host.evaluate(({ player: { subtitles } }) =>
+          subtitles.selectSecond(subtitles.list.find((t) => t.instreamId === 'CC1').index),
+        )
+        await cues(page, 'Local', 'Hello')
+        await host.evaluate(({ player: { tracks } }) =>
+          tracks.select('video', tracks.list.filter((t) => t.kind === 'video')[1].index),
+        )
+        await cues(page, 'Local')
+        expect(await host.evaluate(({ player: { subtitles } }) => subtitles.second)).toBeNull()
+        await loadSubtitles(page, null)
+      } else {
+        await page.evaluate(() => {
+          VideoDecoder.prototype.decode = () => {
+            throw new DOMException('Decoder lost', 'EncodingError')
+          }
+        })
+        await move(page, 4.8)
+        await expect(page.locator('#decoder')).toContainText('WASM', { timeout: 10000 })
+        expect(await services()).toEqual([])
+        expect(
+          await host.evaluate(({ player: { subtitles } }) => [
+            subtitles.selected,
+            subtitles.second,
+          ]),
+        ).toEqual([null, null])
+        await cues(page)
+      }
       await host.evaluate(({ player: { subtitles } }) => subtitles.select(null))
       await cues(page)
     },

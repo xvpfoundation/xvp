@@ -30,7 +30,7 @@ test('a replaced packet reader cannot publish an unshown caption or erase', () =
   }
   assert.equal(visible(0.04), 'Hi')
   assert.equal(media.services.lookback(10), 0)
-  const stop = media.services.listen()
+  const stop = media.services.listen(() => assert.fail('listener already removed'))
   assert.equal(media.services.lookback(10), 6)
   assert.equal(media.services.lookback(2), 2)
   assert.equal(media.services.lookback(paint.timestamp / 1e6 - media.origin), 0)
@@ -46,7 +46,10 @@ test('a replaced packet reader cannot publish an unshown caption or erase', () =
   assert.equal(visible(0.31), undefined)
   assert.equal(changes, 2)
   assert.equal(media.subtitles.length, 1)
+  let removed = 0
+  media.services.listen(() => removed++)
   media.services.close()
+  assert.equal(removed, 1)
   next.push(paint)
   next.advance(Infinity)
   assert.equal(changes, 2)

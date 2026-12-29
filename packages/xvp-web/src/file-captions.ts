@@ -9,7 +9,7 @@ export class FileServices {
   private from = Infinity
   private through = -Infinity
   private generation = 0
-  private listeners = 0
+  private readonly listeners = new Set<() => void>()
   revision = 0
 
   constructor(video: NonNullable<Media['video']>) {
@@ -27,15 +27,17 @@ export class FileServices {
     return services.read(media, wake)
   }
 
-  listen() {
-    this.listeners++
-    return () => this.listeners--
+  // Services belong to one video angle. A replacement angle or a software
+  // fallback must also retire the selections that depend on this decoder.
+  listen(lost: () => void) {
+    this.listeners.add(lost)
+    return () => this.listeners.delete(lost)
   }
 
   // A seek outside the known interval can miss a line that began before
   // the key frame. Only look back when somebody is reading these captions.
   lookback(seconds: number) {
-    if (!this.listeners || (seconds >= this.from && seconds <= this.through)) return 0
+    if (!this.listeners.size || (seconds >= this.from && seconds <= this.through)) return 0
     return Math.max(0, Math.min(6, seconds))
   }
 
@@ -98,6 +100,8 @@ export class FileServices {
 
   close() {
     this.generation++
+    for (const lost of this.listeners) lost()
+    this.listeners.clear()
     this.decoder.free()
   }
 }

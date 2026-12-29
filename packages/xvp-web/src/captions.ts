@@ -348,7 +348,8 @@ export class Captions {
       this.reader = menu.open(track.index, this.offset)
       return
     }
-    if (track?.instreamId) this.unlisten = media?.services?.listen()
+    if (track?.instreamId)
+      this.unlisten = media?.services?.listen(() => this.select(null, position))
     if (!track || !source || !media || track.instreamId) return
     this.time = position - this.offset
     this.prior = prior

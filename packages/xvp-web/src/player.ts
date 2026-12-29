@@ -875,6 +875,11 @@ export class Player {
     }
     const next = this.media && nextDecoder(this.media, track)
     if (!next) return this.fail(usesFFmpeg() ? error : new NeedsFFmpeg('file', error))
+    if (track === 'video' && next.services) {
+      next.services.close()
+      next.services = undefined
+      next.subtitles = next.subtitles.filter((item) => !item.instreamId)
+    }
     this.media = next
     this.seek(this.position)
   }
