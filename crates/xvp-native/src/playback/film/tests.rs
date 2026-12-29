@@ -1184,6 +1184,50 @@ fn a_transport_recording_shows_a_teletext_page_until_it_is_cleared() {
 }
 
 #[test]
+fn choosing_captions_after_a_jump_recovers_the_missing_commands() {
+    let mut film = film(145);
+    film[0].shots[24].bytes = PAINT_HI.to_vec();
+    for (number, bytes) in files(&film).into_iter().enumerate() {
+        let server = Server::new(bytes);
+        let mut refuse = number == 1;
+        let mut stage = through(move |fetch, _| {
+            if refuse && fetch.reason == Reason::Text {
+                refuse = false;
+                return Reply::status(404);
+            }
+            server.answer(fetch)
+        });
+        start(&mut stage);
+        stage.until("playback", playing);
+        stage.run(2.);
+        let before = stage.preroll;
+        stage.seek(ms(127_000));
+        stage.until("playback", playing);
+        stage.run(0.1);
+        assert!(stage.requests.iter().all(|(_, f)| f.reason != Reason::Text));
+        let select = |choice| Input::Subtitle {
+            choice,
+            delay: Time::ZERO,
+        };
+        stage.send(Input::Pause);
+        stage.send(select(Some(0)));
+        if number != 0 {
+            stage.run(0.3);
+            stage.send(select(None));
+            stage.send(select(Some(0)));
+        }
+        stage.until("the screen from before the jump", |s| {
+            !texts_at(s, 127.2).is_empty()
+        });
+        assert_eq!(texts_at(&stage, 127.2), ["Hi"]);
+        assert_eq!(stage.preroll - before, 0);
+        assert_eq!(stage.status(), Some(Status::Paused));
+        stage.send(Input::Play);
+        stage.until("playback", playing);
+    }
+}
+
+#[test]
 fn a_quiet_line_21_sample_does_not_replace_the_screen_on_a_seek() {
     let mut cc = texts(
         &[(0, 2_000, ""), (2_000, 26_000, ""), (26_000, 30_000, "")],

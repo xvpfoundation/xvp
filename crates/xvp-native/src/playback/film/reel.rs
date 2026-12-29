@@ -519,6 +519,11 @@ impl Reel {
         coming.map(|sample| self.present(sample)).min()
     }
 
+    /// Match a caption scan to playback in decoding order, even with B pictures.
+    pub fn last_offset(&self) -> Option<u64> {
+        self.given.back().map(|sample| sample.2)
+    }
+
     /// The end of the last media that was given.
     pub fn end(&self) -> Time {
         self.end
