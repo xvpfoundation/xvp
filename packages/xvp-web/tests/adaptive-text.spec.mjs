@@ -462,6 +462,41 @@ for (const [container, master] of [
   )
 }
 
+test('DASH exposes 608 and 708 services from the video adaptation', async ({
+  page,
+  media,
+}, info) => {
+  serveCaptions(media.routes, info.outputPath())
+  const mpd = `<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT6S">
+    <Period>
+      <AdaptationSet contentType="video" mimeType="video/mp4">
+        <Accessibility schemeIdUri="urn:scte:dash:cc:cea-608:2015" value="CC1=eng"/>
+        <Accessibility schemeIdUri="urn:scte:dash:cc:cea-708:2015" value="1=lang:fra"/>
+        <Representation id="cc" codecs="avc1.64001e,mp4a.40.2" bandwidth="500000">
+          <SegmentList duration="2">
+            <Initialization sourceURL="cc-init.mp4"/>
+            <SegmentURL media="frag0.m4s"/>
+            <SegmentURL media="frag1.m4s"/>
+            <SegmentURL media="frag2.m4s"/>
+          </SegmentList>
+        </Representation>
+      </AdaptationSet>
+    </Period>
+  </MPD>`
+  media.routes.set('/cc.mpd', (_, res) =>
+    res.writeHead(200, { 'Content-Type': 'application/dash+xml' }).end(mpd),
+  )
+  await open(page, media, 'dash', '/cc.mpd', 2)
+  await seek(page, 0.8)
+  const host = page.locator('xvp-player')
+  await host.evaluate(({ player: { subtitles } }) => subtitles.selectService('CC1'))
+  await cues(page, 'Hello')
+  await host.evaluate(({ player: { subtitles } }) => subtitles.selectService('SERVICE1'))
+  await cues(page, 'Bonjour')
+  await seek(page, 3.2)
+  await cues(page)
+})
+
 test('HLS CEA-608 restores display memory on unbuffered seeks in both directions', async ({
   page,
   media,

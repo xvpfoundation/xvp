@@ -329,7 +329,7 @@ export interface CaptionCue {
 
 /** The look of text subtitles. A field that is left out takes its default. */
 export interface CaptionStyle {
-  /** Opt into static ASS or SSA styles and positions. Defaults to false. */
+  /** Opt into static ASS or SSA styles. Explicit positions apply regardless. Defaults to false. */
   authored?: boolean
   /** Allow attached fonts on a styled ASS or SSA file track. Defaults to false. */
   embeddedFonts?: boolean
@@ -1210,12 +1210,12 @@ export interface PlayerSubtitles {
   /** Select an embedded text or bitmap track, or a clear HLS/DASH rendition. Null
    * leaves only a loaded document. */
   select(index: number | null): void
-  /** Select a unique HLS INSTREAM-ID. Use `select(index)` for ambiguous groups. */
+  /** Select a unique caption service by its instreamId. Use `select(index)` for ambiguous groups. */
   selectService(instreamId: string | null): void
   /**
    * Supply Blu-ray picture subtitles (.sup) as bytes up to 32 MiB, or a text
-   * document of up to 2 MiB: SRT, WebVTT, ASS, SSA, text-only
-   * media-time TTML, MicroDVD, SubViewer, SAMI, Scenarist (SCC), MPL2, VPlayer,
+   * document of up to 2 MiB: SRT, WebVTT, ASS, SSA, media-time TTML with text
+   * or embedded PNG images, MicroDVD, SubViewer, SAMI, Scenarist (SCC), MPL2, VPlayer,
    * JacoSub, MPSub, AQTitle, RealText, SBV and similar. Null clears it. Text bytes
    * are decoded by their byte order mark, as UTF-8, or else in the code page
    * of the supplied language or the browser language. Name an encoding to override that.
