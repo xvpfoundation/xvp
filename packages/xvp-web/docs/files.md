@@ -322,7 +322,7 @@ An event accepts up to 32 rectangles and 8 MiB of decoded data. The queue
 holds at most 64 events and 32 MiB. Check `playback.subtitleError` on
 unreadable tracks, then select another track or disable it. Missing canvas
 dimensions, incomplete state after a seek, palette updates in isolation,
-rotated video, external image files and disc menus are outside this profile.
+rotated video and disc menus are outside this profile.
 
 ### Streaming subtitles
 
@@ -379,7 +379,7 @@ shows that one by itself.
   requires an initialization segment, contiguous sample data and
   fragment-relative addressing. Edit lists and encrypted text are unsupported.
   A live MPD can add a rendition on reload.
-- The reader uses the source's request policy and keeps the current segment,
+- Each selected rendition uses the source's request policy and keeps the current segment,
   at most one segment ahead and one initialization section. Each segment
   plus initialization data is limited to 2 MiB. Switching languages or
   turning text off cancels the old requests. A failed subtitle request
@@ -416,7 +416,7 @@ An explicit `color` in `setStyle()` overrides speaker colors. Set `edge` to
 `'shadow'` or `'outline'` to help text stand out. The renderer preserves plain
 text after the first 64 styled ranges in a cue.
 
-To honor static ASS and SSA styles, enable `authored`. To allow the browser
+To honor ASS and SSA styles and animation, enable `authored`. To allow the browser
 to load fonts from a selected Matroska ASS or SSA track, also enable
 `embeddedFonts`. Only enable fonts for trusted media you have permission to
 use. Both options default to false in the SDK and persist across sources. The player element enables `authored` by default.

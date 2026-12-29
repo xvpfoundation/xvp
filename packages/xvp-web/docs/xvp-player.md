@@ -46,9 +46,9 @@ Inside it, `<source src type height>` gives several places or sizes, and `<track
 
 Subtitles and chapters that are inside a file or a stream need no element. Of those subtitles, only the ones that everybody should read are on from the start, such as the words of an alien. The key `C` leaves them on when it turns the others off. The menu can hide them, too, until the next title.
 
-Choose a text subtitle, then **Second language** to read two at once. The second appears above the first, a little smaller. A stream can play one of its tracks with a separate file. The key `C` switches both together. When reading aloud is on, a screen reader reads only the first language.
+Choose a subtitle, then **Second language** to read two at once. Pair text or image tracks, including two HLS or DASH renditions. The second language appears a little smaller above ordinary dialogue. The key `C` switches both together. When reading aloud is on, a screen reader reads only the first language.
 
-The subtitle menu offers size, text and background colors, background strength, font, shadow and outline. **Reset** restores the original look, including any speaker colors. For an ASS or SSA track, **Look of the file** starts on. Turn it off to use your own lettering while keeping signs in place. The player does not load fonts attached to the video.
+The subtitle menu offers size, text and background colors, background strength, font, shadow and outline. **Reset** restores the original look, including any speaker colors. For an ASS or SSA track, **Look of the file** starts on. Turn it off to stop animations and use your own lettering while keeping signs in place. The player does not load fonts attached to the video.
 
 ### When it loads
 

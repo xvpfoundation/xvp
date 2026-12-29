@@ -343,7 +343,7 @@ export interface CaptionCue {
 
 /** The look of text subtitles. A field that is left out takes its default. */
 export interface CaptionStyle {
-  /** Opt into static ASS or SSA styles. Explicit positions apply regardless. Defaults to false. */
+  /** Opt into ASS or SSA styles and animation. Explicit positions apply regardless. Defaults to false. */
   authored?: boolean
   /** Allow attached fonts on a styled ASS or SSA file track. Defaults to false. */
   embeddedFonts?: boolean
