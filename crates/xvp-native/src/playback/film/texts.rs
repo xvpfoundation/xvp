@@ -7,7 +7,7 @@ use crate::playback::{
 };
 use std::borrow::Cow;
 use xvp_core::{
-    captions::{self, Cue, ass::Script, pictures::Pictures},
+    captions::{self, Cue, ass::Script, pictures::Pictures, teletext},
     file::{File, Packing},
     time::Time,
 };
@@ -42,6 +42,7 @@ pub struct Texts {
     /// Reads the subtitles if they are pictures.
     pictures: Option<Pictures>,
     script: Option<Script>,
+    page: Option<Box<teletext::Decoder>>,
     /// From where on every subtitle is here.
     from: Time,
     /// Until where the others know what there is.
@@ -56,6 +57,7 @@ impl Texts {
             reel,
             pictures,
             script: None,
+            page: None,
             from,
             told: from,
             cues: Vec::new(),
@@ -70,6 +72,7 @@ impl Texts {
             self.reel.restart(file, from, length);
             (self.from, self.told) = (from, from);
             self.cues.clear();
+            self.page = None;
             if let Some(pictures) = &mut self.pictures {
                 pictures.restart();
             }
@@ -134,6 +137,18 @@ impl Texts {
             let (start, duration) = (packet.present, packet.duration);
             return Some(pictures.read(&data, start, duration, &mut self.cues));
         }
+        let track = &packet.format.track;
+        if track.codec == "dvb_teletext" {
+            let page = self
+                .page
+                .get_or_insert_with(|| Box::new(teletext::Decoder::new(&track.config)));
+            return Some(teletext(
+                page,
+                &data,
+                packet.present.as_seconds(),
+                &mut self.cues,
+            ));
+        }
         let script = self.script.get_or_insert_with(|| script(packet));
         self.cues.push(read(packet, &data, script)?);
         Some(true)
@@ -165,6 +180,22 @@ impl Texts {
             self.from = self.from.max(end.min(at));
         }
     }
+}
+
+// Successive packets can add lines to a page that is already on screen.
+fn teletext(page: &mut teletext::Decoder, data: &[u8], at: f64, cues: &mut Vec<Cue>) -> bool {
+    let closed = page.push(data, at);
+    let next = page.current(f64::INFINITY);
+    let open = cues.last().filter(|cue| cue.end == f64::INFINITY);
+    if closed.is_none() && open == next.as_ref() {
+        return false;
+    }
+    if open.is_some() {
+        cues.pop();
+    }
+    cues.extend(closed);
+    cues.extend(next);
+    true
 }
 
 /// Bytes in memory.
@@ -257,6 +288,27 @@ mod tests {
         };
         assert_eq!(cue(&still), None);
         Some(shown)
+    }
+
+    #[test]
+    fn teletext_shows_a_page_before_its_end_arrives() {
+        let mut page = teletext::Decoder::new(&[0, 0x88]);
+        let mut cues = Vec::new();
+        let mut header = vec![
+            0x10, 3, 44, 0x20, 0xe4, 0xa8, 0xa8, 0x0b, 0x0b, 0xa8, 0x0b, 0xa8, 0x0b, 0xa8, 0xa8,
+        ];
+        header.resize(47, 4);
+        let mut line = vec![
+            0x10, 3, 44, 0x21, 0xe4, 0x0b, 0xa8, 0xd0, 0xd0, 0x83, 0x51, 0x51,
+        ];
+        line.resize(47, 4);
+        assert!(!teletext(&mut page, &header, 2., &mut cues));
+        assert!(teletext(&mut page, &line, 2.1, &mut cues));
+        assert_eq!((&*cues[0].text, cues[0].end), ("A", f64::INFINITY));
+        assert!(!teletext(&mut page, &line, 2.2, &mut cues));
+        assert!(teletext(&mut page, &header, 4., &mut cues));
+        assert_eq!(cues.len(), 1);
+        assert_eq!((cues[0].start, cues[0].end), (2., 4.));
     }
 
     #[test]

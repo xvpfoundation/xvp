@@ -243,8 +243,10 @@ fn stream(kind: u8, about: &[u8], disc: bool) -> Stream {
 }
 
 // EN 300 468 §6.2.43: take a subtitle page, not an index or listings.
-fn subtitle_page(body: &[u8]) -> Option<&[u8]> {
-    body.chunks_exact(5)
+fn subtitle_page(body: &[u8]) -> Option<&[u8; 5]> {
+    body.as_chunks::<5>()
+        .0
+        .iter()
         .find(|page| matches!(page[3] >> 3, 2 | 5))
 }
 
