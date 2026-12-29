@@ -65,9 +65,7 @@ import VideoToolbox
     }
     let rounds = ProcessInfo.processInfo.environment["XVP_PIP_STRESS"] == "1" ? 20 : 1
     for _ in 0..<rounds {
-      pip.toggle()
-      try await Task.sleep(for: .seconds(1))
-      try #require(pip.isActive)
+      try await openPanel(session, using: pip.toggle)
       try await resizePanel()
       #expect(!session.isPlaying)
       try await checkReturn(of: session, source: source)
@@ -160,15 +158,7 @@ import VideoToolbox
     let track = try await player.addSubtitles(data, label: "Text")
     player.selectedSubtitleTrack = track
     let before = try await waitForPicture("original") { $0 != first }
-    // A seek can flush the layer. The new picture can arrive before the panel is ready again.
-    let deadline = ContinuousClock.now + .seconds(1)
-    while !pip.isPossible {
-      try #require(ContinuousClock.now < deadline)
-      try await Task.sleep(for: .milliseconds(50))
-    }
-    pip.start()
-    try await Task.sleep(until: deadline, clock: .continuous)
-    try #require(pip.isActive)
+    try await openPanel(session, using: pip.start)
     // A different frame also changes the bottom half. Only the subtitles may change.
     let shown = try await waitForPicture("subtitles in the small window") {
       $0.top == before.top && $0.bottom != before.bottom
@@ -215,9 +205,7 @@ import VideoToolbox
     host.window.center()
     try await Task.sleep(for: .milliseconds(350))
     let position = session.player.clock.time
-    pip.start()
-    try await Task.sleep(for: .seconds(1))
-    try #require(pip.isActive)
+    try await openPanel(session, using: pip.start)
     session.player.play()
     try await Task.sleep(for: .milliseconds(550))
     let advanced = session.player.clock.time
@@ -230,6 +218,20 @@ import VideoToolbox
     #expect(session.url == video)
     #expect(session.isPlaying)
     #expect(session.player.clock.time > advanced)
+  }
+
+  // Pausing or seeking can flush the layer after it first becomes ready. Starting the panel
+  // then does nothing. Wait for readiness within the same second we allow for opening.
+  private func openPanel(_ session: Session, using open: () -> Void) async throws {
+    let pip = session.player.pictureInPicture
+    let deadline = ContinuousClock.now + .seconds(1)
+    while !pip.isPossible {
+      try #require(ContinuousClock.now < deadline)
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    open()
+    try await Task.sleep(until: deadline, clock: .continuous)
+    try #require(pip.isActive)
   }
 
   /// The system removes the backdrop completely by the time didStop arrives.
