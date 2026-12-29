@@ -375,7 +375,7 @@ impl Sup {
         {
             return None;
         }
-        frames.sort_by_key(|frame| frame.start);
+        crate::order::sort_by_key(&mut frames, |frame| crate::order::moment(frame.start));
         Some(Self {
             film: None,
             frames,

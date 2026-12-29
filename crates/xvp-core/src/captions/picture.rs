@@ -284,7 +284,7 @@ impl Plane {
 fn move_in(bar: f64, mut parts: Vec<(&mut f64, f64)>) {
     // The others are too large to go anywhere.
     parts.retain(|(_, size)| bar > 0. && *size < 1. - 2. * MARGIN);
-    let inside = |at: f64, size: f64| at.clamp(MARGIN, 1. - MARGIN - size);
+    let inside = |at: f64, size: f64| crate::order::within(at, MARGIN, 1. - MARGIN - size);
     let is_out = |at: f64, size: f64| at < 0. || at + size > 1.;
     let out = parts.iter().map(|(at, size)| (**at, *size));
     let ways = out.filter(|(at, size)| is_out(*at, *size));
