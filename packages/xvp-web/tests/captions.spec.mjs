@@ -1,6 +1,46 @@
 import { expect, loadSubtitles, seek, test, toggle } from './browser.mjs'
 
+import { styledFixture } from './test-ass.mjs'
 import { displaySet } from './test-bitmap.mjs'
+
+test('a second ASS language keeps its attached font until the viewer opts out', async ({
+  page,
+}) => {
+  const { bytes } = styledFixture()
+  await page.goto('/')
+  await page.locator('#stats').click()
+  await page
+    .locator('#file')
+    .setInputFiles({ name: 'signs.mkv', mimeType: 'video/x-matroska', buffer: bytes })
+  await expect(page.locator('#name')).toHaveText('signs.mkv')
+  await expect(page.locator('#state')).toHaveText('paused')
+  const host = page.locator('xvp-player')
+  await host.evaluate(({ player: { subtitles } }) => {
+    subtitles.setStyle({ authored: true, embeddedFonts: true })
+    subtitles.load('WEBVTT\n\n00:00.000 --> 00:01.000\nOne\n\n00:01.000 --> 00:04.000\nTwo')
+    subtitles.selectSecond(subtitles.list[0].index)
+  })
+  const glyph = page.locator('[data-xvp-captions]').getByText('\uea60')
+  const embedded = () =>
+    host.evaluate(
+      ({ player }) =>
+        player.playback.activeCues.find((c) => c.text === '\uea60' && c.secondary)?.appearance
+          ?.embedded,
+    )
+  await expect.poll(embedded).toBe(true)
+  await expect(glyph).toHaveCSS('font-family', /XvpSubtitle/)
+  await seek(page, 2)
+  await expect(page.locator('[data-xvp-captions]').getByText('Two')).toBeVisible()
+  await expect(glyph).toHaveCSS('font-family', /XvpSubtitle/)
+  await host.evaluate(({ player }) => player.subtitles.setStyle({ authored: true }))
+  await expect.poll(embedded).toBe(false)
+  await expect(glyph).not.toHaveCSS('font-family', /XvpSubtitle/)
+  expect(
+    await page.evaluate(
+      () => [...document.fonts].filter((f) => f.family.includes('XvpSubtitle')).length,
+    ),
+  ).toBe(0)
+})
 
 test('dropping a disc subtitle file keeps the current title', async ({ page }) => {
   await page.goto('/')

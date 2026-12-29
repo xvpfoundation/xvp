@@ -54,6 +54,8 @@ export class Captions {
     private readonly wake: () => void,
     private readonly menu: () => TextMenu | undefined = () => undefined,
     private readonly secondary = false,
+    // Both languages paint in one overlay. An alias lives only as long as its cue.
+    private readonly aliases = new WeakMap<CaptionCue, string>(),
   ) {
     this.overlay.dataset.xvpCaptions = ''
     // Keep distinct dialogue boxes separated even when the browser
@@ -208,7 +210,7 @@ export class Captions {
   }
 
   private secondTrack() {
-    const next = new Captions(this.files, this.wake, this.menu, true)
+    const next = new Captions(this.files, this.wake, this.menu, true, this.aliases)
     next.offset = this.offset
     next.authored = this.authored
     next.embeddedFonts = this.embeddedFonts
@@ -494,7 +496,6 @@ export class Captions {
     const images: ImscRegion[] = []
     // Limit the whole display to the same pixel budget as a bitmap subtitle.
     let pixels = 2048 * 2048
-    const aliases = new Map<CaptionCue, string>()
     for (const timeline of [selected, this.external]) {
       if (!timeline) continue
       const language = timeline === selected ? captionLanguage(this.track?.language) : this.language
@@ -539,7 +540,7 @@ export class Captions {
           anchorY: mirror && direction ? 1 - anchorY! : anchorY,
           ...(style ? authoredCue(style, family, alias !== undefined) : {}),
         }
-        if (alias) aliases.set(cue, alias)
+        if (alias) this.aliases.set(cue, alias)
         cues.push(cue)
       }
     }
@@ -596,7 +597,7 @@ export class Captions {
     this.cues = cues
     if (secondary) return
     this.layout?.observer.disconnect()
-    this.layout = renderCues(this.overlay, cues, aliases, this.announcements)
+    this.layout = renderCues(this.overlay, cues, this.aliases, this.announcements)
     this.updateAnnouncements()
     this.bitmaps?.attach(this.overlay, this.files.canvas)
     this.disc?.attach(this.overlay, video ?? this.files.canvas)

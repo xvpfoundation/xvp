@@ -116,7 +116,7 @@ function layout(
 export function renderCues(
   overlay: HTMLElement,
   cues: CaptionCue[],
-  fonts?: Map<CaptionCue, string>,
+  fonts: WeakMap<CaptionCue, string>,
   announcements?: HTMLElement,
 ) {
   const fragment = document.createDocumentFragment()
@@ -142,7 +142,7 @@ export function renderCues(
         const shift = style.shadow.offset * 100
         box.style.textShadow = shift ? `${shift}cqh ${shift}cqh ${style.shadow.color}` : 'none'
       }
-      box.style.fontFamily = fonts?.get(cue) ?? 'inherit'
+      box.style.fontFamily = fonts.get(cue) ?? 'inherit'
       if (style.bold) box.style.fontWeight = 'bold'
       if (style.italic) box.style.fontStyle = 'italic'
       if (style.underline || style.strike)
