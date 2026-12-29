@@ -265,7 +265,8 @@ track from `subtitles.availableSecond` to `subtitles.selectSecond(index)`. When
 file instead. This also works with a stream or another text file. Only one track
 can come from the stream. The two tracks share the same delay. Cues from the second track have `secondary: true`.
 Screen readers announce only the primary track. Use `subtitles.selectSecond(null)`
-to keep just the primary track, or `subtitles.select(null)` to turn both off.
+to keep just the primary track. Clear a primary track with `subtitles.select(null)`
+or a primary file with `subtitles.load(null)`.
 
 Captions take a `size` in pixels, or any CSS length. With `container-type: inline-size` on
 an element around the player, `clamp(15px, 2.5cqw, 42px)` lets them grow with it.
@@ -385,14 +386,15 @@ Pass bytes instead of text when the encoding is unknown. XVP uses the byte order
 tries UTF-8, then the code page of the browser language. A second argument names the encoding.
 Use `subtitles.load(null)` to clear it. Positive delays show subtitles later.
 Rust turns supported emphasis into bounded ranges over plain text. The overlay
-renders bold, italic, underline and strike-through, including simple ASS
-overrides. It treats text as plain text and preserves the text after the
+renders bold, italic, underline, strike-through and speaker colors.
+An explicit `color` in `setStyle()` overrides speaker colors. Set `edge` to
+`'shadow'` or `'outline'` to help text stand out. It treats text as plain text and preserves the text after the
 first 64 styled ranges in a cue.
 
 To honor static ASS and SSA styles, enable `authored`. To allow the browser
 to load fonts from a selected Matroska ASS or SSA track, also enable
 `embeddedFonts`. Only enable fonts for trusted media you have permission to
-use. Both options default to false and persist across sources.
+use. Both options default to false in the SDK and persist across sources. The player element enables `authored` by default.
 
 ```ts
 player.subtitles.setStyle({ authored: true, embeddedFonts: true })

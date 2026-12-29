@@ -48,6 +48,8 @@ export class Menu {
     menu.addEventListener('beforetoggle', (event) => {
       if ((event as ToggleEvent).newState !== 'open') {
         this.typed = Boolean(menu.querySelector(':focus-visible'))
+        // A quick reopen can coalesce the two toggle events.
+        this.pages.length = 0
         return
       }
       this.away = false
@@ -62,10 +64,7 @@ export class Menu {
       if (open) {
         // A keyboard shortcut can already have focused another row before toggle runs.
         if (!menu.querySelector(':focus')) this.focus(first)
-      } else {
-        this.pages.length = 0
-        this.leave()
-      }
+      } else this.leave()
       this.changed()
     })
     menu.addEventListener('keydown', (event) => this.key(event))

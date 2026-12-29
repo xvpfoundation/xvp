@@ -43,6 +43,7 @@ export class Captions {
     private readonly files: Player,
     private readonly wake: () => void,
     private readonly menu: () => TextMenu | undefined = () => undefined,
+    private readonly secondary = false,
   ) {
     this.overlay.dataset.xvpCaptions = ''
     // Keep distinct dialogue boxes separated even when the browser
@@ -68,6 +69,14 @@ export class Captions {
     this.overlay.style.fontFamily = font
     this.overlay.style.fontSize = typeof size === 'string' ? size : size + 'px'
     this.overlay.style.color = color
+    this.overlay.style.setProperty('--caption-color', options.color ?? null)
+    this.overlay.style.textShadow =
+      options.edge === 'outline'
+        ? '-.06em 0 #000, .06em 0 #000, 0 -.06em #000, 0 .06em #000, 0 0 .12em #000'
+        : options.edge === 'shadow'
+          ? '.08em .08em .12em #000'
+          : 'none'
+    this.overlay.dataset.edge = options.edge ?? 'off'
     this.overlay.style.setProperty('--caption-background', background)
     this.overlay.style.setProperty(
       '--caption-outlined-background',
@@ -104,6 +113,7 @@ export class Captions {
     const authored = options.authored === true
     const fonts = authored && options.embeddedFonts === true
     if (this.authored === authored && this.embeddedFonts === fonts) return
+    this.other?.style({ authored, embeddedFonts: fonts })
     this.authored = authored
     const reload =
       !this.embeddedFonts && fonts && this.track && ['ass', 'ssa'].includes(this.track.codec)
@@ -149,6 +159,9 @@ export class Captions {
   get second() {
     return this.other?.selected ?? null
   }
+  get hasStyles(): boolean {
+    return !!(this.external?.has_styles() || this.embedded?.has_styles() || this.other?.hasStyles)
+  }
   get canLoadSecond() {
     if (this.disc) return false
     return this.track ? !this.external && !bitmapCodec(this.track.codec) : !!this.external
@@ -169,18 +182,24 @@ export class Captions {
     if (index === this.second) return
     if (!this.availableSecond.some((track) => track.index === index))
       throw new RangeError('Choose a different text track from this film.')
-    const next = new Captions(this.files, this.wake, this.menu)
-    next.offset = this.offset
+    const next = this.secondTrack()
     next.select(index, position)
     this.replaceSecond(next)
   }
 
   loadSecond(document: string, language?: string) {
     if (!this.canLoadSecond) throw new RangeError('Choose a text subtitle first.')
-    const next = new Captions(this.files, this.wake)
-    next.offset = this.offset
+    const next = this.secondTrack()
     next.load(document, language)
     this.replaceSecond(next)
+  }
+
+  private secondTrack() {
+    const next = new Captions(this.files, this.wake, this.menu, true)
+    next.offset = this.offset
+    next.authored = this.authored
+    next.embeddedFonts = this.embeddedFonts
+    return next
   }
 
   private replaceSecond(next?: Captions) {
@@ -370,10 +389,11 @@ export class Captions {
     void read()
   }
 
-  update(position: number, video?: HTMLVideoElement, secondary = false) {
+  update(position: number, video?: HTMLVideoElement) {
+    const { secondary } = this
     if (this.other) {
       const before = this.other.active
-      this.other.update(position, video, true)
+      this.other.update(position, video)
       if (before !== this.other.active) this.dirty = true
     }
     if (this.layout) fitCues(this.layout.plane, video ?? this.files.canvas)
@@ -464,7 +484,7 @@ export class Captions {
           end: end! + this.offset,
           text,
           ...(language && { language }),
-          runs: decorations(timeline.styles(i)),
+          runs: decorations(timeline.styles(i), timeline.colors(i)),
           size: size || undefined,
           align: align === undefined ? undefined : alignment.get(align),
           line: lines === undefined ? index : undefined,
@@ -506,6 +526,7 @@ export class Captions {
               return (
                 run.start === previous.start &&
                 run.end === previous.end &&
+                run.color === previous.color &&
                 run.bold === previous.bold &&
                 run.italic === previous.italic &&
                 run.underline === previous.underline &&

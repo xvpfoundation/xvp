@@ -18,6 +18,10 @@ export class SubtitleControls implements PlayerSubtitles {
     return this.captions.selected
   }
 
+  get hasStyles() {
+    return this.captions.hasStyles
+  }
+
   get canLoadSecond() {
     return this.captions.canLoadSecond
   }

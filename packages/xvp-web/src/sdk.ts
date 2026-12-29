@@ -259,6 +259,8 @@ export interface CaptionRun {
   readonly start: number
   /** Offset after the last character. */
   readonly end: number
+  /** Authored RGBA text color, when present. */
+  readonly color?: string
   /** Whether this part is bold. */
   readonly bold: boolean
   /** Whether this part is italic. */
@@ -335,10 +337,12 @@ export interface CaptionStyle {
   font?: string
   /** Pixels from 8 to 120, or any CSS length, such as `clamp(15px, 2.5cqw, 42px)`. */
   size?: number | string
-  /** CSS color of the text. Defaults to `white`. */
+  /** CSS color of the text. Overrides speaker colors. Defaults to white for uncolored text. */
   color?: string
   /** CSS color behind the text. Transparent for authored outlines, `rgba(0,0,0,.8)` otherwise. */
   background?: string
+  /** Draw a dark edge for contrast. Defaults to off. */
+  edge?: 'off' | 'shadow' | 'outline'
   /** Politely announce newly active text, including when visual captions are hidden. */
   announce?: boolean
   /** Hide the built-in overlay when rendering active cues yourself. */
@@ -1183,6 +1187,8 @@ export interface PlayerSubtitles {
   readonly list: readonly SubtitleTrack[]
   /** Selected file track or adaptive text rendition. Null when switched off. */
   readonly selected: number | null
+  /** Whether a selected subtitle carries authored ASS or SSA styles. */
+  readonly hasStyles: boolean
   /** Whether a second text document can play with this selection. */
   readonly canLoadSecond: boolean
   /** Text tracks that can play with the current subtitle. */

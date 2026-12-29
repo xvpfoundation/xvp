@@ -3,7 +3,7 @@ import { nameOf, type Media } from './media'
 import type { PlayerText } from './player'
 import type { Row } from './menu'
 import type { View } from './view'
-import type { Words } from './words'
+import type { InterfaceWord, Words } from './words'
 
 /** Subtitles that a viewer can choose: a track of the source, or a file beside it. */
 type Choice = {
@@ -16,19 +16,48 @@ type Choice = {
 }
 
 const SIZES = [0.75, 1, 1.25, 1.5, 2]
-const SHADES = { strong: 0.8, light: 0.45, none: 0 }
-const COLORS = { white: '#fff', yellow: '#ffe45c' }
+const SHADES = { solid: 1, strong: 0.8, light: 0.45, none: 0 }
+const COLORS = {
+  white: '255,255,255',
+  yellow: '255,228,92',
+  black: '0,0,0',
+  red: '255,0,0',
+  green: '0,255,0',
+  blue: '0,0,255',
+  cyan: '0,255,255',
+  magenta: '255,0,255',
+}
+const FONTS = {
+  sans: 'var(--xvp-font, system-ui, sans-serif)',
+  serif: 'serif',
+  mono: 'monospace',
+  casual: 'cursive',
+}
+const EDGES = ['off', 'shadow', 'outline'] as const
 const MAX_BYTES = 32 * 1024 * 1024
 
 /** How the viewer likes to read. */
 export interface Look {
   size: number
-  color: keyof typeof COLORS
+  color?: keyof typeof COLORS
+  backColor: keyof typeof COLORS
   background: keyof typeof SHADES
+  font: keyof typeof FONTS
+  edge: (typeof EDGES)[number]
+  authored: boolean
   /** Whether a screen reader reads each line as it appears. */
   aloud: boolean
 }
-export const plain: Look = { size: 1, color: 'white', background: 'strong', aloud: false }
+export const plain: Look = {
+  size: 1,
+  color: undefined,
+  backColor: 'black',
+  background: 'strong',
+  font: 'sans',
+  edge: 'off',
+  authored: true,
+  aloud: false,
+}
 
 /** A name that people know, such as "Deutsch" for `de`. */
 export function languageName(tag: string | undefined) {
@@ -264,23 +293,37 @@ export class Subtitles {
     await this.choose(this.list.find((choice) => choice.file === text))
   }
 
+  restore(saved: Partial<Look>) {
+    const { size, color, backColor, background, font, edge, authored, aloud } = saved
+    if (size && SIZES.includes(size)) this.look.size = size
+    if (typeof color === 'string' && Object.hasOwn(COLORS, color)) this.look.color = color
+    if (typeof backColor === 'string' && Object.hasOwn(COLORS, backColor))
+      this.look.backColor = backColor
+    if (typeof background === 'string' && Object.hasOwn(SHADES, background))
+      this.look.background = background
+    if (typeof font === 'string' && Object.hasOwn(FONTS, font)) this.look.font = font
+    if (edge && EDGES.includes(edge)) this.look.edge = edge
+    if (typeof authored === 'boolean') this.look.authored = authored
+    if (typeof aloud === 'boolean') this.look.aloud = aloud
+  }
+
   style() {
     const { player } = this.media
-    const { color, background, aloud } = this.look
+    const { color, backColor, background, font, edge, authored, aloud } = this.look
     const shade = SHADES[background]
     // Readable on a phone, and not huge on a television.
     const size = `calc(clamp(15px, 2.55cqw, 42px) * ${this.look.size})`
-    const { style } = this.view.screen
-    style.setProperty('--caption', size)
-    style.setProperty(
-      '--outline',
-      shade < 0.5 ? '0 0 3px #000, 0 1px 2px #000, 0 0 8px #000' : 'none',
-    )
+    this.view.screen.style.setProperty('--caption', size)
     player?.subtitles.setStyle({
       size,
-      color: COLORS[color],
-      background: `rgba(0,0,0,${shade})`,
-      font: 'var(--xvp-font, system-ui, sans-serif)',
+      color: color && `rgb(${COLORS[color]})`,
+      background:
+        backColor === 'black' && background === 'strong'
+          ? undefined
+          : `rgba(${COLORS[backColor]},${shade})`,
+      font: FONTS[font],
+      edge,
+      authored,
       announce: aloud,
     })
   }
@@ -288,6 +331,25 @@ export class Subtitles {
     Object.assign(this.look, change)
     this.style()
     this.changed()
+    // Preview the choice in a gap. The next cue replaces this sample.
+    if (!Object.hasOwn(change, 'aloud') || change.size) this.preview()
+  }
+
+  private preview() {
+    const overlay = this.view.screen.querySelector('[data-xvp-captions]')
+    if (
+      !overlay ||
+      this.media.player?.playback.activeCues.length ||
+      overlay.querySelector('canvas')
+    )
+      return
+    overlay.querySelector('[data-xvp-sample]')?.remove()
+    const sample = overlay.appendChild(document.createElement('span'))
+    sample.dataset.xvpSample = ''
+    sample.setAttribute('aria-hidden', 'true')
+    sample.style.cssText = 'background:var(--caption-background);padding-inline:.25em'
+    sample.textContent = this.words().say('subtitles')
+    setTimeout(() => sample.remove(), 2000)
   }
 
   private secondChoices() {
@@ -358,18 +420,21 @@ export class Subtitles {
       checked: !current,
       run: () => void this.choose(undefined),
     }
-    const choice = <K extends string>(
-      name: K,
+    const choice = <K extends InterfaceWord>(
+      name: string,
       options: readonly K[],
       now: K,
       set: (to: K) => void,
     ) =>
       options.map((option) => ({
-        label: words.say(option as 'white'),
+        label: words.say(option),
         checked: option === now,
         run: () => set(option),
         id: name,
       }))
+    const colors = Object.keys(COLORS) as (keyof typeof COLORS)[]
+    const shades = Object.keys(SHADES) as (keyof typeof SHADES)[]
+    const fonts = Object.keys(FONTS) as (keyof typeof FONTS)[]
     return [
       off,
       ...this.list.map((one) => ({
@@ -393,23 +458,53 @@ export class Subtitles {
           if (next) this.restyle({ size: next })
         },
       },
+      ...(this.media.player?.subtitles.hasStyles
+        ? [
+            {
+              label: words.say('authored'),
+              checked: look.authored,
+              toggle: true,
+              run: () => this.restyle({ authored: !look.authored }),
+            },
+          ]
+        : []),
       {
         symbol: 'drop',
         label: words.say('color'),
-        value: words.say(look.color),
+        value: words.say(look.color ?? 'white'),
         items: () =>
-          choice('color', ['white', 'yellow'], look.color, (color) =>
-            this.restyle({ color: color as Look['color'] }),
-          ),
+          choice('color', colors, look.color ?? 'white', (color) => this.restyle({ color })),
+      },
+      {
+        symbol: 'drop',
+        label: words.say('backColor'),
+        value: words.say(look.backColor),
+        items: () =>
+          choice('backColor', colors, look.backColor, (backColor) => this.restyle({ backColor })),
       },
       {
         symbol: 'contrast',
         label: words.say('background'),
         value: words.say(look.background),
         items: () =>
-          choice('background', ['strong', 'light', 'none'], look.background, (background) =>
-            this.restyle({ background: background as Look['background'] }),
+          choice('background', shades, look.background, (background) =>
+            this.restyle({ background }),
           ),
+      },
+      {
+        symbol: 'letters',
+        label: words.say('font'),
+        value: words.say(look.font),
+        items: () => choice('font', fonts, look.font, (font) => this.restyle({ font })),
+      },
+      {
+        label: words.say('edge'),
+        value: words.say(look.edge),
+        items: () => choice('edge', EDGES, look.edge, (edge) => this.restyle({ edge })),
+      },
+      {
+        label: words.say('reset'),
+        run: () => this.restyle({ ...plain, aloud: look.aloud }),
       },
       ...(current
         ? [

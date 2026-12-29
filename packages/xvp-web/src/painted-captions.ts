@@ -93,7 +93,8 @@ export class PaintedCaptions {
         cue,
         lines,
         font: ctx.font,
-        color: own?.color ?? look.color,
+        color:
+          own?.color ?? (look.getPropertyValue('--caption-color') || whole?.color || look.color),
         step,
         width: wide,
         rtl: RIGHT_TO_LEFT.test(cue.text),
@@ -141,16 +142,16 @@ export class PaintedCaptions {
         ctx.fillStyle = color
         const at = side ? (side < 0 ? start + step / 4 : start + long - step / 4) : start + long / 2
         const y = top + (n + 0.53) * step
-        if (shadow?.offset) {
-          const shift = shadow.offset * height
-          ctx.fillStyle = shadow.color
+        if (shadow?.offset || (!shadow && overlay.dataset.edge === 'shadow')) {
+          const shift = shadow ? shadow.offset * height : step * 0.06
+          ctx.fillStyle = shadow?.color ?? '#000'
           ctx.fillText(line, at + shift, y + shift)
           ctx.fillStyle = color
         }
-        if (outline?.radius) {
+        if (outline?.radius || (!outline && overlay.dataset.edge === 'outline')) {
           ctx.lineJoin = 'round'
-          ctx.lineWidth = 2 * outline.radius * height
-          ctx.strokeStyle = outline.color
+          ctx.lineWidth = outline ? 2 * outline.radius * height : step * 0.1
+          ctx.strokeStyle = outline?.color ?? '#000'
           ctx.strokeText(line, at, y)
         }
         ctx.fillText(line, at, y)

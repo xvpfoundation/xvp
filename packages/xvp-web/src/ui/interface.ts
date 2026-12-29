@@ -626,7 +626,7 @@ export class Interface {
     if (!this.element.hasAttribute('remember')) return
     const { volume, muted, look, language } = recall<Memory>(MEMORY)
     if (volume && !this.element.hasAttribute('muted')) this.level.follow(volume, Boolean(muted))
-    Object.assign(this.subtitles.look, look)
+    if (look) this.subtitles.restore(look)
     if (language === null || (typeof language === 'string' && language.length <= 128))
       this.subtitles.wish = language
   }

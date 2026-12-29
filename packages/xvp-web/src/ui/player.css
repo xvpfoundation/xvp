@@ -86,8 +86,6 @@
 }
 #screen {
   --xvp-caption-inset: var(--rest);
-  /* For subtitles without a background. */
-  text-shadow: var(--outline, none);
 }
 #stage.shown #screen {
   --xvp-caption-inset: max(var(--rest), calc(var(--raised) + var(--under, 0px)));

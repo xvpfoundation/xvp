@@ -7,6 +7,10 @@ function content(box: HTMLElement, cue: CaptionCue) {
   for (const run of cue.runs ?? []) {
     if (run.start > offset) box.append(cue.text.slice(offset, run.start))
     let node = box
+    if (run.color) {
+      node = box.appendChild(document.createElement('span'))
+      node.style.color = `var(--caption-color, ${run.color})`
+    }
     for (const [enabled, tag] of [
       [run.bold, 'b'],
       [run.italic, 'i'],
@@ -21,14 +25,16 @@ function content(box: HTMLElement, cue: CaptionCue) {
   if (offset < cue.text.length) box.append(cue.text.slice(offset))
 }
 
-export function decorations(data?: Uint16Array): CaptionRun[] | undefined {
+export function decorations(data?: Uint16Array, colors?: Uint32Array): CaptionRun[] | undefined {
   if (!data) return
   const runs: CaptionRun[] = []
   for (let i = 0; i < data.length; i += 3) {
     const flags = data[i + 2]!
+    const color = colors?.[i / 3]
     runs.push({
       start: data[i]!,
       end: data[i + 1]!,
+      ...(color && { color: '#' + color.toString(16).padStart(8, '0') }),
       bold: !!(flags & 1),
       italic: !!(flags & 2),
       underline: !!(flags & 4),

@@ -48,6 +48,8 @@ Subtitles and chapters that are inside a file or a stream need no element. Of th
 
 Choose a text subtitle, then **Second language** to read two at once. The second appears above the first, a little smaller. A stream can play one of its tracks with a separate file. The key `C` switches both together. When reading aloud is on, a screen reader reads only the first language.
 
+The subtitle menu offers size, text and background colors, background strength, font, shadow and outline. **Reset** restores the original look, including any speaker colors. For an ASS or SSA track, **Look of the file** starts on. Turn it off to use your own lettering while keeping signs in place. The player does not load fonts attached to the video.
+
 ### When it loads
 
 With `preload="metadata"`, the default, the title opens as soon as the player comes near the window. Then it has a first picture and a duration. If there is a `poster`, or if the visitor saves data, it waits for the first press, and only the engine loads as soon as someone reaches for the player. `auto` opens the title in every case, and `none` in no case before the first press.
