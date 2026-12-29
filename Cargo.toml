@@ -55,6 +55,9 @@ opt-level = "z"
 [profile.android.package.xvp-native]
 opt-level = "z"
 
+[profile.android.package.xvp-android]
+opt-level = "z"
+
 [profile.android.package.xvp-sound]
 opt-level = 3
 
