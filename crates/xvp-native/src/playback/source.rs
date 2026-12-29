@@ -87,6 +87,13 @@ pub(super) enum Input<'a> {
         /// Show them this much later than the picture.
         delay: Time,
     },
+    /// Another text track of the same film, with its own offset.
+    SecondSubtitle {
+        /// Position in the offer.
+        choice: Option<usize>,
+        /// Show this language this much later.
+        delay: Time,
+    },
     /// The viewer points at this moment of the timeline to see a picture of it, or no
     /// longer does. Only the last one counts.
     Preview(Option<Time>),
@@ -193,6 +200,8 @@ pub(super) enum Act {
     /// The chosen subtitles for a stretch of the timeline. They replace all that touch
     /// it, and nothing else is to be shown there.
     Cues {
+        /// Whether these are for the second language.
+        second: bool,
         /// Where the stretch starts.
         from: Time,
         /// Where it ends.

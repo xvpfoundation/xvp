@@ -84,6 +84,13 @@ pub enum Event<'a> {
         /// Show them this much later than the picture.
         delay: Time,
     },
+    /// Another text track of the same film, with its own offset.
+    SecondSubtitle {
+        /// Position in the offer.
+        choice: Option<usize>,
+        /// Show this language this much later.
+        delay: Time,
+    },
     /// The viewer points at this moment of the timeline to see a picture of it, or
     /// no longer does. There can be several answers, each better than the last one, or none if
     /// the viewer would see no difference.
@@ -282,6 +289,8 @@ pub enum News {
     /// The subtitles to show now, in place of all before. They are in the order in
     /// which to draw them.
     Cues(Vec<Cue>),
+    /// Replace the second language only.
+    SecondCues(Vec<Cue>),
     /// The date at position zero, as the time since 1970. None if nobody knows.
     Date(Option<Time>),
     /// The service marks a stretch of the timeline, such as an ad.
@@ -349,6 +358,8 @@ pub struct Offer {
     /// Subtitles, in the order of the source. Some are pictures. A host draws those as
     /// [`News::Cues`] brings them, or into the film, see [`super::Player::draws`].
     pub subtitles: Vec<Subtitle>,
+    /// Whether a second text track of this source can play alongside the first.
+    pub two_subtitles: bool,
     /// Pictures and sound of a file that nothing here decodes. If that is all its sound, it
     /// plays without any.
     pub missing: Vec<Quality>,

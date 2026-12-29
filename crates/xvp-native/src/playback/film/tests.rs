@@ -1081,6 +1081,97 @@ fn texts_at<F: Feed>(stage: &Stage<F>, at: f64) -> Vec<String> {
 }
 
 #[test]
+fn two_subtitle_languages_follow_a_seek_independently() {
+    use crate::playback::{
+        Event,
+        tests::{films::part, world::World},
+    };
+
+    let mut film = film(40).to_vec();
+    film.push(texts(&[(0, 3_000, "One"), (30_000, 35_000, "Two")], "eng"));
+    film.push(texts(
+        &[(0, 3_000, "Eins"), (30_000, 35_000, "Zwei")],
+        "deu",
+    ));
+    for bytes in files(&film) {
+        let source = crate::playback::Source {
+            address: "https://a.test/film.mkv".to_owned(),
+            ..Default::default()
+        };
+        let mut world = World::new(source, Preferences::default(), move |fetch, _| {
+            part(&bytes, fetch)
+        });
+        world.player.alone();
+        world.send(Event::Play);
+        world.until("playback", World::is_playing);
+        world.send(Event::Subtitle {
+            choice: Some(0),
+            delay: Time::ZERO,
+        });
+        let second = |choice| Event::SecondSubtitle {
+            choice,
+            delay: ms(500),
+        };
+        world.send(second(Some(1)));
+        let line = |world: &World| {
+            world.news.iter().rev().find_map(|(_, news)| match news {
+                News::SecondCues(cues) => {
+                    Some(cues.first().map(|cue| cue.text.clone()).unwrap_or_default())
+                }
+                _ => None,
+            })
+        };
+        world.run(0.2);
+        assert_eq!(world.player.text_at(world.position()), "One");
+        assert_eq!(line(&world), None);
+        world.run(0.6);
+        assert_eq!(line(&world).as_deref(), Some("Eins"));
+        world.send(Event::Seek(ms(31_000)));
+        world.until("playback", World::is_playing);
+        world.until("both subtitles after seeking", |world| {
+            world.position() >= ms(34_000) || line(world).as_deref() == Some("Zwei")
+        });
+        assert_eq!(line(&world).as_deref(), Some("Zwei"), "{}", world.story());
+        assert_eq!(world.player.text_at(world.position()), "Two\nZwei");
+        world.send(second(None));
+        assert_eq!(line(&world).as_deref(), Some(""));
+        assert_eq!(world.player.text_at(world.position()), "Two");
+    }
+}
+
+#[test]
+fn leaving_the_second_language_off_costs_no_extra_reads() {
+    let mut film = film(40).to_vec();
+    film.push(texts(&[(0, 3_000, "One")], "eng"));
+    film.push(texts(&[(30_000, 35_000, "Zwei")], "deu"));
+    for bytes in files(&film) {
+        let requests = |off| {
+            let mut stage = open(bytes.clone());
+            start(&mut stage);
+            stage.send(Input::Subtitle {
+                choice: Some(0),
+                delay: Time::ZERO,
+            });
+            if off {
+                stage.send(Input::SecondSubtitle {
+                    choice: None,
+                    delay: ms(-30_000),
+                });
+            }
+            stage.until("playback", playing);
+            stage.run(5.);
+            assert_eq!(texts_at(&stage, 1.), ["One"]);
+            stage
+                .requests
+                .iter()
+                .map(|(_, fetch)| fetch.range)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(requests(true), requests(false));
+    }
+}
+
+#[test]
 fn subtitles_are_there_before_they_are_shown() {
     let lines = [
         (1_000, 2_500, "One"),

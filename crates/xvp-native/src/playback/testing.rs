@@ -407,6 +407,7 @@ impl<F: Feed> Stage<F> {
                 | Input::Seek { .. }
                 | Input::Rate(_)
                 | Input::Select { .. }
+                | Input::SecondSubtitle { .. }
                 | Input::Subtitle { .. }
                 | Input::Prefer(_)
         );
@@ -611,7 +612,9 @@ impl<F: Feed> Stage<F> {
                 assert!(!output.ended, "{lane:?} ends twice");
                 (output.used, output.ended) = (true, true);
             }
-            Act::Cues { from, until, cues } => self.cues.push((from, until, cues)),
+            Act::Cues {
+                from, until, cues, ..
+            } => self.cues.push((from, until, cues)),
             Act::Tell(news) => {
                 if let News::Status(status) = news {
                     assert_ne!(self.status(), Some(status), "this is no news");

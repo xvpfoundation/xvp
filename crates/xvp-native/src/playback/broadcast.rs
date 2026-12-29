@@ -888,6 +888,7 @@ impl Feed for Broadcast {
             | Input::Tick
             | Input::Preview(None)
             | Input::Select { .. }
+            | Input::SecondSubtitle { .. }
             | Input::Subtitle { .. }
             | Input::Prefer(_)
             | Input::Responded { .. }

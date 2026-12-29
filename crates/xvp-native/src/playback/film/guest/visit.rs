@@ -62,7 +62,7 @@ pub struct Visit {
     chosen: [Option<usize>; 2],
     scrolls: Vec<Scroll>,
     /// Position of the chosen subtitles in the offer.
-    text: Option<usize>,
+    text: [Option<usize>; 2],
     /// How long the film is, as far as anybody knows, and what the application heard.
     length: Time,
     told: Time,
@@ -144,7 +144,7 @@ impl Visit {
             strands: Vec::new(),
             chosen: [None; 2],
             scrolls: Vec::new(),
-            text: None,
+            text: [None; 2],
             length,
             told: length,
             stated: end.is_some(),
@@ -210,6 +210,7 @@ impl Visit {
         Offer {
             pictures: qualities(&self.lists.lanes[0]),
             sounds: qualities(&self.lists.lanes[1]),
+            two_subtitles: true,
             subtitles: texts
                 .filter_map(|track| names::subtitle(&self.tracks[*track]))
                 .collect(),
@@ -258,9 +259,11 @@ impl Visit {
     }
 
     /// The subtitles that the viewer wants, if there are such.
-    fn reads(&self, wishes: &Wishes) -> Option<usize> {
+    fn reads(&self, wishes: &Wishes) -> [Option<usize>; 2] {
         let texts = &self.lists.texts;
-        wishes.subtitle.filter(|choice| *choice < texts.len())
+        wishes
+            .subtitle
+            .map(|track| track.filter(|choice| *choice < texts.len()))
     }
 
     /// The tracks that the reader should give. Another language or other subtitles are here
@@ -285,8 +288,13 @@ impl Visit {
             self.strands.push(strand);
         }
         let line = if self.nearby { LINE } else { Time::ZERO };
-        let lead = line + wishes.delay.min(LEAD).max(Time::ZERO);
-        let lead = self.text.map_or(Time::ZERO, |_| lead);
+        let lead = self
+            .text
+            .iter()
+            .zip(wishes.delay)
+            .filter_map(|(text, delay)| text.map(|_| line + delay.min(LEAD).max(Time::ZERO)))
+            .max()
+            .unwrap_or_default();
         let from = (to - lead).max(Time::ZERO);
         for scroll in &mut self.scrolls {
             scroll.restart(from);
@@ -466,13 +474,15 @@ impl Visit {
     /// The viewer wants these subtitles, or none.
     pub fn read_texts(&mut self, wishes: &Wishes, desk: &Desk, out: &mut Outbox) {
         self.text = self.reads(wishes);
-        let from = (self.position - wishes.delay).max(Time::ZERO);
         for scroll in &mut self.scrolls {
             scroll.told = false;
         }
         // Those that come later than before can be some that nobody read.
-        let lacks = self.text.is_some_and(|text| self.scrolls[text].from > from);
-        if lacks && wishes.delay > Time::ZERO {
+        let lacks = self.text.iter().zip(wishes.delay).any(|(text, delay)| {
+            let from = (self.position - delay).max(Time::ZERO);
+            delay > Time::ZERO && text.is_some_and(|text| self.scrolls[text].from > from)
+        });
+        if lacks {
             self.run(false, out);
             self.jump(self.position, wishes, desk, out);
         }
@@ -654,18 +664,27 @@ impl Visit {
 
     /// Give the player the chosen subtitles, if there are new ones.
     fn show_texts(&mut self, wishes: &Wishes, out: &mut Outbox) {
-        let at = self.position - wishes.delay;
+        let delay = self
+            .text
+            .iter()
+            .zip(wishes.delay)
+            .filter_map(|(text, delay)| text.map(|_| delay))
+            .max()
+            .unwrap_or_default();
         let known = if self.is_done() {
             self.length
         } else {
             self.front
         };
         for scroll in &mut self.scrolls {
-            scroll.release(at - PAST);
+            scroll.release(self.position - delay - PAST);
         }
-        let chosen = self.text.and_then(|text| self.scrolls.get_mut(text));
-        if let Some(act) = chosen.and_then(|scroll| scroll.show(at, known)) {
-            out.push(act);
+        for (slot, text) in self.text.iter().enumerate() {
+            let at = self.position - wishes.delay[slot];
+            let chosen = text.and_then(|text| self.scrolls.get_mut(text));
+            if let Some(act) = chosen.and_then(|scroll| scroll.show(at, known, slot == 1)) {
+                out.push(act);
+            }
         }
     }
 

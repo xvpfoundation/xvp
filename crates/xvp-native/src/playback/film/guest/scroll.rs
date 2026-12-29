@@ -144,7 +144,7 @@ impl Scroll {
 
     /// What the player should know about them at a moment, if that is new. The reader came
     /// by everything until `known`.
-    pub fn show(&mut self, at: Time, known: Time) -> Option<Act> {
+    pub fn show(&mut self, at: Time, known: Time, second: bool) -> Option<Act> {
         self.unpack(at);
         let known = known.max(self.from);
         // It is on the screen for as long as nobody says that it goes.
@@ -161,6 +161,7 @@ impl Scroll {
         let ends = cues.iter().filter_map(|cue| Time::from_seconds(cue.end));
         self.until = ends.fold(known, Time::max);
         Some(Act::Cues {
+            second,
             from: self.from,
             until: self.until,
             cues: Some(cues),

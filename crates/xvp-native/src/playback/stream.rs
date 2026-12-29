@@ -1000,7 +1000,12 @@ impl Stream {
         if let Some(inside) = self.inside {
             let (from, until) = (-Time::MAX, Time::MAX);
             let cues = Some(self.captions.cues(inside));
-            out.push(Act::Cues { from, until, cues });
+            out.push(Act::Cues {
+                second: false,
+                from,
+                until,
+                cues,
+            });
         }
     }
 
@@ -1029,7 +1034,12 @@ impl Stream {
                 self.subtitles = list;
                 self.news = true;
             }
-            Command::Cues { from, until, cues } => out.push(Act::Cues { from, until, cues }),
+            Command::Cues { from, until, cues } => out.push(Act::Cues {
+                second: false,
+                from,
+                until,
+                cues,
+            }),
             Command::Timeline {
                 start,
                 end,
@@ -1401,6 +1411,7 @@ impl Stream {
             pictures,
             sounds,
             subtitles: self.subtitles.clone(),
+            two_subtitles: false,
             missing: Vec::new(),
         })));
     }
@@ -1476,6 +1487,7 @@ impl Feed for Stream {
                     self.say(Event::Select { track, quality }, now, out);
                 }
             }
+            Input::SecondSubtitle { .. } => {}
             Input::Subtitle { choice, delay } => {
                 let chosen = choice.and_then(|choice| self.subtitles.get(choice));
                 self.inside = chosen.and_then(|subtitle| subtitle.inside);

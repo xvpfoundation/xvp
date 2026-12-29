@@ -83,8 +83,8 @@ struct Wishes {
     reserve: Time,
     /// Positions in the offer, for each output.
     choices: [Option<usize>; 2],
-    subtitle: Option<usize>,
-    delay: Time,
+    subtitle: [Option<usize>; 2],
+    delay: [Time; 2],
     preferences: Preferences,
 }
 
@@ -194,8 +194,8 @@ impl Film {
                 rate: 1.,
                 reserve: Time::ZERO,
                 choices: [None; 2],
-                subtitle: None,
-                delay: Time::ZERO,
+                subtitle: [None; 2],
+                delay: [Time::ZERO; 2],
                 preferences: Preferences::default(),
             },
             preview: None,
@@ -316,10 +316,16 @@ impl Film {
                     playing.select(lane, wishes, reads, out);
                 }
             }
-            Input::Subtitle { choice, delay } => {
-                (wishes.subtitle, wishes.delay) = (choice, delay);
+            Input::Subtitle { choice, delay } | Input::SecondSubtitle { choice, delay } => {
+                let slot = usize::from(matches!(input, Input::SecondSubtitle { .. }));
+                if wishes.subtitle[slot] == choice
+                    && (choice.is_none() || wishes.delay[slot] == delay)
+                {
+                    return Ok(());
+                }
+                (wishes.subtitle[slot], wishes.delay[slot]) = (choice, delay);
                 if let Some(playing) = playing {
-                    playing.read_texts(wishes, out);
+                    playing.select_text(slot, wishes, out);
                 }
             }
             Input::Preview(at) => match &mut playing {

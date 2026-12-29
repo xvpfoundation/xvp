@@ -84,6 +84,7 @@ impl Texts {
         reads: &mut Reads,
         until: Time,
         at: Time,
+        second: bool,
         out: &mut Outbox,
     ) -> Option<Act> {
         self.reel.look(file, reads, until);
@@ -119,6 +120,7 @@ impl Texts {
             .filter_map(|cue| Time::from_seconds(cue.end));
         self.told = ends.fold(known, Time::max);
         Some(Act::Cues {
+            second,
             from: self.from,
             until: self.told,
             cues: Some(self.cues.clone()),

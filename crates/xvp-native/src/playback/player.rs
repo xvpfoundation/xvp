@@ -190,7 +190,7 @@ pub struct Player {
     orders: VecDeque<Order>,
     outputs: [Output; 2],
     choices: Choices,
-    cues: Cues,
+    cues: [Cues; 2],
     timeline: Option<Timeline>,
     /// What a player before this one knew about the connection.
     expected: Throughput,
@@ -314,7 +314,7 @@ impl Player {
             orders: VecDeque::new(),
             outputs: Lane::ALL.map(Output::new),
             choices: Choices::default(),
-            cues: Cues::default(),
+            cues: Default::default(),
             timeline: None,
             expected: Throughput::default(),
             reserve: Time::ZERO,
@@ -494,15 +494,18 @@ impl Player {
         if !self.draws() {
             return Vec::new();
         }
-        let cues = self.cues.list(at - self.choices.delay).into_iter();
+        let cues = self.cues[0].list(at - self.choices.delay[0]).into_iter();
         cues.filter_map(|cue| cue.picture).collect()
     }
 
     /// Text for a picture that the system shows without a view for subtitles.
     pub fn text_at(&self, at: Time) -> String {
-        let cues = self.cues.list(at - self.choices.delay);
-        let text = cues.iter().filter(|cue| cue.picture.is_none());
-        text.map(|cue| cue.text.as_str())
+        self.cues
+            .iter()
+            .zip(self.choices.delay)
+            .flat_map(|(cues, delay)| cues.list(at - delay))
+            .filter(|cue| cue.picture.is_none())
+            .map(|cue| cue.text)
             .collect::<Vec<_>>()
             .join("\n")
     }
@@ -717,8 +720,11 @@ impl Player {
         });
         let end = self.timeline.filter(|timeline| !timeline.live);
         let end = end.map(|timeline| timeline.end);
-        let delay = self.choices.delay;
-        let text = self.cues.next(position - delay).map(|at| at + delay);
+        let text = self
+            .cues
+            .iter()
+            .zip(self.choices.delay)
+            .filter_map(|(cues, delay)| cues.next(position - delay).map(|at| at + delay));
         let all = run_out.chain(end).chain(text).chain(self.next_break());
         all.filter(|at| *at > position).min()
     }
@@ -772,15 +778,15 @@ impl Player {
                     self.tell(Input::Select { lane, choice });
                 }
             }
-            Event::Subtitle { choice, delay } => {
-                let before = self.choices.text();
-                if self.choices.read(choice) {
-                    self.choices.delay = delay;
-                    if before != choice {
-                        self.cues.clear();
+            Event::Subtitle { choice, delay } | Event::SecondSubtitle { choice, delay } => {
+                let slot = usize::from(matches!(event, Event::SecondSubtitle { .. }));
+                if choice.is_some() && self.choices.text(1 - slot) == choice {
+                    if slot == 1 {
+                        return;
                     }
-                    self.tell(Input::Subtitle { choice, delay });
+                    self.choose_text(1, None, self.choices.delay[1]);
                 }
+                self.choose_text(slot, choice, delay);
             }
             Event::Preview(at) => {
                 if self.show.is_some() {
@@ -1075,7 +1081,7 @@ impl Player {
         (self.go, self.primed, self.begun) = (false, false, false);
         self.starved = None;
         self.timeline = None;
-        self.cues.clear();
+        self.cues.iter_mut().for_each(Cues::clear);
         self.limit = Some(self.now + self.session.open_timeout());
         self.prefer();
         self.tell(Input::Rate(self.rate));
@@ -1320,8 +1326,13 @@ impl Player {
             Act::Run => self.go = true,
             Act::Hold => self.go = false,
             Act::End(lane) => self.outputs[index(lane)].ended = true,
-            Act::Cues { from, until, cues } => {
-                self.cues.add(from..until, cues.unwrap_or_default());
+            Act::Cues {
+                second,
+                from,
+                until,
+                cues,
+            } => {
+                self.cues[usize::from(second)].add(from..until, cues.unwrap_or_default());
             }
             Act::Tell(news) => self.hear(news),
             Act::Is(kind) => {
@@ -1407,9 +1418,10 @@ impl Player {
                         self.tell(Input::Select { lane, choice });
                     }
                 }
-                if let choice @ Some(_) = self.choices.text() {
-                    let delay = self.choices.delay;
-                    self.tell(Input::Subtitle { choice, delay });
+                for slot in 0..2 {
+                    if let choice @ Some(_) = self.choices.text(slot) {
+                        self.choose_text(slot, choice, self.choices.delay[slot]);
+                    }
                 }
             }
             _ => (),
@@ -1609,10 +1621,31 @@ impl Player {
         }
         self.tell_status(self.current());
         self.settle_second();
-        if self.placed
-            && let Some(cues) = self.cues.show(self.position - self.choices.delay)
-        {
-            self.inform(News::Cues(cues));
+        if self.placed {
+            for (slot, delay) in self.choices.delay.into_iter().enumerate() {
+                if let Some(cues) = self.cues[slot].show(self.position - delay) {
+                    self.inform(if slot == 0 {
+                        News::Cues(cues)
+                    } else {
+                        News::SecondCues(cues)
+                    });
+                }
+            }
+        }
+    }
+
+    fn choose_text(&mut self, slot: usize, choice: Option<usize>, delay: Time) {
+        let before = self.choices.text(slot);
+        if self.choices.read(slot, choice) {
+            self.choices.delay[slot] = delay;
+            if before != choice {
+                self.cues[slot].clear();
+            }
+            self.tell(if slot == 0 {
+                Input::Subtitle { choice, delay }
+            } else {
+                Input::SecondSubtitle { choice, delay }
+            });
         }
     }
 

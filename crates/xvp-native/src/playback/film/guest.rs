@@ -161,8 +161,9 @@ impl Guest {
                     visit.select(lane, wishes, desk, out);
                 }
             }
-            Input::Subtitle { choice, delay } => {
-                (wishes.subtitle, wishes.delay) = (choice, delay);
+            Input::Subtitle { choice, delay } | Input::SecondSubtitle { choice, delay } => {
+                let slot = usize::from(matches!(input, Input::SecondSubtitle { .. }));
+                (wishes.subtitle[slot], wishes.delay[slot]) = (choice, delay);
                 if let Some((visit, desk)) = playing {
                     visit.read_texts(wishes, desk, out);
                 }
