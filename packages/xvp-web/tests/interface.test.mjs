@@ -13,6 +13,7 @@ const { bufferTrack } = await load('buffer')
 const { clock } = await load('clock')
 const { Edge } = await load('edge')
 const { readCues } = await load('cues')
+const { press } = await load('keys')
 const { Level } = await load('level')
 const { Pictures } = await load('pictures')
 const { fitting, heights, nameOf } = await load('media')
@@ -356,4 +357,50 @@ test('only a stream with enough of its past has a timeline', () => {
   camera.note(5, undefined, 0)
   assert.equal(camera.late(5, 60000), false)
   assert.equal(camera.range(60000), undefined)
+})
+
+/** What the player does for a key of a layout, such as `mute`, or `jump 1`. */
+function pressed(code, key, shiftKey = false) {
+  const done = []
+  const get = (_, name) => (value) => done.push(value === undefined ? name : `${name} ${value}`)
+  const event = { code, key, shiftKey, composedPath: () => [], preventDefault() {} }
+  press(event, new Proxy({}, { get }))
+  return done.join()
+}
+
+test('a key that types a Latin letter or a sign does what it types', () => {
+  // AZERTY
+  assert.equal(pressed('KeyM', '?', true), 'shortcuts')
+  assert.equal(pressed('KeyM', ','), 'frame -1')
+  assert.equal(pressed('Semicolon', 'm'), 'mute')
+  assert.equal(pressed('Semicolon', 'M', true), 'mute')
+  // Dvorak
+  assert.equal(pressed('KeyI', 'c'), 'captions')
+  assert.equal(pressed('KeyV', 'k'), 'toggle')
+  assert.equal(pressed('KeyV', 'K', true), 'toggle')
+  assert.equal(pressed('KeyK', 't'), '')
+  // Bépo
+  assert.equal(pressed('KeyF', 'e'), '')
+  assert.equal(pressed('KeyN', "'"), '')
+})
+
+test('a key that types another script goes by its place', () => {
+  // Russian
+  assert.equal(pressed('KeyK', 'л'), 'toggle')
+  assert.equal(pressed('KeyC', 'С', true), 'captions')
+  // Arabic, where one key types two letters
+  assert.equal(pressed('KeyM', 'ة'), 'mute')
+  assert.equal(pressed('KeyF', 'ب'), 'fullscreen')
+  assert.equal(pressed('KeyB', 'لا'), '')
+  // While an input method writes
+  assert.equal(pressed('KeyC', 'Process'), 'captions')
+})
+
+test('the digits jump by their place in every layout', () => {
+  assert.equal(pressed('Digit1', '&'), 'jump 1')
+  assert.equal(pressed('Digit2', 'é'), 'jump 2')
+  assert.equal(pressed('Digit1', '1', true), 'jump 1')
+  assert.equal(pressed('Digit3', '٣'), 'jump 3')
+  assert.equal(pressed('Numpad5', '5'), 'jump 5')
+  assert.equal(pressed('Digit1', '!', true), '')
 })

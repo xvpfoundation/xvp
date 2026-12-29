@@ -61,9 +61,13 @@ function taken(event: KeyboardEvent, key: string) {
 /** Act on a key. Returns whether it was one of the player's. */
 export function press(event: KeyboardEvent, act: Commands, slider?: 'seek' | 'volume') {
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return false
-  // Letters and digits go by their place, so that they work in every layout.
-  const [, sign] = /^(?:Key|Digit|Numpad)(\w)$/.exec(event.code) ?? []
-  let key = sign && !(event.shiftKey && /\d/.test(sign)) ? sign.toLowerCase() : event.key
+  // Digits go by their place, because AZERTY types them only with Shift.
+  const digit = event.shiftKey ? undefined : /^(?:Digit|Numpad)(\d)$/.exec(event.code)?.[1]
+  // A Latin letter or a sign is what it types. Letters of other scripts go by their place.
+  const letter = /^[!-~\p{Script=Latin}]$/u.test(event.key)
+    ? event.key
+    : /^Key(\w)$/.exec(event.code)?.[1]
+  let key = digit ?? letter?.toLowerCase() ?? event.key
   // On a slider every arrow moves that slider.
   if (slider === 'seek') key = { ArrowUp: 'ArrowRight', ArrowDown: 'ArrowLeft' }[key] ?? key
   if (slider === 'volume') key = { ArrowRight: 'ArrowUp', ArrowLeft: 'ArrowDown' }[key] ?? key
