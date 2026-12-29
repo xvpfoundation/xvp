@@ -403,3 +403,273 @@ fn a_newer_manifest_keeps_the_places_of_the_subtitles() {
     let names: Vec<_> = all.list().into_iter().map(|track| track.label).collect();
     assert_eq!(names, ["a", "b", "a", "c"]);
 }
+
+fn other(track: Option<usize>) -> Event<'static> {
+    Event::SecondSubtitle {
+        track,
+        delay: Time::ZERO,
+    }
+}
+
+fn languages(uri: &str) -> &'static str {
+    let extra = format!(
+        r#"#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="text",NAME="Français",LANGUAGE="fr",URI="{uri}""#
+    );
+    subtitled(&format!("{extra}\n"))
+}
+
+fn pair(network: impl FnMut(&str, u32) -> Result<u64, Failure> + 'static) -> Host {
+    let mut host = hls(network);
+    host.source = languages("fr/list").into();
+    host.files
+        .insert("fr/list".to_owned(), host.files["text/list"].clone());
+    for n in 1..=LENGTH / SEGMENT {
+        let french = line(&host, n).replace("Line", "Ligne");
+        host.files.insert(format!("fr/{n}.vtt"), french);
+    }
+    host.send(choose(Some(0)));
+    host.send(other(Some(1)));
+    host
+}
+
+fn received(host: &Host, second: bool) -> Vec<(Time, Time, Option<&str>)> {
+    host.commands
+        .iter()
+        .filter_map(|command| {
+            let Command::Cues {
+                from,
+                until,
+                cues,
+                second: slot,
+            } = command
+            else {
+                return None;
+            };
+            (*slot == second).then(|| {
+                (
+                    *from,
+                    *until,
+                    cues.as_ref().map(|lines| {
+                        assert_eq!(lines.len(), 1);
+                        lines[0].text.as_str()
+                    }),
+                )
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn refusing_one_playlist_leaves_the_other_playing() {
+    for second in [false, true] {
+        let refused = if second { "fr/list" } else { "text/list" };
+        let mut host = pair(move |path, _| {
+            if path != refused {
+                Ok(20_000)
+            } else if second {
+                Err(Failure::Damaged)
+            } else {
+                Err(Failure::Status(403))
+            }
+        });
+        host.play();
+        assert_eq!(host.error, None);
+        assert_eq!(host.pictures().len(), 10);
+        assert_eq!(host.tries[refused], if second { 3 } else { 1 });
+        assert_eq!(received(&host, second), [(Time::ZERO, Time::MAX, None)]);
+        let good = received(&host, !second);
+        assert_eq!(good.len(), 10);
+        assert_eq!(good[9].2, Some(if second { "Line 10" } else { "Ligne 10" }));
+    }
+}
+
+#[test]
+fn separate_retries_deliver_each_line_once_and_only_to_its_language() {
+    let mut host = pair(|path, attempt| match (path, attempt) {
+        ("fr/list", 1) | ("text/2.vtt", 1) => Err(Failure::Lost),
+        ("fr/4.vtt", 1) => Err(Failure::Damaged),
+        ("fr/6.vtt", _) => Err(Failure::Status(404)),
+        _ => Ok(20_000),
+    });
+    host.play();
+    assert_eq!(host.error, None);
+    for path in ["fr/list", "text/2.vtt", "fr/4.vtt"] {
+        assert_eq!(host.tries[path], 2, "{path}");
+    }
+    let primary = received(&host, false);
+    let secondary = received(&host, true);
+    assert_eq!((primary.len(), secondary.len()), (10, 10));
+    for (i, (a, b)) in primary.iter().zip(secondary).enumerate() {
+        let n = i + 1;
+        assert_eq!((a.0, a.1), (b.0, b.1));
+        assert_eq!(a.2.unwrap(), format!("Line {n}"));
+        assert_eq!(b.2, (n != 6).then(|| format!("Ligne {n}")).as_deref());
+    }
+}
+
+#[test]
+fn canceled_playlist_and_segment_replies_cannot_replace_the_new_reader() {
+    for slow in ["fr/list", "fr/1.vtt"] {
+        let mut host = pair(move |path, n| Ok(if path == slow && n == 1 { 1 } else { 20_000 }));
+        host.open();
+        host.until(|h| h.tries.contains_key(slow));
+        let id = *host
+            .kept
+            .iter()
+            .find(|(_, (path, _))| path == slow)
+            .unwrap()
+            .0;
+        host.send(other(None));
+        assert!(host.commands.contains(&Command::Cancel(id)));
+        host.send(other(Some(1)));
+        host.until(|h| h.tries.get(slow) == Some(&2));
+        if slow == "fr/list" {
+            host.send(Event::Failed {
+                id,
+                failure: Failure::Status(404),
+            });
+        } else {
+            let body = line(&host, 1);
+            host.send(Event::Body {
+                id,
+                body: body.as_bytes(),
+                address: "https://media.test/film/fr/1.vtt",
+            });
+        }
+        host.send(Event::Play);
+        host.until(Host::over);
+        assert_eq!(host.error, None);
+        assert_eq!(host.tries["text/list"], 1);
+        assert_eq!(received(&host, false).len(), 10);
+        let second = received(&host, true);
+        assert_eq!(second.len(), 10);
+        assert_eq!(second[0].2, Some("Ligne 1"));
+    }
+}
+
+#[test]
+fn dash_documents_and_segments_follow_independent_delays() {
+    let mut host = Host::new(|_, _| Ok(20_000));
+    let tracks = r#"<AdaptationSet mimeType="text/vtt" lang="en"><Representation>
+        <SegmentTemplate duration="2" media="en/$Number$.vtt"/>
+        </Representation></AdaptationSet>
+        <AdaptationSet mimeType="application/ttml+xml" lang="fr"><Representation>
+        <SegmentTemplate duration="2" media="fr/$Number$.xml"/>
+        </Representation></AdaptationSet></Period>"#;
+    host.source = manifest().replace("</Period>", tracks).into();
+    for n in 1..=10 {
+        let start = 2 * (n - 1);
+        host.files.insert(
+            format!("en/{n}.vtt"),
+            format!(
+                "WEBVTT\n\n00:{start:02}.000 --> 00:{:02}.000\nLine {n}\n",
+                start + 1
+            ),
+        );
+        host.files.insert(
+            format!("fr/{n}.xml"),
+            format!(r#"<tt><body><p begin="{start}s" dur="1s">Ligne {n}</p></body></tt>"#),
+        );
+    }
+    host.open();
+    host.seek(ms(9_000));
+    host.send(choose(Some(0)));
+    host.send(Event::SecondSubtitle {
+        track: Some(1),
+        delay: ms(4_000),
+    });
+    host.until(|h| h.cues.len() >= 6 || h.over());
+    assert_eq!(host.error, None);
+    assert_eq!(
+        received(&host, false)[0],
+        (ms(8_000), ms(10_000), Some("Line 5"))
+    );
+    assert_eq!(
+        received(&host, true)[0],
+        (ms(4_000), ms(6_000), Some("Ligne 3"))
+    );
+}
+
+#[test]
+fn a_live_playlist_tries_again_without_interrupting_the_other() {
+    let mut host = live::service(live::Kind::Hls, |path, n| match (path, n) {
+        ("text/fr", 1 | 4) => Err(Failure::Status(403)),
+        _ => Ok(20_000),
+    });
+    host.files
+        .insert("film".to_owned(), languages("text/fr").to_owned());
+    host.send(choose(Some(0)));
+    host.send(other(Some(1)));
+    host.open();
+    host.send(Event::Play);
+    host.until(|h| h.now >= 29_000);
+    assert_eq!(host.tries["text/fr"], 1);
+    assert_eq!(received(&host, true), [(Time::ZERO, Time::MAX, None)]);
+    let first = received(&host, false).len();
+    assert!(first > 10);
+    host.until(Host::over);
+    assert_eq!(host.error, None);
+    assert!(host.tries["text/fr"] > 4);
+    let primary = received(&host, false);
+    let secondary = received(&host, true);
+    assert!(primary.len() > first);
+    assert!(secondary.len() > 1);
+    assert!(secondary[1..].iter().all(|s| s.2.is_some()));
+    assert_eq!(secondary.last(), primary.last());
+}
+
+#[test]
+fn both_live_languages_follow_the_picture_to_its_next_server() {
+    let mut slow = 2;
+    let mut host = live::service(live::Kind::Hls, move |path, _| {
+        if path.ends_with(".vtt") && slow > 0 {
+            slow -= 1;
+            return Ok(1);
+        }
+        Ok(20_000)
+    });
+    let names = ["one", "two"];
+    let mut master = routes::on(master(), &names);
+    for server in names {
+        let path = format!("PATHWAY-ID=\"{server}\"");
+        let tracks = format!(
+            r#"#EXTM3U
+#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="{server}",NAME="English",LANGUAGE="en",URI="https://{server}{ROOT}text/list"
+#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="{server}",NAME="Français",LANGUAGE="fr",URI="https://{server}{ROOT}text/fr""#
+        );
+        master = master
+            .replace(&path, &format!("{path},SUBTITLES=\"{server}\""))
+            .replace("#EXTM3U", &tracks);
+    }
+    host.files.insert("film".to_owned(), master);
+    host.send(choose(Some(0)));
+    host.send(other(Some(1)));
+    host.open();
+    host.send(Event::Play);
+    host.until(|h| h.kept.values().filter(|(p, _)| p.ends_with(".vtt")).count() == 2);
+    let waiting: Vec<_> = host
+        .kept
+        .iter()
+        .filter_map(|(&id, (path, _))| path.ends_with(".vtt").then_some(id))
+        .collect();
+    host.trouble = Box::new(|server, _, _| (server == "one").then_some(Failure::Status(403)));
+    host.until(|h| h.now >= 10_000 || h.over());
+    assert_eq!(host.error, None);
+    for id in waiting {
+        assert!(host.commands.contains(&Command::Cancel(id)));
+    }
+    let fetches = host.commands.iter().filter_map(|command| match command {
+        Command::Fetch { from, .. } if from.path.contains("/text/") => Some(from.path.as_str()),
+        _ => None,
+    });
+    let mut moved = fetches.skip_while(|path| !path.starts_with("https://two."));
+    assert!(moved.next().is_some());
+    for path in moved {
+        assert!(path.starts_with("https://two."), "{path}");
+    }
+    for second in [false, true] {
+        let lines = received(&host, second);
+        assert!(!lines.is_empty());
+        assert!(lines.iter().all(|s| s.2.is_some()));
+    }
+}
