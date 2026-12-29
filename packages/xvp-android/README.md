@@ -179,6 +179,8 @@ player.selectVideo(null) // the player chooses the quality again
 
 A track also says whether a machine made it (`isMachineGenerated`) and whether it is a translation (`isTranslation`), if an HLS stream tells. `displayName` and the menus of the controls show both.
 
+To show two languages in a film, choose the first with `player.selectSubtitles(track)`. Pick another text track from `player.availableSecondSubtitles()` and pass it to `player.selectSecondSubtitles(track)`. The second language lasts for this item. Pass `null` to turn it off and keep the first language.
+
 Subtitles can also come in files of their own. Open up to 2 MiB of text (such as SRT, WebVTT, ASS or TTML) or 32 MiB of Blu-ray subtitles (`.sup`):
 
 ```kotlin

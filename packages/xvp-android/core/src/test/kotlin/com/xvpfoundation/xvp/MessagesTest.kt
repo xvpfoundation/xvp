@@ -76,6 +76,14 @@ class MessagesTest {
     }
 
     @Test
+    fun aFilmOffersTwoSubtitleTracks() {
+        val message = parts[2].getValue("offer").copyOf()
+        message[0] = 30
+        val offer = assertIs<News.Offer>(news.getValue("offer"))
+        assertEquals(offer.copy(twoSubtitles = true), News.decode(message))
+    }
+
+    @Test
     fun aDamagedMessageMeansNothing() {
         // Each one is an error in the log.
         withLogger({ _, _, _ -> }) {

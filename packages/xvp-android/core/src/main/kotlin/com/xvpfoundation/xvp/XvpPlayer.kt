@@ -228,6 +228,9 @@ public class XvpPlayer internal constructor(internal val core: PlayerCore) : Aut
      */
     public fun selectSubtitles(track: Track.Subtitles?): Unit = core.selectSubtitles(track)
 
+    /** Text tracks of this film and subtitle files that can play alongside the current subtitles. */
+    public fun availableSecondSubtitles(): List<Track.Subtitles> = core.availableSecondSubtitles()
+
     /** Shows a second language as well, for learners. Null removes it. Ends with the item. */
     public fun selectSecondSubtitles(track: Track.Subtitles?): Unit = core.selectSecondSubtitles(track)
 

@@ -290,6 +290,7 @@ internal sealed interface News {
         val sounds: List<Quality>,
         val subtitles: List<Subtitle>,
         val missing: List<Quality> = emptyList(),
+        val twoSubtitles: Boolean = false,
     ) : News
 
     /** This is chosen now, by its place in the [Offer]. */
@@ -868,13 +869,14 @@ private class MessageReader(message: ByteArray) {
             2 -> News.Cancel(item, id = int())
             3 -> News.Status(item, number = int(), phase = choice(), attempt = int())
             4 -> News.Timeline(item, start = time(), end = time(), isLive = flag(), distance = time())
-            5 ->
+            5, 30 ->
                 News.Offer(
                     item,
                     pictures = list { quality() },
                     sounds = list { quality() },
                     subtitles = list { subtitle() },
                     missing = list { quality() },
+                    twoSubtitles = kind == 30,
                 )
             6 -> News.Chosen(item, lane = choice(), choice = int())
             7 -> News.Cues(item, cues = list { cue() })

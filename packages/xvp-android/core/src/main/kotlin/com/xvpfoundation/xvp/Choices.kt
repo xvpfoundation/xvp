@@ -79,6 +79,7 @@ internal class Choices(before: Choices? = null) {
 
     fun hear(news: News.SubtitlesOn) {
         text = offered.subtitles(news.choice)
+        if (text?.id == second?.id) second = null
         if (text?.id == subtitles?.id) isTextOnItsWay = false
     }
 
@@ -99,7 +100,7 @@ internal class Choices(before: Choices? = null) {
     private val currentAudio: Track.Audio?
         get() = (audio?.takeIf { isAudioOnItsWay }?.let(offered::same) ?: sound).takeIf { it in audible }
 
-    private val currentSubtitles: Track.Subtitles?
+    val currentSubtitles: Track.Subtitles?
         get() =
             subtitles?.takeIf { isTextOnItsWay }?.let(offered::same)
                 ?: text?.takeIf { !hidesSubtitles || it.isForced }

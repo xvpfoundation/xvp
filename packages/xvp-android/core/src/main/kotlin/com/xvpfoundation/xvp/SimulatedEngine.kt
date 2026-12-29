@@ -753,7 +753,14 @@ public class SimulatedEngine(
                 with(what.tracks) {
                     // Here each of them can be the second one, so a test needs no files for that.
                     val inside = subtitles.size
-                    Offered(video, audio = audio, subtitles = subtitles(), inside = inside, unsupported = unsupported, second = 0)
+                    Offered(
+                        video,
+                        audio = audio,
+                        subtitles = subtitles(),
+                        inside = inside,
+                        unsupported = unsupported,
+                        second = subtitles.indices.toSet(),
+                    )
                 }
             } ?: super.tracks(news)
 

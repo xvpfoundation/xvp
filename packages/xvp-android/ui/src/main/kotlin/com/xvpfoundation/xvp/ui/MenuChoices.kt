@@ -97,9 +97,20 @@ internal class MenuChoices(
         val current = tracks.currentSubtitles?.takeIf { !it.isForced }
         val off = Choice(context.getString(R.string.xvp_off), current == null) { player.selectSubtitles(null) }
         val all = tracks.subtitles.filter { !it.isForced }
-        return listOf(off) +
-            all.map { Choice(name(it), it.id == current?.id) { player.selectSubtitles(it) } } +
-            listOfNotNull(look())
+        val second = if (current == null) emptyList() else player.availableSecondSubtitles()
+        return buildList {
+            add(off)
+            all.forEach { track -> add(Choice(name(track), track.id == current?.id) { player.selectSubtitles(track) }) }
+            if (second.isNotEmpty()) {
+                val label = context.getString(R.string.xvp_second_language)
+                val chosen = tracks.secondSubtitles
+                add(Choice("$label · ${off.text}", chosen == null) { player.selectSecondSubtitles(null) })
+                second.forEach { track ->
+                    add(Choice("$label · ${name(track)}", track.id == chosen?.id) { player.selectSecondSubtitles(track) })
+                }
+            }
+            look()?.let { add(it) }
+        }
     }
 
     /** How subtitles look is chosen once for all apps, in the settings of Android. Null if they have no such page. */

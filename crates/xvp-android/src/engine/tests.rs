@@ -345,6 +345,8 @@ impl Desk {
     }
 }
 
+const FILM_OFFER: u8 = 30;
+
 const LOADING: u8 = 0;
 const PAUSED: u8 = 1;
 const PLAYING: u8 = 2;
@@ -367,7 +369,7 @@ fn a_file_plays_from_its_beginning_to_its_end() {
     // Kotlin knows how large the picture is, and what there is to choose from.
     let picture = wire::Message::Picture(shape).write(1);
     assert_eq!(desk.told.iter().filter(|it| **it == picture).count(), 1);
-    assert_eq!(desk.heard(1, 5).len(), 1);
+    assert_eq!(desk.heard(1, FILM_OFFER).len(), 1);
     assert_eq!(desk.texts(1), [None]);
     let end = nanos(desk.heard(1, 4).last().unwrap()[8..16].try_into().unwrap());
     assert!(end > ms(3900) && end < ms(4100), "{end:?}");
@@ -424,7 +426,7 @@ fn kotlin_hears_what_nothing_here_decodes() {
     desk.send(Command::Open(Box::new(opening(2, "file:///Clip.mp4"))));
     desk.run(100);
     assert!(desk.is_ready(2, 2) && desk.heard(2, 15).is_empty());
-    let offer = words(desk.heard(2, 5)[0]);
+    let offer = words(desk.heard(2, FILM_OFFER)[0]);
     assert!(offer.contains("audio/mp4; codecs=\"mp4a."), "{offer}");
 }
 
@@ -947,6 +949,40 @@ fn a_part_repeats_until_somebody_ends_that() {
 }
 
 #[test]
+fn both_languages_in_one_film_reach_the_view() {
+    for name in ["Bilingual.mkv", "Bilingual.mp4"] {
+        let mut desk = Desk::new();
+        let address = format!("file:///{name}");
+        desk.files.insert(address.clone(), file(name));
+        desk.send(Command::Open(Box::new(opening(1, &address))));
+        assert_eq!(desk.heard(1, FILM_OFFER).len(), 1);
+        let both = |second| Command::Subtitles {
+            choice: Some(Some(0)),
+            second,
+            delay: Time::ZERO,
+        };
+        let shown = |desk: &Desk| {
+            let cues = desk.heard(1, 7);
+            String::from_utf8_lossy(cues.last().unwrap()).into_owned()
+        };
+        desk.send(both(Some(1)));
+        desk.run(200);
+        let cues = shown(&desk);
+        assert!(cues.contains("One") && cues.contains("Eins"), "{cues:?}");
+        desk.send(Command::Seek {
+            number: 2,
+            to: ms(3500),
+        });
+        desk.run(200);
+        let cues = shown(&desk);
+        assert!(cues.contains("Two") && cues.contains("Zwei"), "{cues:?}");
+        desk.send(both(None));
+        let cues = shown(&desk);
+        assert!(cues.contains("Two") && !cues.contains("Zwei"), "{cues:?}");
+    }
+}
+
+#[test]
 fn files_with_subtitles_stand_behind_those_of_the_film() {
     let script = |name: &str, language: &str| Script {
         address: format!("https://example.com/{name}.srt"),
@@ -1164,10 +1200,10 @@ fn a_viewer_brings_a_file_with_subtitles_while_the_film_plays() {
         ..opening(1, "file:///Tracks.mkv")
     })));
     desk.send(Command::Script(script.clone()));
-    assert_eq!(desk.heard(1, 5).len(), 0);
+    assert_eq!(desk.heard(1, FILM_OFFER).len(), 0);
     desk.is_offline = false;
     desk.run(500);
-    assert_eq!(desk.heard(1, 5).len(), 1);
+    assert_eq!(desk.heard(1, FILM_OFFER).len(), 1);
     desk.send(choice(1));
     assert_eq!(desk.texts(1).last(), Some(&Some(1)));
     // Or later. Then Kotlin hears again what there is, and playback goes on.
@@ -1176,7 +1212,7 @@ fn a_viewer_brings_a_file_with_subtitles_while_the_film_plays() {
         address: "https://example.com/nothing.srt".to_owned(),
         ..script
     }));
-    let offers = desk.heard(1, 5);
+    let offers = desk.heard(1, FILM_OFFER);
     assert_eq!(offers.len(), 2);
     assert!(offers[1].len() > offers[0].len());
     // The one that is on stays on.

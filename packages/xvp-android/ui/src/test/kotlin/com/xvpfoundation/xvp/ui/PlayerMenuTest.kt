@@ -103,6 +103,17 @@ class PlayerMenuTest {
     }
 
     @Test
+    fun anotherLanguageLeavesTheFirstAlone() {
+        val player = stage.play().player
+        stage.button(R.string.xvp_subtitles).performClick()
+        choose(texts().first { it.startsWith("English") })
+        stage.button(R.string.xvp_subtitles).performClick()
+        choose("Second language · Arabic")
+        assertEquals("s1", player.state.value.tracks.currentSubtitles?.id)
+        assertEquals("s2", player.state.value.tracks.secondSubtitles?.id)
+    }
+
+    @Test
     fun thoseThatEverybodyShouldReadAreNoChoice() {
         val forced = Track.Subtitles("1", language = "de", isForced = true)
         val tracks = Tracks(subtitles = listOf(forced), currentSubtitles = forced)

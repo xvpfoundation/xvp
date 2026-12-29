@@ -1261,6 +1261,7 @@ public final class com/xvpfoundation/xvp/XvpPlayer : java/lang/AutoCloseable {
 	public final fun addOutput ()Lcom/xvpfoundation/xvp/VideoOutput;
 	public final fun addSubtitles (Lcom/xvpfoundation/xvp/SubtitleFile;Z)V
 	public static synthetic fun addSubtitles$default (Lcom/xvpfoundation/xvp/XvpPlayer;Lcom/xvpfoundation/xvp/SubtitleFile;ZILjava/lang/Object;)V
+	public final fun availableSecondSubtitles ()Ljava/util/List;
 	public final fun awaitClosed (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun awaitReady (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun close ()V

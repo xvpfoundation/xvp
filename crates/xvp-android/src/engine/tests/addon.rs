@@ -74,7 +74,7 @@ fn a_film_that_ffmpeg_reads_plays_and_goes_where_the_viewer_wants() {
         let address = format!("https://example.com/{name}");
         desk.files.insert(address.clone(), file(name));
         desk.send(Command::Open(Box::new(opening(item, &address))));
-        let knows_contents = |desk: &Desk| !desk.heard(item, 5).is_empty();
+        let knows_contents = |desk: &Desk| !desk.heard(item, super::FILM_OFFER).is_empty();
         assert!(wait(&mut desk, &bell, &knows_contents), "{name}");
         for (number, to) in [(10, 2500), (11, 300), (12, 1700)] {
             let number = number + 10 * item;

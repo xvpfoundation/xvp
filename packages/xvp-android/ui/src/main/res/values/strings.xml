@@ -47,6 +47,7 @@
 
     <!-- The menu. -->
     <string name="xvp_settings">Settings</string>
+    <string name="xvp_second_language">Second language</string>
     <string name="xvp_subtitles">Subtitles</string>
     <string name="xvp_audio">Audio</string>
     <string name="xvp_quality">Quality</string>

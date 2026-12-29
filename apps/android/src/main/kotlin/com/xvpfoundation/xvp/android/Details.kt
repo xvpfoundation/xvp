@@ -85,6 +85,12 @@ fun Details(player: XvpPlayer, modifier: Modifier, edges: WindowInsets, header: 
             choices(XvpR.string.xvp_subtitles, listOf(null) + subtitles, current, player::selectSubtitles) {
                 it?.displayName(context) ?: off
             }
+            val second = player.availableSecondSubtitles()
+            if (current != null && second.isNotEmpty()) {
+                choices(XvpR.string.xvp_second_language, listOf(null) + second, tracks.secondSubtitles, player::selectSecondSubtitles) {
+                    it?.displayName(context) ?: off
+                }
+            }
         }
         item { Statistics(player) }
     }

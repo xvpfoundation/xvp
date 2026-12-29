@@ -415,9 +415,17 @@ fn rust_can_say_everything() {
         pictures: vec![quality],
         sounds: vec![sound],
         subtitles: vec![subtitle],
+        two_subtitles: false,
         missing: vec![missing],
     };
     tells("offer", &Message::Offer(&offer, &[script()]));
+    let film = Offer {
+        two_subtitles: true,
+        ..offer.clone()
+    };
+    let mut expected = Message::Offer(&offer, &[script()]).write(3);
+    expected[0] = 30;
+    assert_eq!(Message::Offer(&film, &[script()]).write(3), expected);
     let (lane, choice) = (Lane::Sound, 4);
     news("chosen", News::Chosen { lane, choice });
     let placed = Cue {

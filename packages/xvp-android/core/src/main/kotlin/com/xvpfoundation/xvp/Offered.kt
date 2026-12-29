@@ -10,8 +10,8 @@ internal class Offered(
     /** So many of the first [subtitles] are in the media. The others are files of their own. */
     private val inside: Int = subtitles.size,
     unsupported: List<Track> = emptyList(),
-    /** The first of the [subtitles] that can be on as well as others. Rust can do that only with files. */
-    private val second: Int = inside,
+    /** Places of text tracks in films that can also be the second language. */
+    private val second: Set<Int> = emptySet(),
 ) {
     // Frozen here, so that all states of the player share the same lists.
 
@@ -50,7 +50,7 @@ internal class Offered(
     /** The track of a file, by its place in [Media.subtitles]. Null if the offer is older than the file. */
     fun file(place: Int): Track.Subtitles? = subtitles.getOrNull(inside + place)
 
-    fun canBeSecond(track: Track.Subtitles): Boolean = (place(track) ?: -1) >= second
+    fun canBeSecond(track: Track.Subtitles): Boolean = place(track)?.let { it >= inside || it in second } == true
 }
 
 /** Makes tracks for the app. Their IDs come from what they are, so that they are the same after a new connection. */
@@ -91,6 +91,9 @@ internal fun News.Offer.tracks(): Offered {
             },
         // Rust puts the files behind all others, and says nothing of their format.
         inside = subtitles.count { it.codec.isNotEmpty() },
+        second =
+            if (twoSubtitles) subtitles.indices.filterTo(mutableSetOf()) { subtitles[it].codec in TEXT_CODECS }
+            else emptySet(),
         unsupported = missing.map { if (it.isPicture) it.video(names) else it.audio(names) },
     )
 }
@@ -231,6 +234,8 @@ private val SOUND_TYPES =
     )
 
 /** By the names that Rust has for them. */
+private val TEXT_CODECS = setOf("webvtt", "subrip", "ass", "ssa", "mov_text", "text")
+
 private val SUBTITLE_TYPES =
     mapOf(
         "webvtt" to "text/vtt",

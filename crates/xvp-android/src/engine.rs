@@ -131,15 +131,6 @@ pub enum Act {
     Rest,
 }
 
-/// What a viewer chose to read.
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum Text {
-    /// Something in the media. After a new connection it can have another place.
-    Inside(Subtitle),
-    /// A file of its own.
-    Script(usize),
-}
-
 /// Where playback is, for whoever wants to know at any time.
 #[derive(Clone, Copy, Debug)]
 pub struct Place {
@@ -197,8 +188,8 @@ struct Show {
     /// Which sound can be heard.
     sound: Option<usize>,
     /// What the viewer chose to read, which can be nothing. None if the rules decide.
-    chosen: Option<Option<Text>>,
-    /// A file that is shown as well.
+    chosen: Option<Option<usize>>,
+    /// The other language, inside the film or in a file.
     second: Option<usize>,
     /// Show subtitles so much later.
     delay: Time,
@@ -207,7 +198,7 @@ struct Show {
     /// Something has changed that the decision depends on.
     is_open: bool,
     /// What the player shows of the subtitles in the media, and whether Kotlin knows it.
-    cues: Vec<Cue>,
+    cues: [Vec<Cue>; 2],
     has_new_cues: bool,
     drawn: Drawn,
     /// The last question for a small picture, how large that can be, and whether nobody has
@@ -285,7 +276,7 @@ impl Show {
             delay: Time::ZERO,
             text: None,
             is_open: true,
-            cues: Vec::new(),
+            cues: Default::default(),
             has_new_cues: false,
             drawn: Drawn::default(),
             preview: (0, 0, false),
@@ -381,7 +372,16 @@ impl Show {
         if std::mem::take(&mut self.has_new_cues) {
             let [first, second] = self.scripts.shown();
             // Only one of them has something.
-            let first = if first.is_empty() { &self.cues } else { first };
+            let first = if first.is_empty() {
+                &self.cues[0]
+            } else {
+                first
+            };
+            let second = if second.is_empty() {
+                &self.cues[1]
+            } else {
+                second
+            };
             // Nobody reads what belongs to the film while an ad is over it.
             let (first, second) = match self.ads.cues() {
                 Some(first) => (first, &[][..]),
@@ -510,10 +510,13 @@ impl Show {
             let script = *script;
             acts.push_back(self.tell(&wire::Message::Useless { script, error }));
             // The next best is shown in its place.
-            if matches!(self.chosen, Some(Some(Text::Script(chosen))) if chosen == script) {
+            let place = self.inside() + script;
+            if self.chosen == Some(Some(place)) {
                 self.chosen = None;
             }
-            self.second = self.second.filter(|second| *second != script);
+            if self.second == Some(place) {
+                self.second = None;
+            }
             self.is_open = true;
         }
     }
@@ -589,7 +592,12 @@ impl Show {
                 return;
             }
             Errand::Tell(News::Cues(cues)) => {
-                self.cues = cues;
+                self.cues[0] = cues;
+                self.has_new_cues = true;
+                return;
+            }
+            Errand::Tell(News::SecondCues(cues)) => {
+                self.cues[1] = cues;
                 self.has_new_cues = true;
                 return;
             }
@@ -658,6 +666,23 @@ impl Show {
     }
 
     fn take_offer(&mut self, offer: Offer) {
+        if let Some(previous) = &self.offer {
+            // A new connection can number the tracks differently. Files stay at the end.
+            let place = |at: usize| {
+                let old = &previous.subtitles;
+                let new = &offer.subtitles;
+                if let Some(script) = at.checked_sub(old.len()) {
+                    return Some(new.len() + script);
+                }
+                let track = old.get(at)?;
+                if new.get(at) == Some(track) {
+                    return Some(at);
+                }
+                new.iter().position(|one| one == track)
+            };
+            self.chosen = self.chosen.map(|one| one.and_then(place));
+            self.second = self.second.and_then(place);
+        }
         self.texts.clone_from(&offer.subtitles);
         let scripts = self.scripts.all().iter().map(|script| Subtitle {
             label: script.label.clone(),
@@ -688,18 +713,11 @@ impl Show {
         delay: Time,
         moment: Moment,
     ) {
-        let inside = self.inside();
-        self.chosen = choice.map(|choice| {
-            let choice = choice?;
-            match choice.checked_sub(inside) {
-                Some(script) => Some(Text::Script(script)),
-                None => self.texts.get(choice).cloned().map(Text::Inside),
-            }
-        });
+        let known = |at: &usize| *at < self.texts.len();
+        self.chosen = choice.map(|one| one.filter(known));
         self.is_open = true;
-        // There is no second player for those in the media.
-        let second = second.and_then(|second| second.checked_sub(inside));
-        if (self.second, self.delay) != (second, delay) {
+        let second = second.filter(known);
+        if self.second != second || self.delay != delay {
             (self.second, self.delay) = (second, delay);
             self.show_text(moment);
         }
@@ -710,10 +728,8 @@ impl Show {
         let Some(offer) = self.offer.as_ref().filter(|_| self.is_open) else {
             return false;
         };
-        let text = match &self.chosen {
-            Some(None) => None,
-            Some(Some(Text::Script(script))) => Some(self.inside() + script),
-            Some(Some(Text::Inside(chosen))) => self.texts.iter().position(|text| text == chosen),
+        let text = match self.chosen {
+            Some(chosen) => chosen,
             None => {
                 let sound = self.sound.and_then(|at| offer.sounds.get(at));
                 let is_useless = |at: usize| {
@@ -742,11 +758,21 @@ impl Show {
     fn show_text(&mut self, moment: Moment) {
         let (inside, delay) = (self.inside(), self.delay);
         let text = self.text.flatten();
-        let script = text.and_then(|text| text.checked_sub(inside));
-        self.scripts.choose([script, self.second], delay);
-        let choice = text.filter(|text| *text < inside);
-        let event = Event::Subtitle { choice, delay };
-        self.director.handle(event, moment);
+        let second = self.second.filter(|at| Some(*at) != text);
+        let scripts = [text, second].map(|track| track.and_then(|at| at.checked_sub(inside)));
+        self.scripts.choose(scripts, delay);
+        let [choice, other] = [text, second].map(|track| track.filter(|at| *at < inside));
+        self.director
+            .handle(Event::Subtitle { choice, delay }, moment);
+        if self.offer.as_ref().is_some_and(|offer| offer.two_subtitles) {
+            self.director.handle(
+                Event::SecondSubtitle {
+                    choice: other,
+                    delay,
+                },
+                moment,
+            );
+        }
     }
 
     /// What the app, the screen and the device allow has changed.

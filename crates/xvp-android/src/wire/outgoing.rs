@@ -173,7 +173,7 @@ impl Message<'_> {
             }
             Self::News { news, number } => news_of(to, item, news, number),
             Self::Offer(it, scripts) => {
-                start(5);
+                start(if it.two_subtitles { 30 } else { 5 });
                 offer(to, it, scripts);
             }
             Self::Cues {
@@ -448,8 +448,12 @@ fn news_of(to: &mut Writer, item: u32, news: &News, number: u32) {
             failure(to, error);
         }
         // Whoever hears of these has more to say, and does that with a message of its own.
-        News::Offer(_) | News::Cues(_) | News::Preview(_) | News::Second(_) | News::Declined(_) => {
-        }
+        News::Offer(_)
+        | News::Cues(_)
+        | News::SecondCues(_)
+        | News::Preview(_)
+        | News::Second(_)
+        | News::Declined(_) => {}
     }
 }
 

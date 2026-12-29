@@ -65,6 +65,23 @@ class SettingsTest {
     }
 
     @Test
+    fun eachLanguageCanOnlyBeChosenOnce() = runTest {
+        val simulation = playing()
+        val player = simulation.player
+        player.selectSubtitles(englishText)
+        simulation.settle()
+        assertEquals(listOf(germanText), player.availableSecondSubtitles())
+        player.selectSecondSubtitles(englishText)
+        assertNull(simulation.state.tracks.secondSubtitles)
+        player.selectSecondSubtitles(germanText)
+        assertEquals(germanText, simulation.state.tracks.secondSubtitles)
+        player.selectSubtitles(germanText)
+        simulation.settle()
+        assertNull(simulation.state.tracks.secondSubtitles)
+        assertEquals(germanText, simulation.state.tracks.currentSubtitles)
+    }
+
+    @Test
     fun whatIsChosenForAnItemEndsWithIt() = runTest {
         val simulation = playing()
         with(simulation.player) {

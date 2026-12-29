@@ -730,6 +730,7 @@ internal class PlayerCore(
         prefer(preferences.liking(track))
         choices?.subtitles = track?.let(choices.offered::same)
         choices?.hidesSubtitles = track == null
+        if (track == null || track.id == choices?.second?.id) choices?.second = null
     }
 
     fun addSubtitles(file: SubtitleFile, isChosen: Boolean): Unit =
@@ -756,10 +757,17 @@ internal class PlayerCore(
         return true
     }
 
+    fun availableSecondSubtitles(): List<Track.Subtitles> =
+        synchronized(lock) {
+            val choices = item?.choices ?: return emptyList()
+            val current = choices.currentSubtitles
+            choices.offered.subtitles.filter { !it.isForced && it.id != current?.id && choices.offered.canBeSecond(it) }
+        }
+
     fun selectSecondSubtitles(track: Track.Subtitles?): Unit =
         command("selectSecondSubtitles") {
-            val choices = item?.takeIf { it.isOpen }?.choices
-            if (choices != null && (track == null || choices.offered.canBeSecond(track))) {
+            val choices = item?.takeIf { it.isOpen }?.choices ?: return@command
+            if (track == null || (track.id != choices.currentSubtitles?.id && choices.offered.canBeSecond(track))) {
                 choices.second = track?.let(choices.offered::same)
                 engine.send(choices.showSubtitles())
             }

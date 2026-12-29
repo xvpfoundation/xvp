@@ -134,10 +134,17 @@ class OfferedTest {
     }
 
     @Test
-    fun onlyFilesCanBeSecond() {
+    fun onlyFilesCanBeSecondInAStream() {
         val offered = offer(subtitles = all.subtitles)
         assertEquals(listOf(false, false, true), offered.subtitles.map { offered.canBeSecond(it) })
         assertFalse(offered.canBeSecond(Track.Subtitles("other")))
+    }
+
+    @Test
+    fun aFilmOffersTextButNotPicturesAsTheSecondLanguage() {
+        val picture = all.subtitles.first().copy(codec = "hdmv_pgs_subtitle")
+        val offered = all.copy(twoSubtitles = true, subtitles = listOf(picture) + all.subtitles).tracks()
+        assertEquals(listOf(false, true, true, true), offered.subtitles.map { offered.canBeSecond(it) })
     }
 
     @Test
