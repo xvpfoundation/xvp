@@ -57,6 +57,28 @@ import Testing
     }
   }
 
+  @Test(
+    .enabled(if: ProcessInfo.processInfo.environment["XVP_CEA"] != nil), arguments: ["mp4", "ts"])
+  func twoServicesFromThePicture(_ ext: String) async throws {
+    let path = try #require(ProcessInfo.processInfo.environment["XVP_CEA"])
+    var options = PlaybackOptions()
+    options.route = .engine
+    try await player.open(URL(filePath: path).appending(path: "services." + ext), options: options)
+    try await wait("four services") { self.player.subtitleTracks.count == 4 }
+    let analog = try #require(player.subtitleTracks.first { $0.codec == "CC1" })
+    let digital = try #require(player.subtitleTracks.first { $0.codec == "SERVICE1" })
+    player.selectedSubtitleTrack = analog
+    try #require(player.availableSecondarySubtitles.contains(digital))
+    player.secondarySubtitleTrack = digital
+    for at in [1.0, 3.2, 1.5] {
+      try await player.seek(to: at)
+      try await wait("broadcast text at \(at)") {
+        self.player.cues.first?.text == (at == 3.2 ? nil : "Hello")
+          && self.player.secondaryCues.first?.text == (at == 3.2 ? nil : "Bonjour")
+      }
+    }
+  }
+
   private func server() async throws -> MediaServer {
     var files = try await StreamMaker(duration: 3).files()
     files["en.srt"] = Self.words

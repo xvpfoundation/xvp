@@ -435,6 +435,7 @@ pub struct Opening {
     size: u64,
     host: Host,
     music: bool,
+    recordings: bool,
     search: Search,
 }
 
@@ -468,6 +469,7 @@ impl Opening {
             size,
             host: Host::default(),
             music: false,
+            recordings: false,
             search: Search::New,
         }
     }
@@ -495,6 +497,12 @@ impl Opening {
     /// Try the readers for sound files even when another player can take over.
     pub fn music(&mut self) {
         self.music = true;
+    }
+
+    /// Read transport and program streams so the player can find caption
+    /// services in the video, even on a host with a fallback player.
+    pub fn recordings(&mut self) {
+        self.recordings = true;
     }
 
     fn reads_music(&self) -> bool {
@@ -660,6 +668,13 @@ impl Opening {
         }
         if host.is_only() && !movie::is(bytes) {
             return self.additional(bytes, true);
+        }
+        if self.recordings
+            && cfg!(feature = "files")
+            && host.equipped
+            && let Some(opening) = multiplex::open::Opening::new(size, host, bytes)
+        {
+            return Search::Multiplex(Only::new(opening));
         }
         if self.reads_music() && !movie::is(bytes) {
             return self.additional(bytes, false);

@@ -8,6 +8,13 @@ const CLIP: &[u8] = include_bytes!("../../../../testdata/Clip.mp4");
 /// Its decoder needs some pictures before others that are shown in front of them.
 const SIGNS: &[u8] = include_bytes!("../../../../testdata/Signs.mp4");
 
+#[test]
+fn the_end_of_a_live_caption_is_a_number_in_json() {
+    let mut cues = xvp_core::captions::parse("00:00:00 --> 00:00:02\nHello").unwrap();
+    cues[0].end = f64::INFINITY;
+    assert!(cue(&cues[0])["end"].as_f64().is_some_and(|end| end > 2.));
+}
+
 /// The clip with the matrix of a phone that was held upright.
 fn on_its_side() -> Vec<u8> {
     const ONE: u32 = 1 << 16;

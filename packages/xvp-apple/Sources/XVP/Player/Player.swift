@@ -276,8 +276,9 @@ public final class Player {
         && opening?.source.mayBeDASH == false
         && opening?.source.url?.pathExtension.lowercased() != "m3u8")
     let embedded = tracks(of: .subtitles).filter {
-      film && $0.id != selected && !$0.isInsidePicture
-        && ["subrip", "mov_text", "webvtt", "text", "ass", "ssa"].contains($0.codec)
+      guard film, $0.id != selected else { return false }
+      if $0.isInsidePicture || $0.codec == "dvb_teletext" { return activeRoute == .engine }
+      return ["subrip", "mov_text", "webvtt", "text", "ass", "ssa"].contains($0.codec)
     }
     return embedded
       + externalSubtitles.compactMap { track in

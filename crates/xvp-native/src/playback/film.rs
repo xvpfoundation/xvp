@@ -454,6 +454,7 @@ impl Film {
             opening.alone();
         } else if self.music {
             opening.music();
+            opening.recordings();
         }
         if self.nearby {
             opening.nearby();

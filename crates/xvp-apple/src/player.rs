@@ -1053,7 +1053,8 @@ fn offered(offer: &Offer) -> Value {
 pub(crate) fn cue(cue: &Cue) -> Value {
     let mut value = json!({
         "start": cue.start,
-        "end": cue.end,
+        // An open broadcast screen has no end yet. Infinity would become null in JSON.
+        "end": cue.end.min(Time::MAX.as_seconds()),
         "text": cue.text,
         "placement": cue.placement.map(|p| json!({
             "x": p.x, "y": p.y, "anchorX": p.anchor_x, "anchorY": p.anchor_y,
