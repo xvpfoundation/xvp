@@ -1,6 +1,7 @@
 package com.xvpfoundation.xvp
 
 import android.content.res.AssetFileDescriptor
+import android.graphics.Typeface
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -39,6 +40,10 @@ internal class Item(
 ) : AutoCloseable {
 
     val id: Int = opening.item
+
+    /** For this film only. A font can arrive after the first words. */
+    val fonts = mutableMapOf<String, Typeface>()
+    var captions: News.Cues? = null
 
     /** What Rust calls it. The app can have given it [another address][media] since. */
     private val address = opening.address

@@ -148,6 +148,31 @@ class OfferedTest {
     }
 
     @Test
+    fun captionsDiscoveredInTheVideoJoinTheMenuWithoutMovingALearnersChoice() {
+        val choices = Choices()
+        choices.offer(all.tracks())
+        choices.subtitles = choices.tracks().subtitles.first()
+        choices.second = choices.tracks().subtitles.last()
+        val captions =
+            listOf("cea608" to "CC1", "cea708" to "SERVICE1", "dvb_teletext" to "888").map { (codec, service) ->
+                Subtitle(service, "de", codec, isForced = false, isCaptions = true, service = service)
+            }
+        val more = all.copy(twoSubtitles = true, subtitles = all.subtitles.take(2) + captions + all.subtitles.last())
+        choices.offer(more.tracks())
+        val tracks = choices.tracks()
+        assertEquals(6, tracks.subtitles.size)
+        assertEquals(5, choices.showSubtitles().second)
+        assertEquals(tracks.subtitles.last(), tracks.secondSubtitles)
+        val new = tracks.subtitles.subList(2, 5)
+        assertTrue(new.all { it.isCaptions && choices.offered.canBeSecond(it) })
+        val stream = more.copy(twoSubtitles = false).tracks()
+        assertTrue(new.none(stream::canBeSecond))
+        choices.second = new.last()
+        choices.offer(all.tracks())
+        assertNull(choices.tracks().secondSubtitles)
+    }
+
+    @Test
     fun aCodecHasTheNameThatAndroidHasForIt() {
         fun picture(codecs: String) = androidType("video/mp4; codecs=\"$codecs\"", Lane.Picture)
         fun sound(codecs: String) = androidType("audio/mp4; codecs=\"$codecs\"", Lane.Sound)

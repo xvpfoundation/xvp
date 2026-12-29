@@ -11,13 +11,26 @@ import android.text.Layout
 import android.text.SpannableStringBuilder
 import android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
 import android.text.StaticLayout
+import android.text.TextPaint
 import android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR
 import android.text.style.AlignmentSpan
+import android.text.style.MetricAffectingSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
 import kotlin.math.max
 import kotlin.math.min
+
+private class FilmStyle(private val style: CueStyle) : MetricAffectingSpan() {
+    override fun updateMeasureState(paint: TextPaint) {
+        style.typeface?.let { paint.typeface = it }
+    }
+
+    override fun updateDrawState(paint: TextPaint) {
+        updateMeasureState(paint)
+        if (paint.style != Paint.Style.STROKE) style.color?.let { paint.color = it }
+    }
+}
 
 /** Text in lines, one below the other. Each paragraph runs in the direction of its own first letter. */
 internal class CueLines(group: CueGroup, language: String?, look: CueLook, picture: CueBox, visible: CueBox) :
@@ -37,7 +50,7 @@ internal class CueLines(group: CueGroup, language: String?, look: CueLook, pictu
     init {
         val fixedWidth = group.placement?.size?.let { min(it * picture.width, visible.width) }
         val widest = fixedWidth ?: (visible.width * if (group.placement == null) USUAL_WIDTH else 1f)
-        layout = layOut(joined(group.cues), max((widest - 2 * look.padding).toInt(), 1))
+        layout = layOut(joined(group.cues, look.followsFilm), max((widest - 2 * look.padding).toInt(), 1))
 
         val lines = 0..<layout.lineCount
         val first = if (fixedWidth == null) lines.minOf(layout::getLineLeft) else 0f
@@ -96,7 +109,7 @@ internal class CueLines(group: CueGroup, language: String?, look: CueLook, pictu
         const val USUAL_WIDTH = 0.9f
 
         /** One text for all cues, with a paragraph for each line that they have. */
-        fun joined(cues: List<Cue>): CharSequence {
+        fun joined(cues: List<Cue>, followsFilm: Boolean): CharSequence {
             val all = SpannableStringBuilder()
             for (cue in cues) {
                 if (all.isNotEmpty()) all.append('\n')
@@ -106,6 +119,8 @@ internal class CueLines(group: CueGroup, language: String?, look: CueLook, pictu
                     val from = (start + style.start).coerceIn(start, all.length)
                     val to = (start + style.end).coerceIn(from, all.length)
                     fun mark(what: Any) = all.setSpan(what, from, to, SPAN_EXCLUSIVE_EXCLUSIVE)
+                    if (from == to) continue
+                    if (followsFilm && (style.typeface != null || style.color != null)) mark(FilmStyle(style))
                     if (style.isBold) mark(StyleSpan(Typeface.BOLD))
                     if (style.isItalic) mark(StyleSpan(Typeface.ITALIC))
                     if (style.isUnderlined) mark(UnderlineSpan())

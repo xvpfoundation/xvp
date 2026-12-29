@@ -2,6 +2,8 @@ package com.xvpfoundation.xvp
 
 import android.graphics.Bitmap
 import android.graphics.RectF
+import android.graphics.Typeface
+import androidx.annotation.ColorInt
 import androidx.compose.runtime.Immutable
 import java.util.Objects
 import kotlin.time.Duration
@@ -71,6 +73,7 @@ internal constructor(
 
 /** How a part of [Cue.text] looks, from the letter at [start] up to the one before [end]. */
 @Immutable
+@OptIn(ExperimentalVersionOverloading::class)
 public class CueStyle(
     /** The first letter, as an index in [Cue.text]. */
     public val start: Int,
@@ -84,6 +87,10 @@ public class CueStyle(
     public val isUnderlined: Boolean = false,
     /** Whether there is a line through the letters. */
     public val isStruckThrough: Boolean = false,
+    /** Color of the letters as ARGB. Null for the viewer's usual color. */
+    @param:IntroducedAt("1") @get:ColorInt public val color: Int? = null,
+    /** The font that came with the film. Null unless [Media.embeddedFonts] is on and the font could be loaded. */
+    @param:IntroducedAt("1") public val typeface: Typeface? = null,
 ) {
     override fun equals(other: Any?): Boolean =
         this === other ||
@@ -93,13 +100,16 @@ public class CueStyle(
                 isBold == other.isBold &&
                 isItalic == other.isItalic &&
                 isUnderlined == other.isUnderlined &&
-                isStruckThrough == other.isStruckThrough
+                isStruckThrough == other.isStruckThrough &&
+                color == other.color &&
+                typeface == other.typeface
 
-    override fun hashCode(): Int = Objects.hash(start, end, isBold, isItalic, isUnderlined, isStruckThrough)
+    override fun hashCode(): Int =
+        Objects.hash(start, end, isBold, isItalic, isUnderlined, isStruckThrough, color, typeface)
 
     override fun toString(): String =
         "CueStyle(start=$start, end=$end, isBold=$isBold, isItalic=$isItalic, isUnderlined=$isUnderlined, " +
-            "isStruckThrough=$isStruckThrough)"
+            "isStruckThrough=$isStruckThrough, color=$color, typeface=$typeface)"
 }
 
 /** Where the box of a cue lies. Numbers are parts of the video, from 0 to 1. Out of range becomes the nearest one. */

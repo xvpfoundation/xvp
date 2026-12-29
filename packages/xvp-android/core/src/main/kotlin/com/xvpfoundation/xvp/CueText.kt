@@ -14,6 +14,9 @@ import kotlin.math.max
  */
 internal data class CueLook(val style: SubtitleStyle, val line: Float) {
 
+    /** The caption settings of the viewer take precedence over a film's colors and fonts. */
+    val followsFilm = style == SubtitleStyle(scale = style.scale)
+
     val textSize: Float = run {
         val sample = TextPaint()
         sample.typeface = style.typeface

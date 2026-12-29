@@ -17,6 +17,7 @@ import kotlin.time.Duration
  * in all. A usual item has less than 1 kB, but keep a long queue somewhere else, and save only where it is.
  */
 @Immutable
+@OptIn(ExperimentalVersionOverloading::class)
 public class Media(
     /**
      * An address (`https`, `content`, `file`, `android.resource`, `data`), a path on the disk, or an address that your
@@ -55,6 +56,8 @@ public class Media(
     public val playsAds: Boolean = true,
     /** What it is, such as `application/x-mpegURL`, if the address does not tell. Null finds it out. */
     public val mimeType: String? = null,
+    /** Loads the fonts of ASS subtitles from Matroska attachments. Only enable this for films you trust. */
+    @param:IntroducedAt("1") public val embeddedFonts: Boolean = false,
 ) : Parcelable {
     /** Headers for each request to the server of [uri]. They never go to another server. */
     public val headers: Map<String, String> = headers.frozen()
@@ -89,6 +92,7 @@ public class Media(
         cmcd: Cmcd? = this.cmcd,
         playsAds: Boolean = this.playsAds,
         mimeType: String? = this.mimeType,
+        @IntroducedAt("1") embeddedFonts: Boolean = this.embeddedFonts,
     ): Media =
         Media(
             uri = uri,
@@ -107,6 +111,7 @@ public class Media(
             cmcd = cmcd,
             playsAds = playsAds,
             mimeType = mimeType,
+            embeddedFonts = embeddedFonts,
         )
 
     override fun equals(other: Any?): Boolean =
@@ -127,7 +132,8 @@ public class Media(
                 markers == other.markers &&
                 cmcd == other.cmcd &&
                 playsAds == other.playsAds &&
-                mimeType == other.mimeType
+                mimeType == other.mimeType &&
+                embeddedFonts == other.embeddedFonts
 
     override fun hashCode(): Int =
         Objects.hash(
@@ -147,6 +153,7 @@ public class Media(
             cmcd,
             playsAds,
             mimeType,
+            embeddedFonts,
         )
 
     /** Has no address and no header, and only what tells items apart, because it is a part of many others. */
@@ -170,6 +177,7 @@ public class Media(
         dest.writeTypedList(markers)
         dest.writeMaybe(cmcd) { it.writeToParcel(dest, flags) }
         dest.writeFlag(playsAds)
+        dest.writeFlag(embeddedFonts)
     }
 
     internal companion object {
@@ -192,6 +200,7 @@ public class Media(
                 markers = readValues(Marker.CREATOR),
                 cmcd = readMaybe { Cmcd.CREATOR.createFromParcel(this) },
                 playsAds = readFlag(),
+                embeddedFonts = readFlag(),
             )
         }
     }

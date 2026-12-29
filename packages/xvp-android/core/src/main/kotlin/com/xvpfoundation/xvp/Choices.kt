@@ -64,6 +64,7 @@ internal class Choices(before: Choices? = null) {
         picture = picture?.let(offered::same)
         sound = sound?.let(offered::same)
         text = text?.let(offered::same)
+        second = second?.let(offered::same)?.takeIf(offered::canBeSecond)
         audible = offered.audio
         unsupported = offered.unsupported
     }

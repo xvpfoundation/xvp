@@ -41,6 +41,30 @@ class InterpreterTest {
     }
 
     @Test
+    fun aRegionAndTheStartOfAnArabicLineReachThePainter() {
+        val region = EngineCue.Region(1, 3, scrollsUp = true)
+        val place =
+            EngineCue.Place(
+                x = 0.9,
+                y = 0.9,
+                anchorX = 0.0,
+                anchorY = 1.0,
+                line = null,
+                size = 0.5,
+                align = 0.0,
+                isPhysical = false,
+                hasLogicalAnchor = true,
+                direction = EngineCue.Direction.Horizontal,
+                region = region,
+            )
+        val heard = EngineCue(1.seconds, 2.seconds, "مرحبا", emptyList(), place, isSecond = false)
+        val cue = interpreter.cues(News.Cues(1, listOf(heard))).single()
+        assertEquals(region, cue.placement?.region)
+        assertEquals(1f, cue.placement?.anchorX)
+        assertEquals(1f, cue.placement?.alignment)
+    }
+
+    @Test
     fun aCueWithoutAPlaceHasNone() {
         val heard = EngineCue(1.seconds, 2.seconds, "Hallo", emptyList(), null, isSecond = false)
         assertNull(interpreter.cues(News.Cues(1, listOf(heard))).single().placement)

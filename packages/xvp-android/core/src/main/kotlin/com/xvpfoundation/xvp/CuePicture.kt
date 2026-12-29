@@ -49,7 +49,8 @@ internal class CuePicture(val number: Int, val bitmap: Bitmap, private val place
 
 /** Null if the pixels have come before. */
 internal fun EngineCue.Picture.toPicture(): CuePicture? {
-    val bitmap = pixels?.toBitmap() ?: return null
+    // The TTML reader has checked the PNG's dimensions and budget before passing it on.
+    val bitmap = pixels?.toBitmap() ?: png?.let { decodePicture(it, size = 4096) } ?: return null
     // On a small screen one pixel stands for many of them, and they all count.
     bitmap.setHasMipMap(true)
     return CuePicture(number, bitmap, this)

@@ -185,6 +185,8 @@ With TalkBack on, choose “Read subtitles aloud” in the subtitles menu to hea
 
 While subtitles are on, the subtitles menu lets the viewer move them up to three seconds earlier or later in half-second steps. The list also includes the current value set by the app with `player.setSubtitleDelay(delay)`. A positive value delays both languages.
 
+Color and emphasis come from the subtitles. The viewer’s own caption style takes precedence over colors and fonts. With a trusted Matroska film, set `Media(uri, embeddedFonts = true)` to load up to four attached fonts of at most 2 MiB each for ASS subtitles. This is off by default because Android parses the font files. An unreadable or missing font leaves the usual one.
+
 Subtitles can also come in files of their own. Open up to 2 MiB of text (such as SRT, WebVTT, ASS or TTML) or 32 MiB of Blu-ray subtitles (`.sup`):
 
 ```kotlin

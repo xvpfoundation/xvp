@@ -570,11 +570,17 @@ fn cue(to: &mut Writer, cue: &Cue, drawn: &Drawn) {
         for part in [place.left, place.top, place.width, place.height] {
             to.real(part);
         }
-        to.maybe(is_new.then_some(picture), |to, picture| {
+        if !is_new {
+            to.byte(0);
+        } else if let Some(png) = picture.png() {
+            to.byte(2);
+            to.bytes(png);
+        } else {
+            to.byte(1);
             to.number(picture.width);
             to.number(picture.height);
             to.bytes(&picture.pixels());
-        });
+        }
     });
 }
 

@@ -56,13 +56,21 @@ class ValuesTest {
     fun aCopyChangesWhatIsSaidAndKeepsTheRest() = forEachValue { value ->
         val copies = value.type.declaredMethods.filter { it.name.startsWith("copy") }
         if (copies.isEmpty()) return@forEachValue
-        val (withDefaults, copy) = copies.partition { it.isSynthetic }.let { (a, b) -> a.single() to b.single() }
-        val arguments = value.properties.map { it.second }.toTypedArray()
-        val nothing = (1 shl arguments.size) - 1 // Each bit stands for an argument that is left out.
-        for (property in value.properties) {
-            val changed = value.with(property)
-            assertEquals(changed, copy.invoke(value.first, *value.argumentsWith(property)), "$property")
-            assertEquals(changed, withDefaults.invoke(null, changed, *arguments, nothing, null), "$property")
+        // Also exercise the overloads for apps built against an earlier version of the SDK.
+        val (defaults, explicit) = copies.partition { it.isSynthetic }
+        assertEquals(explicit.size, defaults.size)
+        assertEquals(value.properties.size, explicit.maxOf { it.parameterCount })
+        for (copy in explicit) {
+            val size = copy.parameterCount
+            val withDefaults = defaults.single { it.parameterCount == size + 3 }
+            val arguments = value.properties.take(size).map { it.second }.toTypedArray()
+            val nothing = (1 shl size) - 1 // Each bit stands for an argument that is left out.
+            for (property in value.properties) {
+                val changed = value.with(property)
+                val expected = if (property.index < size) changed else value.first
+                assertEquals(expected, copy.invoke(value.first, *value.argumentsWith(property).copyOf(size)), "$property")
+                assertEquals(changed, withDefaults.invoke(null, changed, *arguments, nothing, null), "$property")
+            }
         }
     }
 

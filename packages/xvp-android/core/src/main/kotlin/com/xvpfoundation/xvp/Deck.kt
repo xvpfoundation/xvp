@@ -2,9 +2,12 @@ package com.xvpfoundation.xvp
 
 import android.content.Context
 import android.content.res.AssetFileDescriptor
+import android.graphics.Typeface
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.view.Surface
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -300,11 +303,43 @@ internal class Deck(
         }
     }
 
+    private fun loadFont(item: Item, font: News.Font) {
+        val _ = item.scope.launch {
+            val face = typeface(font.bytes) ?: return@launch
+            withContext(turn) {
+                if (item !== open && item !== next) return@withContext
+                item.fonts[font.family.lowercase()] = face
+                item.captions?.let { listener.onNews(it.copy(fonts = item.fonts.toMap())) }
+            }
+        }
+    }
+
+    /** Android 8 takes a file. Build on a worker and never keep the file or use the name from the film for it. */
+    private fun typeface(bytes: ByteArray): Typeface? =
+        try {
+            val file = File.createTempFile("xvp", ".font", context.cacheDir)
+            try {
+                file.writeBytes(bytes)
+                Typeface.Builder(file).build()
+            } finally {
+                file.delete()
+            }
+        } catch (_: IOException) {
+            null
+        } catch (_: RuntimeException) {
+            null
+        }
+
     private fun hear(news: News) {
         if (news is News.Mistake) return giveUp(XvpException.Internal(news.detail))
         val item = listOfNotNull(open, next).find { it.id == news.item } ?: return // it is no longer open
         when (news) {
             is News.Fetch -> item.load(news)
+            is News.Font -> if (item.media.embeddedFonts && news.family.isNotEmpty()) loadFont(item, news)
+            is News.Cues if item.media.embeddedFonts -> {
+                item.captions = news.takeIf { it.cues.any { cue -> cue.styles.any { style -> style.family != null } } }
+                listener.onNews(news.copy(fonts = item.fonts.toMap()))
+            }
             is News.Cancel -> item.cancel(news.id)
             is News.Broken -> item.trouble.broken(XvpException.Output(news.name, news.detail))
             is News.Failed -> listener.onFailed(item.id, news.number, item.trouble.explain(news.problem))

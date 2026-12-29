@@ -75,6 +75,9 @@ internal class CueColumns(group: CueGroup, language: String?, look: CueLook, pic
 
     private fun draw(piece: Piece, canvas: Canvas) {
         paint.typeface = piece.typeface
+        if (look.followsFilm && paint.style != Paint.Style.STROKE) {
+            paint.color = piece.style?.color ?: look.style.textColor
+        }
         if (piece.isUpright) {
             paint.textAlign = Paint.Align.CENTER
             paint.fontFeatureSettings = VERTICAL
@@ -130,7 +133,12 @@ internal class CueColumns(group: CueGroup, language: String?, look: CueLook, pic
             if (lyingFrom < to) pieces += piece(cue, lyingFrom, to, isUpright = false)
         }
         forEachPart(cue.text.substring(start, end), BreakIterator.getCharacterInstance(Locale.ROOT)) { from, to ->
-            if (standsUpright(cue.text.codePointAt(start + from))) {
+            val at = start + from
+            if (cue.styles.any { it.start == at || it.end == at }) {
+                lie(at)
+                lyingFrom = at
+            }
+            if (standsUpright(cue.text.codePointAt(at))) {
                 lie(start + from)
                 pieces += piece(cue, start + from, start + to, isUpright = true)
                 lyingFrom = start + to
@@ -143,12 +151,13 @@ internal class CueColumns(group: CueGroup, language: String?, look: CueLook, pic
     private fun piece(cue: Cue, start: Int, end: Int, isUpright: Boolean): Piece {
         val text = cue.text.substring(start, end)
         val style = cue.styles.find { start in it.start..<it.end }
+        val face = style?.typeface?.takeIf { look.followsFilm } ?: look.style.typeface
         val typeface =
             when {
-                style?.isBold == true && style.isItalic -> Typeface.create(look.style.typeface, Typeface.BOLD_ITALIC)
-                style?.isBold == true -> Typeface.create(look.style.typeface, Typeface.BOLD)
-                style?.isItalic == true -> Typeface.create(look.style.typeface, Typeface.ITALIC)
-                else -> look.style.typeface
+                style?.isBold == true && style.isItalic -> Typeface.create(face, Typeface.BOLD_ITALIC)
+                style?.isBold == true -> Typeface.create(face, Typeface.BOLD)
+                style?.isItalic == true -> Typeface.create(face, Typeface.ITALIC)
+                else -> face
             }
         paint.typeface = typeface
         return Piece(text, isUpright, style, typeface, if (isUpright) look.textSize else paint.measureText(text))

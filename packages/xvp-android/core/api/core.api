@@ -145,9 +145,13 @@ public final class com/xvpfoundation/xvp/CuePlacement {
 public final class com/xvpfoundation/xvp/CueStyle {
 	public fun <init> (IIZZZZ)V
 	public synthetic fun <init> (IIZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (IIZZZZLjava/lang/Integer;Landroid/graphics/Typeface;)V
+	public synthetic fun <init> (IIZZZZLjava/lang/Integer;Landroid/graphics/Typeface;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColor ()Ljava/lang/Integer;
 	public final fun getEnd ()I
 	public final fun getStart ()I
+	public final fun getTypeface ()Landroid/graphics/Typeface;
 	public fun hashCode ()I
 	public final fun isBold ()Z
 	public final fun isItalic ()Z
@@ -376,8 +380,12 @@ public final class com/xvpfoundation/xvp/MarkerKind$Companion {
 public final class com/xvpfoundation/xvp/Media : android/os/Parcelable {
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/ranges/ClosedRange;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/xvpfoundation/xvp/Cmcd;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/ranges/ClosedRange;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/xvpfoundation/xvp/Cmcd;ZLjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/ranges/ClosedRange;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/xvpfoundation/xvp/Cmcd;ZLjava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/ranges/ClosedRange;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/xvpfoundation/xvp/Cmcd;ZLjava/lang/String;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun copy-BwViEXs (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/ranges/ClosedRange;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/xvpfoundation/xvp/Cmcd;ZLjava/lang/String;)Lcom/xvpfoundation/xvp/Media;
 	public static synthetic fun copy-BwViEXs$default (Lcom/xvpfoundation/xvp/Media;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/ranges/ClosedRange;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/xvpfoundation/xvp/Cmcd;ZLjava/lang/String;ILjava/lang/Object;)Lcom/xvpfoundation/xvp/Media;
+	public final fun copy-MJCexN0 (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/ranges/ClosedRange;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/xvpfoundation/xvp/Cmcd;ZLjava/lang/String;Z)Lcom/xvpfoundation/xvp/Media;
+	public static synthetic fun copy-MJCexN0$default (Lcom/xvpfoundation/xvp/Media;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/ranges/ClosedRange;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/xvpfoundation/xvp/Cmcd;ZLjava/lang/String;ZILjava/lang/Object;)Lcom/xvpfoundation/xvp/Media;
 	public fun describeContents ()I
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAlbum ()Ljava/lang/String;
@@ -387,6 +395,7 @@ public final class com/xvpfoundation/xvp/Media : android/os/Parcelable {
 	public final fun getChapters ()Ljava/util/List;
 	public final fun getClip ()Lkotlin/ranges/ClosedRange;
 	public final fun getCmcd ()Lcom/xvpfoundation/xvp/Cmcd;
+	public final fun getEmbeddedFonts ()Z
 	public final fun getHeaders ()Ljava/util/Map;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getMarkers ()Ljava/util/List;

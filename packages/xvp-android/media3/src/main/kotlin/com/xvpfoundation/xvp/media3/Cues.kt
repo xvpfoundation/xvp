@@ -4,11 +4,14 @@ package com.xvpfoundation.xvp.media3
 
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Build
 import android.text.Layout
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
+import android.text.style.TypefaceSpan
 import android.text.style.UnderlineSpan
 import androidx.annotation.OptIn
 import androidx.media3.common.text.Cue as Media3Cue
@@ -65,6 +68,8 @@ private fun SpannableString.set(span: Any, start: Int, end: Int) {
 }
 
 private fun CueStyle.spans(): List<Any> = buildList {
+    color?.let { add(ForegroundColorSpan(it)) }
+    if (Build.VERSION.SDK_INT >= 28) typeface?.let { add(TypefaceSpan(it)) }
     if (isBold) add(StyleSpan(Typeface.BOLD))
     if (isItalic) add(StyleSpan(Typeface.ITALIC))
     if (isUnderlined) add(UnderlineSpan())

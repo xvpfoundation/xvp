@@ -46,6 +46,20 @@ class SubtitlePainterTest {
     }
 
     @Test
+    fun colorsOfSpeakersRespectTheViewersOwnChoice() {
+        val color = CueStyle(0, 3, color = Color.RED)
+        for (direction in CueDirection.entries) {
+            val place = CuePlacement(direction = direction)
+            val line = Cue("WWW", 0.seconds, 1.seconds, listOf(color), place)
+            layOut(line)
+            assertTrue(Color.RED in pixels())
+            layOut(line, style = SubtitleStyle(textColor = Color.YELLOW))
+            assertTrue(Color.YELLOW in pixels())
+            assertFalse(Color.RED in pixels())
+        }
+    }
+
+    @Test
     fun textGrowsWithTheStyleOfTheViewer() {
         layOut(cue("Here."), style = SubtitleStyle(scale = 2f))
         assertEquals(40f, assertNotNull(drawn()).height().toFloat(), absoluteTolerance = 1f)

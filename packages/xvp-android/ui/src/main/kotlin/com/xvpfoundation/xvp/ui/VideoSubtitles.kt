@@ -55,11 +55,12 @@ import kotlinx.coroutines.launch
  * @param isSpoken asks TalkBack to read new lines of the first language. Off unless the viewer has asked for it.
  */
 @Composable
+@OptIn(ExperimentalVersionOverloading::class)
 public fun VideoSubtitles(
     player: XvpPlayer,
     modifier: Modifier = Modifier,
     style: SubtitleStyle = rememberSubtitleStyle(),
-    isSpoken: Boolean = LocalSpokenSubtitles.current?.value == true,
+    @IntroducedAt("1") isSpoken: Boolean = LocalSpokenSubtitles.current?.value == true,
 ) {
     Box(modifier then SubtitlesElement(player, style, isSpoken))
 }

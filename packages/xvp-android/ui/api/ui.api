@@ -129,6 +129,7 @@ public final class com/xvpfoundation/xvp/ui/VideoPosterKt {
 }
 
 public final class com/xvpfoundation/xvp/ui/VideoSubtitlesKt {
+	public static final fun VideoSubtitles (Lcom/xvpfoundation/xvp/XvpPlayer;Landroidx/compose/ui/Modifier;Lcom/xvpfoundation/xvp/SubtitleStyle;Landroidx/compose/runtime/Composer;II)V
 	public static final fun VideoSubtitles (Lcom/xvpfoundation/xvp/XvpPlayer;Landroidx/compose/ui/Modifier;Lcom/xvpfoundation/xvp/SubtitleStyle;ZLandroidx/compose/runtime/Composer;II)V
 	public static final fun rememberSubtitleStyle (Landroidx/compose/runtime/Composer;I)Lcom/xvpfoundation/xvp/SubtitleStyle;
 }

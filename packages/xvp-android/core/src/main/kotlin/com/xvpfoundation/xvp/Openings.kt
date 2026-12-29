@@ -21,6 +21,7 @@ internal fun Media.opening(item: Int, start: Duration?): Opening =
         clientData =
             cmcd?.run { ClientData(contentId, session = sessionId ?: UUID.randomUUID().toString(), inHeaders) },
         playsAds = playsAds,
+        embeddedFonts = embeddedFonts,
         scripts = subtitles.map { it.script() },
     )
 
@@ -30,6 +31,7 @@ internal fun SubtitleFile.script(): Opening.Script = Opening.Script(uri, label, 
 internal fun Media.goesOnAs(other: Media): Boolean =
     clip == other.clip &&
         playsAds == other.playsAds &&
+        embeddedFonts == other.embeddedFonts &&
         // An address can carry a new token, but another file would be another place in the offer.
         subtitles.size == other.subtitles.size &&
         subtitles.zip(other.subtitles).all { (mine, others) ->

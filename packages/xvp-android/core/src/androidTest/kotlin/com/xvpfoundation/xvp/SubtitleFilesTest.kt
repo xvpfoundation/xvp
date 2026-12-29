@@ -1,8 +1,11 @@
 package com.xvpfoundation.xvp
 
+import android.graphics.Color
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -44,6 +47,9 @@ class SubtitleFilesTest {
         }
         when (path) {
             "/good.srt" -> answer(words.encodeToByteArray())
+            "/sign.ttml" -> answer(sign.encodeToByteArray())
+            "/fonts.mkv" -> answer(withFont(File("/system/fonts/Roboto-Regular.ttf").readBytes()))
+            "/damaged.mkv" -> answer(withFont(ByteArray(4096)))
             "/disc.sup" -> answer(disc)
             "/slow.srt" -> {
                 Thread.sleep(1500)
@@ -73,6 +79,29 @@ class SubtitleFilesTest {
     private fun count(name: String): Int = requests[name]?.get() ?: 0
 
     private fun file(name: String) = SubtitleFile(server.at(name), label = name)
+
+    // A red pixel with a position, as the film sends it.
+    private val sign =
+        """<tt xmlns="http://www.w3.org/ns/ttml" xmlns:s="http://www.w3.org/ns/ttml#styling" s:extent="4px 4px">
+            <head><layout><region xml:id="r" s:origin="1px 2px" s:extent="1px 1px"/></layout></head>
+            <body><div region="r" begin="1s" end="3s"><image type="image/png" s:extent="1px 1px"
+            src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="/></div></body></tt>"""
+
+    @Test
+    fun aPngInATtmlFileGoesWhereTheSignBelongs(): Unit = runBlocking {
+        val _ = stage.show(player)
+        player.open(Media("file:///android_asset/Clip.mp4", start = 2.seconds))
+        withTimeout(10.seconds) {
+            player.state.first { it.isReady }
+            player.addSubtitles(file("sign.ttml"))
+            val cue = player.cues.first { it.isNotEmpty() }.single()
+            assertEquals(Color.RED, cue.image?.getPixel(1, 2))
+            assertEquals(Color.TRANSPARENT, cue.image?.getPixel(0, 0))
+            player.seekTo(3.5.seconds)
+            player.cues.first { it.isEmpty() }
+        }
+        assertNull(player.state.value.error)
+    }
 
     // A white bar from one second to three, followed by a clear.
     private val disc =
@@ -105,6 +134,56 @@ class SubtitleFilesTest {
                     player.seekTo(1.seconds)
                 }
                 player.cues.first { cues -> cues.map { it.text } == listOf("One", "Eins") }
+            }
+            assertNull(player.state.value.error)
+        }
+    }
+
+    @Test
+    fun aFilmCanStyleItsOwnWords(): Unit = runBlocking {
+        val _ = stage.show(player)
+        player.open(Media("file:///android_asset/ass.mkv", start = 1.seconds))
+        withTimeout(10.seconds) {
+            val tracks = player.state.first { it.tracks.subtitles.isNotEmpty() }.tracks
+            player.selectSubtitles(tracks.subtitles.single())
+            val cues = player.cues.first { it.size == 2 }
+            val yellow = cues.single { it.text == "Yellow" }
+            assertTrue(yellow.styles.any { it.isBold && it.color == Color.YELLOW })
+            assertTrue(cues.single { it.text == "Italic" }.styles.any { it.isItalic })
+        }
+    }
+
+    /** Give ass.mkv a font of the test device. Replace its seek head and padding with an attachment. */
+    private fun withFont(font: ByteArray): ByteArray {
+        val film = instrumentation.context.assets.open("ass.mkv").use { it.readBytes() }
+        val name = "Helvetica".encodeToByteArray()
+        val at = film.indices.first { film[it] == name[0] && film.copyOfRange(it, it + name.size).contentEquals(name) }
+        "Roboto   ".encodeToByteArray().copyInto(film, at)
+        fun element(id: String, data: ByteArray) =
+            id.hexToByteArray() + ByteBuffer.allocate(4).putInt(0x10000000 or data.size).array() + data
+        val file =
+            element("466e", "Roboto.ttf".encodeToByteArray()) +
+                element("4660", "font/ttf".encodeToByteArray()) +
+                element("46ae", byteArrayOf(1)) +
+                element("465c", font)
+        val attachments = element("1941a469", element("61a7", file))
+        return film.copyOf(44) + "01ffffffffffffff".hexToByteArray() + attachments + film.copyOfRange(213, film.size)
+    }
+
+    @Test
+    fun onlyTrustedFilmsCanBringTheirOwnFonts(): Unit = runBlocking {
+        val _ = stage.show(player)
+        for ((name, trust) in listOf("fonts.mkv" to false, "fonts.mkv" to true, "damaged.mkv" to true)) {
+            player.open(Media(server.at(name), id = "$name-$trust", start = 1.seconds, embeddedFonts = trust))
+            withTimeout(10.seconds) {
+                val tracks = player.state.first { it.isReady || it.error != null }.tracks
+                assertNull(player.state.value.error)
+                player.selectSubtitles(tracks.subtitles.single())
+                val expected = trust && name == "fonts.mkv"
+                val styled = player.cues.first { cues ->
+                    cues.size == 2 && cues.flatMap { it.styles }.all { (it.typeface != null) == expected }
+                }
+                assertTrue(styled.all { cue -> cue.styles.any { it.isBold } })
             }
             assertNull(player.state.value.error)
         }
