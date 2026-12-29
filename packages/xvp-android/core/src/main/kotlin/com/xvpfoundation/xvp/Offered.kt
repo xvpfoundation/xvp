@@ -92,8 +92,11 @@ internal fun News.Offer.tracks(): Offered {
         // Rust puts the files behind all others, and says nothing of their format.
         inside = subtitles.count { it.codec.isNotEmpty() },
         second =
-            if (twoSubtitles) subtitles.indices.filterTo(mutableSetOf()) { subtitles[it].codec in TEXT_CODECS }
-            else emptySet(),
+            subtitles.indices.filterTo(mutableSetOf()) {
+                val track = subtitles[it]
+                if (twoSubtitles) track.codec in TEXT_CODECS
+                else track.service != null && (track.codec == "cea608" || track.codec == "cea708")
+            },
         unsupported = missing.map { if (it.isPicture) it.video(names) else it.audio(names) },
     )
 }

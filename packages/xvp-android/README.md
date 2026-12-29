@@ -183,7 +183,7 @@ To show two languages, choose the first with `player.selectSubtitles(track)`. Pi
 
 In a film, the second language can come from an embedded text track (plain text, SubRip, WebVTT, ASS, SSA or MP4 timed text), a DVB teletext subtitle page or closed captions. Embedded picture subtitles can be the first language only. A separate subtitle file can be the second language in a film or an HLS or DASH stream.
 
-CEA-608 and CEA-708 services appear in `state.tracks` as the player finds them in the video or reads them from a playlist. For a separate QuickTime `c608` track in an MP4 file, the player reads CC1.
+CEA-608 and CEA-708 services appear in `state.tracks` as the player finds them in the video or reads them from a playlist. In HLS and DASH, you can show two services from the video together, or a subtitle playlist and a service. Only the first language can use a separate streaming playlist. For a QuickTime `c608` track in an MP4 file, the player reads CC1.
 
 With TalkBack on, choose “Read subtitles aloud” in the subtitles menu to hear new lines of the first language, including forced subtitles. It starts off. To opt in from an app, pass `isSpoken = true` to `VideoSubtitles` in the `subtitles` slot of `VideoPlayer`.
 

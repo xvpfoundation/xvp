@@ -765,14 +765,11 @@ impl Show {
         let [choice, other] = [text, second].map(|track| track.filter(|at| *at < inside));
         self.director
             .handle(Event::Subtitle { choice, delay }, moment);
-        if self.offer.as_ref().is_some_and(|offer| offer.two_subtitles) {
-            self.director.handle(
-                Event::SecondSubtitle {
-                    choice: other,
-                    delay,
-                },
-                moment,
-            );
+        if let Some(offer) = &self.offer {
+            let choice =
+                other.filter(|&at| offer.two_subtitles || offer.subtitles[at].inside.is_some());
+            self.director
+                .handle(Event::SecondSubtitle { choice, delay }, moment);
         }
     }
 

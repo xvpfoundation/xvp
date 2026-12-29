@@ -140,6 +140,29 @@ class PlayerMenuTest {
     }
 
     @Test
+    fun theSecondCaptionServiceCanBecomeTheFirst() {
+        val one = Track.Subtitles("CC1", language = "en", isCaptions = true)
+        val two = Track.Subtitles("SERVICE1", language = "fr", isCaptions = true)
+        val tracks = Tracks(subtitles = listOf(one, two))
+        val player = stage.play(item = SimulatedMedia(tracks = tracks), device = Device.Tablet).player
+        fun select(label: String) {
+            stage.button(R.string.xvp_subtitles).performClick()
+            choose(label)
+        }
+        select("English (CC)")
+        select("Second language · French (CC)")
+        assertEquals(two, player.state.value.tracks.secondSubtitles)
+        select("French (CC)")
+        assertEquals(two, player.state.value.tracks.currentSubtitles)
+        assertNull(player.state.value.tracks.secondSubtitles)
+        select("Second language · English (CC)")
+        assertEquals(one, player.state.value.tracks.secondSubtitles)
+        select("Second language · Off")
+        assertNull(player.state.value.tracks.secondSubtitles)
+        assertEquals(two, player.state.value.tracks.currentSubtitles)
+    }
+
+    @Test
     fun tracksWithTheSameNameKeepTheirNumberInBothMenus() {
         val one = Track.Subtitles("1", language = "en")
         val two = Track.Subtitles("2", language = "en")

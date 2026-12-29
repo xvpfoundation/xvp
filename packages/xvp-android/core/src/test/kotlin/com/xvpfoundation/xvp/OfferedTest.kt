@@ -134,7 +134,7 @@ class OfferedTest {
     }
 
     @Test
-    fun onlyFilesCanBeSecondInAStream() {
+    fun aSecondSubtitlePlaylistCannotBeSelectedInAStream() {
         val offered = offer(subtitles = all.subtitles)
         assertEquals(listOf(false, false, true), offered.subtitles.map { offered.canBeSecond(it) })
         assertFalse(offered.canBeSecond(Track.Subtitles("other")))
@@ -176,7 +176,9 @@ class OfferedTest {
         val new = tracks.subtitles.subList(2, 5)
         assertTrue(new.all { it.isCaptions && choices.offered.canBeSecond(it) })
         val stream = more.copy(twoSubtitles = false).tracks()
-        assertTrue(new.none(stream::canBeSecond))
+        assertEquals(listOf(false, false, true, true, false, true), stream.subtitles.map(stream::canBeSecond))
+        val separate = offer(subtitles = captions.map { it.copy(service = null) })
+        assertTrue(separate.subtitles.none(separate::canBeSecond))
         choices.second = new.last()
         choices.offer(all.tracks())
         assertNull(choices.tracks().secondSubtitles)

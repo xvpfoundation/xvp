@@ -984,6 +984,65 @@ fn both_languages_in_one_film_reach_the_view() {
 }
 
 #[test]
+fn two_caption_services_share_the_picture_of_a_stream() {
+    let mut desk = Desk::new();
+    let master = b"#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"English\",URI=\"english.m3u8\"
+#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"s\",NAME=\"Words\",URI=\"words.m3u8\"
+#EXT-X-MEDIA:TYPE=CLOSED-CAPTIONS,GROUP-ID=\"cc\",NAME=\"English\",INSTREAM-ID=\"CC1\"
+#EXT-X-MEDIA:TYPE=CLOSED-CAPTIONS,GROUP-ID=\"cc\",NAME=\"French\",INSTREAM-ID=\"SERVICE1\"
+#EXT-X-STREAM-INF:BANDWIDTH=68355,CODECS=\"avc1.4d400c,mp4a.40.2\",AUDIO=\"a\",SUBTITLES=\"s\",CLOSED-CAPTIONS=\"cc\"
+low.m3u8";
+    let address = "https://example.com/master.m3u8";
+    desk.files.insert(address.into(), master.to_vec());
+    for name in [
+        "low.m3u8",
+        "low.mp4",
+        "english.m3u8",
+        "english.mp4",
+        "words.m3u8",
+        "words.vtt",
+    ] {
+        let mut bytes = file(&format!("stream/{name}"));
+        if name == "low.mp4" {
+            // Give the first SEI message CC1 and SERVICE1, shortening the encoder label.
+            let cc = b"\x04\x29\xb5\0\x31GA94\x03\x4a\xff\xfc\x94\x29\xfc\xc8\xe9\
+                       \xff\x08\x2e\xfe\x98\x20\xfe\0\0\xfe\x01\x29\xfe\0B\xfeon\xfejo\xfeur\xff";
+            let at = 1390;
+            assert_eq!(&bytes[at..at + 4], b"\x05\xff\xff\xec");
+            bytes.copy_within(at..at + 4, at + cc.len());
+            bytes[at + cc.len() + 3] -= cc.len() as u8;
+            bytes[at..at + cc.len()].copy_from_slice(cc);
+        }
+        desk.files
+            .insert(format!("https://example.com/{name}"), bytes);
+    }
+    let mut start = opening(1, address);
+    start.start = Some(ms(1000));
+    desk.send(Command::Open(Box::new(start)));
+    let tracks = &desk.engine.show.as_ref().unwrap().texts;
+    let find = |name| tracks.iter().position(|t| t.label == name).unwrap();
+    let [cc1, service, words] = ["English", "French", "Words"].map(find);
+    let mut show = |first, second| {
+        desk.send(Command::Subtitles {
+            choice: Some(Some(first)),
+            second,
+            delay: Time::ZERO,
+        });
+        desk.run(200);
+        let cues = &desk.engine.show.as_ref().unwrap().cues;
+        cues.each_ref()
+            .map(|line| line.iter().map(|cue| cue.text.as_str()).collect::<String>())
+    };
+    assert_eq!(show(cc1, None), ["Hi", ""]);
+    assert_eq!(show(cc1, Some(service)), ["Hi", "Bonjour"]);
+    assert_eq!(show(service, Some(cc1)), ["Bonjour", "Hi"]);
+    assert_eq!(show(service, None), ["Bonjour", ""]);
+    assert_eq!(show(words, Some(service)), ["Two birds at sea", "Bonjour"]);
+    assert_eq!(show(cc1, Some(words)), ["Hi", ""]);
+}
+
+#[test]
 fn a_new_offer_keeps_both_the_file_and_the_language_in_the_film() {
     let mut desk = Desk::new();
     let mut film = opening(1, "file:///Tracks.mkv");
