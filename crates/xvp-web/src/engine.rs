@@ -435,6 +435,7 @@ impl StreamEngine {
         distance: Option<f64>,
     ) {
         self.handle(Event::Prefer(Preferences {
+            embedded_fonts: false,
             max_bitrate: max_bitrate.map(|rate| rate as u64),
             language,
             description,

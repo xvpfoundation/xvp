@@ -303,6 +303,32 @@ impl CaptionTimeline {
         )
     }
 
+    /// Whether any cue carries an image in place of text.
+    pub fn has_pictures(&self) -> bool {
+        self.cues.iter().any(|(cue, _)| cue.picture.is_some())
+    }
+
+    /// The compressed PNG of a visible IMSC cue, for the browser to decode.
+    pub fn picture(&self, index: usize) -> Option<Vec<u8>> {
+        let cue = &self.cues[*self.active.iter().rev().nth(index)?].0;
+        Some(cue.picture.as_ref()?.png()?.to_vec())
+    }
+
+    /// Fractions of the video followed by the pixel dimensions of the image.
+    pub fn picture_place(&self, index: usize) -> Option<Vec<f64>> {
+        let cue = &self.cues[*self.active.iter().rev().nth(index)?].0;
+        let picture = cue.picture.as_ref()?;
+        let place = picture.place;
+        Some(vec![
+            place.left,
+            place.top,
+            place.width,
+            place.height,
+            f64::from(picture.width),
+            f64::from(picture.height),
+        ])
+    }
+
     /// Whether a sidecar has authored appearance, including cues outside the current time.
     pub fn has_styles(&self) -> bool {
         self.cues.iter().any(|entry| entry.1.is_some())
@@ -416,6 +442,26 @@ mod tests {
         assert_eq!(track.count(), 0);
         assert!(track.update(1.5));
         assert_eq!(track.count(), 2);
+    }
+
+    #[test]
+    fn only_a_visible_image_lends_its_bytes() {
+        let doc = r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:s="http://www.w3.org/ns/ttml#styling" s:extent="4px 4px"><head><layout>
+            <region xml:id="r" s:origin="1px 2px" s:extent="1px 1px"/>
+            </layout></head><body><div region="r" begin="1s" end="3s">
+            <image type="image/png" s:extent="1px 1px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="/>
+            </div></body></tt>"#;
+        let mut track = CaptionTimeline::parse(doc, None).unwrap();
+        assert!(track.has_pictures());
+        assert!(track.picture(0).is_none());
+        assert!(track.update(1.));
+        assert!(track.picture(0).unwrap().starts_with(b"\x89PNG"));
+        assert_eq!(
+            track.picture_place(0).unwrap(),
+            [0.25, 0.5, 0.25, 0.25, 1., 1.]
+        );
+        assert!(track.update(3.));
+        assert!(track.picture(0).is_none());
     }
 
     #[test]
