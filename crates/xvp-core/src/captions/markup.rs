@@ -124,7 +124,12 @@ impl<'a> Decorations<'a> {
     }
 
     fn override_block(&mut self, commands: &str) {
-        for command in commands.split('\\').skip(1) {
+        for command in super::ass::static_commands(commands) {
+            if matches!(command, "1c" | "c") {
+                self.color = None;
+            } else if let Some(color) = super::ass::primary(command) {
+                self.color = Some(color >> 8);
+            }
             if command.starts_with('r') {
                 *self = Self::default();
                 continue;
@@ -324,6 +329,21 @@ mod tests {
         let (text, runs) = parse(r"{\b1\u1}A{\b0}B{\p1}m 1 1{\p0\r}C", true).unwrap();
         assert_eq!(text, "ABC");
         assert_eq!(runs.iter().map(|r| r.flags).collect::<Vec<_>>(), [5, 4]);
+    }
+
+    #[test]
+    fn ass_transforms_do_not_leak_into_static_decoration() {
+        let (text, runs) = parse(r"A{\t(\b1\i1\p1)\c&H0000FF&}B{\c}C", true).unwrap();
+        assert_eq!(text, "ABC");
+        assert_eq!(
+            runs,
+            [StyleRun {
+                start: 1,
+                end: 2,
+                color: Some(0xff0000),
+                flags: 0
+            }]
+        );
     }
 
     #[test]

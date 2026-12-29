@@ -74,6 +74,42 @@ pub fn font_family(bytes: &[u8]) -> Option<String> {
     family
 }
 
+// An animated transform contains ordinary-looking commands, including nested
+// clip coordinates. Its target values are not the static style of the event.
+pub(super) fn static_commands(input: &str) -> impl Iterator<Item = &str> {
+    let mut depth = 0_usize;
+    input.split('\\').skip(1).map(str::trim).filter(move |s| {
+        if depth == 0 && !s.starts_with("t(") {
+            return true;
+        }
+        for b in s.bytes() {
+            match b {
+                b'(' => depth += 1,
+                b')' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+        false
+    })
+}
+
+fn opacity(input: &str) -> Option<u32> {
+    let value = input
+        .strip_prefix("&H")
+        .or_else(|| input.strip_prefix("&h"))?;
+    Some(u32::from(
+        255 - u8::from_str_radix(value.trim_end_matches('&'), 16).ok()?,
+    ))
+}
+
+pub(super) fn primary(command: &str) -> Option<u32> {
+    color(
+        command
+            .strip_prefix("1c")
+            .or_else(|| command.strip_prefix('c'))?,
+    )
+}
+
 fn color(input: &str) -> Option<u32> {
     let s = input.trim().trim_end_matches('&');
     let value = if let Some(hex) = s.strip_prefix("&H").or_else(|| s.strip_prefix("&h")) {
@@ -251,10 +287,13 @@ impl Script {
         let mut rest = text.trim_start();
         while let Some((commands, next)) = rest.strip_prefix('{').and_then(|s| s.split_once('}')) {
             rest = next;
-            if commands.contains("\\t(") {
-                continue;
-            }
-            for command in commands.split('\\').skip(1) {
+            for command in static_commands(commands) {
+                if let Some(name) = command.strip_prefix('r') {
+                    if let Some(reset) = self.styles.get(name.trim()).or(known) {
+                        style = reset.clone();
+                    }
+                    continue;
+                }
                 if let Some(v) = command
                     .strip_prefix("an")
                     .and_then(|v| v.parse::<u8>().ok())
@@ -278,17 +317,26 @@ impl Script {
                 if let Some(v) = command.strip_prefix("3c").and_then(color) {
                     style.edge = (v & !255) | (style.edge & 255);
                 }
+                if let Some(v) = command.strip_prefix("4c").and_then(color) {
+                    style.back = (v & !255) | (style.back & 255);
+                }
+                let all = command.strip_prefix("alpha").and_then(opacity);
+                for (tag, component) in [
+                    ("1a", &mut style.rgba),
+                    ("3a", &mut style.edge),
+                    ("4a", &mut style.back),
+                ] {
+                    if let Some(v) = all.or_else(|| command.strip_prefix(tag).and_then(opacity)) {
+                        *component = (*component & !255) | v;
+                    }
+                }
                 if let Some(v) = command.strip_prefix("fs").and_then(number) {
                     style.size = v;
                 }
                 if let Some(v) = command.strip_prefix("fn").and_then(name) {
                     style.family = Some(v);
                 }
-                if let Some(v) = command
-                    .strip_prefix("1c")
-                    .or_else(|| command.strip_prefix('c'))
-                    .and_then(color)
-                {
+                if let Some(v) = primary(command) {
                     style.rgba = (v & !255) | (style.rgba & 255);
                 }
                 if let Some((x, y)) = command
@@ -364,6 +412,27 @@ mod tests {
         );
         assert!(s.event("Unknown", "a").is_none());
     }
+    #[test]
+    fn static_overrides_preserve_alpha_and_ignore_animation_targets() {
+        let s = Script::parse(
+            "PlayResY: 400\n[V4+ Styles]\nFormat: Name, Outline, Shadow, BackColour\nStyle: Main,3,2,&H40000000\nStyle: Sign,1,4,&H80FF0000",
+        );
+        let text = r"{\bord2\t(0,100,\bord10\3c&HFFFFFF&)\4c&HFF0000&\3a&H40&}Sign";
+        let a = s.event("Main", text).unwrap();
+        assert_eq!(a.outline, Some((0.005, 0x000000bf)));
+        assert_eq!(a.shadow, Some((0.005, 0x0000ffbf)));
+        let a = s
+            .event("Main", r"{\alpha&H80&\1a&H00&\4a&HFF&}One")
+            .unwrap();
+        assert_eq!(a.rgba, 0xffffffff);
+        assert_eq!(a.outline.unwrap().1, 0x7f);
+        assert_eq!(a.shadow.unwrap().1, 0);
+        let a = s.event("Main", r"{\bord9\rSign}Two").unwrap();
+        assert_eq!(a.outline.unwrap().0, 1. / 400.);
+        assert_eq!(a.shadow, Some((0.01, 0x0000ff7f)));
+        assert_eq!(s.event("Main", r"{\bord9\r}A"), s.event("Main", "A"));
+    }
+
     #[test]
     fn classic_format_reorders_columns_and_maps_top_alignment() {
         let s = Script::parse(
