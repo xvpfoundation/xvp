@@ -172,7 +172,8 @@ internal class CueGroup(val cues: List<Cue>) {
         fun of(cues: List<Cue>): List<CueGroup> =
             cues
                 .filter { it.text.isNotBlank() }
-                .groupBy { it.isSecond to it.placement?.place() }
+                // ASS events may each have their own rotation, fade and syllable positions.
+                .groupBy { if (it.appearance != null) it else it.isSecond to it.placement?.place() }
                 .values
                 .map(::CueGroup)
                 .sortedWith(compareBy({ it.placement != null }, { it.isSecond }))

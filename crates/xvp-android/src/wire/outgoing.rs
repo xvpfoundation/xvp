@@ -192,6 +192,26 @@ impl Message<'_> {
                         to.byte(style.flags);
                         to.int(style.rgba.rotate_right(8) as i32);
                         to.text(style.family.as_deref().unwrap_or_default());
+                        to.real(style.size);
+                        for edge in [style.outline, style.shadow] {
+                            to.maybe(edge, |to, (width, color)| {
+                                to.real(width);
+                                to.int(color.rotate_right(8) as i32);
+                            });
+                        }
+                        to.maybe(style.sampled(), |to, frame| {
+                            to.real(frame.opacity);
+                            to.real(frame.scale[0]);
+                            to.real(frame.scale[1]);
+                            to.real(frame.rotation);
+                            to.list(frame.karaoke.iter(), |to, part| {
+                                to.int(part.start.into());
+                                to.int(part.end.into());
+                                to.real(part.progress);
+                                to.int(part.secondary.rotate_right(8) as i32);
+                                to.flag(part.outline);
+                            });
+                        });
                     }
                 });
             }

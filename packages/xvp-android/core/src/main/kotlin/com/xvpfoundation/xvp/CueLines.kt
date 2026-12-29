@@ -2,8 +2,10 @@ package com.xvpfoundation.xvp
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.text.LineBreakConfig
 import android.os.Build
@@ -14,10 +16,12 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR
 import android.text.style.AlignmentSpan
+import android.text.style.CharacterStyle
 import android.text.style.MetricAffectingSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -28,7 +32,21 @@ private class FilmStyle(private val style: CueStyle) : MetricAffectingSpan() {
 
     override fun updateDrawState(paint: TextPaint) {
         updateMeasureState(paint)
-        if (paint.style != Paint.Style.STROKE) style.color?.let { paint.color = it }
+        if (paint.style == Paint.Style.FILL) style.color?.let { paint.color = it }
+    }
+}
+
+/** A syllable is painted with the same layout as the rest of the line, including joined letters. */
+private class Singing(private val part: EngineCue.Syllable, private val sweep: Shader?) : CharacterStyle() {
+    override fun updateDrawState(paint: TextPaint) {
+        if (paint.style != Paint.Style.FILL) {
+            if (!part.outline) paint.color = Color.TRANSPARENT
+        } else if (sweep == null) {
+            paint.color = part.secondary
+        } else {
+            paint.color = Color.WHITE
+            paint.shader = sweep
+        }
     }
 }
 
@@ -37,6 +55,7 @@ internal class CueLines(group: CueGroup, language: String?, look: CueLook, pictu
     CueText(group.cues, language, look) {
 
     private val paint = look.paint(language)
+    private val videoHeight = picture.height * look.style.scale
     private val layout: StaticLayout
     private val background: Path
 
@@ -50,7 +69,9 @@ internal class CueLines(group: CueGroup, language: String?, look: CueLook, pictu
     init {
         val fixedWidth = group.placement?.size?.let { min(it * picture.width, visible.width) }
         val widest = fixedWidth ?: (visible.width * if (group.placement == null) USUAL_WIDTH else 1f)
-        layout = layOut(joined(group.cues, look.followsFilm), max((widest - 2 * look.padding).toInt(), 1))
+        val text = joined(group.cues, look.followsFilm)
+        layout = layOut(text, max((widest - 2 * look.padding).toInt(), 1))
+        appearance?.let { karaoke(text, group.cues.first(), it.karaoke) }
 
         val lines = 0..<layout.lineCount
         val first = if (fixedWidth == null) lines.minOf(layout::getLineLeft) else 0f
@@ -78,6 +99,45 @@ internal class CueLines(group: CueGroup, language: String?, look: CueLook, pictu
             )
     }
 
+    private fun karaoke(text: SpannableStringBuilder, cue: Cue, parts: List<EngineCue.Syllable>) {
+        data class Piece(val start: Int, val end: Int, val left: Float, val width: Float)
+
+        for (part in parts) {
+            if (part.progress >= 1f || part.start !in text.indices || part.end !in part.start + 1..text.length) continue
+            if (part.progress <= 0f) {
+                text.setSpan(Singing(part, null), part.start, part.end, SPAN_EXCLUSIVE_EXCLUSIVE)
+                continue
+            }
+            // A sweep can run over a line break. Its distance is the width of all its pieces together.
+            val lines = layout.getLineForOffset(part.start)..layout.getLineForOffset(part.end - 1)
+            val pieces = lines.map { line ->
+                val start = max(part.start, layout.getLineStart(line))
+                val end = min(part.end, layout.getLineEnd(line))
+                val from = layout.getPrimaryHorizontal(start)
+                val to =
+                    when {
+                        end < layout.getLineEnd(line) -> layout.getPrimaryHorizontal(end)
+                        layout.getParagraphDirection(line) < 0 -> layout.getLineLeft(line)
+                        else -> layout.getLineRight(line)
+                    }
+                Piece(start, end, min(from, to), abs(from - to))
+            }
+            var remaining = pieces.fold(0f) { sum, piece -> sum + piece.width } * part.progress
+            for ((start, end, left, width) in pieces) {
+                if (remaining < width) {
+                    val primary = cue.styles.lastOrNull { it.start <= start && it.end > start && it.color != null }
+                    val color = primary?.color ?: look.style.textColor
+                    val x = left + remaining
+                    val sweep =
+                        if (remaining <= 0f) null
+                        else LinearGradient(x - 0.5f, 0f, x + 0.5f, 0f, color, part.secondary, Shader.TileMode.CLAMP)
+                    text.setSpan(Singing(part, sweep), start, end, SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                remaining -= width
+            }
+        }
+    }
+
     // Lint wants the same constant from `LineBreaker`, which came three years after our oldest Android.
     @Suppress("WrongConstant")
     private fun layOut(text: CharSequence, width: Int): StaticLayout =
@@ -99,9 +159,32 @@ internal class CueLines(group: CueGroup, language: String?, look: CueLook, pictu
     override fun drawText(canvas: Canvas, filled: Paint) {
         if (layout.height > height) canvas.clipRect(0f, 0f, width, height)
         canvas.translate(left, top)
-        filled.color = look.style.backgroundColor
-        if (Color.alpha(filled.color) > 0) canvas.drawPath(background, filled)
-        drawWithEdge(paint) { layout.draw(canvas) }
+        val line = appearance
+        if (line == null) {
+            filled.color = look.style.backgroundColor
+            if (Color.alpha(filled.color) > 0) canvas.drawPath(background, filled)
+            drawWithEdge(paint) { layout.draw(canvas) }
+            return
+        }
+        paint.strokeWidth = (line.outline?.size ?: 0f) * 2 * videoHeight
+        paint.strokeJoin = Paint.Join.ROUND
+        line.shadow?.takeIf { it.size > 0f }?.let {
+            val distance = it.size * videoHeight
+            paint.style = Paint.Style.FILL_AND_STROKE
+            paint.color = it.color
+            canvas.save()
+            canvas.translate(distance, distance)
+            layout.draw(canvas)
+            canvas.restore()
+        }
+        line.outline?.takeIf { it.size > 0f }?.let {
+            paint.style = Paint.Style.STROKE
+            paint.color = it.color
+            layout.draw(canvas)
+        }
+        paint.style = Paint.Style.FILL
+        paint.color = look.style.textColor
+        layout.draw(canvas)
     }
 
     private companion object {
@@ -109,7 +192,7 @@ internal class CueLines(group: CueGroup, language: String?, look: CueLook, pictu
         const val USUAL_WIDTH = 0.9f
 
         /** One text for all cues, with a paragraph for each line that they have. */
-        fun joined(cues: List<Cue>, followsFilm: Boolean): CharSequence {
+        fun joined(cues: List<Cue>, followsFilm: Boolean): SpannableStringBuilder {
             val all = SpannableStringBuilder()
             for (cue in cues) {
                 if (all.isNotEmpty()) all.append('\n')

@@ -82,6 +82,33 @@ Dialogue: 0,0:00:00.00,0:00:01.00,Main,,0,0,0,,One {\c&H563412&}two",
 }
 
 #[test]
+fn a_sampled_line_sends_its_effects_with_the_visible_text() {
+    let lines = xvp_core::captions::parse(
+        r"[Script Info]
+PlayResX: 200
+PlayResY: 100
+[V4+ Styles]
+Format: Name, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Outline, Shadow
+Style: Main,20,&H00FFFFFF,&H000000FF,&H00000000,&H0000FF00,2,3
+[Events]
+Dialogue: 0,0:00:00.00,0:00:02.00,Main,,0,0,0,,{\fad(2000,0)\fscx125\fscy90\frz12\kf200}Hi",
+    )
+    .unwrap();
+    let cue = lines[0].sample(1.);
+    let frame = cue.appearance.as_ref().unwrap().sampled().unwrap();
+    assert_eq!((frame.opacity, frame.rotation), (0.5, 12.));
+    assert_eq!(frame.karaoke[0].progress, 0.5);
+    tells(
+        "cues-karaoke",
+        &Message::Cues {
+            first: &[],
+            second: &[cue],
+            drawn: &Drawn::default(),
+        },
+    );
+}
+
+#[test]
 fn a_picture_and_styled_second_language_travel_together() {
     let first = xvp_core::captions::parse(
         r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:s="http://www.w3.org/ns/ttml#styling" s:extent="4px 4px"><head><layout>

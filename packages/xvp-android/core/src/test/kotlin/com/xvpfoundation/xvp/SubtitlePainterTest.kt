@@ -250,6 +250,72 @@ class SubtitlePainterTest {
     }
 
     @Test
+    fun karaokeFillsFromTheLeftAndKeepsTheOutlineOffUntilSung() {
+        val outline = EngineCue.Edge(0.01f, Color.GREEN)
+        val shadow = EngineCue.Edge(0.025f, Color.BLUE)
+        val style = EngineCue.Appearance(0.18f, outline, shadow)
+        fun frame(progress: Float, edge: Boolean = true): IntArray {
+            val syllable = EngineCue.Syllable(0, 4, progress, Color.RED, edge)
+            layOut(line(style.copy(karaoke = listOf(syllable))))
+            return pixels()
+        }
+        val before = frame(0f, edge = false)
+        assertTrue(Color.RED in before)
+        assertFalse(Color.GREEN in before)
+        val halfway = frame(0.5f)
+        assertTrue(Color.GREEN in halfway)
+        assertTrue(Color.BLUE in halfway)
+        val red = halfway.indices.filter { halfway[it] == Color.RED }
+        val white = halfway.indices.filter { halfway[it] == Color.WHITE }
+        assertTrue(red.isNotEmpty() && white.isNotEmpty())
+        assertTrue(white.maxOf { it % 640 } < red.minOf { it % 640 })
+        val after = frame(1f)
+        assertFalse(Color.RED in after)
+        assertTrue(Color.WHITE in after)
+    }
+
+    @Test
+    fun karaokeContinuesOntoTheNextLineWithoutFillingBothAtOnce() {
+        val text = "WWWW\nWWWW"
+        val syllable = EngineCue.Syllable(0, text.length, 0.5f, Color.RED, true)
+        val style = EngineCue.Appearance(0.13f, null, null, karaoke = listOf(syllable))
+        val color = EngineCue.Style(0, text.length, 0, Color.WHITE)
+        val cue = EngineCue(0.seconds, 3.seconds, text, listOf(color), null, false, appearance = style)
+        layOut(Interpreter().cues(News.Cues(1, listOf(cue))).single())
+        val pixels = pixels()
+        val red = pixels.indices.filter { pixels[it] == Color.RED }
+        val white = pixels.indices.filter { pixels[it] == Color.WHITE }
+        assertTrue(red.isNotEmpty() && white.isNotEmpty())
+        assertTrue(white.last() < red.first())
+    }
+
+    @Test
+    fun aFilmCanFadeScaleAndTurnItsLetters() {
+        val style = EngineCue.Appearance(0.12f, null, null)
+        layOut(line(style))
+        val usual = assertNotNull(drawn())
+        layOut(line(style.copy(scaleX = 1.5f, scaleY = 0.75f)))
+        val stretched = assertNotNull(drawn())
+        assertTrue(stretched.width() > usual.width() && stretched.height() < usual.height())
+        layOut(line(style.copy(rotation = 90f)))
+        val turned = assertNotNull(drawn())
+        assertTrue(turned.height() > turned.width())
+        layOut(line(style.copy(opacity = 0.5f)))
+        assertNotNull(drawn())
+        assertTrue(pixels().maxOf { Color.alpha(it) } in 126..129)
+        layOut(line(style.copy(opacity = 0f)))
+        assertNull(drawn())
+        layOut(line(style.copy(opacity = 0f)), style = SubtitleStyle(textColor = Color.YELLOW))
+        assertTrue(Color.YELLOW in pixels())
+    }
+
+    private fun line(style: EngineCue.Appearance): Cue {
+        val color = EngineCue.Style(0, 4, 0, Color.WHITE)
+        val cue = EngineCue(0.seconds, 3.seconds, "WWWW", listOf(color), null, false, appearance = style)
+        return Interpreter().cues(News.Cues(1, listOf(cue))).single()
+    }
+
+    @Test
     fun imagesCoverThePicture() {
         val image = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
         layOut(Cue("", 0.seconds, 1.seconds, image = image), picture = RectF(100f, 0f, 540f, 360f))

@@ -26,6 +26,7 @@ internal constructor(
     public val isSecond: Boolean,
     /** What the engine has in place of an image. It is a lot smaller. */
     internal val picture: CuePicture?,
+    internal val appearance: EngineCue.Appearance? = null,
 ) {
     public constructor(
         text: String,
@@ -62,9 +63,10 @@ internal constructor(
                 placement == other.placement &&
                 appImage == other.appImage &&
                 isSecond == other.isSecond &&
-                picture == other.picture
+                picture == other.picture &&
+                appearance == other.appearance
 
-    override fun hashCode(): Int = Objects.hash(text, start, end, styles, placement, appImage, isSecond, picture)
+    override fun hashCode(): Int = Objects.hash(text, start, end, styles, placement, appImage, isSecond, picture, appearance)
 
     override fun toString(): String =
         "Cue(text=$text, start=$start, end=$end, styles=$styles, placement=$placement, " +

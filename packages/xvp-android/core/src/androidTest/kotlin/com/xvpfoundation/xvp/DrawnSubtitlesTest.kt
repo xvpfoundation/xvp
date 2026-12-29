@@ -1,11 +1,13 @@
 package com.xvpfoundation.xvp
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.view.Gravity
 import android.widget.FrameLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -20,13 +22,48 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Rule
 import org.junit.runner.RunWith
 
-/** Subtitles that are pictures, from a file to the display. */
+/** Subtitles from a file to the display. */
 @RunWith(AndroidJUnit4::class)
 class DrawnSubtitlesTest {
 
     @get:Rule val stage = StageRule()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    @Test
+    fun karaokeFollowsASeekOnTheDisplay(): Unit = runBlocking {
+        val view = show()
+        XvpPlayer(stage.activity).use { player ->
+            instrumentation.runOnMainSync { view.player = player }
+            player.open(Media("file:///android_asset/karaoke.mkv", start = 0.75.seconds, embeddedFonts = true))
+            withTimeout(15.seconds) {
+                player.selectSubtitles(player.state.first { it.isReady }.tracks.subtitles.single())
+                // In the attached font the two letters are solid blocks. The white part grows over the red.
+                player.cues.first { cues -> cues.singleOrNull()?.styles?.any { it.typeface != null } == true }
+                val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                val pixels = IntArray(view.width * view.height)
+                suspend fun awaitWhite(fraction: Float) {
+                    var seen = 0f
+                    repeat(20) {
+                        bitmap.eraseColor(Color.TRANSPARENT)
+                        instrumentation.runOnMainSync { view.draw(Canvas(bitmap)) }
+                        bitmap.getPixels(pixels, 0, view.width, 0, 0, view.width, view.height)
+                        val white = pixels.count { it == Color.WHITE }
+                        val red = pixels.count { it == Color.RED }
+                        seen = white.toFloat() / (white + red)
+                        if (abs(seen - fraction) < 0.08f) return
+                        delay(50.milliseconds)
+                    }
+                    assertEquals(fraction, seen, absoluteTolerance = 0.08f)
+                }
+                awaitWhite(0.25f)
+                player.seekTo(2.25.seconds)
+                awaitWhite(0.75f)
+                player.seekTo(1.5.seconds)
+                awaitWhite(0.5f)
+            }
+        }
+    }
 
     @Test
     fun twoPictureTracksAreReadableAtTheSameTime(): Unit = runBlocking {

@@ -41,6 +41,7 @@ private fun EngineCue.toCue(before: List<Cue>, fonts: Map<String, Typeface>): Cu
         placement = place?.toPlacement(text),
         appImage = null,
         isSecond = isSecond,
+        appearance = appearance,
         picture =
             picture?.let { picture ->
                 picture.toPicture() ?: before.firstNotNullOfOrNull { it.picture?.takeIf { it.number == picture.number } }

@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.nanoseconds
@@ -455,6 +456,18 @@ class MessagesTest {
                     val line = EngineCue.Style(0, 7, 1, 0x7fffffff, "Page")
                     val word = EngineCue.Style(4, 7, 0, 0x7f123456)
                     assertEquals(listOf(line, word), cues.last().styles)
+                    assertEquals(EngineCue.Appearance(20f / 288, null, null), cues.last().appearance)
+                },
+            "cues-karaoke" to
+                {
+                    val cue = assertIs<News.Cues>(it).cues.single()
+                    assertEquals("Hi", cue.text)
+                    assertTrue(cue.isSecond)
+                    val outline = EngineCue.Edge(0.02f, 0xff000000.toInt())
+                    val shadow = EngineCue.Edge(0.03f, 0xff00ff00.toInt())
+                    val part = EngineCue.Syllable(0, 2, 0.5f, 0xffff0000.toInt(), true)
+                    val style = EngineCue.Appearance(0.2f, outline, shadow, 0.5f, 1.25f, 0.9f, 12f, listOf(part))
+                    assertEquals(style, cue.appearance)
                 },
             "cues-drawn" to
                 {

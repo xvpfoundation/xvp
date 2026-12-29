@@ -238,8 +238,13 @@ impl Scripts {
                 File::Here(cues) => cues,
                 _ => return None,
             };
+            let now = position.as_seconds();
+            let moves = cues
+                .iter()
+                .any(|cue| cue.start <= now && now < cue.end && cue.animated());
+            let tick = moves.then(|| position + Time::from_millis(33));
             let times = cues.iter().flat_map(|cue| [cue.start, cue.end]);
-            let times = times.filter_map(Time::from_seconds);
+            let times = times.filter_map(Time::from_seconds).chain(tick);
             Some(times.filter(|time| *time > position).min()? + self.delay)
         });
         changes.min()
@@ -257,7 +262,7 @@ impl Scripts {
         };
         let at = position.as_seconds();
         let here = cues.iter().filter(|cue| cue.start <= at && at < cue.end);
-        here.take(CROWD).cloned().collect()
+        here.take(CROWD).map(|cue| cue.sample(at)).collect()
     }
 }
 
@@ -324,6 +329,37 @@ mod tests {
         0, 22, 0, 11, 0, 128, 0, 72, 16, 0, 1, 128, 0, 0, 0, 80, 71, 0, 4, 30, 176, 0, 0, 0, 0,
         128, 0, 0,
     ];
+
+    #[test]
+    fn a_moving_second_language_follows_media_time_and_delay() {
+        let mut scripts = scripts();
+        scripts.choose([None, Some(0)], ms(500));
+        let (id, _) = scripts.load(NOW).unwrap();
+        let words = br"[Script Info]
+PlayResX: 200
+PlayResY: 100
+[V4+ Styles]
+Format: Name, Fontsize
+Style: Main,20
+[Events]
+Dialogue: 0,0:00:01.00,0:00:03.00,Main,,0,0,0,,{\move(20,50,180,50)\kf200}Hi";
+        load(&mut scripts, id, words).unwrap();
+        assert_eq!(scripts.next(ms(1000)), Some(ms(1500)));
+        let at = |scripts: &mut Scripts, position| {
+            let [first, second] = scripts.show(ms(position)).unwrap();
+            assert!(first.is_empty());
+            let line = &second[0];
+            assert_eq!(line.text, "Hi");
+            let frame = line.appearance.as_ref().unwrap().sampled().unwrap();
+            (line.placement.unwrap().x, frame.karaoke[0].progress)
+        };
+        assert_eq!(at(&mut scripts, 2500), (0.5, 0.5));
+        assert!(scripts.show(ms(2500)).is_none());
+        assert!((ms(2501)..=ms(2550)).contains(&scripts.next(ms(2500)).unwrap()));
+        assert_eq!(at(&mut scripts, 1500), (0.1, 0.));
+        assert!(scripts.show(ms(3500)).unwrap()[1].is_empty());
+        assert_eq!(scripts.next(ms(3500)), None);
+    }
 
     #[test]
     fn a_disc_file_follows_seeks_delay_and_a_second_language() {

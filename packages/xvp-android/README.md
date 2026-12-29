@@ -183,13 +183,15 @@ To show two languages, choose the first with `player.selectSubtitles(track)`. Pi
 
 Either language can come from the film, an HLS or DASH subtitle playlist, or a separate file. You can show two subtitle playlists or two picture tracks together. When two picture subtitles overlap, the second moves above the first if there is room. For full-screen pictures, each gets half the screen.
 
-CEA-608 and CEA-708 services appear in `state.tracks` as the player finds them in the video or reads them from a playlist. You can select one alongside another service, a subtitle playlist or a DVB teletext subtitle page. For a QuickTime `c608` track in an MP4 file, the player reads CC1.
+CEA-608 and CEA-708 services appear in `state.tracks` as the player finds them in the video or reads them from a playlist. You can select one alongside another service, a subtitle playlist or a DVB teletext subtitle page. In a film, seeking restores captions that began before the nearest keyframe. For a QuickTime `c608` track in an MP4 file, the player reads CC1.
 
 With TalkBack on, choose “Read subtitles aloud” in the subtitles menu to hear new lines of the first language, including forced subtitles. It starts off. To opt in from an app, pass `isSpoken = true` to `VideoSubtitles` in the `subtitles` slot of `VideoPlayer`.
 
 While subtitles are on, the subtitles menu lets the viewer move them up to three seconds earlier or later in half-second steps. The list also includes the current value set by the app with `player.setSubtitleDelay(delay)`. A positive value delays both languages.
 
 Color and emphasis come from the subtitles. The viewer’s own caption style takes precedence over colors and fonts. With a trusted Matroska film, set `Media(uri, embeddedFonts = true)` to load up to four attached TrueType or OpenType fonts of at most 2 MiB each for ASS or SSA subtitles. This is off by default because Android parses the font files. An unreadable or missing font leaves the usual one.
+
+With ASS or SSA subtitles, `XvpVideoView` and `VideoPlayer` follow the script’s timing for movement, fades, changes in size and color, rotation and karaoke. Pausing freezes both languages. Seeking and changing the subtitle delay take the effects to the new time. Media3 uses its own text renderer and can show only the effects that its cues support.
 
 Subtitles can also come in files of their own. Open up to 2 MiB of text (such as SRT, WebVTT, ASS or TTML) or 32 MiB of Blu-ray subtitles (`.sup`):
 

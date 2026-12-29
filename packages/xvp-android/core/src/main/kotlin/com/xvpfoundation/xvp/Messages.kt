@@ -506,7 +506,24 @@ internal data class EngineCue(
     val isSecond: Boolean,
     /** What to show in place of a text. */
     val picture: Picture? = null,
+    val appearance: Appearance? = null,
 ) {
+    /** A single ASS frame. Sizes and distances are fractions of the video height. */
+    data class Appearance(
+        val size: Float,
+        val outline: Edge?,
+        val shadow: Edge?,
+        val opacity: Float = 1f,
+        val scaleX: Float = 1f,
+        val scaleY: Float = 1f,
+        val rotation: Float = 0f,
+        val karaoke: List<Syllable> = emptyList(),
+    )
+
+    data class Edge(val size: Float, val color: Int)
+
+    data class Syllable(val start: Int, val end: Int, val progress: Float, val secondary: Int, val outline: Boolean)
+
     /** The letters from [start] on up to the one before [end]. Each bit of [flags] is a look. */
     data class Style(
         val start: Int,
@@ -1035,16 +1052,31 @@ private class MessageReader(message: ByteArray) {
         val place = maybe { place() }
         val picture = maybe { drawing() }
         val flags = byte()
+        var appearance: EngineCue.Appearance? = null
         val combined =
             if (flags and 2 == 0) styles
             else {
                 val base = EngineCue.Style(0, text.length, byte(), color = int(), family = text())
+                appearance = appearance()
                 // A leading ASS override can also have contributed an inline style.
                 listOf(base) + styles.filterNot {
                     (it.color == null || it.color == base.color) && (it.flags and base.flags) == it.flags
                 }
             }
-        return EngineCue(start, end, text, combined, place, isSecond = flags and 1 != 0, picture = picture)
+        return EngineCue(start, end, text, combined, place, flags and 1 != 0, picture, appearance)
+    }
+
+    private fun appearance(): EngineCue.Appearance {
+        fun edge() = maybe { EngineCue.Edge(real().toFloat(), int()) }
+        val style = EngineCue.Appearance(real().toFloat(), edge(), edge())
+        if (!flag()) return style
+        return style.copy(
+            opacity = real().toFloat(),
+            scaleX = real().toFloat(),
+            scaleY = real().toFloat(),
+            rotation = real().toFloat(),
+            karaoke = list { EngineCue.Syllable(int(), int(), real().toFloat(), int(), flag()) },
+        )
     }
 
     private fun drawing(): EngineCue.Picture {

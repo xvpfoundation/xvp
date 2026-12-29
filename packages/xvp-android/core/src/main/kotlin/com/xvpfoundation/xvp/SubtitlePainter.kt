@@ -96,7 +96,13 @@ public class SubtitlePainter {
         for ((_, place) in images) occupied += place.run { CueBox(left, top, width(), height()) }
         blocks =
             CueGroup.of(cues).map { group ->
-                val look = if (group.isSecond) second else first
+                val usual = if (group.isSecond) second else first
+                val size = group.cues.first().appearance?.size
+                val look =
+                    if (usual.followsFilm && size != null) {
+                        val height = size * whole.height * style.scale * if (group.isSecond) SECOND_SIZE else 1f
+                        usual.copy(line = height.coerceIn(1f, visible.height.coerceAtLeast(1f)))
+                    } else usual
                 val track = if (group.isSecond) tracks.secondSubtitles else tracks.currentSubtitles
                 val old =
                     before.find { it.isSecond == group.isSecond && it.text.shows(group.cues, track?.language, look) }
@@ -143,7 +149,7 @@ public class SubtitlePainter {
         canvas.clipRect(visible.left, visible.top, visible.right, visible.bottom)
         for (index in blocks.indices) {
             val block = blocks[index]
-            val strength = block.strength(moved)
+            val strength = block.strength(moved) * block.text.opacity
             if (strength == 0f) continue
             if (strength < 1f) canvas.saveLayerAlpha(null, (strength * 255).toInt()) else canvas.save()
             canvas.translate(block.left(moved), block.top(moved))

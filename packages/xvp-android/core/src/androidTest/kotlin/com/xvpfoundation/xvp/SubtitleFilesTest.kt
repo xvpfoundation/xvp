@@ -9,6 +9,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import mockwebserver3.MockResponse
 import org.junit.Rule
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
@@ -49,6 +51,8 @@ class SubtitleFilesTest {
             "/good.srt" -> answer(words.encodeToByteArray())
             "/sign.ttml" -> answer(sign.encodeToByteArray())
             "/captions.mp4" -> answer(withCaptions())
+            "/long.mp4" -> answer(slowCaptions())
+            "/moving.ass" -> answer(moving.encodeToByteArray())
             "/fonts.mkv" -> answer(withFont(File("/system/fonts/Roboto-Regular.ttf").readBytes()))
             "/damaged.mkv" -> answer(withFont(ByteArray(4096)))
             "/disc.sup" -> answer(disc)
@@ -137,6 +141,51 @@ class SubtitleFilesTest {
     }
 
     @Test
+    fun twoStreamingPlaylistsKeepTheirLanguagesAcrossSeeks(): Unit = runBlocking {
+        val _ = stage.show(player)
+        fun text(file: String) = instrumentation.context.assets.open("stream/$file").bufferedReader().use { it.readText() }
+        val hls = text("master.m3u8")
+        val words = hls.lineSequence().first { "TYPE=SUBTITLES" in it }
+        val german = words.replace("English", "Deutsch").replace("\"en\"", "\"de\"").replace("words.m3u8", "texte.m3u8")
+        val dash = text("manifest.mpd")
+        val english = dash.substring(dash.indexOf("<AdaptationSet contentType=\"text\"")).substringBefore("</AdaptationSet>")
+        val translated = english.replace("\"en\"", "\"de\"").replace("words", "texte")
+        val files =
+            mapOf(
+                "master.m3u8" to hls.replace(words, "$words\n$german"),
+                "manifest.mpd" to dash.replace(english, "$english</AdaptationSet>\n$translated"),
+                "texte.m3u8" to text("words.m3u8").replace("words.vtt", "texte.vtt"),
+                "texte.vtt" to text("words.vtt").replace("Two birds at sea", "Zwei Vögel").replace("It is warm", "Warm"),
+            )
+        MediaServer().use { source ->
+            source.trouble = { request -> files[request.name]?.let { MockResponse.Builder().body(it).build() } }
+            for (name in listOf("master.m3u8", "manifest.mpd")) {
+                val film = Media(source.at("stream/$name"), start = 1.seconds)
+                val loads = source.count("texte.vtt")
+                player.open(film)
+                withTimeout(20.seconds) {
+                    val tracks = player.state.first { it.media == film && it.isReady }.tracks.subtitles
+                    val first = tracks.single { it.language == "en" }
+                    player.selectSubtitles(first)
+                    player.cues.first { it.singleOrNull()?.text == "Two birds at sea" }
+                    assertEquals(loads, source.count("texte.vtt"))
+                    player.selectSecondSubtitles(player.availableSecondSubtitles().single { it.language == "de" })
+                    repeat(4) {
+                        player.cues.first { cues -> cues.map { it.text } == listOf("Two birds at sea", "Zwei Vögel") }
+                        player.seekTo(9.seconds)
+                        val pair = player.cues.first { cues -> cues.map { it.text } == listOf("It is warm", "Warm") }
+                        assertEquals(listOf(false, true), pair.map { it.isSecond })
+                        player.seekTo(1.seconds)
+                    }
+                    player.selectSecondSubtitles(null)
+                    player.cues.first { it.singleOrNull()?.text == "Two birds at sea" }
+                }
+                assertNull(player.state.value.error)
+            }
+        }
+    }
+
+    @Test
     fun twoLanguagesStayTogetherAcrossSeeksAndTrackChanges(): Unit = runBlocking {
         val _ = stage.show(player)
         for (format in listOf("mkv", "mp4")) {
@@ -189,6 +238,35 @@ class SubtitleFilesTest {
         return movie
     }
 
+    // Slow the five-second film down sixteen times. Keyframes now fall at 0, 16, 32, 48 and 64 seconds.
+    private fun slowCaptions(): ByteArray {
+        val movie = ByteBuffer.wrap(withCaptions())
+        for (box in listOf(44, 296, 2061, 2593)) {
+            val scale = box + 16
+            check(movie.getInt(scale) == if (box == 296) 16_000 else 1_000_000)
+            movie.putInt(scale, movie.getInt(scale) / 16)
+        }
+        return movie.array()
+    }
+
+    @Test
+    fun aCaptionThatBeganBeforeThePreviousKeyframeSurvivesALongSeek(): Unit = runBlocking {
+        val _ = stage.show(player)
+        player.open(Media(server.at("long.mp4"), start = 1.seconds))
+        withTimeout(20.seconds) {
+            val tracks = player.state.first { it.tracks.subtitles.any { track -> track.isCaptions } }.tracks
+            player.selectSubtitles(tracks.subtitles.first { it.language == "en" && !it.isCaptions })
+            player.selectSecondSubtitles(player.availableSecondSubtitles().single { it.isCaptions })
+            repeat(3) {
+                player.cues.first { cues -> cues.map { it.text } == listOf("One", "Hi") }
+                player.seekTo(53.seconds)
+                player.cues.first { cues -> cues.map { it.text } == listOf("Two", "Hi") }
+                player.seekTo(1.seconds)
+            }
+        }
+        assertNull(player.state.value.error)
+    }
+
     @Test
     fun aCaptionFoundInTheVideoCanJoinTheFirstLanguage(): Unit = runBlocking {
         val _ = stage.show(player)
@@ -233,6 +311,50 @@ class SubtitleFilesTest {
         }
         assertNull(player.state.value.error)
     }
+
+    @Test
+    fun bothAssTracksFollowTheClockWhilePlayingAndSeeking(): Unit = runBlocking {
+        val _ = stage.show(player)
+        player.open(
+            Media("file:///android_asset/karaoke.mkv", start = 0.3.seconds, subtitles = listOf(file("moving.ass")))
+        )
+        withTimeout(15.seconds) {
+            val tracks = player.state.first { it.isReady }.tracks
+            player.selectSubtitles(tracks.subtitles.first())
+            player.selectSecondSubtitles(player.availableSecondSubtitles().single())
+            fun Cue.progress() = checkNotNull(appearance).karaoke.single().progress
+            suspend fun at(progress: Float) {
+                val cues = player.cues.first { it.size == 2 && abs(it.first().progress() - progress) < 0.015f }
+                assertTrue(
+                    abs(cues.last().progress() - progress) < 0.015f,
+                    "expected $progress, got ${cues.map { it.progress() }}",
+                )
+                assertTrue(abs(checkNotNull(cues.last().placement).x - (0.1f + 0.8f * progress)) < 0.015f)
+            }
+            at(0.1f)
+            player.play()
+            player.cues.first { it.size == 2 && it.first().progress() > 0.2f }
+            player.pause()
+            player.seekTo(2.4.seconds)
+            at(0.8f)
+            player.setSubtitleDelay(0.9.seconds)
+            at(0.5f)
+            player.seekTo(1.2.seconds)
+            at(0.1f)
+        }
+        assertNull(player.state.value.error)
+    }
+
+    private val moving =
+        """[Script Info]
+PlayResX: 200
+PlayResY: 100
+[V4+ Styles]
+Format: Name, Fontsize
+Style: Main,20
+[Events]
+Dialogue: 0,0:00:00.00,0:00:03.00,Main,,0,0,0,,{\move(20,50,180,50)\kf300}Hi
+"""
 
     @Test
     fun aFilmCanStyleItsOwnWords(): Unit = runBlocking {
