@@ -35,6 +35,56 @@ use xvp_core::{
     time::Time,
 };
 
+/// Keep the parts of a bitmap subtitle together when both languages share a row.
+pub fn separate_pictures(first: &mut [Arc<Picture>], second: &mut [Arc<Picture>]) {
+    let (mut top, mut bottom) = (1.0_f64, 0.0_f64);
+    let mut overlap = false;
+    for picture in first.iter() {
+        let p = picture.place;
+        top = top.min(p.top);
+        bottom = bottom.max(p.top + p.height);
+        overlap |= second.iter().any(|other| {
+            let q = other.place;
+            p.left < q.left + q.width
+                && q.left < p.left + p.width
+                && p.top < q.top + q.height
+                && q.top < p.top + p.height
+        });
+    }
+    if !overlap {
+        return;
+    }
+    let y = second.iter().map(|p| p.place.top).fold(1., f64::min);
+    let end = second
+        .iter()
+        .map(|p| p.place.top + p.place.height)
+        .fold(0., f64::max);
+    let above = top - end - 0.01;
+    let below = bottom - y + 0.01;
+    let offset = if y + above >= 0. {
+        above
+    } else if end + below <= 1. {
+        below
+    } else {
+        // Two tall signs may need the whole picture. Keep the aspect ratio
+        // and the spacing between parts of each sign.
+        let scale = (0.99 / (bottom - top + end - y)).min(1.);
+        for (pictures, from, to) in [(first, top, 1. - scale * (bottom - top)), (second, y, 0.)] {
+            for picture in pictures {
+                let p = &mut Arc::make_mut(picture).place;
+                p.top = to + (p.top - from) * scale;
+                p.left = 0.5 + (p.left - 0.5) * scale;
+                p.width *= scale;
+                p.height *= scale;
+            }
+        }
+        return;
+    };
+    for picture in second {
+        Arc::make_mut(picture).place.top += offset;
+    }
+}
+
 /// How often to look at the clock while it runs.
 const LOOK: Duration = Duration::from_millis(250);
 /// The source hears of the position this often.
@@ -486,7 +536,7 @@ impl Player {
     /// Whether the viewer chose subtitles that are pictures. A platform that draws them into
     /// the film asks [`Self::drawing`] for each of its pictures.
     pub fn draws(&self) -> bool {
-        self.choices.draws() || self.cues[0].has_pictures()
+        self.choices.draws() || self.cues.iter().any(Cues::has_pictures)
     }
 
     /// The subtitles that belong on the picture of a moment, as far as they are here.
@@ -494,8 +544,17 @@ impl Player {
         if !self.draws() {
             return Vec::new();
         }
-        let cues = self.cues[0].list(at - self.choices.delay[0]).into_iter();
-        cues.filter_map(|cue| cue.picture).collect()
+        let pictures = |slot: usize| {
+            self.cues[slot]
+                .list(at - self.choices.delay[slot])
+                .into_iter()
+                .filter_map(|cue| cue.picture)
+        };
+        let mut all: Vec<_> = pictures(0).collect();
+        let mut second: Vec<_> = pictures(1).collect();
+        separate_pictures(&mut all, &mut second);
+        all.extend(second);
+        all
     }
 
     /// Text for a picture that the system shows without a view for subtitles.

@@ -34,7 +34,7 @@ pub(crate) mod tests;
 pub use film::names::mime;
 pub use foreign::{Bytes, Contents, Reader, Sample};
 pub use interface::*;
-pub use player::Player;
+pub use player::{Player, separate_pictures};
 pub use readers::Readers;
 
 /// Where an output is in a pair of them.

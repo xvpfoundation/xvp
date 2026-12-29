@@ -26,8 +26,8 @@ pub struct Picture {
     pub height: u32,
     /// Where it lies. Its pixels need not be square.
     pub place: Place,
-    png: Option<Box<[u8]>>,
-    dots: Box<[u8]>,
+    png: Option<Arc<[u8]>>,
+    dots: Arc<[u8]>,
     colors: Colors,
 }
 
@@ -185,7 +185,7 @@ impl Picture {
             height,
             place,
             png: Some(bytes.into()),
-            dots: Box::default(),
+            dots: Arc::default(),
             colors: [[0; 4]; 256],
         })
     }
@@ -200,7 +200,7 @@ impl Picture {
     /// it is, in a byte each. The colors are multiplied by the last one.
     pub fn pixels(&self) -> Vec<u8> {
         let mut pixels = Vec::with_capacity(4 * self.dots.len());
-        for dot in &self.dots {
+        for dot in self.dots.iter() {
             pixels.extend_from_slice(&self.colors[usize::from(*dot)]);
         }
         pixels

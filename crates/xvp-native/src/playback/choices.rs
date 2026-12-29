@@ -72,9 +72,8 @@ impl Choices {
             return false;
         }
         if slot == 1
-            && chosen.as_ref().is_some_and(|track| {
-                (!self.offer.two_subtitles && track.inside.is_none()) || are_pictures(track.codec)
-            })
+            && !self.offer.two_subtitles
+            && chosen.as_ref().is_some_and(|track| track.inside.is_none())
         {
             return false;
         }
@@ -103,8 +102,10 @@ impl Choices {
 
     /// Whether they are pictures.
     pub fn draws(&self) -> bool {
-        let chosen = self.subtitles[0].as_ref().map(|(_, track)| track);
-        chosen.is_some_and(|subtitle| are_pictures(subtitle.codec))
+        self.subtitles
+            .iter()
+            .flatten()
+            .any(|(_, track)| are_pictures(track.codec))
     }
 }
 
@@ -139,9 +140,11 @@ mod tests {
         };
         choices.offer(offer.clone());
         assert!(!choices.read(1, Some(0)));
+        assert!(!choices.read(1, Some(1)));
         offer.two_subtitles = true;
         choices.offer(offer.clone());
-        assert!(!choices.read(1, Some(1)));
+        assert!(choices.read(1, Some(1)));
+        assert!(choices.draws());
         assert!(choices.read(1, Some(0)));
         offer.subtitles.swap(0, 1);
         choices.offer(offer);

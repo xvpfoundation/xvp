@@ -480,6 +480,81 @@ fn seen(world: &World) -> Vec<Vec<u32>> {
 }
 
 #[test]
+fn two_signs_keep_their_own_delays_and_survive_seeks() {
+    let mut film = film(40).to_vec();
+    film.push(signs(&[(1_000, 3_000, 100), (25_000, 32_000, 200)], 40));
+    film.push(signs(&[(1_000, 3_000, 150), (25_000, 32_000, 250)], 40));
+    let mut world = watch(matroska_with(&film, INDEXED, &disc()), true);
+    world.until("playback", World::is_playing);
+    world.send(Event::SecondSubtitle {
+        choice: Some(1),
+        delay: ms(500),
+    });
+    let widths = |world: &World, at| {
+        world
+            .player
+            .drawing(ms(at))
+            .iter()
+            .map(|p| p.width)
+            .collect::<Vec<_>>()
+    };
+    world.run(1.7);
+    assert_eq!(widths(&world, 1_300), [100]);
+    assert_eq!(widths(&world, 1_700), [100, 150]);
+    let both = world.player.drawing(ms(1_700));
+    assert!(both[1].place.top + both[1].place.height < both[0].place.top);
+    assert_eq!(
+        world.player.drawing(ms(3_200))[0].place.top,
+        both[0].place.top
+    );
+    world.send(Event::Pause);
+    world.send(Event::Seek(ms(27_000)));
+    world.until("both signs while paused", |world| {
+        world.status() == Status::Paused && widths(world, 27_000).len() == 2
+    });
+    assert_eq!(world.position(), ms(27_000));
+    assert_eq!(widths(&world, 27_000), [200, 250], "{}", world.story());
+    world.send(Event::Subtitle {
+        choice: None,
+        delay: Time::ZERO,
+    });
+    assert!(world.player.draws());
+    assert_eq!(widths(&world, 27_000), [250]);
+    world.send(Event::SecondSubtitle {
+        choice: None,
+        delay: Time::ZERO,
+    });
+    assert!(!world.player.draws());
+}
+
+#[test]
+fn two_full_screens_stay_inside_the_picture() {
+    let mut film = film(5).to_vec();
+    film.push(signs(&[(0, 3_000, 100)], 40));
+    let mut world = watch(matroska_with(&film, INDEXED, &disc()), true);
+    world.until("playback", World::is_playing);
+    world.run(0.2);
+    let mut one = world.player.drawing(ms(100));
+    let place = &mut Arc::make_mut(&mut one[0]).place;
+    place.top = 0.;
+    let mut two = one.clone();
+    crate::playback::separate_pictures(&mut one, &mut two);
+    assert!(two[0].place.top >= one[0].place.height);
+    let before = two.clone();
+    crate::playback::separate_pictures(&mut one, &mut two);
+    assert_eq!(two, before);
+    for parts in [&mut one, &mut two] {
+        let p = &mut Arc::make_mut(&mut parts[0]).place;
+        (p.top, p.height, p.left, p.width) = (0., 1., 0., 1.);
+    }
+    crate::playback::separate_pictures(&mut one, &mut two);
+    let (a, b) = (one[0].place, two[0].place);
+    assert!(b.top + b.height <= a.top && a.top + a.height <= 1.);
+    assert_eq!(a.width, a.height);
+    assert_eq!(b.width, b.height);
+}
+
+#[test]
 fn a_sign_and_a_second_language_keep_their_own_delays() {
     let mut film = film(10).to_vec();
     let shot = film[0]

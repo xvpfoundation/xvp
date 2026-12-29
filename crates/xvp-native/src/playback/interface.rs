@@ -360,7 +360,7 @@ pub struct Offer {
     /// Subtitles, in the order of the source. Some are pictures. A host draws those as
     /// [`News::Cues`] brings them, or into the film, see [`super::Player::draws`].
     pub subtitles: Vec<Subtitle>,
-    /// Whether a second text track of this source can play alongside the first.
+    /// Whether a second subtitle track of this source can play alongside the first.
     pub two_subtitles: bool,
     /// Pictures and sound of a file that nothing here decodes. If that is all its sound, it
     /// plays without any.
