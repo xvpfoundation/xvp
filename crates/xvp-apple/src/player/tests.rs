@@ -9,6 +9,16 @@ const CLIP: &[u8] = include_bytes!("../../../../testdata/Clip.mp4");
 const SIGNS: &[u8] = include_bytes!("../../../../testdata/Signs.mp4");
 
 #[test]
+fn cue_colors_line_up_with_decorations_in_json() {
+    let cues =
+        xvp_core::captions::parse("WEBVTT\n\n00:01.000 --> 00:02.000\n<c.red>山</c><i>B</i>\n")
+            .unwrap();
+    let line = cue(&cues[0]);
+    assert_eq!(line["colors"], json!([0xff0000, null]));
+    assert_eq!(line["decorations"], json!([0, 1, 0, 1, 2, 2]));
+}
+
+#[test]
 fn the_end_of_a_live_caption_is_a_number_in_json() {
     let mut cues = xvp_core::captions::parse("00:00:00 --> 00:00:02\nHello").unwrap();
     cues[0].end = f64::INFINITY;

@@ -58,7 +58,7 @@ mod tests {
         let cues = xvp_core::captions::parse("WEBVTT\n\n00:01.000 --> 00:02.000\n<c.red>山</c>B\n")
             .unwrap();
         let cue = &cues[0];
-        assert_eq!(crate::player::cue(cue)["colors"][0], 0xff0000);
+        assert_eq!(cue.styles[0].color, Some(0xff0000));
         assert_eq!(escaped(&cue.text, &cue.styles), r"{\1c&H0000FF&}山{\1c}B");
     }
 
