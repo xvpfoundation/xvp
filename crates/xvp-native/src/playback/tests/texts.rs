@@ -95,6 +95,37 @@ fn a_seek_shows_the_subtitles_of_the_new_place() {
 }
 
 #[test]
+fn two_services_in_the_same_stream_follow_a_seek_together() {
+    for transport in [false, true] {
+        let service = Service {
+            captions: true,
+            transport,
+            count: 60,
+            ..Service::default()
+        };
+        let mut world = playing(&service, 2.);
+        read(&mut world, 0, Time::ZERO);
+        world.send(Event::SecondSubtitle {
+            choice: Some(1),
+            delay: Time::ZERO,
+        });
+        world.send(Event::Seek(ms(90_500)));
+        world.until("playback", World::is_playing);
+        world.run(0.1);
+        let at = service.clock(45) / 1000;
+        assert_eq!(
+            world.player.text_at(world.position()),
+            format!("{at:04}\nD{at:04}")
+        );
+        world.send(Event::SecondSubtitle {
+            choice: None,
+            delay: Time::ZERO,
+        });
+        assert_eq!(world.player.text_at(world.position()), format!("{at:04}"));
+    }
+}
+
+#[test]
 fn captions_in_the_picture_are_read() {
     // The old way and the digital one.
     for (transport, choice, letter) in [

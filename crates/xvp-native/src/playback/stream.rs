@@ -177,7 +177,7 @@ pub(super) struct Stream {
     formats: Formats,
     captions: Captions,
     /// The captions in the picture that the viewer reads.
-    inside: Option<Inside>,
+    inside: [Option<Inside>; 2],
     video: Vec<Quality>,
     audio: Vec<Quality>,
     subtitles: Vec<Subtitle>,
@@ -249,7 +249,7 @@ impl Stream {
             pictures: HashMap::new(),
             formats: Formats::default(),
             captions: captions::reader(),
-            inside: None,
+            inside: [None; 2],
             video: Vec::new(),
             audio: Vec::new(),
             subtitles: Vec::new(),
@@ -997,11 +997,12 @@ impl Stream {
 
     /// Show the captions of the picture, as far as they are known.
     fn caption(&self, out: &mut Outbox) {
-        if let Some(inside) = self.inside {
+        for (slot, &inside) in self.inside.iter().enumerate() {
+            let Some(inside) = inside else { continue };
             let (from, until) = (-Time::MAX, Time::MAX);
             let cues = Some(self.captions.cues(inside));
             out.push(Act::Cues {
-                second: false,
+                second: slot == 1,
                 from,
                 until,
                 cues,
@@ -1487,10 +1488,15 @@ impl Feed for Stream {
                     self.say(Event::Select { track, quality }, now, out);
                 }
             }
-            Input::SecondSubtitle { .. } => {}
+            Input::SecondSubtitle { choice, .. } => {
+                // In-band services share the video. Only the primary slot
+                // can ask the engine for a separate subtitle playlist.
+                self.inside[1] = choice.and_then(|i| self.subtitles.get(i)?.inside);
+                self.caption(out);
+            }
             Input::Subtitle { choice, delay } => {
                 let chosen = choice.and_then(|choice| self.subtitles.get(choice));
-                self.inside = chosen.and_then(|subtitle| subtitle.inside);
+                self.inside[0] = chosen.and_then(|subtitle| subtitle.inside);
                 let track = choice;
                 self.say(Event::Subtitle { track, delay }, now, out);
                 self.caption(out);

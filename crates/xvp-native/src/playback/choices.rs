@@ -72,9 +72,9 @@ impl Choices {
             return false;
         }
         if slot == 1
-            && chosen
-                .as_ref()
-                .is_some_and(|track| !self.offer.two_subtitles || are_pictures(track.codec))
+            && chosen.as_ref().is_some_and(|track| {
+                (!self.offer.two_subtitles && track.inside.is_none()) || are_pictures(track.codec)
+            })
         {
             return false;
         }
@@ -119,6 +119,33 @@ mod tests {
             bandwidth,
             ..Quality::default()
         }
+    }
+
+    #[test]
+    fn a_second_text_track_must_be_supported_and_can_change_number() {
+        let mut choices = Choices::default();
+        let track = |codec| Subtitle {
+            codec,
+            language: "en".into(),
+            label: "English".into(),
+            making: Default::default(),
+            captions: false,
+            forced: false,
+            inside: None,
+        };
+        let mut offer = Offer {
+            subtitles: vec![track("subrip"), track("hdmv_pgs_subtitle")],
+            ..Offer::default()
+        };
+        choices.offer(offer.clone());
+        assert!(!choices.read(1, Some(0)));
+        offer.two_subtitles = true;
+        choices.offer(offer.clone());
+        assert!(!choices.read(1, Some(1)));
+        assert!(choices.read(1, Some(0)));
+        offer.subtitles.swap(0, 1);
+        choices.offer(offer);
+        assert_eq!(choices.text(1), Some(1));
     }
 
     #[test]

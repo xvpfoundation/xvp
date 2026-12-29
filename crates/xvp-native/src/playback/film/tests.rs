@@ -1137,6 +1137,92 @@ fn the_picture_of_a_file_can_carry_closed_captions() {
         stage.run(0.2);
         assert_eq!(texts_at(&stage, 35.1), ["Hi"]);
         assert!(stage.requests.iter().all(|(_, f)| f.reason != Reason::Text));
+
+        // A new recording can start without an erase command.
+        use crate::playback::{
+            source::{Act, Outbox},
+            testing,
+        };
+        let super::Stage::Playing(playing) = &mut stage.feed.stage else {
+            panic!("film is no longer playing");
+        };
+        let mut next =
+            testing::packet(&testing::format(1, Lane::Picture), ms(36_000), ms(40), true);
+        next.fresh = true;
+        let mut out = Outbox::default();
+        playing.captions(&[next], &stage.feed.wishes, &mut out);
+        assert!(matches!(out.next(), Some(Act::Cues { cues: Some(cues), .. }) if cues.is_empty()));
+    }
+}
+
+#[test]
+fn a_transport_recording_shows_a_teletext_page_until_it_is_cleared() {
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/Teletext.ts");
+    let mut stage = open_alone(std::fs::read(file).unwrap());
+    start(&mut stage);
+    stage.until("playback", playing);
+    stage.send(Input::Subtitle {
+        choice: Some(0),
+        delay: Time::ZERO,
+    });
+    stage.run(0.3);
+    assert_eq!(texts_at(&stage, 1.), ["Hi"]);
+    assert!(texts_at(&stage, 2.5).is_empty());
+}
+
+#[test]
+fn a_quicktime_caption_track_can_be_chosen_and_cleared() {
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/Line21.mp4");
+    let bytes = std::fs::read(file).unwrap();
+    let mut stage = open(bytes);
+    start(&mut stage);
+    stage.until("playback", playing);
+    stage.send(Input::Subtitle {
+        choice: Some(0),
+        delay: Time::ZERO,
+    });
+    stage.run(0.3);
+    assert_eq!(texts_at(&stage, 1.), ["Hi"]);
+    assert!(texts_at(&stage, 2.).is_empty());
+}
+
+#[test]
+fn a_seek_keeps_the_screen_until_its_erase_even_across_key_frames() {
+    let mut film = film(46);
+    for shot in &mut film[0].shots {
+        if [SCALE, 32 * SCALE].contains(&shot.at) {
+            shot.bytes =
+                b"\0\0\0\x15\x06\x04\x11\xb5\0\x31GA94\x03\x42\xff\xfc\x94\x29\xfc\xc8\xe9\xff\x80"
+                    .to_vec();
+        }
+        if [5 * SCALE, 39 * SCALE].contains(&shot.at) {
+            shot.bytes =
+                b"\0\0\0\x12\x06\x04\x0e\xb5\0\x31GA94\x03\x41\xff\xfc\x94\x2c\xff\x80".to_vec();
+        }
+    }
+    for (number, bytes) in files(&film).into_iter().enumerate() {
+        let mut stage = open(bytes);
+        start(&mut stage);
+        stage.until("playback", playing);
+        stage.run(2.);
+        stage.send(Input::Subtitle {
+            choice: Some(0),
+            delay: Time::ZERO,
+        });
+        for (to, text) in [(35, true), (41, false), (37, true), (7, false), (3, true)] {
+            let before = stage.preroll;
+            stage.seek(ms(to * 1000));
+            stage.until("playback", playing);
+            stage.run(0.2);
+            let visible = texts_at(&stage, to as f64 + 0.1);
+            assert_eq!(visible.len(), usize::from(text), "at {to}: {visible:?}");
+            if text {
+                assert_eq!(visible, ["Hi"]);
+            }
+            if number < 2 {
+                assert_eq!(stage.preroll - before, 0);
+            }
+        }
     }
 }
 
@@ -1196,7 +1282,51 @@ fn two_subtitle_languages_follow_a_seek_independently() {
         world.send(second(None));
         assert_eq!(line(&world).as_deref(), Some(""));
         assert_eq!(world.player.text_at(world.position()), "Two");
+        world.send(second(Some(0)));
+        assert_eq!(world.player.text_at(world.position()), "Two");
+        world.send(second(Some(1)));
+        world.run(0.1);
+        assert_eq!(world.player.text_at(world.position()), "Two\nZwei");
+        world.send(Event::Subtitle {
+            choice: Some(1),
+            delay: Time::ZERO,
+        });
+        world.run(0.1);
+        assert_eq!(world.player.text_at(world.position()), "Zwei");
+        assert_eq!(line(&world).as_deref(), Some(""));
     }
+}
+
+#[test]
+fn an_unavailable_second_track_does_not_stop_the_film() {
+    let mut film = film(90).to_vec();
+    film.push(texts(&[(0, 40_000, "Remote")], "deu"));
+    let server = Server::new(movie(
+        &film,
+        Cut {
+            front: true,
+            turn: 0,
+        },
+        &[],
+    ));
+    let mut stage = through(move |fetch, _| {
+        if fetch.reason == Reason::Text {
+            Reply::status(404)
+        } else {
+            server.answer(fetch)
+        }
+    });
+    start(&mut stage);
+    stage.until("playback", playing);
+    stage.send(Input::SecondSubtitle {
+        choice: Some(0),
+        delay: Time::ZERO,
+    });
+    stage.run(2.);
+    assert!(stage.requests.iter().any(|(_, f)| f.reason == Reason::Text));
+    assert!(stage.cues.iter().any(|(_, _, cues)| cues.is_none()));
+    assert!(playing(&stage));
+    assert_eq!(stage.failure, None);
 }
 
 #[test]
@@ -2341,6 +2471,50 @@ fn a_preview_of_what_was_loaded_takes_no_request() {
         let looks = requests.filter(|(_, fetch)| fetch.reason == Reason::Preview);
         assert_eq!(looks.count(), 0, "{}", stage.story());
     }
+}
+
+#[test]
+fn a_refused_preview_keeps_both_subtitle_tracks_running() {
+    let mut film = film(100).to_vec();
+    film.push(texts(&[(0, 20_000, "One")], "eng"));
+    film.push(texts(&[(0, 20_000, "Zwei")], "deu"));
+    let server = Server::new(movie(&film, FRONT, &[]));
+    let mut stage = through(move |fetch, _| {
+        if fetch.reason == Reason::Preview {
+            Reply::status(404)
+        } else {
+            server.answer(fetch)
+        }
+    });
+    start(&mut stage);
+    stage.until("playback", playing);
+    stage.send(Input::Subtitle {
+        choice: Some(0),
+        delay: Time::ZERO,
+    });
+    stage.send(Input::SecondSubtitle {
+        choice: Some(1),
+        delay: Time::ZERO,
+    });
+    stage.send(Input::Preview(Some(ms(80_000))));
+    stage.until("missing preview", |s| {
+        s.news.iter().any(|(_, n)| matches!(n, News::Preview(None)))
+    });
+    assert!(
+        stage
+            .requests
+            .iter()
+            .any(|(_, f)| f.reason == Reason::Preview)
+    );
+    for line in ["One", "Zwei"] {
+        assert!(
+            stage
+                .cues
+                .iter()
+                .any(|(_, _, batch)| batch.iter().flatten().any(|c| c.text == line))
+        );
+    }
+    assert_eq!(stage.failure, None);
 }
 
 #[test]

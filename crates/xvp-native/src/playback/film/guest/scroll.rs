@@ -38,6 +38,7 @@ pub struct Scroll {
     pictures: Option<Pictures>,
     /// Those that are still packed.
     queue: VecDeque<Packet>,
+    pages: texts::Pages,
 }
 
 impl Scroll {
@@ -52,6 +53,7 @@ impl Scroll {
             until: Time::ZERO,
             pictures,
             queue: VecDeque::new(),
+            pages: texts::Pages::default(),
         }
     }
 
@@ -59,6 +61,10 @@ impl Scroll {
     /// comes back there, but a picture can need the ones before it.
     pub fn restart(&mut self, from: Time) {
         (self.from, self.told) = (from, false);
+        if matches!(self.format.track.codec, "eia_608" | "dvb_teletext") {
+            self.pages = texts::Pages::default();
+            self.cues.clear();
+        }
         if let Some(pictures) = &mut self.pictures {
             pictures.restart();
             self.cues.clear();
@@ -109,7 +115,14 @@ impl Scroll {
             return;
         }
         // The reader can come by the same place again.
-        if let Some(cue) = texts::cue(&packet).filter(|cue| !self.cues.contains(cue)) {
+        if let Some(changed) = self.pages.read(
+            &packet,
+            packet.data.bytes().unwrap_or_default(),
+            true,
+            &mut self.cues,
+        ) {
+            self.told &= !changed;
+        } else if let Some(cue) = texts::cue(&packet).filter(|cue| !self.cues.contains(cue)) {
             self.cues.push(cue);
             self.told = false;
         }
@@ -166,5 +179,34 @@ impl Scroll {
             until: self.until,
             cues: Some(cues),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::playback::{Lane, testing};
+
+    #[test]
+    fn line_21_triplets_do_not_cross_a_seek() {
+        let mut format = testing::format(1, Lane::Sound);
+        Arc::make_mut(&mut format).track.codec = "eia_608";
+        let mut scroll = Scroll::new(0, format, None);
+        let sample = |at, bytes: &[u8]| Sample {
+            track: 0,
+            bytes: bytes.to_vec(),
+            present: Some(Time::from_millis(at)),
+            decode: None,
+            duration: Time::ZERO,
+            key: true,
+        };
+        scroll.add(sample(0, b"\xfc\x94"));
+        scroll.add(sample(1000, b"\xfc\x94\x29\xfc\xc8\xe9"));
+        scroll.add(sample(3000, b"\xfc\x94\x2c"));
+        assert_eq!(scroll.cues.len(), 1);
+        assert_eq!((&*scroll.cues[0].text, scroll.cues[0].end), ("Hi", 3.));
+        scroll.restart(Time::ZERO);
+        scroll.add(sample(1000, b"\xfc\xc8\xe9"));
+        assert!(scroll.cues.is_empty());
     }
 }

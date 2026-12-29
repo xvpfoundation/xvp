@@ -389,12 +389,24 @@ impl Playing {
         let mut until = to;
         let mut lacking = Vec::new();
         let mut restart_picture = false;
+        let selected = wishes.subtitle.iter().flatten().any(|&i| {
+            i.checked_sub(self.lists.texts.len())
+                .is_some_and(|n| n < self.carried.services().len())
+        });
+        let cold = selected && !self.carried.covers(to.as_seconds());
+        // A caption can begin several key frames before the new position.
+        // Bound the extra reads on a server by the usual subtitle allowance.
+        let before = Time::from_seconds(self.lead().min(6.)).unwrap_or_default();
         for lane in Lane::ALL {
             let Some(reel) = &mut self.reels[index(lane)] else {
                 continue;
             };
             let held = held.iter().filter(|held| held.lane == lane);
-            let covered = covered(reel, to, held);
+            let covered = if lane == Lane::Picture && cold {
+                to
+            } else {
+                covered(reel, to, held)
+            };
             if covered == to {
                 lacking.push(lane);
             }
@@ -405,6 +417,12 @@ impl Playing {
             if covered == to || edge > covered + ROUNDING {
                 restart_picture |= lane == Lane::Picture;
                 reel.restart(&self.file, covered, self.length);
+                if lane == Lane::Picture {
+                    self.carried.revisit(to.as_seconds());
+                    if cold {
+                        reel.preroll(&self.file, (to - before).max(Time::ZERO));
+                    }
+                }
                 reel.media = out.number();
             } else {
                 // What it gave from after its edge belongs to what comes next.
@@ -414,7 +432,6 @@ impl Playing {
             reel.told = false;
         }
         if restart_picture {
-            self.carried.seek();
             for slot in 0..2 {
                 self.show_carried(slot, wishes, out);
             }
@@ -765,6 +782,7 @@ impl Playing {
         let goal = self.goal(wishes);
         let mut loads = self.fullness();
         let mut packets: [Vec<Packet>; 2] = Default::default();
+        let mut caption_only = 0;
         self.busy = false;
         for round in 0..=ROUNDS {
             reads.look(&self.waiting());
@@ -780,9 +798,12 @@ impl Playing {
                 let Some((at, _)) = open.min_by_key(|(_, edge)| *edge) else {
                     break;
                 };
-                let reel = self.reels[at].as_mut();
-                let packet = reel.and_then(|reel| reel.take(reads, out));
-                if let Some(packet) = packet {
+                if let Some(reel) = self.reels[at].as_mut()
+                    && let Some(packet) = reel.take(reads, out)
+                {
+                    if reel.caption_only_until.is_some() {
+                        caption_only += 1;
+                    }
                     loads[at].bytes += packet.data.size as u64;
                     loads[at].packets += 1;
                     packets[at].push(packet);
@@ -800,6 +821,7 @@ impl Playing {
             self.busy = round == ROUNDS;
         }
         self.captions(&packets[0], wishes, out);
+        packets[0].drain(..caption_only);
         for (lane, packets) in Lane::ALL.into_iter().zip(packets) {
             let Some(reel) = &mut self.reels[index(lane)] else {
                 continue;
@@ -818,14 +840,14 @@ impl Playing {
         }
     }
 
-    // Read only packets already going to the picture decoder. A new menu
-    // entry needs an actual line of text, not just the presence of SEI.
-    fn captions(&mut self, pictures: &[Packet], wishes: &Wishes, out: &mut Outbox) {
-        let Some(last) = pictures.last() else { return };
+    // A new menu entry needs an actual line of text, not just the presence of SEI.
+    pub(super) fn captions(&mut self, pictures: &[Packet], wishes: &Wishes, out: &mut Outbox) {
         let known = self.carried.services().len();
+        let mut reset = false;
         for packet in pictures {
             if packet.fresh {
                 self.carried.seek();
+                reset = true;
             }
             let track = &packet.format.track;
             if matches!(track.codec, "h264" | "hevc" | "mpeg2video")
@@ -842,10 +864,12 @@ impl Playing {
         let done = self.reels[0].as_ref().is_some_and(Reel::is_done);
         let until = if done {
             f64::INFINITY
-        } else {
+        } else if let Some(last) = pictures.last() {
             last.decode.as_seconds()
+        } else {
+            return;
         };
-        if self.carried.advance(until) {
+        if self.carried.advance(until) || reset {
             if self.carried.services().len() != known {
                 out.push(Act::Tell(News::Offer(self.offer())));
             }

@@ -134,7 +134,7 @@ pub fn quality(track: &Track) -> Quality {
 pub fn subtitle(track: &Track) -> Option<Subtitle> {
     let is_text = matches!(
         track.codec,
-        "mov_text" | "subrip" | "webvtt" | "ass" | "ssa" | "text"
+        "mov_text" | "subrip" | "webvtt" | "ass" | "ssa" | "text" | "eia_608"
     ) || (track.codec == "dvb_teletext" && track.config.len() == 2);
     let wanted = track.kind == Kind::Text && (is_text || are_pictures(track.codec));
     wanted.then(|| Subtitle {
@@ -143,7 +143,7 @@ pub fn subtitle(track: &Track) -> Option<Subtitle> {
         codec: track.codec,
         forced: track.forced,
         making: Making::default(),
-        captions: track.hearing_impaired,
+        captions: track.hearing_impaired || track.codec == "eia_608",
         inside: None,
     })
 }

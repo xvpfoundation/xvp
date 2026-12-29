@@ -75,6 +75,8 @@ pub struct Reel {
     /// stays on the screen, and that can be all there is to see.
     pauses: bool,
     cursor: Cursor,
+    /// Offset of the key frame where the picture decoder needs to start.
+    pub caption_only_until: Option<u64>,
     /// Samples that were found and are not loaded or given yet, in decoding order.
     queue: VecDeque<Sample>,
     /// Where those of them lie that begin another recording.
@@ -163,6 +165,7 @@ impl Reel {
             lead,
             pauses,
             cursor,
+            caption_only_until: None,
             queue: VecDeque::new(),
             starts: VecDeque::new(),
             need: None,
@@ -212,6 +215,18 @@ impl Reel {
     /// Go on as before, but show everything from an earlier moment on.
     pub fn show(&mut self, from: Time) {
         self.from = self.from.min(from);
+    }
+
+    /// Read earlier caption commands without moving the first visible picture.
+    pub fn preroll(&mut self, file: &File, start: Time) {
+        if let Some(cursor) = file.seek(self.track, (start + self.origin).as_seconds()) {
+            // An index can tell us this without any further reads.
+            if let Step::Done(Some(first)) = file.next(&mut self.cursor) {
+                self.caption_only_until = Some(first.offset);
+            }
+            self.cursor = cursor;
+            self.cursor.lead(self.lead);
+        }
     }
 
     /// What it plays.
@@ -304,6 +319,9 @@ impl Reel {
             self.decoding = Decoding::new(self.format.track.held());
         }
         let end = present + duration;
+        if self.caption_only_until == Some(sample.offset) || end > self.from {
+            self.caption_only_until = None;
+        }
         let decode = if self.kind() == Kind::Video {
             let next = self.queue.iter().filter(|next| !next.more);
             let next = next.map(|next| next.time);

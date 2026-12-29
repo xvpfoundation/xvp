@@ -7,7 +7,13 @@ use crate::playback::{
 };
 use std::borrow::Cow;
 use xvp_core::{
-    captions::{self, Cue, ass::Script, pictures::Pictures, teletext},
+    captions::{
+        self, Cue,
+        ass::Script,
+        broadcast::{FileCaptions, Service},
+        pictures::Pictures,
+        teletext,
+    },
     file::{File, Packing},
     time::Time,
 };
@@ -42,7 +48,7 @@ pub struct Texts {
     /// Reads the subtitles if they are pictures.
     pictures: Option<Pictures>,
     script: Option<Script>,
-    page: Option<Box<teletext::Decoder>>,
+    pages: Pages,
     /// From where on every subtitle is here.
     from: Time,
     /// Until where the others know what there is.
@@ -57,7 +63,7 @@ impl Texts {
             reel,
             pictures,
             script: None,
-            page: None,
+            pages: Pages::default(),
             from,
             told: from,
             cues: Vec::new(),
@@ -72,7 +78,7 @@ impl Texts {
             self.reel.restart(file, from, length);
             (self.from, self.told) = (from, from);
             self.cues.clear();
-            self.page = None;
+            self.pages = Pages::default();
             if let Some(pictures) = &mut self.pictures {
                 pictures.restart();
             }
@@ -137,17 +143,8 @@ impl Texts {
             let (start, duration) = (packet.present, packet.duration);
             return Some(pictures.read(&data, start, duration, &mut self.cues));
         }
-        let track = &packet.format.track;
-        if track.codec == "dvb_teletext" {
-            let page = self
-                .page
-                .get_or_insert_with(|| Box::new(teletext::Decoder::new(&track.config)));
-            return Some(teletext(
-                page,
-                &data,
-                packet.present.as_seconds(),
-                &mut self.cues,
-            ));
+        if let Some(changed) = self.pages.read(packet, &data, false, &mut self.cues) {
+            return Some(changed);
         }
         let script = self.script.get_or_insert_with(|| script(packet));
         self.cues.push(read(packet, &data, script)?);
@@ -178,6 +175,49 @@ impl Texts {
             // Who goes back to there has to read them again.
             let end = Time::from_seconds(cue.end).unwrap_or_default();
             self.from = self.from.max(end.min(at));
+        }
+    }
+}
+
+/// Unlike a line of timed text, a page can change over several packets.
+#[derive(Default)]
+pub(super) struct Pages {
+    page: Option<Box<teletext::Decoder>>,
+    line21: Option<Box<FileCaptions>>,
+}
+
+impl Pages {
+    pub fn read(
+        &mut self,
+        packet: &Packet,
+        data: &[u8],
+        unpacked: bool,
+        cues: &mut Vec<Cue>,
+    ) -> Option<bool> {
+        let track = &packet.format.track;
+        let at = packet.present.as_seconds();
+        match track.codec {
+            "eia_608" => {
+                let cc = self.line21.get_or_insert_with(Default::default);
+                cc.push(
+                    if unpacked { "a53_608" } else { track.codec },
+                    &[],
+                    data,
+                    at,
+                );
+                if !cc.advance(f64::INFINITY) {
+                    return Some(false);
+                }
+                *cues = cc.cues(Service::Analog(1));
+                Some(true)
+            }
+            "dvb_teletext" => {
+                let page = self
+                    .page
+                    .get_or_insert_with(|| Box::new(teletext::Decoder::new(&track.config)));
+                Some(teletext(page, data, at, cues))
+            }
+            _ => None,
         }
     }
 }
@@ -292,8 +332,16 @@ mod tests {
 
     #[test]
     fn teletext_shows_a_page_before_its_end_arrives() {
-        let mut page = teletext::Decoder::new(&[0, 0x88]);
+        let mut pages = Pages::default();
         let mut cues = Vec::new();
+        let mut format = testing::format(1, Lane::Sound);
+        let track = &mut Arc::make_mut(&mut format).track;
+        track.codec = "dvb_teletext";
+        track.config = vec![0, 0x88];
+        let mut push = |data: &[u8], at, cues: &mut Vec<Cue>| {
+            let packet = testing::packet(&format, Time::from_millis(at), Time::ZERO, true);
+            pages.read(&packet, data, false, cues).unwrap()
+        };
         let mut header = vec![
             0x10, 3, 44, 0x20, 0xe4, 0xa8, 0xa8, 0x0b, 0x0b, 0xa8, 0x0b, 0xa8, 0x0b, 0xa8, 0xa8,
         ];
@@ -302,11 +350,11 @@ mod tests {
             0x10, 3, 44, 0x21, 0xe4, 0x0b, 0xa8, 0xd0, 0xd0, 0x83, 0x51, 0x51,
         ];
         line.resize(47, 4);
-        assert!(!teletext(&mut page, &header, 2., &mut cues));
-        assert!(teletext(&mut page, &line, 2.1, &mut cues));
+        assert!(!push(&header, 2000, &mut cues));
+        assert!(push(&line, 2100, &mut cues));
         assert_eq!((&*cues[0].text, cues[0].end), ("A", f64::INFINITY));
-        assert!(!teletext(&mut page, &line, 2.2, &mut cues));
-        assert!(teletext(&mut page, &header, 4., &mut cues));
+        assert!(!push(&line, 2200, &mut cues));
+        assert!(push(&header, 4000, &mut cues));
         assert_eq!(cues.len(), 1);
         assert_eq!((cues[0].start, cues[0].end), (2., 4.));
     }
