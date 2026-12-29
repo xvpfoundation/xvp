@@ -547,6 +547,56 @@ mod tests {
     }
 
     #[test]
+    fn final_reading_ignores_blank_spans_and_keeps_utf16_offsets() {
+        let xml = r#"<tt xmlns:s="http://www.w3.org/ns/ttml#styling">
+        <body><p dur="1s">🌅日<span s:ruby="text">   </span><span s:ruby="text" s:fontWeight="bold">ひ</span></p></body></tt>"#;
+        let cues = parse(xml).unwrap();
+        assert_eq!(cues[0].text, "🌅日(ひ)");
+        let run = cues[0].styles[0];
+        assert_eq!((run.start, run.end, run.flags), (4, 5, 1));
+    }
+
+    fn image_document(content: &str) -> String {
+        format!(
+            r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:s="http://www.w3.org/ns/ttml#styling"
+            xmlns:m="http://www.smpte-ra.org/schemas/2052-1/2010/smpte-tt" s:extent="2px 2px">
+            <head><layout><region xml:id="a" s:origin="0px 0px" s:extent="1px 1px"/>
+            <region xml:id="b" s:origin="1px 0px" s:extent="1px 1px"/></layout></head>
+            <body region="a">{content}</body></tt>"#
+        )
+    }
+
+    #[test]
+    fn imsc_preserves_concurrent_regions_and_releases_expired_ones() {
+        let image = r#"m:backgroundImage="urn:mpeg:14496-30:subs:1""#;
+        let xml = image_document(&format!(
+            r#"
+            <div {image} dur="0s"/><div {image} dur="2s"/><div {image} dur="1s"/>
+            <div {image} region="b" begin="1s" end="3s"/><div {image} begin="2s" end="4s"/>"#
+        ));
+        let png = crate::base64::decode(super::RED.as_bytes()).unwrap();
+        let cues = super::with_images(&xml, 5., &[&png]).unwrap();
+        let intervals: Vec<_> = cues
+            .iter()
+            .map(|cue| (cue.start, cue.end, cue.picture.as_ref().unwrap().place.left))
+            .collect();
+        assert_eq!(intervals, [(0., 2., 0.), (1., 3., 0.5), (2., 4., 0.)]);
+    }
+
+    #[test]
+    fn imsc_repeated_references_cannot_exhaust_memory_or_time() {
+        let image = r#"m:backgroundImage="urn:mpeg:14496-30:subs:1""#;
+        let xml = image_document(&format!("<div {image}/>").repeat(9));
+        let damaged = vec![0; super::MAX_BYTES / 2];
+        assert!(super::with_images(&xml, 1., &[&damaged]).is_none());
+        let parts: String = (0..2048)
+            .map(|i| format!(r#"<div {image} begin="{i}s" dur="1s"/>"#))
+            .collect();
+        let png = crate::base64::decode(super::RED.as_bytes()).unwrap();
+        assert!(super::with_images(&image_document(&parts), 2048., &[&png]).is_none());
+    }
+
+    #[test]
     fn readings_and_colors_follow_timed_spans() {
         let xml = r##"<tt xmlns:s="http://www.w3.org/ns/ttml#styling">
         <head><styling><style xml:id="reading" s:ruby="text" s:color="#ffff00"/></styling></head>

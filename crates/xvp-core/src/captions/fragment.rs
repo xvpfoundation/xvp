@@ -580,6 +580,38 @@ mod tests {
     }
 
     #[test]
+    fn malformed_subsample_tables_cannot_change_sample_boundaries() {
+        let table = |values: &[u32]| bx(b"subs", words(values));
+        let empty = table(&[0, 0]);
+        assert_eq!(subsamples(&empty, true), Err(UNSUPPORTED));
+        assert_eq!(subsamples(&empty.repeat(2), false), Err(UNSUPPORTED));
+        assert_eq!(
+            subsamples(&table(&[0x02000000, 0]), false),
+            Err(UNSUPPORTED)
+        );
+        assert_eq!(subsamples(&table(&[0, 0, 1]), false), Err(INVALID));
+        for delta in [0, u32::MAX] {
+            assert_eq!(subsamples(&table(&[0, 1, delta]), false), Err(INVALID));
+        }
+
+        let xml = b"<tt><body/></tt>";
+        // Version zero with one resource after the XML. Both sizes must add up.
+        for size in [2_u16, 4] {
+            let mut subs = words(&[0, 1, 1]);
+            subs.extend(2_u16.to_be_bytes());
+            for n in [xml.len() as u16, size] {
+                subs.extend(n.to_be_bytes());
+                subs.extend([0; 6]);
+            }
+            let runs = [bx(b"trun", words(&[1, 1, 0])), bx(b"subs", subs)].concat();
+            let data = [&xml[..], b"bad"].concat();
+            let header = [0x02003a, 9, 1, 2000, data.len() as u32, 0];
+            let media = segment(&header, &[0, 0], runs, &data);
+            assert_eq!(parse(&init(b"stpp"), &media, "stpp", 0.), Err(INVALID));
+        }
+    }
+
+    #[test]
     fn ttml_uses_media_time_and_clips_to_each_sample() {
         let script = br#"<tt xmlns="http://www.w3.org/ns/ttml"><body><div>
         <p begin="8s" end="10.5s">First</p><p begin="11s">Last</p>

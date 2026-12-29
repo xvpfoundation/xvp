@@ -241,6 +241,7 @@ mod tests {
     #[test]
     fn unsupported_geometry_does_not_hide_dialogue_or_restore_overridden_geometry() {
         for property in [
+            r#"s:origin="1e3c 10%""#,
             r#"s:origin="5px 10px""#,
             r#"s:origin="5%,end 10%""#,
             r#"s:origin="90% 50%""#,

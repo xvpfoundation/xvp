@@ -433,6 +433,32 @@ mod tests {
     }
 
     #[test]
+    fn png_canvas_is_checked_before_platform_decoding() {
+        let bytes = crate::base64::decode(super::super::ttml::RED.as_bytes()).unwrap();
+        let place = Place {
+            left: 0.,
+            top: 0.,
+            width: 1.,
+            height: 1.,
+        };
+        let (header, data) = bytes.split_at(33);
+        let inspect = |chunk: &[u8]| Picture::from_png([header, chunk, data].concat(), place);
+        // Pixel aspect ratio must be square. These chunks include their CRC.
+        assert!(inspect(b"\0\0\0\x09pHYs\0\0\0\x01\0\0\0\x01\0\x4f\x25\xc4\xd6").is_some());
+        assert!(inspect(b"\0\0\0\x09pHYs\0\0\0\x02\0\0\0\x01\0\xc9\xb1\xb6\x78").is_none());
+        assert!(inspect(b"\0\0\0\x08acTL\0\0\0\x02\0\0\0\0\xf3\x8d\x93\x70").is_none());
+        assert!(inspect(&header[8..]).is_none());
+        assert!(Picture::from_png([header, &data[data.len() - 12..]].concat(), place).is_none());
+        for (width, height, crc) in [(4097u32, 1u32, 0xb1e30042u32), (4096, 1025, 0xaa6e4f6f)] {
+            let mut large = bytes.clone();
+            large[16..20].copy_from_slice(&width.to_be_bytes());
+            large[20..24].copy_from_slice(&height.to_be_bytes());
+            large[29..33].copy_from_slice(&crc.to_be_bytes());
+            assert!(Picture::from_png(large, place).is_none());
+        }
+    }
+
+    #[test]
     fn a_picture_lies_where_its_author_has_put_it() {
         // HD, and television with pixels that are not square.
         for (width, height, film) in [

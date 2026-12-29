@@ -815,6 +815,17 @@ mod tests {
     }
 
     #[test]
+    fn oversized_webvtt_text_does_not_hide_the_following_cue() {
+        let large = "x".repeat(MAX_CUE_BYTES);
+        let file = format!(
+            "WEBVTT\n\n00:00.000 --> 00:01.000\n{large}\nx\n\n00:01.000 --> 00:02.000\nNext"
+        );
+        let cues = parse(&file).unwrap();
+        assert_eq!(cues.len(), 1);
+        assert_eq!((&*cues[0].text, cues[0].start), ("Next", 1.));
+    }
+
+    #[test]
     fn mov_text_styles_count_characters_and_end_before_the_next_one() {
         let mut data = b"\0\x06\xf0\x9f\x99\x82ab\0\0\0\x16styl\0\x01\0\x01\0\x02\0\x01\x07\x18\xff\xff\xff\xff".to_vec();
         let read = |bytes: &[u8]| {
@@ -834,6 +845,16 @@ mod tests {
         let mut wide = b"\0\x0a\xfe\xff\xd8\x3d\xde\x42\0a\0b".to_vec();
         wide.extend_from_slice(&data[8..]);
         assert_eq!(read(&wide), cue);
+        let mut little = b"\0\x0a\xff\xfe\x3d\xd8\x42\xde\x61\0\x62\0".to_vec();
+        little.extend_from_slice(&data[8..]);
+        assert_eq!(read(&little), cue);
+        for malformed in [b"\0\x03\xff\xfeA".as_slice(), b"\0\x04\xfe\xff\xd8\x3d"] {
+            assert!(sample("mov_text", malformed, &ass::Script::default(), 0., 1.).is_none());
+        }
+        // The text survives a record count larger than the box.
+        little[21] = 2;
+        assert_eq!(read(&little).text, cue.text);
+        assert!(read(&little).styles.is_empty());
         data[21] = 4;
         assert!(read(&data).styles.is_empty());
         data[21] = 2;
