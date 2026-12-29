@@ -131,6 +131,22 @@ class PlayerOnDeviceTest {
     }
 
     @Test
+    fun twoLanguagesCanTradePlacesWhilePaused() {
+        openPaused("Bilingual.mp4", isFullscreen = true, device = "tablet")
+        fun choose(label: String, vararg words: String) {
+            viewer.click("Subtitles")
+            viewer.click(label)
+            viewer.await(label) { viewer.player.cues.value.map { it.text } == words.toList() }
+        }
+        choose("English", "One")
+        choose("Second language · German", "One", "Eins")
+        choose("German", "Eins")
+        choose("Second language · English", "Eins", "One")
+        choose("Second language · Off", "Eins")
+        choose("Off")
+    }
+
+    @Test
     fun soundAndQualityChange() {
         openPaused()
         viewer.click("Settings")

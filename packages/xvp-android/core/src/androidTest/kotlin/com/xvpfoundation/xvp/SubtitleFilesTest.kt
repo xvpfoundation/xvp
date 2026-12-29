@@ -205,15 +205,22 @@ class SubtitleFilesTest {
     }
 
     @Test
-    fun aQuickTimeCaptionAppearsAndClearsBesideAnotherLanguage(): Unit = runBlocking {
+    fun aQuickTimeCaptionAppearsAndClearsBesideAnotherLanguage() =
+        captionBesideWords("Line21.mp4", "application/cea-608")
+
+    @Test
+    fun aTeletextPageAppearsAndClearsBesideAnotherLanguage() = captionBesideWords("Teletext.ts", "application/teletext")
+
+    private fun captionBesideWords(name: String, type: String): Unit = runBlocking {
         val _ = stage.show(player)
-        player.open(Media("file:///android_asset/Line21.mp4", start = 1.seconds))
+        player.open(Media("file:///android_asset/$name", start = 1.seconds))
         withTimeout(10.seconds) {
             player.state.first { it.isReady }
             player.addSubtitles(file("good.srt"))
             awaitWords()
-            val caption = player.availableSecondSubtitles().single { it.isCaptions }
-            assertEquals("application/cea-608", caption.mimeType)
+            val caption = player.availableSecondSubtitles().single()
+            assertEquals(type, caption.mimeType)
+            if (name == "Line21.mp4") assertTrue(caption.isCaptions)
             player.selectSecondSubtitles(caption)
             player.cues.first { cues -> cues.map { it.text } == listOf("Hallo", "Hi") }
             player.selectSubtitles(caption)
