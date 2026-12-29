@@ -91,6 +91,7 @@ public struct XVPCue: Decodable, Sendable, Equatable {
 
   // Triples of UTF-16 offsets and decoration flags from the Rust parser.
   let decorations: [UInt16]?
+  var colors: [UInt32?]?
 
   /// Parse SRT, WebVTT, ASS or media-time TTML as accessible plain text. Older files that
   /// are not in UTF-8 work as well.
@@ -107,7 +108,7 @@ public struct XVPCue: Decodable, Sendable, Equatable {
 
 extension XVPCue {
   private enum CodingKeys: String, CodingKey {
-    case start, end, text, placement, decorations
+    case start, end, text, placement, decorations, colors
   }
 
   public init(from decoder: Decoder) throws {
@@ -119,6 +120,7 @@ extension XVPCue {
     self.text = text
     placement = place.map { Placement($0, beginsOnTheRight: text.beginsOnTheRight) }
     decorations = try fields.decodeIfPresent([UInt16].self, forKey: .decorations)
+    colors = try fields.decodeIfPresent([UInt32?].self, forKey: .colors)
   }
 }
 

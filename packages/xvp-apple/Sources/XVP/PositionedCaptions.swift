@@ -73,7 +73,7 @@ struct PositionedCaptions: View {
       alignment == .leading ? .leading : alignment == .trailing ? .trailing : .center
     let text = group.reduce(into: AttributedString()) { value, cue in
       if !value.characters.isEmpty { value.append(AttributedString("\n")) }
-      value.append(cue.styledText)
+      value.append(cue.styledText(using: style.foreground))
     }
     return Text(text).font(style.font).multilineTextAlignment(alignment)
       .foregroundStyle(style.foreground)

@@ -1070,6 +1070,9 @@ pub(crate) fn cue(cue: &Cue) -> Value {
     if !cue.styles.is_empty() {
         // Each run is a start and an end in UTF-16, and four bits of decoration.
         let runs = cue.styles.iter();
+        if runs.clone().any(|r| r.color.is_some()) {
+            value["colors"] = runs.clone().map(|r| r.color).collect();
+        }
         value["decorations"] = runs
             .flat_map(|run| [run.start, run.end, u16::from(run.flags)])
             .collect();

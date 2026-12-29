@@ -4,6 +4,16 @@ import Testing
 @testable import XVP
 
 extension CodecTests {
+  @Test func aViewersColorTakesPrecedenceOverTheSpeakersColor() async throws {
+    let source = Data("WEBVTT\n\n00:01.000 --> 00:02.000\n<c.yellow>🌅</c>Sea\n".utf8)
+    let cues = try await XVPCue.parse(source)
+    let cue = try #require(cues.first)
+    let styled = cue.styledText(using: .white)
+    #expect(styled.runs.first?.foregroundColor == Color(red: 1, green: 1, blue: 0))
+    #expect(styled.runs.last?.foregroundColor == nil)
+    #expect(cue.styledText(using: .red).runs.first?.foregroundColor == nil)
+  }
+
   @Test func captionStyleChangesOverlayPixels() async throws {
     let clip = try #require(Bundle.module.url(forResource: "Clip", withExtension: "mp4"))
     let player = XVPPlayer()

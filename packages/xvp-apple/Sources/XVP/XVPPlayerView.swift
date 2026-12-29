@@ -271,7 +271,7 @@ struct CaptionAppearance {
 extension XVPCue {
   // Retain viewer-selected fonts and colors. Never interpret a cue as
   // Markdown or turn a URL in the text into an interactive link.
-  var styledText: AttributedString {
+  func styledText(using foreground: Color) -> AttributedString {
     var result = AttributedString(text)
     guard let decorations, decorations.count <= 64 * 3, decorations.count.isMultiple(of: 3)
     else { return result }
@@ -283,6 +283,11 @@ extension XVPCue {
       guard start < end, end <= length,
         let range = Range(NSRange(location: start, length: end - start), in: result)
       else { continue }
+      if foreground == .white, let colors, colors.indices.contains(i / 3), let rgb = colors[i / 3] {
+        result[range].foregroundColor = Color(
+          red: Double((rgb >> 16) & 255) / 255, green: Double((rgb >> 8) & 255) / 255,
+          blue: Double(rgb & 255) / 255)
+      }
       var intent = InlinePresentationIntent()
       if flags & 1 != 0 { intent.insert(.stronglyEmphasized) }
       if flags & 2 != 0 { intent.insert(.emphasized) }
@@ -348,7 +353,7 @@ struct CaptionOverlay: View {
     GeometryReader { area in
       ForEach(Array(cues.enumerated()), id: \.offset) { _, cue in
         if !secondary, let point = cue.placement {
-          label(cue.styledText)
+          label(cue.styledText(using: style.foreground))
             .visualEffect { view, geometry in
               view.offset(
                 x: (0.5 - point.anchorX) * geometry.size.width,
@@ -364,7 +369,7 @@ struct CaptionOverlay: View {
         label(
           plain.reduce(into: AttributedString()) { text, cue in
             if !text.characters.isEmpty { text.append(AttributedString("\n")) }
-            text.append(cue.styledText)
+            text.append(cue.styledText(using: style.foreground))
           }
         )
         .padding(.horizontal).padding(secondary ? .top : .bottom, secondary ? 16 : bottomInset)
