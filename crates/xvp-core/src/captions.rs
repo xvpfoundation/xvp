@@ -215,6 +215,27 @@ pub fn webvtt_placement(settings: &str) -> Option<Placement> {
     placement(settings.split_whitespace(), &regions::Regions::default())
 }
 
+// WebVTT §6.3. The settings start immediately after the third digit of the
+// fraction. Some subtitle editors use the SubRip comma here too.
+fn vtt_time(input: &str) -> Option<(f64, &str)> {
+    let value = input.trim_ascii_start();
+    let point = value.find(['.', ','])?;
+    let (time, rest) = value.split_at_checked(point + 4)?;
+    if !time[point + 1..].bytes().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let mut fields = time[..point].rsplit(':');
+    if fields.next()?.len() != 2
+        || fields.next()?.len() != 2
+        || !time[..point]
+            .bytes()
+            .all(|c| c.is_ascii_digit() || c == b':')
+    {
+        return None;
+    }
+    Some((timestamp(time)?, rest))
+}
+
 fn timestamp(value: &str) -> Option<f64> {
     clock(value, false)
 }
@@ -516,18 +537,28 @@ fn parse_events<T>(
             });
             (start, end, text)
         } else if vtt && let Some((start, end)) = line.split_once("-->") {
-            layout = placement(end.split_whitespace().skip(1), &regions);
-            let body = lines
-                .by_ref()
-                .take_while(|s| !s.trim().is_empty())
-                .collect::<Vec<_>>()
-                .join("\n");
+            let Some((start, "")) = vtt_time(start.trim_ascii_end()) else {
+                continue;
+            };
+            let Some((end, settings)) = vtt_time(end) else {
+                continue;
+            };
+            layout = placement(settings.split_ascii_whitespace(), &regions);
+            let mut body = String::new();
+            while let Some(line) = lines.next_if(|s| !s.is_empty() && !s.contains("-->")) {
+                if !body.is_empty() {
+                    body.push('\n');
+                }
+                body.push_str(line);
+                if body.len() > MAX_CUE_BYTES {
+                    break;
+                }
+            }
+            if body.contains('\0') {
+                body = body.replace('\0', "�");
+            }
             layout = layout.or_else(|| script.resolve("", &body).0);
-            (
-                timestamp(start),
-                end.split_whitespace().next().and_then(timestamp),
-                markup::parse(&body, false),
-            )
+            (Some(start), Some(end), markup::parse(&body, false))
         } else if !vtt && let Some((start, end)) = subrip_times(line) {
             let body = subrip_body(&mut lines);
             layout = script.resolve("", &body).0;
@@ -653,6 +684,22 @@ mod tests {
         ] {
             assert_eq!(parse_ttml_segment(invalid, 1.), None);
         }
+    }
+
+    #[test]
+    fn webvtt_recovers_after_an_arrow_and_a_bad_time() {
+        let cues = parse(
+            "WEBVTT\n\n-->\n00:00.000 --> 00:01.000\nA\0B\n\
+            00:01.000 --> 00:02.000\nC\n\n0:2.000 --> 00:03.000\nBad\n\n\
+            00:03.00 --> 00:04.000\nBad\n\n\u{b}00:04.000 --> 00:05.000\nBad\n\n\
+            00:05.000 --> 00:06.000\0\nD",
+        )
+        .unwrap();
+        assert_eq!(
+            cues.iter().map(|cue| &*cue.text).collect::<Vec<_>>(),
+            ["A�B", "C", "D"]
+        );
+        assert_eq!((cues[2].start, cues[2].end), (5., 6.));
     }
 
     #[test]
