@@ -859,38 +859,35 @@ static int make_pool(Decoder *d, int w, int h, OSType format) {
     return status;
 }
 
-// Replace a VideoToolbox picture with a private copy that can be drawn on.
-// The decoder may keep the original surface as a reference for later
-// pictures, so its pixels must never change. Only pictures that receive
-// subtitles or an adjustment are copied. The rest reach the display untouched.
-int xvp_private_picture(Decoder *d, Sample *s) {
-    CVPixelBufferRef source = s->buffer ? CMSampleBufferGetImageBuffer(s->buffer) : NULL;
+static size_t picture_row_bytes(CVPixelBufferRef source) {
     if (!source || CVPixelBufferGetPlaneCount(source) != 2)
-        return -1;
+        return 0;
     const OSType format = CVPixelBufferGetPixelFormatType(source);
     const int deep = format == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange ||
                      format == kCVPixelFormatType_420YpCbCr10BiPlanarFullRange;
     if (!deep && format != kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange &&
         format != kCVPixelFormatType_420YpCbCr8BiPlanarFullRange)
-        return -1;
+        return 0;
     const size_t w = CVPixelBufferGetWidth(source), h = CVPixelBufferGetHeight(source);
     if (w < 2 || h < 2 || w > 8192 || h > 8192 || ((w | h) & 1) || w * h > MAX_PIXELS)
+        return 0;
+    // A luma row holds one sample for each column. A chroma row holds
+    // a pair for every second column, which is the same count.
+    return w * (deep ? 2 : 1);
+}
+
+// Both callers own a fresh buffer from a pool of the same size and format.
+int xvp_copy_pixels(CVPixelBufferRef source, CVPixelBufferRef pixels) {
+    const size_t bytes = picture_row_bytes(source);
+    if (!bytes || !pixels || source == pixels || CVPixelBufferGetPlaneCount(pixels) != 2 ||
+        CVPixelBufferGetPixelFormatType(pixels) != CVPixelBufferGetPixelFormatType(source) ||
+        CVPixelBufferGetWidth(pixels) != CVPixelBufferGetWidth(source) ||
+        CVPixelBufferGetHeight(pixels) != CVPixelBufferGetHeight(source))
         return -1;
-    if ((!d->pool || (int)w != d->width || (int)h != d->height || format != d->pixel_format) &&
-        make_pool(d, (int)w, (int)h, format))
-        return -1;
-    CVPixelBufferRef pixels = NULL;
-    if (CVPixelBufferPoolCreatePixelBuffer(NULL, d->pool, &pixels))
-        return -1;
-    // Replacing the sample below releases its picture. Keep the picture alive
-    // until it has been unlocked.
-    CVPixelBufferRetain(source);
+    const size_t h = CVPixelBufferGetHeight(source);
     int result = -1;
     if (!CVPixelBufferLockBaseAddress(source, kCVPixelBufferLock_ReadOnly)) {
         if (!CVPixelBufferLockBaseAddress(pixels, 0)) {
-            // A luma row holds one sample for each column. A chroma row holds
-            // a pair for every second column, which is the same count.
-            const size_t bytes = w * (deep ? 2 : 1);
             int copied = 1;
             for (size_t plane = 0; plane < 2; plane++) {
                 const uint8_t *from = CVPixelBufferGetBaseAddressOfPlane(source, plane);
@@ -899,6 +896,7 @@ int xvp_private_picture(Decoder *d, Sample *s) {
                 const size_t to_pitch = CVPixelBufferGetBytesPerRowOfPlane(pixels, plane);
                 const size_t rows = plane ? h / 2 : h;
                 if (!from || !to || from_pitch < bytes || to_pitch < bytes ||
+                    from_pitch > SIZE_MAX / rows || to_pitch > SIZE_MAX / rows ||
                     CVPixelBufferGetHeightOfPlane(source, plane) < rows ||
                     CVPixelBufferGetHeightOfPlane(pixels, plane) < rows) {
                     copied = 0;
@@ -912,18 +910,40 @@ int xvp_private_picture(Decoder *d, Sample *s) {
                 // A pool can reuse a surface across color-space changes.
                 CVBufferRemoveAllAttachments(pixels);
                 CVBufferPropagateAttachments(source, pixels);
-                CMSampleBufferRef original = s->buffer;
-                s->buffer = NULL;
-                result = wrap_picture(pixels, s);
-                if (result == 0)
-                    CFRelease(original);
-                else
-                    s->buffer = original;
+                result = 0;
             }
         }
         CVPixelBufferUnlockBaseAddress(source, kCVPixelBufferLock_ReadOnly);
     }
-    CVPixelBufferRelease(source);
+    return result;
+}
+
+// Replace a VideoToolbox picture with a private copy that can be drawn on.
+// The decoder may keep the original surface as a reference for later
+// pictures, so its pixels must never change. Only pictures that receive
+// subtitles or an adjustment are copied. The rest reach the display untouched.
+int xvp_private_picture(Decoder *d, Sample *s) {
+    CVPixelBufferRef source = s->buffer ? CMSampleBufferGetImageBuffer(s->buffer) : NULL;
+    if (!picture_row_bytes(source))
+        return -1;
+    const OSType format = CVPixelBufferGetPixelFormatType(source);
+    const size_t w = CVPixelBufferGetWidth(source), h = CVPixelBufferGetHeight(source);
+    if ((!d->pool || (int)w != d->width || (int)h != d->height || format != d->pixel_format) &&
+        make_pool(d, (int)w, (int)h, format))
+        return -1;
+    CVPixelBufferRef pixels = NULL;
+    if (CVPixelBufferPoolCreatePixelBuffer(NULL, d->pool, &pixels))
+        return -1;
+    int result = xvp_copy_pixels(source, pixels);
+    if (result == 0) {
+        CMSampleBufferRef original = s->buffer;
+        s->buffer = NULL;
+        result = wrap_picture(pixels, s);
+        if (result == 0)
+            CFRelease(original);
+        else
+            s->buffer = original;
+    }
     CVPixelBufferRelease(pixels);
     return result;
 }

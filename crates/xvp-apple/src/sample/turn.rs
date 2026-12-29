@@ -280,7 +280,8 @@ impl Frames {
         duration: Time,
     ) -> Option<SampleBuffer> {
         // SAFETY: The caller holds the picture.
-        let picture = unsafe { self.turn(picture) }?;
+        let source = unsafe { Owned::<Pixels>::share(picture) }?;
+        let picture = self.0.copy(&source)?;
         let description = picture.described(None)?;
         let timing = Timing::new(at, duration);
         Owned::<Sample>::decoded(&picture, &description, &timing).map(SampleBuffer)

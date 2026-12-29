@@ -72,6 +72,10 @@ pub struct Decoder {
 // SAFETY: A session can be used from any thread, and what it calls back takes a lock.
 unsafe impl Sync for Decoder {}
 
+unsafe extern "C" {
+    fn xvp_copy_pixels(source: Pointer, pixels: Pointer) -> Status;
+}
+
 #[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
     static kCFTypeArrayCallBacks: c_void;
@@ -641,6 +645,29 @@ impl Turner {
         self.spare.is_some()
     }
 
+    fn take(&mut self, size: (u32, u32), format: u32) -> Option<Owned<Pixels>> {
+        let same = |supply: &Supply| supply.size == size && supply.format == format;
+        if !self.supply.as_ref().is_some_and(same) {
+            self.spare = None;
+            self.supply = Supply::new(size, format);
+        }
+        self.has_room();
+        self.spare.take()
+    }
+
+    /// The reader has turned the picture already. Making its pixels square here
+    /// would change the picture whenever a subtitle appeared.
+    pub fn copy(&mut self, picture: &Owned<Pixels>) -> Option<Owned<Pixels>> {
+        let copy = self.take(picture.size(), picture.format())?;
+        // SAFETY: Both pictures are alive. Only this call can write the new one.
+        if unsafe { xvp_copy_pixels(picture.raw(), copy.raw()) } == 0 {
+            return Some(copy);
+        }
+        // Leave layouts we cannot map to the system.
+        drop(copy);
+        self.turn(picture)
+    }
+
     /// The same picture upright, with square pixels if possible. None if the system cannot
     /// turn it, or if there is no room.
     pub fn turn(&mut self, picture: &Owned<Pixels>) -> Option<Owned<Pixels>> {
@@ -651,14 +678,7 @@ impl Turner {
         } else {
             picture.size()
         };
-        let (size, format) = (self.orientation.turned(square), picture.format());
-        let same = |supply: &Supply| supply.size == size && supply.format == format;
-        if !self.supply.as_ref().is_some_and(same) {
-            self.spare = None;
-            self.supply = Supply::new(size, format);
-        }
-        self.has_room();
-        let turned = self.spare.take()?;
+        let turned = self.take(self.orientation.turned(square), picture.format())?;
         // SAFETY: All are alive, and nobody else has the new picture yet.
         let status = unsafe {
             let (session, source) = (self.session.raw(), picture.raw());

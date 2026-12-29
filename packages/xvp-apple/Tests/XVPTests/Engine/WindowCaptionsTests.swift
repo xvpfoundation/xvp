@@ -34,6 +34,61 @@ import Testing
     #expect(captions.draw(at: 2, embedded: "").pixels == nil)
   }
 
+  @Test(arguments: [1, 2])
+  func aLineDoesNotRescaleTheReadersPicture(across: Int) async throws {
+    var buffer: CVPixelBuffer?
+    try #require(
+      CVPixelBufferCreate(
+        nil, 320, 180, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, nil, &buffer)
+        == kCVReturnSuccess)
+    let original = try #require(buffer)
+    let spacing =
+      [
+        kCVImageBufferPixelAspectRatioHorizontalSpacingKey: across,
+        kCVImageBufferPixelAspectRatioVerticalSpacingKey: 1,
+      ] as CFDictionary
+    CVBufferSetAttachment(original, kCVImageBufferPixelAspectRatioKey, spacing, .shouldPropagate)
+    func halves(_ picture: CVPixelBuffer, fill: Bool = false) throws -> [Data] {
+      let flags: CVPixelBufferLockFlags = fill ? [] : .readOnly
+      try #require(CVPixelBufferLockBaseAddress(picture, flags) == kCVReturnSuccess)
+      defer { CVPixelBufferUnlockBaseAddress(picture, flags) }
+      var data = [Data(), Data()]
+      for plane in 0..<2 {
+        let base = try #require(CVPixelBufferGetBaseAddressOfPlane(picture, plane))
+        let pitch = CVPixelBufferGetBytesPerRowOfPlane(picture, plane)
+        let height = CVPixelBufferGetHeightOfPlane(picture, plane)
+        try #require(pitch >= 320)
+        for y in 0..<height {
+          let row = base.advanced(by: y * pitch).assumingMemoryBound(to: UInt8.self)
+          if fill { memset(row, Int32(64 + y), 320) }
+          data[y < height / 2 ? 0 : 1].append(row, count: 320)
+        }
+      }
+      return data
+    }
+    let before = try halves(original, fill: true)
+    let timing = CMSampleTimingInfo(
+      duration: CMTime(value: 1, timescale: 24),
+      presentationTimeStamp: CMTime(value: 1, timescale: 1),
+      decodeTimeStamp: .invalid)
+    let sample = try CMSampleBuffer(
+      imageBuffer: original, formatDescription: CMVideoFormatDescription(imageBuffer: original),
+      sampleTiming: timing)
+    let captions = WindowCaptions(WindowText(primary: try await lines("English")))
+    let drawn = captions.copy(sample, cues: CaptionTimeline(), composited: false)
+    let copy = try #require(drawn.imageBuffer)
+    #expect(copy !== original)
+    #expect(CVPixelBufferGetWidth(copy) == 320)
+    #expect(CVPixelBufferGetHeight(copy) == 180)
+    let shape = CVBufferCopyAttachment(copy, kCVImageBufferPixelAspectRatioKey, nil)
+    #expect(shape as? NSDictionary == spacing as NSDictionary)
+    let after = try halves(copy)
+    #expect(after[0] == before[0])
+    #expect(after[1] != before[1])
+    let untouched = try halves(original)
+    #expect(untouched == before)
+  }
+
   @Test(arguments: [PlaybackRoute.engine, .reader])
   func onlyTheSmallWindowHasLettersInThePicture(route: PlaybackRoute) async throws {
     let player = Player.undisturbed()
