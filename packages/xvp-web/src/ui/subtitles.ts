@@ -110,7 +110,7 @@ export class Subtitles {
   /** The ones to turn back on. */
   private last?: Choice
   private secondFile?: Choice
-  private lastSecond?: Choice
+  private lastPair?: { first: Choice; second: Choice }
   /** What the viewer decided for this and the next titles: a language, or only the ones for
    * everybody. */
   wish?: string | null
@@ -163,7 +163,10 @@ export class Subtitles {
   /** Whether they are on. The ones for everybody only count if there are no others. */
   get on() {
     const { current, list } = this
-    return current !== undefined && (!current.forced || list.every(({ forced }) => forced))
+    return (
+      current !== undefined &&
+      (!current.forced || !!this.second || list.every(({ forced }) => forced))
+    )
   }
   get label() {
     return this.current?.label ?? this.words().say('off')
@@ -175,7 +178,7 @@ export class Subtitles {
     this.asked++
     this.files = [...files]
     this.chosen = this.last = undefined
-    this.secondFile = this.lastSecond = undefined
+    this.secondFile = this.lastPair = undefined
     this.delay = 0
   }
   /** The title is open. Show what the page or the viewer wants. */
@@ -195,18 +198,23 @@ export class Subtitles {
 
   /** Turn them off, or the last ones back on. The ones for everybody stay. */
   async toggle() {
-    const { list, last, lastSecond } = this
+    const { list, current, lastPair } = this
     const always = this.track(navigator.languages, true)
-    if (this.on) {
-      this.lastSecond = this.second
-      return this.choose(always?.index === this.current?.index ? undefined : always)
+    if (this.on && current) {
+      const second = this.second
+      this.lastPair = second && { first: current, second }
+      if (current.forced && second && !second.forced) return this.chooseSecond()
+      return this.choose(always?.index === current.index ? undefined : always)
     }
+    const last = lastPair?.first ?? this.last
     const same = list.find(({ index, file }) => last && index === last.index && file === last.file)
     const other = list.find(({ forced }) => !forced)
-    this.lastSecond = undefined
+    this.lastPair = undefined
+    if (lastPair && current?.forced && current.index === lastPair.first.index)
+      return this.chooseSecond(lastPair.second)
     return this.choose(
       same ?? this.suited(navigator.languages) ?? other ?? always ?? list[0],
-      lastSecond,
+      lastPair?.second,
     )
   }
   /** The first of these languages that there is, in the source or in a file beside it. */

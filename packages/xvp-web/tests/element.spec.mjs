@@ -1371,6 +1371,32 @@ test('the words of an alien are on from the start, and others once the viewer wa
   expect(await preferred(['de'])).toBe(undefined)
   // Those of the sound, whatever the viewer reads.
   expect(await preferred(['fr'], true)).toBe('Aliens')
+
+  // The forced track can also be the primary language of a pair.
+  await ask(
+    page,
+    (player, src) => {
+      const track = document.createElement('track')
+      track.src = src
+      track.label = 'English file'
+      track.srclang = 'en'
+      player.append(track)
+    },
+    host.url + '/en.vtt',
+  )
+  await cc.click()
+  await menu.getByRole('menuitem', { name: /^Second language/ }).click()
+  await menu.getByRole('menuitemradio', { name: 'English file' }).click()
+  await page.keyboard.press('Escape')
+  const line = page.locator('[data-xvp-captions]').getByText('Hello')
+  await expect(line).toBeVisible()
+  await expect(cc).toHaveAttribute('aria-pressed', 'true')
+  await cc.press('c')
+  await expect(line).toHaveCount(0)
+  await expect.poll(shown).toBe('Aliens')
+  await cc.press('c')
+  await expect(line).toBeVisible()
+  await expect.poll(shown).toBe('Aliens')
 })
 
 test('the menus say which tracks a machine made and which are translated', async ({ page }) => {
