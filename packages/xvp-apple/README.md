@@ -148,13 +148,15 @@ let track = try await player.addSubtitles(data, label: "My subtitles")
 player.selectedSubtitleTrack = track
 ```
 
-For Blu-ray picture subtitles, pass the bytes of a `.sup` file to `addSubtitles` or provide its URL in a `SubtitleFile`. XVP accepts up to 32 MiB and draws the images on the engine and reader playback paths, including in Picture in Picture. The system player cannot draw these external images.
+For picture subtitles, pass the file bytes to `addSubtitles` or provide a URL in a `SubtitleFile`. XVP accepts Blu-ray `.sup` files up to 32 MiB and image-only IMSC documents with embedded PNGs up to 2 MiB. The engine and reader draw these pictures, including in Picture in Picture. The system player cannot draw them.
 
 For an external text file, `player.searchableCues` gives the selected track's entire timeline. For two languages, choose a primary track and assign another track from `player.availableSecondarySubtitles` to `player.secondarySubtitleTrack`. This list includes embedded text tracks in supported films and loaded text files. `PlayerView` draws the second language above the first. Custom views can read `player.secondaryCues`. Adjust `player.secondarySubtitleDelay` in seconds. A positive delay moves the second language later. Choosing that track as the primary one removes it from the second position. Set `player.secondarySubtitleTrack` to `nil` to keep just the primary language.
 
 The first subtitles follow the caption settings of the device: some viewers always want them, others only for a language that they do not speak. Set `options.subtitleLanguages` to decide it yourself.
 
-Subtitles from discs and TV are pictures, not text. The player draws them on the film. So `subtitleStyle` does not change them, and `snapshot()` and Picture in Picture contain them.
+The engine lists closed captions in recordings as each service sends text. It can also read DVB teletext subtitle pages. A seek past the start of a broadcast caption can leave the screen blank until the service sends another line.
+
+DVD, Blu-ray and DVB picture subtitles keep their own colors and placement. The player draws them on the film, so `subtitleStyle` does not change them. They appear in `snapshot()` and Picture in Picture.
 
 Without a choice of video track, the quality follows the network, the size of the view and what the device can show. `currentVideoTrack` is the one that plays now.
 
