@@ -1663,7 +1663,9 @@ public final class Player {
     case .success(let document):
       if let index = externalSubtitles.firstIndex(where: { $0.track.id == track.id }) {
         externalSubtitles[index].document = document
-        if case .pictures = document { externalSubtitles[index].track.codec = "hdmv_pgs_subtitle" }
+        if case .pictures(let images) = document {
+          externalSubtitles[index].track.codec = images.codec
+        }
       }
       showExternalCues()
     case .failure(let error):

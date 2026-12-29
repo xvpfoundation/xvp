@@ -1472,7 +1472,53 @@ pub unsafe extern "C" fn xvp_apple_v1_player_sample(player: *mut Core, output: u
 }
 
 /// Shared by the old and new output queues during a change of route.
-pub struct Sidecar(Mutex<Sup>);
+pub enum Sidecar {
+    Disc(Mutex<Sup>),
+    Images(Vec<Cue>),
+}
+
+impl Sidecar {
+    fn open(file: &[u8]) -> Option<Self> {
+        if file.starts_with(b"PG") {
+            return Sup::parse(file).map(|track| Self::Disc(Mutex::new(track)));
+        }
+        let cues = xvp_core::captions::parse(str::from_utf8(file).ok()?)?;
+        cues.iter()
+            .all(|cue| cue.picture.is_some())
+            .then_some(Self::Images(cues))
+    }
+
+    fn show(&self, seconds: f64, sample: Option<&mut SampleBuffer>) -> bool {
+        match self {
+            Self::Disc(track) => {
+                let Ok(mut track) = track.lock() else {
+                    return false;
+                };
+                if let Some(sample) = sample {
+                    track.fit(sample.extent().unwrap_or_default());
+                    track.update(seconds);
+                    sample.draw(track.pictures().iter().map(AsRef::as_ref));
+                } else {
+                    track.update(seconds);
+                }
+                !track.pictures().is_empty()
+            }
+            Self::Images(cues) => {
+                let mut pictures = cues
+                    .iter()
+                    .take_while(|cue| cue.start <= seconds)
+                    .filter(|cue| seconds < cue.end)
+                    .filter_map(|cue| cue.picture.as_deref())
+                    .peekable();
+                let visible = pictures.peek().is_some();
+                if let Some(sample) = sample {
+                    sample.draw(pictures);
+                }
+                visible
+            }
+        }
+    }
+}
 
 /// # Safety
 /// The caller lends `size` bytes for this call and owns the returned track.
@@ -1484,11 +1530,9 @@ pub unsafe extern "C" fn xvp_apple_v1_sup_open(bytes: *const u8, size: usize) ->
     }
     // SAFETY: The caller lends these bytes until parsing has finished.
     let file = unsafe { slice::from_raw_parts(bytes, size) };
-    contain(|| Sup::parse(file))
+    contain(|| Sidecar::open(file))
         .flatten()
-        .map_or(ptr::null_mut(), |track| {
-            Box::into_raw(Box::new(Sidecar(Mutex::new(track))))
-        })
+        .map_or(ptr::null_mut(), |track| Box::into_raw(Box::new(track)))
 }
 
 /// # Safety
@@ -1500,14 +1544,7 @@ pub unsafe extern "C" fn xvp_apple_v1_sup_visible(track: *const Sidecar, seconds
     let Some(track) = (unsafe { track.as_ref() }) else {
         return 0;
     };
-    contain(|| {
-        let Ok(mut track) = track.0.lock() else {
-            return 0;
-        };
-        track.update(seconds);
-        i32::from(!track.pictures().is_empty())
-    })
-    .unwrap_or(0)
+    contain(|| i32::from(track.show(seconds, None))).unwrap_or(0)
 }
 
 /// # Safety
@@ -1553,12 +1590,8 @@ impl CaptionMask {
     #[expect(unsafe_code, reason = "the caller lends the mask")]
     unsafe fn paint(&self, sample: &mut SampleBuffer, above: bool) {
         // SAFETY: The host holds the track as long as the text mask.
-        if let Some(track) = unsafe { self.pictures.as_ref() }
-            && let Ok(mut track) = track.0.lock()
-        {
-            track.fit(sample.extent().unwrap_or_default());
-            track.update(self.seconds);
-            sample.draw(track.pictures().iter().map(AsRef::as_ref));
+        if let Some(track) = unsafe { self.pictures.as_ref() } {
+            track.show(self.seconds, Some(sample));
         }
         let mask = self;
         if mask.pixels.is_null() || mask.width > 640 || mask.height > 320 {

@@ -27,13 +27,15 @@ public struct SubtitleFile: Sendable, Hashable {
 /// Rust owns the index and serializes access to its current picture.
 final class DiscSubtitles: @unchecked Sendable {
   let track: OpaquePointer
+  let codec: String
 
-  init?(_ data: Data) {
+  init?(_ data: Data, codec: String = "hdmv_pgs_subtitle") {
     let result = data.withUnsafeBytes { bytes in
       xvp_apple_v1_sup_open(bytes.bindMemory(to: UInt8.self).baseAddress, UInt(bytes.count))
     }
     guard let result else { return nil }
     track = result
+    self.codec = codec
   }
 
   deinit { xvp_apple_v1_sup_close(track) }
@@ -51,6 +53,11 @@ enum SubtitleDocument: Sendable {
         throw PlaybackError(.unsupported, "The file has no subtitles that XVP can read.")
       }
       return .pictures(pictures)
+    }
+    if data.count <= 2 << 20, data.range(of: Data("image/png".utf8)) != nil,
+      let images = DiscSubtitles(data, codec: "ttml")
+    {
+      return .pictures(images)
     }
     do { return .text(CaptionTimeline(try await XVPCue.parse(data))) } catch {
       throw PlaybackError(error)
@@ -76,7 +83,7 @@ struct ExternalSubtitles {
   init(track: MediaTrack, document: SubtitleDocument) {
     self.track = track
     self.document = document
-    if pictures != nil { self.track.codec = "hdmv_pgs_subtitle" }
+    if let pictures { self.track.codec = pictures.codec }
   }
 
   init(_ file: SubtitleFile, number: Int) {
