@@ -269,6 +269,23 @@ class SubtitlePainterTest {
     }
 
     @Test
+    fun theSecondLanguageMakesRoomForAPictureAndMovesBack() {
+        val words = Cue("Where are you?", 0.seconds, 3.seconds, isSecond = true)
+        val picture = sign(left = 0.25, top = 0.75, width = 0.5, height = 0.25)
+        layOut(words)
+        val home = assertNotNull(drawn())
+        layOut(picture, words)
+        val together = assertNotNull(drawn())
+        assertTrue(together.top < 270, "the words are above the sign")
+        val pixels = pixels()
+        for (y in 270 until 360) {
+            assertTrue((160 until 480).all { x -> pixels[640 * y + x] == Color.WHITE }, "nothing covers row $y")
+        }
+        layOut(words)
+        assertEquals(home, drawn())
+    }
+
+    @Test
     fun aPictureFromTheEngineStaysInViewIfTheVideoIsCutOff() {
         val sign = sign(left = 0.25, top = 0.85, width = 0.5, height = 0.1)
         layOut(sign, picture = RectF(0f, -40f, 640f, 400f))

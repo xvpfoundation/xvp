@@ -95,6 +95,8 @@ public class SubtitlePainter {
         }
         val homes = mutableListOf<CueBox>()
         val occupied = covered.toMutableList()
+        // A disc subtitle or a TTML image can be in the other language's usual place.
+        for (image in images) occupied += image.place.run { CueBox(left, top, width(), height()) }
         blocks =
             CueGroup.of(cues).map { group ->
                 val look = if (group.isSecond) second else first
