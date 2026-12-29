@@ -16,6 +16,7 @@ import {
   type Track,
 } from './codecs'
 import { packets } from './file'
+import { FileServices } from './file-captions'
 import { pictureReader } from './pictures'
 import { soundReader } from './sound'
 import { Flow, closeDecoder, copyAudio, decodeTrack, fileDecoder } from './decode'
@@ -274,6 +275,7 @@ export class Segment {
             media.fullReader,
             media.videoIndex,
             !this.film && from === start ? this.queue : undefined,
+            FileServices.watch(media, this.wake),
           ),
         (hardware) => {
           const chosen: VideoDecoderConfig = hardware

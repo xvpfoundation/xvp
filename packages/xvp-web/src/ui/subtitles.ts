@@ -109,7 +109,7 @@ export class Subtitles {
   private chosen?: Choice | null
   /** The ones to turn back on. */
   private last?: Choice
-  private second?: Choice
+  private secondFile?: Choice
   private lastSecond?: Choice
   /** What the viewer decided for this and the next titles: a language, or only the ones for
    * everybody. */
@@ -156,6 +156,10 @@ export class Subtitles {
     const index = ready ? player!.subtitles.selected : null
     return index === null ? undefined : this.list.find((choice) => choice.index === index)
   }
+  private get second() {
+    const index = this.media.player?.subtitles.second
+    return index == null ? this.secondFile : this.list.find((choice) => choice.index === index)
+  }
   /** Whether they are on. The ones for everybody only count if there are no others. */
   get on() {
     const { current, list } = this
@@ -171,7 +175,7 @@ export class Subtitles {
     this.asked++
     this.files = [...files]
     this.chosen = this.last = undefined
-    this.second = this.lastSecond = undefined
+    this.secondFile = this.lastSecond = undefined
     this.delay = 0
   }
   /** The title is open. Show what the page or the viewer wants. */
@@ -243,7 +247,7 @@ export class Subtitles {
         subtitles.select(choice?.index ?? null)
       }
       this.chosen = choice ?? null
-      this.second = undefined
+      this.secondFile = undefined
       if (
         second &&
         this.secondChoices().some((one) => one.index === second.index && one.file === second.file)
@@ -380,7 +384,7 @@ export class Subtitles {
         if (asked !== this.asked) return
         subtitles.loadSecond(text, undefined, choice.language || undefined)
       } else subtitles.selectSecond(choice?.index ?? null)
-      this.second = choice
+      this.secondFile = choice?.file ? choice : undefined
     } catch {
       if (asked !== this.asked) return
       this.tell(this.words().say('unreadable'))
@@ -392,9 +396,8 @@ export class Subtitles {
     const choices = this.secondChoices()
     if (!choices.length) return []
     const off = this.words().say('off')
-    const selected = choices.find(
-      (one) => one.index === this.second?.index && one.file === this.second?.file,
-    )
+    const { second } = this
+    const selected = choices.find((one) => one.index === second?.index && one.file === second?.file)
     const row = (choice?: Choice): Row => ({
       label: choice?.label ?? off,
       checked: choice === selected,

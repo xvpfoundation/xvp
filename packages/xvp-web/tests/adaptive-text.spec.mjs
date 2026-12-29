@@ -347,6 +347,84 @@ async function cues(page, ...lines) {
     .toEqual(lines.sort())
 }
 
+for (const extension of ['mp4', 'ts']) {
+  test(
+    extension.toUpperCase() + ' recording discovers 608 and 708 services with no manifest',
+    async ({ page, media }, info) => {
+      const dir = info.outputPath()
+      serveCaptions(media.routes, dir, 1, true)
+      const transport = Buffer.concat(
+        [0, 1, 2].map((n) => readFileSync(resolve(dir, 'captions' + n + '.ts'))),
+      )
+      const name = 'broadcast.' + extension
+      if (extension === 'mp4') {
+        execFileSync(
+          'ffmpeg',
+          [
+            '-v',
+            'error',
+            '-i',
+            'pipe:0',
+            '-map',
+            '0:v:0',
+            '-map',
+            '0:a:0',
+            '-map',
+            '0:a:0',
+            '-c',
+            'copy',
+            '-movflags',
+            'faststart',
+            name,
+          ],
+          { cwd: dir, input: transport },
+        )
+      }
+      await page
+        .locator('#file')
+        .setInputFiles(
+          extension === 'mp4'
+            ? resolve(dir, name)
+            : { name, mimeType: 'video/mp2t', buffer: transport },
+        )
+      await expect(page.locator('#name')).toHaveText(name)
+      await move(page, 0.8)
+      const host = page.locator('xvp-player')
+      const services = () =>
+        host.evaluate(({ player }) => player.subtitles.list.map((track) => track.instreamId).sort())
+      await expect.poll(services).toEqual(['CC1', 'CC4', 'SERVICE1', 'SERVICE63'])
+      await host.evaluate(({ player: { subtitles } }) => {
+        subtitles.selectService('CC1')
+        subtitles.selectSecond(
+          subtitles.list.find((track) => track.instreamId === 'SERVICE1').index,
+        )
+      })
+      await cues(page, 'Hello', 'Bonjour')
+      await page.locator('#play').press('c')
+      await cues(page)
+      await page.locator('#play').press('c')
+      await cues(page, 'Hello', 'Bonjour')
+      await move(page, 2.2)
+      await cues(page, 'Hello', 'Bonjour')
+      if (extension === 'mp4') {
+        await host.evaluate(({ player: { tracks } }) =>
+          tracks.select('audio', tracks.list.filter((t) => t.kind === 'audio')[1].index),
+        )
+        await cues(page, 'Hello', 'Bonjour')
+        expect(await services()).toEqual(['CC1', 'CC4', 'SERVICE1', 'SERVICE63'])
+      }
+      await move(page, 3.2)
+      await cues(page)
+      await move(page, 0.8)
+      await cues(page, 'Hello', 'Bonjour')
+      await host.evaluate(({ player: { subtitles } }) => subtitles.selectService('CC4'))
+      await cues(page, 'World', 'Bonjour')
+      await host.evaluate(({ player: { subtitles } }) => subtitles.select(null))
+      await cues(page)
+    },
+  )
+}
+
 for (const [container, master] of [
   ['TS', '/cc.m3u8'],
   ['fMP4', '/cc-mp4.m3u8'],

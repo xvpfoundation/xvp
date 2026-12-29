@@ -311,10 +311,14 @@ export class Player {
         ? new Error('Unsupported ' + kind + ' track.')
         : new NeedsFFmpeg(kind + ' track')
     }
-    if (video) this.film = null
-    else {
+    if (video) {
+      this.film = null
+      media.services?.close()
+    } else {
       this.resetTrackMix()
       this.clearExternal()
+      next.services = media.services
+      next.subtitles = media.subtitles
     }
     this.media?.plan.free()
     this.media = next
@@ -517,6 +521,7 @@ export class Player {
     this.transport = undefined
     this.resetTrackMix()
     this.clearExternal()
+    this.media?.services?.close()
     this.media?.plan.free()
     this.media = undefined
     if (this.file && 'cache' in this.file) this.file.cache.close()

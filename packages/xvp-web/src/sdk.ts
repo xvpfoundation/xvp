@@ -234,7 +234,7 @@ export interface TimedMetadata {
 
 /** One of the subtitle tracks of the open source. */
 export interface SubtitleTrack {
-  /** HLS closed-caption service, CC1–CC4 or SERVICE1–SERVICE63. */
+  /** Closed-caption service, CC1–CC4 or SERVICE1–SERVICE63. */
   readonly instreamId?: string
   /** What `subtitles.select()` takes, valid for this source only. Numbers in a file are those of its
    * streams, so they can have gaps. */

@@ -37,6 +37,7 @@ export class Captions {
   private reconnect?: SubtitleTrack
   private lastChecked?: SubtitleTrack
   private segment?: CaptionTimeline
+  private fileRevision = -1
   private request?: AbortController
   private resume?: () => void
   private watermark = 0
@@ -299,6 +300,7 @@ export class Captions {
     this.reader?.close()
     this.reader = undefined
     this.segment = undefined
+    this.fileRevision = -1
     this.request?.abort(reason)
     this.request = undefined
     this.resume?.()
@@ -325,13 +327,13 @@ export class Captions {
     const { source, media } = this.files
     const track = this.track
     const menu = this.menu()
-    if (!track || !source || !media || menu) prior?.free()
+    if (!track || !source || !media || menu || track.instreamId) prior?.free()
     if (track && menu) {
       this.time = position - this.offset
       this.reader = menu.open(track.index, this.offset)
       return
     }
-    if (!track || !source || !media) return
+    if (!track || !source || !media || track.instreamId) return
     this.time = position - this.offset
     this.prior = prior
     const caughtUp = () => {
@@ -433,8 +435,20 @@ export class Captions {
       )
       if (this.track) this.restart(position)
     }
+    const services = this.files.media?.services
+    if (
+      this.track?.instreamId &&
+      !this.reader &&
+      services &&
+      this.fileRevision !== services.revision
+    ) {
+      this.fileRevision = services.revision
+      this.embedded?.free()
+      this.embedded = services.snapshot(this.track.instreamId)
+      this.dirty = true
+    }
     if (!this.dirty && !this.external && !this.disc && !this.embedded && !this.reader) return
-    if (this.track) {
+    if (this.track && !this.track.instreamId) {
       const earlier = position - this.offset < (this.reverseFrom ?? this.time - 0.01)
       const changedDirection =
         this.embedded && Boolean(this.files.reversing) !== (this.reverseFrom !== undefined)

@@ -1,4 +1,5 @@
 import { XvpError } from './errors'
+import type { FileServices } from './file-captions'
 import {
   extensionOf,
   NeedsFFmpeg,
@@ -42,6 +43,7 @@ export type Media = {
   videoIndex?: number
   audioTracks: Probe['audioTracks']
   subtitles: Probe['subtitles']
+  services?: FileServices
   audioIndex?: number
   duration: number
   origin: number

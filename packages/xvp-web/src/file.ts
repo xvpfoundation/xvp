@@ -364,10 +364,11 @@ export function packets<T extends Track>(
   fullReader: boolean,
   index?: number,
   queue?: OutputQueue,
+  watch?: (packet: reader.Packet) => void,
 ): ReadableStream<Chunk<T>> {
   signal.throwIfAborted()
   const known = fullReader ? undefined : files.get(file)
-  if (!known?.file) return reader.packets(file, track, start, signal, fullReader, index)
+  if (!known?.file) return reader.packets(file, track, start, signal, fullReader, index, watch)
   const make = track === 'video' ? EncodedVideoChunk : EncodedAudioChunk
   async function* chunks(source: Known) {
     for await (const sample of samples(
@@ -379,6 +380,7 @@ export function packets<T extends Track>(
       queue,
     )) {
       if ('reached' in sample) continue
+      watch?.(sample)
       const { data, timestamp, key } = sample
       const type = key ? 'key' : 'delta'
       yield new make({ type, timestamp, data, transfer: [data.buffer] }) as Chunk<T>

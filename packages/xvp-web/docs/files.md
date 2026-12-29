@@ -259,6 +259,11 @@ player.subtitles.setStyle({ size: 24, announce: true })
 Audio changes restart decoding at the current position and retain play or pause intent.
 Selecting an embedded subtitle opens an independent, paced reader. A seek reads up to
 15 seconds of preceding data, so an unusually long cue may be missed after seeking.
+When WebCodecs plays a recording with CEA-608 or CEA-708 in the video, the
+subtitle list grows as services show text. Select one by its identifier,
+for example `subtitles.selectService('CC1')`. A seek beyond recent pictures may
+miss captions that started before the first key frame read after the seek.
+
 For two languages in a film, select a text track, then pass the index of another
 track from `subtitles.availableSecond` to `subtitles.selectSecond(index)`. When
 `subtitles.canLoadSecond` is true, `subtitles.loadSecond(document)` adds a text
