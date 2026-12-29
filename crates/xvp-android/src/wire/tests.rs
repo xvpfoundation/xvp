@@ -60,6 +60,27 @@ fn hears(name: &str, command: Command) {
     }
 }
 
+#[test]
+fn an_inline_color_keeps_the_opacity_of_the_line() {
+    let cues = xvp_core::captions::parse(
+        r"[V4+ Styles]
+Format: Name, PrimaryColour
+Style: Main,&H80FFFFFF
+[Events]
+Dialogue: 0,0:00:00.00,0:00:01.00,Main,,0,0,0,,One {\c&H563412&}two",
+    )
+    .unwrap();
+    assert_eq!(cues[0].appearance.as_ref().unwrap().rgba, 0xffff_ff7f);
+    assert_eq!(cues[0].styles[0].color, Some(0x123456));
+    let message = Message::Cues {
+        first: &cues,
+        second: &[],
+        drawn: &Drawn::default(),
+    };
+    let argb = 0x7f12_3456_u32.to_le_bytes();
+    assert!(message.write(3).windows(4).any(|color| color == argb));
+}
+
 /// A subtitle of a disc: a line of so many white pixels, half of which one can look through.
 fn sign(width: u8) -> Vec<Cue> {
     let state = [0x16, 0, 19, 7, 128, 4, 56, 0x10, 0, 0, 0x80, 0, 0, 1];

@@ -538,7 +538,8 @@ fn cue(to: &mut Writer, cue: &Cue, drawn: &Drawn) {
         to.int(style.end.into());
         to.byte(style.flags | (u8::from(style.color.is_some()) << 7));
         if let Some(rgb) = style.color {
-            to.int((0xff00_0000 | rgb) as i32);
+            let opacity = cue.appearance.as_ref().map_or(255, |line| line.rgba & 255);
+            to.int(((opacity << 24) | rgb) as i32);
         }
     });
     to.maybe(cue.placement.as_ref(), |to, place| {
