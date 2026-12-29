@@ -148,6 +148,16 @@ class OfferedTest {
     }
 
     @Test
+    fun aQuickTimeCaptionTrackCanBeTheSecondLanguageOfAFilm() {
+        val caption = Subtitle(null, "de", "eia_608", isForced = false, isCaptions = true, service = null)
+        val offered = all.copy(twoSubtitles = true, subtitles = listOf(caption)).tracks()
+        val track = offered.subtitles.single()
+        assertTrue(offered.canBeSecond(track))
+        assertTrue(track.isCaptions)
+        assertEquals("application/cea-608", track.mimeType)
+    }
+
+    @Test
     fun captionsDiscoveredInTheVideoJoinTheMenuWithoutMovingALearnersChoice() {
         val choices = Choices()
         choices.offer(all.tracks())

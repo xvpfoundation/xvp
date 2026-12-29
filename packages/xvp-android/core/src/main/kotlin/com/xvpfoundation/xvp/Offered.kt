@@ -235,7 +235,7 @@ private val SOUND_TYPES =
 
 /** By the names that Rust has for them. */
 private val TEXT_CODECS =
-    setOf("webvtt", "subrip", "ass", "ssa", "mov_text", "text", "dvb_teletext", "cea608", "cea708")
+    setOf("webvtt", "subrip", "ass", "ssa", "mov_text", "text", "dvb_teletext", "eia_608", "cea608", "cea708")
 
 private val SUBTITLE_TYPES =
     mapOf(
@@ -248,6 +248,7 @@ private val SUBTITLE_TYPES =
         "stpp" to "application/ttml+xml",
         "mov_text" to "application/x-quicktime-tx3g",
         "dvb_teletext" to "application/teletext",
+        "eia_608" to "application/cea-608",
         "cea608" to "application/cea-608",
         "cea708" to "application/cea-708",
     )

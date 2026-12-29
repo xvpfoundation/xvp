@@ -114,6 +114,29 @@ class SubtitleFilesTest {
         ).hexToByteArray()
 
     @Test
+    fun aPngCanStayBesideTheEmbeddedTextUntilItExpires(): Unit = runBlocking {
+        val _ = stage.show(player)
+        player.open(Media("file:///android_asset/Bilingual.mp4", start = 1.5.seconds))
+        withTimeout(10.seconds) {
+            val tracks = player.state.first { it.isReady }.tracks
+            player.selectSubtitles(tracks.subtitles.first { it.language == "en" })
+            player.addSubtitles(file("sign.ttml"), select = false)
+            player.state.first { it.tracks.subtitles.any { track -> track.label == "sign.ttml" } }
+            player.selectSecondSubtitles(player.availableSecondSubtitles().single { it.label == "sign.ttml" })
+            repeat(5) {
+                val pair = player.cues.first { cues -> cues.size == 2 && cues.first().text == "One" }
+                assertTrue(pair.last().isSecond)
+                assertEquals(Color.RED, pair.last().image?.getPixel(1, 2))
+                player.seekTo(3.5.seconds)
+                player.cues.first { it.singleOrNull()?.text == "Two" }
+                player.seekTo(1.5.seconds)
+            }
+        }
+        assertEquals(1, count("sign.ttml"))
+        assertNull(player.state.value.error)
+    }
+
+    @Test
     fun twoLanguagesStayTogetherAcrossSeeksAndTrackChanges(): Unit = runBlocking {
         val _ = stage.show(player)
         for (format in listOf("mkv", "mp4")) {
@@ -182,6 +205,29 @@ class SubtitleFilesTest {
     }
 
     @Test
+    fun aQuickTimeCaptionAppearsAndClearsBesideAnotherLanguage(): Unit = runBlocking {
+        val _ = stage.show(player)
+        player.open(Media("file:///android_asset/Line21.mp4", start = 1.seconds))
+        withTimeout(10.seconds) {
+            player.state.first { it.isReady }
+            player.addSubtitles(file("good.srt"))
+            awaitWords()
+            val caption = player.availableSecondSubtitles().single { it.isCaptions }
+            assertEquals("application/cea-608", caption.mimeType)
+            player.selectSecondSubtitles(caption)
+            player.cues.first { cues -> cues.map { it.text } == listOf("Hallo", "Hi") }
+            player.selectSubtitles(caption)
+            player.cues.first { it.singleOrNull()?.text == "Hi" }
+            assertNull(player.state.value.tracks.secondSubtitles)
+            player.seekTo(2.5.seconds)
+            player.cues.first { it.isEmpty() }
+            player.seekTo(1.seconds)
+            player.cues.first { it.singleOrNull()?.text == "Hi" }
+        }
+        assertNull(player.state.value.error)
+    }
+
+    @Test
     fun aFilmCanStyleItsOwnWords(): Unit = runBlocking {
         val _ = stage.show(player)
         player.open(Media("file:///android_asset/ass.mkv", start = 1.seconds))
@@ -226,6 +272,12 @@ class SubtitleFilesTest {
                     cues.size == 2 && cues.flatMap { it.styles }.all { (it.typeface != null) == expected }
                 }
                 assertTrue(styled.all { cue -> cue.styles.any { it.isBold } })
+                player.addSubtitles(file("good.srt"))
+                awaitWords()
+                player.selectSecondSubtitles(tracks.subtitles.single())
+                val both = player.cues.first { cues -> cues.size == 3 && cues.first().text == "Hallo" }
+                assertTrue(both.first().styles.isEmpty())
+                assertEquals(styled.map { it.styles }, both.filter { it.isSecond }.map { it.styles })
             }
             assertNull(player.state.value.error)
         }
