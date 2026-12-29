@@ -206,6 +206,10 @@ impl Styles {
         Some(())
     }
 
+    pub(super) fn place(&self, block: Block) -> Option<crate::captions::Place> {
+        self.layouts.get(usize::from(block.region?))?.place()
+    }
+
     pub(super) fn placement(&self, block: Block) -> Option<Placement> {
         self.layouts
             .get(usize::from(block.region?))?

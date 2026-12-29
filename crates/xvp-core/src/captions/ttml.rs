@@ -1,4 +1,4 @@
-//! Text-only TTML sidecars with parallel media timing. XML characters reach
+//! TTML text and IMSC images with parallel media timing. XML characters reach
 //! the renderer as plain text, never as another caption or markup language.
 use super::{Cue, MAX_BYTES, MAX_CUE_BYTES, MAX_CUES, markup::decorate};
 use crate::order::{rank, sort_by_key};
@@ -195,14 +195,67 @@ fn render(parts: &[Part<'_>], clock: Clock, start: u128, end: u128) -> Cue {
 }
 
 #[derive(Default)]
-struct Script {
+struct Script<'a> {
     styles: Styles,
+    images: &'a [&'a [u8]],
     cues: Vec<Cue>,
     bytes: usize,
     work: usize,
 }
 
-impl Script {
+impl Script<'_> {
+    fn image(&mut self, source: &str, scope: Context) -> Option<()> {
+        let Some(end) = scope.end.filter(|end| *end > scope.start) else {
+            return Some(());
+        };
+        let Some(place) = self.styles.place(scope.block) else {
+            return Some(());
+        };
+        // A resource must be embedded. Never follow a location from a subtitle.
+        let bytes = if let Some(data) = source.strip_prefix("data:image/png;base64,") {
+            crate::base64::decode(data.as_bytes())
+        } else {
+            let resource = source
+                .strip_prefix("urn:mpeg:14496-30:subs:")
+                .and_then(|n| n.parse::<usize>().ok()?.checked_sub(1))
+                .and_then(|i| self.images.get(i));
+            let Some(data) = resource else {
+                return Some(());
+            };
+            // Repeated references must not multiply work or memory.
+            self.work += data.len();
+            if self.work > 4 * MAX_BYTES {
+                return None;
+            }
+            Some(data.to_vec())
+        };
+        if let Some(image) = bytes.and_then(|data| super::Picture::from_png(data, place)) {
+            let start = scope.clock.seconds(scope.start);
+            let end = scope.clock.seconds(end);
+            // Bound the decoded canvas even for many tiny compressed resources.
+            let mut room = super::picture::MOST - (image.width * image.height) as usize;
+            for cue in &self.cues {
+                if start < cue.end
+                    && cue.start < end
+                    && let Some(other) = &cue.picture
+                {
+                    let pixels = (other.width * other.height) as usize;
+                    if other.place == place || pixels > room {
+                        return Some(());
+                    }
+                    room -= pixels;
+                }
+            }
+            self.bytes += image.size();
+            if self.bytes > MAX_BYTES || self.cues.len() >= MAX_CUES {
+                return None;
+            }
+            self.cues
+                .push(super::pictures::cue(start, end, image.into()));
+        }
+        Some(())
+    }
+
     fn paragraph(&mut self, node: Node<'_, '_>, scope: Context) -> Option<()> {
         let mut parts = Vec::new();
         inline(node, scope, &self.styles, 0, &mut parts)?;
@@ -259,7 +312,19 @@ impl Script {
         for node in parent.children().filter(Node::is_element) {
             let scope = timing.child(node, &self.styles)?;
             match node.tag_name().name() {
-                "div" => self.blocks(node, scope, depth + 1)?,
+                "div" => {
+                    if let Some(source) = node.attribute((
+                        "http://www.smpte-ra.org/schemas/2052-1/2010/smpte-tt",
+                        "backgroundImage",
+                    )) {
+                        self.image(source, scope)?;
+                    }
+                    self.blocks(node, scope, depth + 1)?;
+                }
+                "image" if node.attribute("type") == Some("image/png") => {
+                    self.image(node.attribute("src").unwrap_or_default(), scope)?;
+                }
+                "metadata" => {}
                 "p" => self.paragraph(node, scope)?,
                 _ => return None,
             }
@@ -269,17 +334,21 @@ impl Script {
 }
 
 pub(super) fn parse(input: &str) -> Option<Vec<Cue>> {
-    document(input, None).filter(|cues| !cues.is_empty())
+    document(input, None, &[]).filter(|cues| !cues.is_empty())
 }
 
 /// A segmented TTML sample can be silent. Its presentation end also
 /// bounds otherwise open-ended text on the media timeline.
 pub(super) fn sample(input: &str, end: f64) -> Option<Vec<Cue>> {
-    let limit = ((end * SECOND as f64).ceil() as u64).min(LIMIT);
-    document(input, Some(limit))
+    with_images(input, end, &[])
 }
 
-fn document(input: &str, end: Option<u64>) -> Option<Vec<Cue>> {
+pub(super) fn with_images(input: &str, end: f64, images: &[&[u8]]) -> Option<Vec<Cue>> {
+    let limit = ((end * SECOND as f64).ceil() as u64).min(LIMIT);
+    document(input, Some(limit), images)
+}
+
+fn document(input: &str, end: Option<u64>, images: &[&[u8]]) -> Option<Vec<Cue>> {
     let doc = Document::parse_with_options(
         input,
         ParsingOptions {
@@ -293,17 +362,6 @@ fn document(input: &str, end: Option<u64>) -> Option<Vec<Cue>> {
     let ns = root.tag_name().namespace();
     if root.tag_name().name() != "tt"
         || ns.is_some_and(|s| s != TT && !dfxp(s.strip_suffix('#').unwrap_or(s)))
-    {
-        return None;
-    }
-    // Image-based IMSC can contain no text. Do not treat those samples
-    // as intentional silent intervals in a fragmented text track.
-    if end.is_some()
-        && root.descendants().filter(Node::is_element).any(|n| {
-            matches!(n.tag_name().name(), "image" | "audio" | "data")
-                || n.attributes()
-                    .any(|a| matches!(a.name(), "backgroundImage" | "src"))
-        })
     {
         return None;
     }
@@ -324,7 +382,22 @@ fn document(input: &str, end: Option<u64>) -> Option<Vec<Cue>> {
     {
         return None;
     }
+    // IMSC keeps images and text in separate tracks.
+    let mut picture = false;
+    for node in root.descendants().filter(Node::is_element) {
+        match node.tag_name().name() {
+            "image" if node.parent_element()?.has_tag_name("div") => picture = true,
+            "image" | "audio" | "data" => return None,
+            "div" if node.attributes().any(|a| a.name() == "backgroundImage") => picture = true,
+            _ if node.has_attribute("src") => return None,
+            _ => {}
+        }
+    }
+    if picture && body.descendants().any(|n| n.has_tag_name("p")) {
+        return None;
+    }
     let mut script = Script {
+        images,
         styles: Styles::read(root)?,
         ..Script::default()
     };
@@ -346,7 +419,39 @@ fn document(input: &str, end: Option<u64>) -> Option<Vec<Cue>> {
 }
 
 #[cfg(test)]
+pub(super) const RED: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
+
+#[cfg(test)]
 mod tests {
+    #[test]
+    fn embedded_png_uses_the_image_region_and_its_inherited_time() {
+        let xml = format!(
+            r#"<tt xmlns="http://www.w3.org/ns/ttml"
+           xmlns:s="http://www.w3.org/ns/ttml#styling" s:extent="4px 4px">
+           <head><layout><region xml:id="r" s:origin="1px 2px" s:extent="1px 1px"/></layout></head>
+           <body begin="1s"><div region="r" dur="2s">
+           <image type="image/png" s:extent="1px 1px" src="data:image/png;base64,{}"/>
+           </div></body></tt>"#,
+            super::RED
+        );
+        let cues = parse(&xml).unwrap();
+        assert_eq!(cues.len(), 1);
+        assert_eq!((cues[0].start, cues[0].end), (1., 3.));
+        let pic = cues[0].picture.as_ref().unwrap();
+        assert_eq!((pic.width, pic.height), (1, 1));
+        assert_eq!((pic.place.left, pic.place.top), (0.25, 0.5));
+        assert_eq!((pic.place.width, pic.place.height), (0.25, 0.25));
+        assert_eq!(crate::base64::encode(pic.png().unwrap()), super::RED);
+        for bad in [
+            xml.replace("data:image/png;base64,", "https://example.test/"),
+            xml.replace("1px 2px", "4px 2px"),
+            xml.replace("GP4", "AAA"),
+            xml.replace("</div>", "<p>text</p></div>"),
+        ] {
+            assert!(parse(&bad).is_none());
+        }
+    }
+
     use crate::captions::{MAX_CUE_BYTES, MAX_CUES, parse};
 
     #[test]

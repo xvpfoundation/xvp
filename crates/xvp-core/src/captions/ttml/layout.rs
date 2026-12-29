@@ -1,6 +1,6 @@
 //! Horizontal text regions use fractions of the root container.
 //! Unsupported geometry keeps the text in the ordinary dialogue stack.
-use crate::captions::{Direction, Placement, percentage};
+use crate::captions::{Direction, Place, Placement, percentage};
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct Block {
@@ -115,19 +115,35 @@ impl Layout {
         }
     }
 
-    pub fn placement(self, block: Block) -> Option<Placement> {
-        let [x, top] = self.origin?;
+    pub fn place(self) -> Option<Place> {
+        let [left, top] = self.origin?;
         let [width, height] = self.extent?;
-        let anchor_y = self.anchor.unwrap_or_default();
-        if self.horizontal == Some(false)
-            || anchor_y < 0.
-            || x < 0.
+        if left < 0.
             || top < 0.
             || width <= 0.
             || height <= 0.
-            || x + width > 1.
+            || left + width > 1.
             || top + height > 1.
         {
+            return None;
+        }
+        Some(Place {
+            left,
+            top,
+            width,
+            height,
+        })
+    }
+
+    pub fn placement(self, block: Block) -> Option<Placement> {
+        let Place {
+            left: x,
+            top,
+            width,
+            height,
+        } = self.place()?;
+        let anchor_y = self.anchor.unwrap_or_default();
+        if self.horizontal == Some(false) || anchor_y < 0. {
             return None;
         }
         let (align, physical) = match block.align.or(self.align).unwrap_or(Align::Start) {

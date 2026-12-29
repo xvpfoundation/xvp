@@ -97,7 +97,7 @@ fn format(rep: Node, set: Node) -> Option<&'static str> {
         (VTT, "" | "vtt" | "webvtt") => Some(VTT),
         (TTML, "" | "ttml") => Some(TTML),
         ("application/mp4", "wvtt") => Some("wvtt"),
-        ("application/mp4", "stpp" | "stpp.ttml.im1t") => Some("stpp"),
+        ("application/mp4", "stpp" | "stpp.ttml.im1t" | "stpp.ttml.im1i") => Some("stpp"),
         _ => None,
     }
 }

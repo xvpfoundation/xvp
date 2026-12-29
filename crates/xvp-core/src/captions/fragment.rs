@@ -42,8 +42,9 @@ fn atom<'a>(input: &mut &'a [u8]) -> Result<(&'a [u8], &'a [u8])> {
     }
     .ok_or(INVALID)?;
     match name {
-        b"senc" | b"saiz" | b"saio" | b"sinf" | b"pssh" | b"uuid" | b"sgpd" | b"sbgp" | b"subs"
-        | b"edts" => Err(UNSUPPORTED),
+        b"senc" | b"saiz" | b"saio" | b"sinf" | b"pssh" | b"uuid" | b"sgpd" | b"sbgp" | b"edts" => {
+            Err(UNSUPPORTED)
+        }
         _ => Ok((name, take(input, bytes)?)),
     }
 }
@@ -112,13 +113,12 @@ fn track(init: &[u8], codec: &str) -> Result<Track> {
     let vtt = match kind {
         b"wvtt" => true,
         b"stpp" => {
-            // Namespace, schema location and auxiliary MIME types. Reject
-            // image payloads and external auxiliary data.
+            // Namespace, schema location and optional PNG subsamples.
             if string(&mut entry)? != "http://www.w3.org/ns/ttml" {
                 return Err(UNSUPPORTED);
             }
             string(&mut entry)?;
-            if !string(&mut entry)?.is_empty() {
+            if !matches!(string(&mut entry)?, "" | "image/png") {
                 return Err(UNSUPPORTED);
             }
             false
@@ -158,7 +158,7 @@ struct Output {
 
 impl Output {
     fn push(&mut self, mut cue: Cue) -> Result<()> {
-        self.bytes += cue.text.len();
+        self.bytes += cue.text.len() + cue.picture.as_ref().map_or(0, |p| p.size());
         if self.bytes > MAX_BYTES || self.cues.len() >= MAX_CUES {
             return Err(LIMIT);
         }
@@ -221,7 +221,14 @@ impl Output {
         Ok(())
     }
 
-    fn sample(&mut self, track: &Track, bytes: &[u8], pts: i64, duration: u32) -> Result<()> {
+    fn sample(
+        &mut self,
+        track: &Track,
+        mut bytes: &[u8],
+        sizes: &[usize],
+        pts: i64,
+        duration: u32,
+    ) -> Result<()> {
         let finish = pts.checked_add(i64::from(duration)).ok_or(INVALID)?;
         if finish >= 1 << 53 {
             return Err(INVALID);
@@ -237,8 +244,21 @@ impl Output {
         // DASH-IF TTML times already use the media timeline. The sample
         // gates their visibility. Adding its presentation time would shift
         // every cue a second time.
-        let xml = std::str::from_utf8(bytes).map_err(|_| INVALID)?;
-        for mut cue in ttml::sample(xml, end).ok_or(INVALID)? {
+        let mut images = Vec::new();
+        let xml = if let Some((&size, rest)) = sizes.split_first() {
+            let text = take(&mut bytes, size)?;
+            for &size in rest {
+                images.push(take(&mut bytes, size)?);
+            }
+            if !bytes.is_empty() {
+                return Err(INVALID);
+            }
+            text
+        } else {
+            bytes
+        };
+        let xml = std::str::from_utf8(xml).map_err(|_| INVALID)?;
+        for mut cue in ttml::with_images(xml, end, &images).ok_or(INVALID)? {
             cue.start = cue.start.max(start);
             cue.end = cue.end.min(end);
             if cue.end > cue.start {
@@ -247,6 +267,48 @@ impl Output {
         }
         Ok(())
     }
+}
+
+// SubSampleInformationBox, ISO/IEC 14496-12 §8.7.7. The first part is
+// the document. Numbered resources in it refer to the remaining parts.
+fn subsamples(mut traf: &[u8], vtt: bool) -> Result<Vec<Vec<usize>>> {
+    let mut samples = Vec::new();
+    let mut found = false;
+    while !traf.is_empty() {
+        let (kind, mut table) = atom(&mut traf)?;
+        if kind != b"subs" {
+            continue;
+        }
+        if found || vtt {
+            return Err(UNSUPPORTED);
+        }
+        found = true;
+        let size = match word(&mut table)? {
+            0 => 2,
+            0x01000000 => 4,
+            _ => return Err(UNSUPPORTED),
+        };
+        for _ in 0..word(&mut table)? {
+            let delta = word(&mut table)? as usize;
+            if delta == 0 || delta > MAX_CUES - samples.len() {
+                return Err(INVALID);
+            }
+            let count = u16::from_be_bytes(take(&mut table, 2)?.try_into().map_err(|_| INVALID)?);
+            let mut parts = Vec::new();
+            for _ in 0..count {
+                let mut n = [0; 4];
+                n[4 - size..].copy_from_slice(take(&mut table, size)?);
+                parts.push(u32::from_be_bytes(n) as usize);
+                take(&mut table, 6)?;
+            }
+            samples.resize_with(samples.len() + delta - 1, Vec::new);
+            samples.push(parts);
+        }
+        if !table.is_empty() {
+            return Err(INVALID);
+        }
+    }
+    Ok(samples)
 }
 
 fn fragment(
@@ -285,6 +347,7 @@ fn fragment(
         return Err(INVALID);
     }
 
+    let mut parts = subsamples(traf, track.vtt)?.into_iter();
     let mut first = true;
     while !traf.is_empty() {
         let (tag, mut run) = atom(&mut traf)?;
@@ -332,13 +395,19 @@ fn fragment(
             dts = dts.checked_add(i64::from(duration)).ok_or(INVALID)?;
             let bytes = take(&mut payload, size as usize)?;
             data_offset += bytes.len();
-            output.sample(track, bytes, pts, duration)?;
+            output.sample(
+                track,
+                bytes,
+                &parts.next().unwrap_or_default(),
+                pts,
+                duration,
+            )?;
         }
         if !run.is_empty() {
             return Err(INVALID);
         }
     }
-    if first || !payload.is_empty() {
+    if first || !payload.is_empty() || parts.next().is_some() {
         return Err(INVALID);
     }
     Ok(())
@@ -479,6 +548,35 @@ mod tests {
         assert_eq!(cues[0].styles[0].flags, 1);
         assert_eq!(cues[0].placement.unwrap().y, 0.2);
         assert_eq!(cues[1].text, "Second");
+    }
+
+    #[test]
+    fn ttml_subsamples_skip_damaged_or_missing_images() {
+        let xml =
+            br#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:s="http://www.w3.org/ns/ttml#styling"
+            xmlns:m="http://www.smpte-ra.org/schemas/2052-1/2010/smpte-tt" s:extent="2px 2px">
+            <head><layout><region xml:id="r" s:origin="0px 1px" s:extent="1px 1px"/></layout></head>
+            <body region="r"><div m:backgroundImage="urn:mpeg:14496-30:subs:1"/>
+            <div m:backgroundImage="urn:mpeg:14496-30:subs:3"/>
+            <div begin="2s" m:backgroundImage="urn:mpeg:14496-30:subs:2"/></body></tt>"#;
+        let png = crate::base64::decode(ttml::RED.as_bytes()).unwrap();
+        let data = [&xml[..], b"bad", &png].concat();
+        for version in [0, 1] {
+            let mut subs = words(&[version << 24, 1, 1]);
+            subs.extend(3u16.to_be_bytes());
+            for n in [xml.len(), 3, png.len()] {
+                subs.extend(&(n as u32).to_be_bytes()[if version == 1 { 0 } else { 2 }..]);
+                subs.extend([0; 6]);
+            }
+            let runs = [bx(b"trun", words(&[1, 1, 0])), bx(b"subs", subs)].concat();
+            let header = [0x02003a, 9, 1, 2000, data.len() as u32, 0];
+            let media = segment(&header, &[0, 1000], runs, &data);
+            let cues = parse(&init(b"stpp"), &media, "stpp", 2.).unwrap();
+            assert_eq!(cues.len(), 1);
+            let cue = &cues[0];
+            assert_eq!((cue.start, cue.end), (4., 5.));
+            assert_eq!(cue.picture.as_ref().unwrap().png(), Some(png.as_slice()));
+        }
     }
 
     #[test]

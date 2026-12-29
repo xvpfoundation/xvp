@@ -205,15 +205,15 @@ fn fragmented_text_requires_an_initialization_and_a_supported_sample_entry() {
     );
     let p = parse_at(&xml, false, |_| None).unwrap();
     let tracks = &p.periods[0].text;
-    assert_eq!(tracks.len(), 3);
-    for (track, path) in tracks.iter().zip(["main.mp4", "imsc.mp4"]) {
+    assert_eq!(tracks.len(), 4);
+    for (track, path) in tracks.iter().zip(["main.mp4", "imsc.mp4", "image.mp4"]) {
         assert_eq!(track.mime, "stpp");
         let segment = track.segments.get(2).unwrap();
         assert_eq!(segment.init.unwrap().path, path);
         assert_eq!(segment.media.path, "3.m4s");
     }
-    assert_eq!(tracks[2].mime, "wvtt");
-    let segment = tracks[2].segments.get(0).unwrap();
+    assert_eq!(tracks[3].mime, "wvtt");
+    let segment = tracks[3].segments.get(0).unwrap();
     assert_eq!(segment.init.unwrap().range, Some((0, 99)));
     assert_eq!(segment.media.range, Some((100, 200)));
 }
