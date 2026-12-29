@@ -709,6 +709,22 @@ fn subtitles_follow_the_rules_until_the_viewer_chooses() {
     assert_eq!(desk.texts(1), [None, Some(0), None, Some(0)]);
     desk.send(pick(None, 0));
     assert_eq!(desk.texts(1).last(), Some(&None));
+
+    // A delay can arrive before the list of tracks.
+    desk.is_offline = true;
+    desk.send(Command::Open(Box::new(Opening {
+        start: Some(ms(1000)),
+        wishes: wishes("en"),
+        ..opening(2, "file:///Tracks.mkv")
+    })));
+    desk.send(pick(None, 2000));
+    assert!(desk.texts(2).is_empty());
+    desk.is_offline = false;
+    desk.run(200);
+    assert_eq!(desk.texts(2), [Some(0)]);
+    assert!(desk.engine.show.as_ref().unwrap().cues[0].is_empty());
+    desk.send(pick(None, 0));
+    assert_eq!(desk.engine.show.as_ref().unwrap().cues[0].len(), 1);
 }
 
 #[test]
