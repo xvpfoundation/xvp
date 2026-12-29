@@ -1199,6 +1199,44 @@ test('ASS styles survive size and title changes until turned off', async ({ page
   expect(size).toBeCloseTo(640 * 0.0255 * 1.25, 1)
 })
 
+test('ASS animation follows the media clock, delay and rewind', async ({ page }) => {
+  const script = readFileSync('testdata/Styled.ass', 'utf8').replace(
+    '\\pos(320,40)}Yellow',
+    '\\move(100,40,500,40,0,2000)\\fad(1000,500)\\t(0,2000,\\fscx140\\frz20)\\kf100}Yel{\\ko50}low',
+  )
+  await place(page, '<xvp-player preload="auto" src="' + host.url + '/clip.mp4"></xvp-player>')
+  await expect.poll(() => state(page)).toBe('paused')
+  await ask(page, ({ player }, text) => player.subtitles.load(text), script)
+  const seek = (time) => ask(page, ({ player }, value) => player.seek(value), time)
+  const line = page.locator('[data-xvp-captions]').getByText('Yellow', { exact: true })
+  const halfway = async () => {
+    await expect(line).toHaveCSS('opacity', '0.5')
+    await expect(line.locator('span').first()).toHaveCSS('background-image', /gradient.*50%/)
+    await expect(line.locator('span').last()).toHaveCSS('-webkit-text-stroke-width', '0px')
+    const cue = await ask(page, ({ player }) =>
+      player.playback.activeCues.find((c) => c.text === 'Yellow'),
+    )
+    expect(cue.x).toBeCloseTo(200 / 640)
+    expect(cue.appearance.scale).toEqual([1.1, 1])
+    expect(cue.appearance.rotation).toBeCloseTo(5)
+    expect(await line.evaluate((node) => node.style.transform)).toContain('rotate(-5deg)')
+  }
+  await seek(0.5)
+  await halfway()
+  await seek(1.5)
+  await expect(line).toHaveCSS('opacity', '1')
+  await expect(line.locator('span').first()).toHaveCSS('background-image', 'none')
+  await ask(page, ({ player }) => player.subtitles.setDelay(1))
+  await halfway()
+  await ask(page, ({ player }) => player.subtitles.setDelay(0))
+  await seek(0.5)
+  await halfway()
+  await ask(page, ({ player }) => player.subtitles.setStyle({ authored: false }))
+  await expect(line).toHaveCSS('opacity', '1')
+  await expect(line).toHaveCSS('transform', 'none')
+  await expect(line.locator('span')).toHaveCount(0)
+})
+
 test('ASS inline colors preserve opacity and respect viewer choices', async ({ page }) => {
   const script = readFileSync('testdata/Styled.ass', 'utf8').replace(
     'Yellow',

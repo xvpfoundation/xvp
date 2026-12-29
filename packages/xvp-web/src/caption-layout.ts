@@ -3,32 +3,64 @@ import type { CaptionCue, CaptionRun } from './sdk'
 
 /** Only the renderer chooses element names. Cue text always becomes text nodes. */
 function content(box: HTMLElement, cue: CaptionCue) {
+  const runs = cue.runs ?? []
   let offset = 0
-  for (const run of cue.runs ?? []) {
-    if (run.start > offset) box.append(cue.text.slice(offset, run.start))
-    let node = box
-    if (run.color) {
-      node = box.appendChild(document.createElement('span'))
-      node.style.color = `var(--caption-color, ${run.color})`
+  let i = 0
+  // ASS syllables and formatting runs can cross. Keep one gradient per
+  // syllable and split the nested formatting at its edges.
+  function write(parent: HTMLElement, end: number) {
+    while (offset < end) {
+      const run = runs[i]
+      if (!run || run.start > offset) {
+        const stop = Math.min(end, run?.start ?? end)
+        parent.append(cue.text.slice(offset, stop))
+        offset = stop
+        continue
+      }
+      let node = parent
+      if (run.color) {
+        node = parent.appendChild(document.createElement('span'))
+        node.style.color = `var(--caption-color, ${run.color})`
+      }
+      for (const [enabled, tag] of [
+        [run.bold, 'b'],
+        [run.italic, 'i'],
+        [run.underline, 'u'],
+        [run.strike, 's'],
+      ] as const) {
+        if (enabled) node = node.appendChild(document.createElement(tag))
+      }
+      const stop = Math.min(end, run.end)
+      node.append(cue.text.slice(offset, stop))
+      offset = stop
+      if (stop === run.end) i++
     }
-    for (const [enabled, tag] of [
-      [run.bold, 'b'],
-      [run.italic, 'i'],
-      [run.underline, 'u'],
-      [run.strike, 's'],
-    ] as const) {
-      if (enabled) node = node.appendChild(document.createElement(tag))
-    }
-    node.append(cue.text.slice(run.start, run.end))
-    offset = run.end
   }
-  if (offset < cue.text.length) box.append(cue.text.slice(offset))
+  for (const part of cue.appearance?.syllables ?? []) {
+    write(box, part.start)
+    const span = box.appendChild(document.createElement('span'))
+    if (!part.outline) span.style.webkitTextStrokeWidth = '0'
+    if (part.progress < 1) {
+      const secondary = 'var(--caption-color, ' + part.secondary + ')'
+      if (!part.progress) span.style.webkitTextFillColor = secondary
+      else {
+        const edge = part.progress * 100 + '%'
+        span.style.backgroundImage =
+          'linear-gradient(to right, currentColor ' + edge + ', ' + secondary + ' ' + edge + ')'
+        span.style.backgroundClip = 'text'
+        span.style.webkitTextFillColor = 'transparent'
+      }
+    }
+    write(span, part.end)
+  }
+  write(box, cue.text.length)
 }
 
 export function decorations(
   data?: Uint16Array,
   colors?: Uint32Array,
   base?: number,
+  original = base,
 ): CaptionRun[] | undefined {
   if (!data) return
   const runs: CaptionRun[] = []
@@ -37,8 +69,8 @@ export function decorations(
     let color = colors?.[i / 3]
     // ASS also applies a leading primary override to the whole line.
     // Inherit that color and its alpha instead of painting it twice.
-    if (color && base !== undefined)
-      color = color >>> 8 === base >>> 8 ? undefined : ((color & ~255) | (base & 255)) >>> 0
+    if (color && base !== undefined && original !== undefined)
+      color = color >>> 8 === original >>> 8 ? undefined : ((color & ~255) | (base & 255)) >>> 0
     if (!color && !flags) continue
     runs.push({
       start: data[i]!,
@@ -133,6 +165,12 @@ export function renderCues(
     if (style) {
       box.style.fontSize = 'clamp(8px, ' + style.size * 100 + 'cqh, 120px)'
       box.style.color = 'var(--caption-color, ' + style.color + ')'
+      if (style.opacity !== undefined) box.style.opacity = String(style.opacity)
+      if (style.scale) {
+        box.style.transformOrigin = cue.anchorX! * 100 + '% ' + cue.anchorY! * 100 + '%'
+        box.style.transform =
+          'rotate(' + -style.rotation! + 'deg) scale(' + style.scale.join(',') + ')'
+      }
       if (style.outline) {
         if (style.outline.radius) box.style.background = 'var(--caption-outlined-background)'
         box.style.paintOrder = 'stroke fill'

@@ -29,6 +29,7 @@ export class Captions {
   private imageFile = false
   private fonts = new CaptionFonts()
   private authored = false
+  private animated = false
   private embeddedFonts = false
   private prior?: CaptionTimeline
   private other?: Captions
@@ -164,7 +165,11 @@ export class Captions {
   get next(): number {
     const texts = [this.external, this.segment].map((timeline) => timeline?.next() ?? Infinity)
     const next = Math.min(...texts, this.disc?.next ?? Infinity, this.reader?.next ?? Infinity)
-    return Math.min(next + this.offset, this.other?.next ?? Infinity)
+    return Math.min(
+      next + this.offset,
+      this.other?.next ?? Infinity,
+      this.animated ? this.time + this.offset + 1 / 60 : Infinity,
+    )
   }
   get selected() {
     return this.track?.index ?? null
@@ -490,6 +495,7 @@ export class Captions {
       if (changedDirection || prefetch) this.restart(position, true)
       else if (earlier) this.seek(position)
     }
+    const moved = this.time !== position - this.offset
     this.time = position - this.offset
     if (this.reader) {
       const next = this.reader.update(this.time)
@@ -519,7 +525,8 @@ export class Captions {
     const changed = this.external?.update(this.time)
     const selected = this.segment ?? this.prior ?? this.embedded
     const packets = selected?.update(this.time)
-    if (!changed && !packets && !this.dirty) return
+    if (!changed && !packets && !this.dirty && !(moved && this.animated)) return
+    this.animated = !!(this.authored && (selected?.animated() || this.external?.animated()))
     this.dirty = false
     const cues: CaptionCue[] = []
     const images: ImscRegion[] = []
@@ -556,7 +563,7 @@ export class Captions {
           end: end! + this.offset,
           text,
           ...(language && { language }),
-          runs: decorations(timeline.styles(i), colors, style?.[0]),
+          runs: decorations(timeline.styles(i), colors, style?.[0], style?.[14]),
           size: size || undefined,
           align: align === undefined ? undefined : alignment.get(align),
           line: lines === undefined ? index : undefined,
@@ -678,19 +685,46 @@ function authoredCue(
   family: string | undefined,
   embedded: boolean,
 ): Partial<CaptionCue> {
-  const [rgba, size, keypad, flags, radius, stroke, offset, back, x, y] = style
+  const [
+    rgba,
+    size,
+    keypad,
+    flags,
+    radius,
+    stroke,
+    offset,
+    back,
+    x,
+    y,
+    opacity,
+    scaleX,
+    scaleY,
+    rotation,
+  ] = style
   const color = (value: number) => '#' + value.toString(16).padStart(8, '0')
   const anchorX = ((keypad! - 1) % 3) / 2
   const anchorY = 1 - Math.floor((keypad! - 1) / 3) / 2
   const edge = (anchor: number) => 0.05 + anchor * 0.9
+  const syllables = []
+  for (let i = 15; i < style.length; i += 5) {
+    syllables.push({
+      start: style[i]!,
+      end: style[i + 1]!,
+      progress: style[i + 2]!,
+      secondary: color(style[i + 3]!),
+      outline: !!style[i + 4],
+    })
+  }
   return {
-    x: x ?? edge(anchorX),
-    y: y ?? edge(anchorY),
+    x: x !== undefined && Number.isFinite(x) ? x : edge(anchorX),
+    y: y !== undefined && Number.isFinite(y) ? y : edge(anchorY),
     anchorX,
     anchorY,
     align: anchorX === 0 ? 'left' : anchorX === 1 ? 'right' : 'center',
     appearance: {
       color: color(rgba!),
+      ...(opacity !== undefined && { opacity, scale: [scaleX!, scaleY!] as const, rotation }),
+      ...(syllables.length && { syllables }),
       ...(radius! >= 0 && { outline: { radius: radius!, color: color(stroke!) } }),
       ...(offset! >= 0 && { shadow: { offset: offset!, color: color(back!) } }),
       size: size!,

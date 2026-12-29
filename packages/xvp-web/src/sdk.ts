@@ -282,6 +282,20 @@ export interface CaptionCue {
   readonly appearance?: {
     readonly color: string
     readonly size: number
+    /** Overall opacity, including edges, during a fade. */
+    readonly opacity?: number
+    /** Horizontal and vertical scale about the line's anchor. One is full size. */
+    readonly scale?: readonly [number, number]
+    /** Counterclockwise degrees about the line's anchor. */
+    readonly rotation?: number
+    /** Karaoke ranges in UTF-16 offsets, with their fill from left to right. */
+    readonly syllables?: readonly {
+      readonly start: number
+      readonly end: number
+      readonly progress: number
+      readonly secondary: string
+      readonly outline: boolean
+    }[]
     /** Stroke radius as a fraction of picture height, with its RGBA color. */
     readonly outline?: { readonly radius: number; readonly color: string }
     /** Horizontal and vertical offset as a fraction of picture height, with its RGBA color. */

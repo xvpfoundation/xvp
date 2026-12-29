@@ -428,7 +428,10 @@ player.subtitles.setStyle({})
 
 The overlay reads named styles, primary color, emphasis, size and keypad
 alignment. It handles leading `\pos`, `\an`, `\fs`, `\fn`, `\c` and `\1c`
-overrides, outlines, shadows and opacity. Explicit sign positions remain when
+overrides, outlines, shadows and opacity. Movement (`\move`), fades (`\fad` and
+`\fade`), style transitions (`\t`), horizontal and vertical scale and rotation
+follow the media clock. Karaoke (`\k`, `\K`, `\kf` and `\ko`) fills the syllables
+in time with the line. Explicit sign positions remain when
 you turn off `authored`. Inspect `playback.activeCues[i].appearance` for the requested
 family and whether an attachment matched. The family is untrusted metadata.
 The player uses generated CSS names, never downloads a font by name and
@@ -438,8 +441,8 @@ the host fallback. Track changes and shutdown release registered faces.
 The worker accepts a script header up to 256 KiB and at most four single-face
 TrueType or OpenType attachments up to 2 MiB each and 4 MiB total. Matching
 uses Windows Unicode family records and one face per family. Font collections,
-embedded sidecar data, exact script margins, complex positioning,
-karaoke and animations are outside this subset.
+embedded sidecar data, exact script margins, vector drawings and 3D rotations
+are outside this subset.
 
 [TTML](https://www.w3.org/TR/ttml2/#timing) supports parallel
 media timing on `body`, nested `div`, `p` and `span`. Set `begin`, `end`

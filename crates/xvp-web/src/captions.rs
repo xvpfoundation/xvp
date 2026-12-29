@@ -243,12 +243,20 @@ impl CaptionTimeline {
         }
     }
 
-    /// Style fields are packed RGBA, relative size, keypad alignment, flags
-    /// outline and shadow sizes with their colors, and optional anchor coordinates.
+    /// Only a visible animated event needs another tick between cue boundaries.
+    pub fn animated(&self) -> bool {
+        self.active
+            .iter()
+            .any(|&i| self.cues[i].1.as_ref().is_some_and(Appearance::animated))
+    }
+
+    /// RGBA, relative size, keypad alignment, flags, outline and shadow pairs,
+    /// optional anchor and, for animations, transform and active syllables.
     pub fn appearance(&self, index: usize) -> Option<Vec<f64>> {
-        let style = self.cues[*self.active.iter().rev().nth(index)?]
-            .1
-            .as_ref()?;
+        let (cue, source) = &self.cues[*self.active.iter().rev().nth(index)?];
+        let source = source.as_ref()?;
+        let frame = source.frame(self.last? - cue.start, cue.end - cue.start);
+        let style = frame.as_ref().map_or(source, |f| &f.style);
         let mut values = vec![
             f64::from(style.rgba),
             style.size,
@@ -261,6 +269,21 @@ impl CaptionTimeline {
         }
         if let Some(position) = style.position {
             values.extend(position);
+        }
+        if let Some(frame) = frame {
+            values.resize(10, f64::NAN);
+            values.push(frame.opacity);
+            values.extend(frame.scale);
+            values.extend([frame.rotation, f64::from(source.rgba)]);
+            for part in frame.karaoke {
+                values.extend([
+                    f64::from(part.start),
+                    f64::from(part.end),
+                    part.progress,
+                    f64::from(part.secondary),
+                    f64::from(part.outline),
+                ]);
+            }
         }
         Some(values)
     }
@@ -343,6 +366,7 @@ impl CaptionTimeline {
             .last
             .is_some_and(|last| time >= last && time < self.next)
         {
+            self.last = Some(time);
             return false;
         }
         let stop = self.cues.partition_point(|(cue, _)| cue.start <= time);
@@ -636,6 +660,28 @@ mod tests {
         assert!(packets.update(2.));
         assert_eq!(packets.family(0).as_deref(), Some("Title"));
         assert_eq!(packets.appearance(0).unwrap()[3], 1.);
+    }
+
+    #[test]
+    fn sample_active_ass_effects_without_changing_cue_boundaries() {
+        let mut packets = CaptionTimeline::embedded();
+        packets.script_header(include_bytes!("../../../testdata/Styled.ass"));
+        assert!(packets.push(1., 3., "ass", br"0,0,Default,,0,0,0,,{\move(100,30,500,30,0,2000)\fad(1000,500)\t(0,2000,\fscx140\frz20)\kf100}Yel{\ko50}low", 0));
+        assert!(packets.update(1.));
+        assert!(packets.animated());
+        assert!(!packets.update(1.5));
+        assert_eq!(packets.next(), 4.);
+        let at = packets.appearance(0).unwrap();
+        assert_eq!(&at[8..14], &[200. / 640., 30. / 360., 0.5, 1.1, 1., 5.]);
+        assert_eq!(&at[15..18], &[0., 3., 0.5]);
+        assert_eq!(&at[20..23], &[3., 6., 0.]);
+        assert_eq!(at[24], 0.);
+        assert!(!packets.update(2.5));
+        assert_eq!(packets.appearance(0).unwrap()[17], 1.);
+        assert!(!packets.update(1.5));
+        assert_eq!(packets.appearance(0).unwrap(), at);
+        assert!(packets.update(4.));
+        assert!(!packets.animated());
     }
 
     #[test]
