@@ -204,6 +204,26 @@ pub fn subtitle_segments(random: &mut Random) {
     }
 }
 
+pub fn teletext(random: &mut Random) {
+    // Page 888 and a boxed row inside one DVB PES payload, in wire order.
+    let mut page = vec![
+        0x10, 3, 44, 0x20, 0xe4, 0xa8, 0xa8, 0x0b, 0x0b, 0xa8, 0x0b, 0xa8, 0x0b, 0xa8, 0xa8,
+    ];
+    page.resize(47, 4);
+    page.extend_from_slice(&[3, 44, 0x21, 0xe4, 0x0b, 0xa8, 0xd0, 0xd0, 0x83, 0x51, 0x51]);
+    page.resize(93, 4);
+    let mut decoder = captions::teletext::Decoder::default();
+    for at in 0..3 {
+        if let Some(cue) = decoder.push(&damage(random, &page, TEXT), f64::from(at)) {
+            check(&[cue]);
+        }
+    }
+    if let Some(cue) = decoder.current(3.) {
+        assert!(cue.text.len() <= 24 * (40 * 4 + 1));
+        check(&[cue]);
+    }
+}
+
 pub fn broadcast(random: &mut Random) {
     let services = ["CC1", "CC3", "SERVICE1"].map(broadcast::Service::parse);
     let group = broadcast::Group::new(0, services.into_iter().flatten());

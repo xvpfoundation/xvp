@@ -242,6 +242,12 @@ fn stream(kind: u8, about: &[u8], disc: bool) -> Stream {
     Stream { track, form }
 }
 
+// EN 300 468 §6.2.43: take a subtitle page, not an index or listings.
+fn subtitle_page(body: &[u8]) -> Option<&[u8]> {
+    body.chunks_exact(5)
+        .find(|page| matches!(page[3] >> 3, 2 | 5))
+}
+
 fn private(about: &[u8]) -> (Kind, &'static str, Option<Form>) {
     use Kind::{Audio, Other, Text, Video};
     let known = descriptors(about).find_map(|(tag, body)| {
@@ -258,6 +264,7 @@ fn private(about: &[u8]) -> (Kind, &'static str, Option<Form>) {
             // The second byte says which one of the newer descriptors it is.
             (0x7f, [0x0e | 0x21, ..]) => (Audio, "dts", DTS),
             (0x7f, [0x15, ..]) => (Audio, "ac4", None),
+            (0x56, body) if subtitle_page(body).is_some() => (Text, "dvb_teletext", SIGNS),
             (0x56, _) => (Text, "dvb_teletext", None),
             (0x59, _) => (Text, "dvb_subtitle", SIGNS),
             _ => return None,
@@ -279,7 +286,15 @@ fn label(track: &mut Track, tag: u8, body: &[u8]) {
             // The numbers of the page with these subtitles, and of one that several share.
             track.config = pages.iter().take(4).copied().collect();
         }
-        (0x56, &[a, b, c, ..]) => language = Some([a, b, c]),
+        (0x56, &[a, b, c, ..]) => {
+            if let Some(page) = subtitle_page(body) {
+                language = Some([page[0], page[1], page[2]]);
+                track.hearing_impaired = page[3] >> 3 == 5;
+                track.config = vec![page[3] & 7, page[4]];
+            } else {
+                language = Some([a, b, c]);
+            }
+        }
         // Sound that comes with other sound: what it is for, and its language.
         (0x7f, &[0x06, kind, ref rest @ ..]) => {
             track.description |= kind >> 2 & 31 == 1;
@@ -528,6 +543,7 @@ pub mod tests {
             (b"\x05\x04AV01", Video, "av1", false),
             (b"\x05\x04Opus\x7f\x02\x80\x02", Audio, "opus", false),
             (b"\x7f\x01\x15", Audio, "ac4", false),
+            (b"\x56\x05deu\x11\x88", Text, "dvb_teletext", true),
             (b"\x56\x05deu\x09\0", Text, "dvb_teletext", false),
             (b"\x59\x08swe\x10\0\x01\0\x01", Text, "dvb_subtitle", true),
             (b"\x52\x01\x05", Other, "", false),
@@ -537,6 +553,12 @@ pub mod tests {
             let stream = single(0x06, false, descriptors);
             assert_eq!(about(&stream), (kind, codec, readable), "{descriptors:?}");
         }
+        let track = single(0x06, false, b"\x56\x0aeng\x09\0deu\x28\x88").track;
+        assert_eq!(
+            (&*track.language, &track.config[..]),
+            ("deu", &[0, 0x88][..])
+        );
+        assert!(track.hearing_impaired);
         let track = single(0x06, false, b"\x59\x08swe\x10\0\x01\0\x02").track;
         assert_eq!(
             (&*track.language, &track.config[..]),

@@ -17,6 +17,7 @@ mod picture;
 pub mod pictures;
 mod regions;
 pub mod segment;
+pub mod teletext;
 mod ttml;
 mod vobsub;
 use crate::decimal;

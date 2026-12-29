@@ -58,6 +58,11 @@ fn damaged_subtitles_are_read_or_refused() {
 }
 
 #[test]
+fn damaged_teletext_is_read_or_refused() {
+    try_all("teletext", 1_000, readers::teletext);
+}
+
+#[test]
 fn damaged_media_is_read_or_refused() {
     try_all("film", 400, readers::film);
     try_all("recording", 400, readers::recording);
