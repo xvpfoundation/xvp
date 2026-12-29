@@ -154,7 +154,9 @@ For an external text file, `player.searchableCues` gives the selected track's en
 
 The first subtitles follow the caption settings of the device: some viewers always want them, others only for a language that they do not speak. Set `options.subtitleLanguages` to decide it yourself.
 
-The engine lists closed captions in recordings as each service sends text. It can also read DVB teletext subtitle pages. A seek past the start of a broadcast caption can leave the screen blank until the service sends another line.
+The engine lists closed captions in recordings as each service sends text. It also reads QuickTime CEA-608 tracks and DVB teletext subtitle pages. On HLS and DASH, a second language can use a caption service carried by the video or a separate text file. Only the primary language can load a subtitle playlist.
+
+On a seek, the engine reuses caption history where possible. For an in-band service in a recording, it can read up to six seconds before an unfamiliar position, subject to the network read limit. If a caption started earlier and its commands are unavailable, it may reappear only at the next update.
 
 DVD, Blu-ray and DVB picture subtitles keep their own colors and placement. The player draws them on the film, so `subtitleStyle` does not change them. They appear in `snapshot()` and Picture in Picture.
 

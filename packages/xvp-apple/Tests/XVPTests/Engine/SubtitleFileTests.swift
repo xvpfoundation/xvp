@@ -65,6 +65,32 @@ import Testing
     options.route = .engine
     try await player.open(URL(filePath: path).appending(path: "services." + ext), options: options)
     try await wait("four services") { self.player.subtitleTracks.count == 4 }
+    try await checkBothServices()
+  }
+
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["XVP_CEA"] != nil))
+  func twoServicesFromOneStream() async throws {
+    let path = try #require(ProcessInfo.processInfo.environment["XVP_CEA"])
+    let master = """
+      #EXTM3U
+      #EXT-X-MEDIA:TYPE=CLOSED-CAPTIONS,GROUP-ID="cc",NAME="English",INSTREAM-ID="CC1"
+      #EXT-X-MEDIA:TYPE=CLOSED-CAPTIONS,GROUP-ID="cc",NAME="French",INSTREAM-ID="SERVICE1"
+      #EXT-X-STREAM-INF:BANDWIDTH=500000,CODECS="avc1.64001e,mp4a.40.2",CLOSED-CAPTIONS="cc"
+      captions.m3u8
+      """
+    var files = ["master.m3u8": Data(master.utf8)]
+    for name in ["captions.m3u8", "captions0.ts", "captions1.ts", "captions2.ts"] {
+      files[name] = try Data(contentsOf: URL(filePath: path).appending(path: name))
+    }
+    let server = try await MediaServer(files)
+    defer { withExtendedLifetime(server) {} }
+    var options = PlaybackOptions()
+    options.route = .engine
+    try await player.open(server.url.appending(path: "master.m3u8"), options: options)
+    try await checkBothServices()
+  }
+
+  private func checkBothServices() async throws {
     let analog = try #require(player.subtitleTracks.first { $0.codec == "CC1" })
     let digital = try #require(player.subtitleTracks.first { $0.codec == "SERVICE1" })
     player.selectedSubtitleTrack = analog
@@ -77,6 +103,26 @@ import Testing
           && self.player.secondaryCues.first?.text == (at == 3.2 ? nil : "Bonjour")
       }
     }
+  }
+
+  @Test(arguments: ["Line21", "Teletext"])
+  func recordedCaptionsInEitherLanguage(_ name: String) async throws {
+    let ext = name == "Line21" ? "mp4" : "ts"
+    let codec = name == "Line21" ? "eia_608" : "dvb_teletext"
+    let file = try #require(Bundle.module.url(forResource: name, withExtension: ext))
+    var options = PlaybackOptions()
+    options.route = .engine
+    try await player.open(file, options: options)
+    let track = try #require(player.subtitleTracks.first { $0.codec == codec })
+    try #require(player.availableSecondarySubtitles.contains(track))
+    player.secondarySubtitleTrack = track
+    try await player.seek(to: 1)
+    try await wait("caption as second language") { self.player.secondaryCues.first?.text == "Hi" }
+    player.selectedSubtitleTrack = track
+    try await wait("caption as first language") { self.player.cues.first?.text == "Hi" }
+    #expect(player.secondarySubtitleTrack == nil)
+    try await player.seek(to: 2.5)
+    try await wait("erased caption") { self.player.cues.isEmpty }
   }
 
   private func server() async throws -> MediaServer {

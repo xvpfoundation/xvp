@@ -276,8 +276,12 @@ public final class Player {
         && opening?.source.mayBeDASH == false
         && opening?.source.url?.pathExtension.lowercased() != "m3u8")
     let embedded = tracks(of: .subtitles).filter {
-      guard film, $0.id != selected else { return false }
-      if $0.isInsidePicture || $0.codec == "dvb_teletext" { return activeRoute == .engine }
+      guard $0.id != selected else { return false }
+      if $0.isInsidePicture { return activeRoute == .engine }
+      guard film else { return false }
+      if $0.codec == "dvb_teletext" || $0.codec == "eia_608" {
+        return activeRoute == .engine
+      }
       return ["subrip", "mov_text", "webvtt", "text", "ass", "ssa"].contains($0.codec)
     }
     return embedded
