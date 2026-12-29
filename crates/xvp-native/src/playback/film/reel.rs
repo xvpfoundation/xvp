@@ -151,7 +151,14 @@ impl Reel {
         let clock = Timescale::new(format.track.scale)?;
         let about = file.about().tracks.get(track)?;
         let packing = Some(&about.packing).filter(|packing| packing.needs_unpacking());
-        let mut cursor = file.seek(track, (from + origin).as_seconds())?;
+        // A QuickTime caption sample may only update part of the screen.
+        // Rebuild it from the commands in this track, independently of video.
+        let start = if about.codec == "eia_608" {
+            Time::ZERO
+        } else {
+            from
+        };
+        let mut cursor = file.seek(track, (start + origin).as_seconds())?;
         cursor.lead(lead);
         if build_up(format.track.codec) {
             cursor.build_up();

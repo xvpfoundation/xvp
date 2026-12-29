@@ -37,6 +37,7 @@ pub enum Kind {
     /// Sound without a codec. An MP4 file counts each tick of it.
     Plain,
     Text,
+    Line21,
 }
 
 #[derive(Clone, Debug)]
@@ -278,7 +279,7 @@ pub fn texts(lines: &[(i64, i64, &str)], language: &'static str) -> Strip {
     }
 }
 
-fn atom(name: &[u8; 4], parts: &[&[u8]]) -> Vec<u8> {
+pub(super) fn atom(name: &[u8; 4], parts: &[&[u8]]) -> Vec<u8> {
     let body = parts.concat();
     [&(body.len() as u32 + 8).to_be_bytes(), &name[..], &body].concat()
 }
@@ -361,6 +362,7 @@ fn entry(kind: Kind) -> Vec<u8> {
             entry[24..28].copy_from_slice(&((SCALE as u32) << 16).to_be_bytes());
             atom(b"sowt", &[&entry])
         }
+        Kind::Line21 => atom(b"c608", &[&[0, 0, 0, 0, 0, 0, 0, 1]]),
         Kind::Text => {
             let mut entry = vec![0; 38];
             entry[7] = 1;
@@ -410,6 +412,7 @@ fn trak(id: u32, track: &Track) -> Vec<u8> {
         Kind::Picture => b"vide",
         Kind::Sound | Kind::Plain => b"soun",
         Kind::Text => b"sbtl",
+        Kind::Line21 => b"clcp",
     };
     // Pictures are decoded at the times of the presentation, in order. All of them are
     // presented a little later, so that none is late.
@@ -728,6 +731,7 @@ fn matroska_from(
                 let shape = [rate, number(0x9f, 2), number(0x6264, 16)].concat();
                 entry.extend(element(0xe1, &shape));
             }
+            Kind::Line21 => panic!("QuickTime only"),
             Kind::Text => {
                 entry.extend(number(0x83, 0x11));
                 entry.extend(texts);

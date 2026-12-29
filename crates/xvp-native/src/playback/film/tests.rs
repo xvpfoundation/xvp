@@ -1116,6 +1116,18 @@ fn the_picture_of_a_file_can_carry_closed_captions() {
             shot.bytes = PAINT_HI.to_vec();
         }
     }
+    let mut uninterrupted = open(movie(&film, FRONT, &[]));
+    start(&mut uninterrupted);
+    uninterrupted.until("playback", playing);
+    uninterrupted.run(2.);
+    uninterrupted.send(Input::Subtitle {
+        choice: Some(0),
+        delay: Time::ZERO,
+    });
+    uninterrupted.run(34.);
+    // The second paint appends to the first in the absence of an erase.
+    let painted = texts_at(&uninterrupted, 35.1);
+    assert_eq!(painted, ["HiHi"]);
     for bytes in files(&film) {
         let mut stage = open(bytes);
         start(&mut stage);
@@ -1136,7 +1148,7 @@ fn the_picture_of_a_file_can_carry_closed_captions() {
         stage.seek(ms(35_000));
         stage.until("playback", playing);
         stage.run(0.2);
-        assert_eq!(texts_at(&stage, 35.1), ["Hi"]);
+        assert_eq!(texts_at(&stage, 35.1), painted);
         assert!(stage.requests.iter().all(|(_, f)| f.reason != Reason::Text));
 
         // A new recording can start without an erase command.
@@ -1169,6 +1181,39 @@ fn a_transport_recording_shows_a_teletext_page_until_it_is_cleared() {
     stage.run(0.3);
     assert_eq!(texts_at(&stage, 1.), ["Hi"]);
     assert!(texts_at(&stage, 2.5).is_empty());
+}
+
+#[test]
+fn a_quiet_line_21_sample_does_not_replace_the_screen_on_a_seek() {
+    let mut cc = texts(
+        &[(0, 2_000, ""), (2_000, 26_000, ""), (26_000, 30_000, "")],
+        "eng",
+    );
+    cc.kind = studio::Kind::Line21;
+    for (shot, pairs) in
+        cc.shots
+            .iter_mut()
+            .zip([&b"\x94\x29\xc8\xe9"[..], b"\x80\x80", b"\x94\x2c"])
+    {
+        shot.bytes = studio::atom(b"cdat", &[pairs]);
+    }
+    let mut stage = open(movie(&[pictures(30, false, |_| 64), cc], FRONT, &[]));
+    start(&mut stage);
+    stage.until("playback", playing);
+    stage.seek(ms(21_000));
+    stage.until("playback", playing);
+    stage.send(Input::Subtitle {
+        choice: Some(0),
+        delay: Time::ZERO,
+    });
+    stage.run(0.5);
+    assert_eq!(texts_at(&stage, 21.), ["Hi"]);
+    stage.seek(ms(27_000));
+    stage.until("playback", playing);
+    assert!(texts_at(&stage, 27.).is_empty());
+    stage.seek(ms(1_000));
+    stage.until("playback", playing);
+    assert_eq!(texts_at(&stage, 1.), ["Hi"]);
 }
 
 #[test]
