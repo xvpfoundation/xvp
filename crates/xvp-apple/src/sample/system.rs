@@ -19,6 +19,7 @@ use xvp_native::playback::Piece;
 
 pub(super) mod audio;
 mod pixels;
+pub(super) mod png;
 
 pub use pixels::{Decoder, Pixels, Turner};
 

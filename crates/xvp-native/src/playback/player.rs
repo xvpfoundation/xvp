@@ -486,7 +486,7 @@ impl Player {
     /// Whether the viewer chose subtitles that are pictures. A platform that draws them into
     /// the film asks [`Self::drawing`] for each of its pictures.
     pub fn draws(&self) -> bool {
-        self.choices.draws()
+        self.choices.draws() || self.cues[0].has_pictures()
     }
 
     /// The subtitles that belong on the picture of a moment, as far as they are here.
