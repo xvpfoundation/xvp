@@ -123,8 +123,16 @@ impl<'a> Decorations<'a> {
         }
     }
 
-    fn override_block(&mut self, commands: &str) {
+    fn override_block(
+        &mut self,
+        commands: &str,
+        units: u16,
+        mut program: Option<&mut super::ass::Program>,
+    ) {
         for command in super::ass::static_commands(commands) {
+            if let Some(effects) = &mut program {
+                effects.inline(command, units);
+            }
             if matches!(command, "1c" | "c") {
                 self.color = None;
             } else if let Some(color) = super::ass::primary(command) {
@@ -204,6 +212,14 @@ fn opens_tag(rest: &str) -> bool {
 }
 
 pub(super) fn parse(text: &str, ass: bool) -> Option<(String, Vec<StyleRun>)> {
+    read(text, ass, None)
+}
+
+pub(super) fn read(
+    text: &str,
+    ass: bool,
+    mut program: Option<&mut super::ass::Program>,
+) -> Option<(String, Vec<StyleRun>)> {
     if text.len() > super::MAX_CUE_BYTES {
         return None;
     }
@@ -224,7 +240,7 @@ pub(super) fn parse(text: &str, ass: bool) -> Option<(String, Vec<StyleRun>)> {
             let Some((block, tail)) = rest.split_once('}') else {
                 break;
             };
-            style.override_block(block);
+            style.override_block(block, units, program.as_deref_mut());
             flags = style.flags();
             rest = tail;
             continue;
@@ -292,6 +308,9 @@ pub(super) fn parse(text: &str, ass: bool) -> Option<(String, Vec<StyleRun>)> {
         result.push(c);
         units += c.len_utf16() as u16;
         decorate(&mut runs, start, units, flags, style.color);
+    }
+    if let Some(program) = program {
+        program.close(units);
     }
     (!result.is_empty()).then_some((result, runs))
 }

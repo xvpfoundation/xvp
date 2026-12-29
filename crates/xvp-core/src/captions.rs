@@ -364,14 +364,15 @@ pub fn sample(
     } else {
         ("", input)
     };
-    let (text, mut styles) = markup::parse(body, ass)?;
+    let mut program = ass.then(ass::Program::default);
+    let (text, mut styles) = markup::read(body, ass, program.as_mut())?;
     if !boxes.is_empty()
         && text == input.trim()
         && let Some(runs) = mov_styles(input, boxes)
     {
         styles = runs;
     }
-    let (placement, appearance) = script.resolve(style, body);
+    let (placement, appearance) = script.resolve(style, body, program);
     Some((
         Cue {
             start,
@@ -531,8 +532,9 @@ fn parse_events<T>(
             let end = fields.next().and_then(timestamp);
             let style = fields.next().unwrap_or("");
             let text = fields.nth(5).and_then(|t| {
-                let parsed = markup::parse(t, true)?;
-                (layout, appearance) = script.resolve(style, t);
+                let mut program = ass::Program::default();
+                let parsed = markup::read(t, true, Some(&mut program))?;
+                (layout, appearance) = script.resolve(style, t, Some(program));
                 Some(parsed)
             });
             (start, end, text)
@@ -557,11 +559,11 @@ fn parse_events<T>(
             if body.contains('\0') {
                 body = body.replace('\0', "�");
             }
-            layout = layout.or_else(|| script.resolve("", &body).0);
+            layout = layout.or_else(|| script.resolve("", &body, None).0);
             (Some(start), Some(end), markup::parse(&body, false))
         } else if !vtt && let Some((start, end)) = subrip_times(line) {
             let body = subrip_body(&mut lines);
-            layout = script.resolve("", &body).0;
+            layout = script.resolve("", &body, None).0;
             (Some(start), Some(end), markup::parse(&body, false))
         } else {
             continue;
