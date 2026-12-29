@@ -202,6 +202,7 @@ class MessagesTest {
                     )
                 ),
             "open-file" to Command.Open(local),
+            "open-font" to Command.Open(local.copy(embeddedFonts = true, playsAds = true)),
             "prepare" to Command.Prepare(local),
             "prepare-nothing" to Command.Prepare(null),
             "follow" to Command.Follow(item = 3, number = 9),
@@ -425,6 +426,36 @@ class MessagesTest {
                     assertNull(message.title)
                 },
             "cover" to { assertContentEquals(byteArrayOf(1, 2, 3), assertIs<News.Cover>(it).image) },
+            "font" to
+                {
+                    val font = assertIs<News.Font>(it)
+                    assertEquals("Page", font.family)
+                    assertEquals(54, font.bytes.size)
+                    assertEquals("OTTO", font.bytes.decodeToString(0, 4))
+                    assertEquals("Page", font.bytes.copyOfRange(46, 54).toString(Charsets.UTF_16BE))
+                },
+            "font-damaged" to
+                {
+                    val font = assertIs<News.Font>(it)
+                    assertEquals("", font.family)
+                    assertContentEquals(byteArrayOf(), font.bytes)
+                },
+            "cues-png-text" to
+                {
+                    val cues = assertIs<News.Cues>(it).cues
+                    assertEquals(listOf(false, true), cues.map { cue -> cue.isSecond })
+                    val image = assertNotNull(cues.first().picture)
+                    assertNull(image.pixels)
+                    assertEquals(listOf(0.25, 0.5, 0.25, 0.25), listOf(image.left, image.top, image.width, image.height))
+                    val png = assertNotNull(image.png)
+                    assertEquals(70, png.size)
+                    assertEquals("PNG", png.decodeToString(1, 4))
+                    assertEquals("IEND", png.decodeToString(62, 66))
+                    assertEquals("One two", cues.last().text)
+                    val line = EngineCue.Style(0, 7, 1, 0x7fffffff, "Page")
+                    val word = EngineCue.Style(4, 7, 0, 0x7f123456)
+                    assertEquals(listOf(line, word), cues.last().styles)
+                },
             "cues-drawn" to
                 {
                     val cue = assertIs<News.Cues>(it).cues.single()

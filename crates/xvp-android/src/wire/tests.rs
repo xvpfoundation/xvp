@@ -81,6 +81,48 @@ Dialogue: 0,0:00:00.00,0:00:01.00,Main,,0,0,0,,One {\c&H563412&}two",
     assert!(message.write(3).windows(4).any(|color| color == argb));
 }
 
+#[test]
+fn a_picture_and_styled_second_language_travel_together() {
+    let first = xvp_core::captions::parse(
+        r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:s="http://www.w3.org/ns/ttml#styling" s:extent="4px 4px"><head><layout>
+        <region xml:id="r" s:origin="1px 2px" s:extent="1px 1px"/>
+        </layout></head><body><div region="r" begin="1s" end="3s">
+        <image type="image/png" s:extent="1px 1px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="/>
+        </div></body></tt>"#,
+    )
+    .unwrap();
+    let second = xvp_core::captions::parse(
+        r"[V4+ Styles]
+Format: Name, Fontname, PrimaryColour, Bold
+Style: Main,Page,&H80FFFFFF,-1
+[Events]
+Dialogue: 0,0:00:01.00,0:00:03.00,Main,,0,0,0,,{\c&HFFFFFF&}One {\c&H563412&}two",
+    )
+    .unwrap();
+    let mut drawn = Drawn::default();
+    drawn.renew(first.iter().chain(&second));
+    tells(
+        "cues-png-text",
+        &Message::Cues {
+            first: &first,
+            second: &second,
+            drawn: &drawn,
+        },
+    );
+    // The second language on its own must not replace the first.
+    let news = &News::SecondCues(second);
+    assert!(Message::News { news, number: 9 }.write(3).is_empty());
+}
+
+#[test]
+fn only_a_recognized_font_reaches_android() {
+    // A name table with one Windows Unicode family name.
+    let bytes = b"OTTO\0\x01\0\x10\0\0\0\0name\0\0\0\0\0\0\0\x1c\0\0\0\x1a\
+        \0\0\0\x01\0\x12\0\x03\0\x01\x04\x09\0\x01\0\x08\0\0\0P\0a\0g\0e";
+    news("font", News::Font(piece(bytes)));
+    news("font-damaged", News::Font(piece(&bytes[..bytes.len() - 1])));
+}
+
 /// A subtitle of a disc: a line of so many white pixels, half of which one can look through.
 fn sign(width: u8) -> Vec<Cue> {
     let state = [0x16, 0, 19, 7, 128, 4, 56, 0x10, 0, 0, 0x80, 0, 0, 1];
@@ -219,6 +261,19 @@ fn kotlin_can_say_everything() {
         wishes: Wishes::default(),
     };
     hears("open-file", Command::Open(Box::new(file.clone())));
+    let mut trusted = file.clone();
+    trusted.embedded_fonts = true;
+    trusted.breaks = true;
+    hears("open-font", Command::Open(Box::new(trusted)));
+    let mut unknown = sample("open-font");
+    let ordinary = sample("open-file");
+    let option = unknown
+        .iter()
+        .zip(ordinary)
+        .position(|(&a, b)| a != b)
+        .unwrap();
+    unknown[option] |= 4;
+    assert_eq!(Command::read(&unknown), None);
     hears("prepare", Command::Prepare(Some(Box::new(file))));
     hears("prepare-nothing", Command::Prepare(None));
     hears("follow", Command::Follow { item: 3, number: 9 });
