@@ -1209,7 +1209,14 @@ fn a_seek_keeps_the_screen_until_its_erase_even_across_key_frames() {
             choice: Some(0),
             delay: Time::ZERO,
         });
-        for (to, text) in [(35, true), (41, false), (37, true), (7, false), (3, true)] {
+        for (to, text) in [
+            (35, true),
+            (41, false),
+            (37, true),
+            (0, false),
+            (7, false),
+            (3, true),
+        ] {
             let before = stage.preroll;
             stage.seek(ms(to * 1000));
             stage.until("playback", playing);

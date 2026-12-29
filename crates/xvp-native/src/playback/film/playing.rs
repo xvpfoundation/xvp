@@ -402,7 +402,8 @@ impl Playing {
                 continue;
             };
             let held = held.iter().filter(|held| held.lane == lane);
-            let covered = if lane == Lane::Picture && cold {
+            let captions = (lane == Lane::Picture && cold).then(|| (to - before).max(Time::ZERO));
+            let covered = if captions.is_some() {
                 to
             } else {
                 covered(reel, to, held)
@@ -416,12 +417,9 @@ impl Playing {
             let edge = last.unwrap_or(reel.edge());
             if covered == to || edge > covered + ROUNDING {
                 restart_picture |= lane == Lane::Picture;
-                reel.restart(&self.file, covered, self.length);
+                reel.restart(&self.file, covered, self.length, captions);
                 if lane == Lane::Picture {
                     self.carried.revisit(to.as_seconds());
-                    if cold {
-                        reel.preroll(&self.file, (to - before).max(Time::ZERO));
-                    }
                 }
                 reel.media = out.number();
             } else {

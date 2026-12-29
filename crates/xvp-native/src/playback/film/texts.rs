@@ -75,7 +75,7 @@ impl Texts {
         let to = to.max(Time::ZERO);
         if to < self.from || to > self.reel.reached() {
             let from = beginning(to);
-            self.reel.restart(file, from, length);
+            self.reel.restart(file, from, length, None);
             (self.from, self.told) = (from, from);
             self.cues.clear();
             self.pages = Pages::default();

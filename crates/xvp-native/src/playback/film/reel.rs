@@ -190,10 +190,22 @@ impl Reel {
     }
 
     /// Start again at another moment. Media until then stays where it is.
-    pub fn restart(&mut self, file: &File, from: Time, length: Time) {
+    pub fn restart(&mut self, file: &File, from: Time, length: Time, captions: Option<Time>) {
         let format = Arc::clone(&self.format);
         let (track, lead, pauses) = (self.track, self.lead, self.pauses);
-        if let Some(reel) = Self::new(file, track, format, lead, pauses, from, length) {
+        if let Some(mut reel) = Self::new(file, track, format, lead, pauses, from, length) {
+            // An index can tell us where to start decoding pictures even
+            // when we read earlier ones for caption commands.
+            if let Some(cursor) = captions
+                .filter(|&at| at < from)
+                .and_then(|at| file.seek(track, (at + reel.origin).as_seconds()))
+            {
+                if let Step::Done(Some(first)) = file.next(&mut reel.cursor) {
+                    reel.caption_only_until = Some(first.offset);
+                }
+                reel.cursor = cursor;
+                reel.cursor.lead(lead);
+            }
             let mut before = std::mem::replace(self, reel);
             // What nobody read in between is no hole of the film.
             let joins = before.is_done() || from <= before.edge() + ROUNDING;
@@ -215,18 +227,6 @@ impl Reel {
     /// Go on as before, but show everything from an earlier moment on.
     pub fn show(&mut self, from: Time) {
         self.from = self.from.min(from);
-    }
-
-    /// Read earlier caption commands without moving the first visible picture.
-    pub fn preroll(&mut self, file: &File, start: Time) {
-        if let Some(cursor) = file.seek(self.track, (start + self.origin).as_seconds()) {
-            // An index can tell us this without any further reads.
-            if let Step::Done(Some(first)) = file.next(&mut self.cursor) {
-                self.caption_only_until = Some(first.offset);
-            }
-            self.cursor = cursor;
-            self.cursor.lead(self.lead);
-        }
     }
 
     /// What it plays.
