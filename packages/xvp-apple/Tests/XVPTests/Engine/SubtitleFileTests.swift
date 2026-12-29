@@ -128,6 +128,42 @@ import Testing
     }
   }
 
+  @Test func choosingCaptionsAfterASilentSeekLeavesThePicturePaused() async throws {
+    let file = try #require(Bundle.module.url(forResource: "Bilingual", withExtension: "mp4"))
+    var movie = try Data(contentsOf: file)
+    // Slow the film by 32 and use part of the encoder label to paint "Hi" once.
+    for box in [44, 296, 2061, 2593] {
+      let range = (box + 16)..<(box + 20)
+      let scale = movie[range].reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
+      try #require(scale == (box == 296 ? 16_000 : 1_000_000))
+      withUnsafeBytes(of: (scale / 32).bigEndian) { movie.replaceSubrange(range, with: $0) }
+    }
+    let at = 3096
+    var label = Data(movie[at..<(at + 20)])
+    try #require(label.starts(with: [5, 255, 255, 107]))
+    let paint: [UInt8] = [
+      4, 17, 181, 0, 49, 71, 65, 57, 52, 3, 66, 255, 252, 148, 41, 252, 200, 233, 255,
+    ]
+    label[3] -= UInt8(paint.count)
+    movie.replaceSubrange(at..<(at + paint.count + label.count), with: Data(paint) + label)
+    let server = try await MediaServer(["silent.mp4": movie])
+    defer { withExtendedLifetime(server) {} }
+    var options = PlaybackOptions()
+    options.route = .engine
+    options.subtitleLanguages = []
+    try await player.open(server.url.appending(path: "silent.mp4"), options: options)
+    try await wait("caption service") { self.player.subtitleTracks.contains { $0.codec == "CC1" } }
+    player.selectedSubtitleTrack = nil
+    try await player.seek(to: 127)
+    let before = await player.statistics().frames
+    let cc = try #require(player.subtitleTracks.first { $0.codec == "CC1" })
+    player.secondarySubtitleTrack = cc
+    try await wait("the earlier screen") { self.player.secondaryCues.first?.text == "Hi" }
+    #expect(abs(player.currentTime - 127) < 0.01)
+    #expect(await player.statistics().frames == before)
+    #expect(!player.isPlaying)
+  }
+
   @Test func embeddedKaraokeCanBeTheSecondLanguage() async throws {
     let file = try #require(Bundle.module.url(forResource: "karaoke", withExtension: "mkv"))
     var options = PlaybackOptions()
