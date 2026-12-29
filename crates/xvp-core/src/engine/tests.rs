@@ -866,7 +866,9 @@ impl Host {
                 self.pointers.push(picture);
             }
             Command::Subtitles(list) => self.subtitles = list,
-            Command::Cues { from, until, cues } => self.cues.push((from, until, cues)),
+            Command::Cues {
+                from, until, cues, ..
+            } => self.cues.push((from, until, cues)),
             Command::Skip(to) => {
                 let near = |next: Time| to.is_near(next, self.short());
                 let next = [self.reserve, list::HOLE].map(|least| self.beyond(least));

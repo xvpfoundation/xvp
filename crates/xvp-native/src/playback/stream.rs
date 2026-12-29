@@ -1035,8 +1035,13 @@ impl Stream {
                 self.subtitles = list;
                 self.news = true;
             }
-            Command::Cues { from, until, cues } => out.push(Act::Cues {
-                second: false,
+            Command::Cues {
+                second,
+                from,
+                until,
+                cues,
+            } => out.push(Act::Cues {
+                second,
                 from,
                 until,
                 cues,
@@ -1412,7 +1417,7 @@ impl Stream {
             pictures,
             sounds,
             subtitles: self.subtitles.clone(),
-            two_subtitles: false,
+            two_subtitles: true,
             missing: Vec::new(),
         })));
     }
@@ -1488,17 +1493,17 @@ impl Feed for Stream {
                     self.say(Event::Select { track, quality }, now, out);
                 }
             }
-            Input::SecondSubtitle { choice, .. } => {
-                // In-band services share the video. Only the primary slot
-                // can ask the engine for a separate subtitle playlist.
-                self.inside[1] = choice.and_then(|i| self.subtitles.get(i)?.inside);
-                self.caption(out);
-            }
-            Input::Subtitle { choice, delay } => {
-                let chosen = choice.and_then(|choice| self.subtitles.get(choice));
-                self.inside[0] = chosen.and_then(|subtitle| subtitle.inside);
+            Input::Subtitle { choice, delay } | Input::SecondSubtitle { choice, delay } => {
+                let second = matches!(input, Input::SecondSubtitle { .. });
+                self.inside[usize::from(second)] =
+                    choice.and_then(|i| self.subtitles.get(i)?.inside);
                 let track = choice;
-                self.say(Event::Subtitle { track, delay }, now, out);
+                let event = if second {
+                    Event::SecondSubtitle { track, delay }
+                } else {
+                    Event::Subtitle { track, delay }
+                };
+                self.say(event, now, out);
                 self.caption(out);
             }
             Input::Preview(at) => self.say(Event::Preview(at), now, out),

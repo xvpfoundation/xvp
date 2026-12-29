@@ -58,10 +58,30 @@ pub(super) struct Scene<'a> {
     pub picture: &'a Rendition,
 }
 
-/// All subtitle tracks and what is loaded of the chosen one.
-#[derive(Default)]
+/// Both readers follow the same manifest and presentation clock.
 pub(super) struct Subtitles {
     tracks: Vec<Track>,
+    readers: [Reader; 2],
+}
+
+impl Default for Subtitles {
+    fn default() -> Self {
+        Self {
+            tracks: Vec::new(),
+            readers: [
+                Reader::default(),
+                Reader {
+                    second: true,
+                    ..Reader::default()
+                },
+            ],
+        }
+    }
+}
+
+#[derive(Default)]
+struct Reader {
+    second: bool,
     chosen: Option<usize>,
     delay: Time,
     /// What the host has, the newest last.
@@ -207,22 +227,20 @@ impl Subtitles {
     }
 
     /// Follow the choice of the viewer.
-    pub fn choose(&mut self, track: Option<usize>, delay: Time, out: &mut Outbox) {
-        self.delay = delay;
-        if self.chosen == track {
+    pub fn choose(&mut self, slot: usize, track: Option<usize>, delay: Time, out: &mut Outbox) {
+        let reader = &mut self.readers[slot];
+        reader.delay = delay;
+        if reader.chosen == track {
             return;
         }
-        let reading = self.reading.take().and_then(|reading| reading.flight);
-        out.extend(reading.map(Command::Cancel));
-        self.drop_work(out);
-        self.given.clear();
-        self.setup = None;
-        let playlist = chosen(&mut self.tracks, self.chosen);
-        let playlist = playlist.and_then(|source| source.media.playlist_mut());
-        if let Some(playlist) = playlist {
+        let old = reader.chosen;
+        reader.reset(track, out);
+        if !self.readers.iter().any(|r| r.chosen == old)
+            && let Some(source) = chosen(&mut self.tracks, old)
+            && let Some(playlist) = source.media.playlist_mut()
+        {
             playlist.forget();
         }
-        self.chosen = track;
     }
 
     /// Load from the same servers as the picture. Trouble with subtitles is no
@@ -231,12 +249,164 @@ impl Subtitles {
         for (at, track) in self.tracks.iter_mut().enumerate() {
             let source = track.source.as_mut();
             let moved = source.is_some_and(|source| routes.guide(&mut source.media));
-            if moved && self.chosen == Some(at) {
-                let reading = self.reading.take().and_then(|reading| reading.flight);
-                let work = self.work.take().and_then(|work| work.attempt.flight);
-                out.extend(reading.into_iter().chain(work).map(Command::Cancel));
+            if moved {
+                for reader in &mut self.readers {
+                    if reader.chosen == Some(at) {
+                        reader.cancel(out);
+                    }
+                }
             }
         }
+    }
+
+    pub fn due(&self) -> Option<Duration> {
+        self.readers
+            .iter()
+            .filter_map(|reader| {
+                let source = self.tracks.get(reader.chosen?)?.source.as_ref()?;
+                reader.due(source)
+            })
+            .min()
+    }
+
+    pub fn request(&mut self, scene: &Scene<'_>, out: &mut Outbox, now: Duration) {
+        for reader in &mut self.readers {
+            if let Some(source) = chosen(&mut self.tracks, reader.chosen) {
+                reader.request(source, scene, out, now);
+            }
+        }
+    }
+
+    /// Take in what arrived. False if this did not ask for it.
+    pub fn received(
+        &mut self,
+        id: RequestId,
+        body: &[u8],
+        address: &str,
+        picture: Option<&Rendition>,
+        out: &mut Outbox,
+        now: Duration,
+    ) -> bool {
+        let mine = |attempt: &Attempt| attempt.flight == Some(id);
+        for reader in &mut self.readers {
+            let Some(source) = chosen(&mut self.tracks, reader.chosen) else {
+                continue;
+            };
+            if let Some(mut reading) = reader.reading.take_if(|reading| mine(reading)) {
+                let joins = !source.media.is_read();
+                let text = String::from_utf8_lossy(body);
+                let playlist = source.media.playlist_mut();
+                let read = playlist.map(|list| list.accept(&text, address, now));
+                if let Some(Ok(true)) = read {
+                    if let Some(picture) = picture.filter(|_| joins) {
+                        source.follow(picture, true);
+                    }
+                } else if reading.failed(Failure::Damaged, Time::ZERO, now).is_ok() {
+                    reader.reading = Some(reading);
+                } else {
+                    reader.refuse(source, out, now);
+                }
+                return true;
+            }
+            if reader.segment(id, body, source.format, out, now) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Try again, or do without. False if this did not ask for it.
+    pub fn failed(
+        &mut self,
+        id: RequestId,
+        failure: Failure,
+        out: &mut Outbox,
+        now: Duration,
+    ) -> bool {
+        let mine = |attempt: &Attempt| attempt.flight == Some(id);
+        for reader in &mut self.readers {
+            let Some(source) = chosen(&mut self.tracks, reader.chosen) else {
+                continue;
+            };
+            if let Some(reading) = reader.reading.as_mut().filter(|reading| mine(reading)) {
+                if reading.failed(failure, Time::ZERO, now).is_err() {
+                    reader.refuse(source, out, now);
+                }
+                return true;
+            }
+            let Some(work) = reader.work.as_mut().filter(|work| mine(&work.attempt)) else {
+                continue;
+            };
+            if work.attempt.failed(failure, Time::ZERO, now).is_err() {
+                let span = work.span;
+                reader.hand(span, None, out);
+            }
+            return true;
+        }
+        false
+    }
+}
+
+impl Reader {
+    fn reset(&mut self, track: Option<usize>, out: &mut Outbox) {
+        self.cancel(out);
+        self.given.clear();
+        self.setup = None;
+        self.chosen = track;
+    }
+
+    fn segment(
+        &mut self,
+        id: RequestId,
+        body: &[u8],
+        format: Format,
+        out: &mut Outbox,
+        now: Duration,
+    ) -> bool {
+        let mine = |attempt: &Attempt| attempt.flight == Some(id);
+        let Some(work) = self.work.as_mut().filter(|work| mine(&work.attempt)) else {
+            return false;
+        };
+        let (span, shift, item) = (work.span, work.shift, &work.item);
+        if body.len() > MAX_BYTES {
+            self.hand(span, None, out);
+            return true;
+        }
+        let (path, has_setup) = (item.media.path.clone(), item.setup.is_some());
+        if let Some(setup) = self.missing_setup().cloned() {
+            self.setup = Some((setup, body.to_vec()));
+            if let Some(work) = &mut self.work {
+                work.attempt = work.attempt.onward(now);
+            }
+            return true;
+        }
+        let piece = Piece {
+            format,
+            start: span.0,
+            end: span.1,
+            shift,
+        };
+        let setup = self.setup.as_ref().filter(|_| has_setup);
+        let setup = setup.map_or(&[][..], |(_, bytes)| bytes);
+        let read = piece.read(&path, setup, body);
+        if read.is_err()
+            && let Some(work) = &mut self.work
+            && work
+                .attempt
+                .failed(Failure::Damaged, Time::ZERO, now)
+                .is_ok()
+        {
+            self.setup = None;
+            return true;
+        }
+        self.hand(span, read.ok(), out);
+        true
+    }
+
+    fn cancel(&mut self, out: &mut Outbox) {
+        let reading = self.reading.take().and_then(|reading| reading.flight);
+        out.extend(reading.map(Command::Cancel));
+        self.drop_work(out);
     }
 
     fn drop_work(&mut self, out: &mut Outbox) {
@@ -245,8 +415,7 @@ impl Subtitles {
     }
 
     /// When this wants to do something.
-    pub fn due(&self) -> Option<Duration> {
-        let source = self.tracks.get(self.chosen?)?.source.as_ref()?;
+    fn due(&self, source: &Source) -> Option<Duration> {
         let reading = match &self.reading {
             Some(reading) => reading.due(),
             None => source.media.due(),
@@ -256,10 +425,7 @@ impl Subtitles {
     }
 
     /// Ask for what is missing.
-    pub fn request(&mut self, scene: &Scene<'_>, out: &mut Outbox, now: Duration) {
-        let Some(source) = chosen(&mut self.tracks, self.chosen) else {
-            return;
-        };
+    fn request(&mut self, source: &mut Source, scene: &Scene<'_>, out: &mut Outbox, now: Duration) {
         source.follow(scene.picture, false);
         if let Some(playlist) = source.media.playlist() {
             let (path, _) = playlist.request(true, now);
@@ -271,16 +437,23 @@ impl Subtitles {
                     out.fetch(reading, from, Purpose::Playlist, None);
                 }
             }
+            // A move keeps the old list for alignment. Its URLs still lead to the old server.
+            if !source.media.is_read() {
+                return;
+            }
         }
-        while self.proceed(scene, out, now) {}
+        while self.proceed(source, scene, out, now) {}
     }
 
     /// Ask for the next stretch. True if there is nothing to ask for, because this
     /// one has to stay empty.
-    fn proceed(&mut self, scene: &Scene<'_>, out: &mut Outbox, now: Duration) -> bool {
-        let Some(source) = chosen(&mut self.tracks, self.chosen) else {
-            return false;
-        };
+    fn proceed(
+        &mut self,
+        source: &Source,
+        scene: &Scene<'_>,
+        out: &mut Outbox,
+        now: Duration,
+    ) -> bool {
         let wanted = wanted(source, &self.given, scene, self.delay);
         // Someone who jumps away does not wait for what was here.
         let useful = |work: &Work| {
@@ -340,116 +513,26 @@ impl Subtitles {
         if self.given.len() > STRETCHES {
             self.given.remove(0);
         }
-        out.push(Command::Cues { from, until, cues });
-    }
-
-    /// Take in what arrived. False if this did not ask for it.
-    pub fn received(
-        &mut self,
-        id: RequestId,
-        body: &[u8],
-        address: &str,
-        picture: Option<&Rendition>,
-        out: &mut Outbox,
-        now: Duration,
-    ) -> bool {
-        let mine = |attempt: &Attempt| attempt.flight == Some(id);
-        if let Some(mut reading) = self.reading.take_if(|reading| mine(reading)) {
-            let Some(source) = chosen(&mut self.tracks, self.chosen) else {
-                return true;
-            };
-            let joins = !source.media.is_read();
-            let text = String::from_utf8_lossy(body);
-            let playlist = source.media.playlist_mut();
-            let read = playlist.map(|list| list.accept(&text, address, now));
-            if let Some(Ok(true)) = read {
-                if let Some(picture) = picture.filter(|_| joins) {
-                    source.follow(picture, true);
-                }
-            } else if reading.failed(Failure::Damaged, Time::ZERO, now).is_ok() {
-                self.reading = Some(reading);
-            } else {
-                self.refuse(out, now);
-            }
-            return true;
-        }
-        let Some(work) = self.work.as_mut().filter(|work| mine(&work.attempt)) else {
-            return false;
-        };
-        let (span, shift, item) = (work.span, work.shift, &work.item);
-        if body.len() > MAX_BYTES {
-            self.hand(span, None, out);
-            return true;
-        }
-        let (path, has_setup) = (item.media.path.clone(), item.setup.is_some());
-        if let Some(setup) = self.missing_setup().cloned() {
-            self.setup = Some((setup, body.to_vec()));
-            if let Some(work) = &mut self.work {
-                work.attempt = work.attempt.onward(now);
-            }
-            return true;
-        }
-        let format = chosen(&mut self.tracks, self.chosen).map(|source| source.format);
-        let Some(format) = format else {
-            return true;
-        };
-        let piece = Piece {
-            format,
-            start: span.0,
-            end: span.1,
-            shift,
-        };
-        let setup = self.setup.as_ref().filter(|_| has_setup);
-        let setup = setup.map_or(&[][..], |(_, bytes)| bytes);
-        let read = piece.read(&path, setup, body);
-        if read.is_err()
-            && let Some(work) = &mut self.work
-            && work
-                .attempt
-                .failed(Failure::Damaged, Time::ZERO, now)
-                .is_ok()
-        {
-            self.setup = None;
-            return true;
-        }
-        self.hand(span, read.ok(), out);
-        true
-    }
-
-    /// Try again, or do without. False if this did not ask for it.
-    pub fn failed(
-        &mut self,
-        id: RequestId,
-        failure: Failure,
-        out: &mut Outbox,
-        now: Duration,
-    ) -> bool {
-        let mine = |attempt: &Attempt| attempt.flight == Some(id);
-        if let Some(reading) = self.reading.as_mut().filter(|reading| mine(reading)) {
-            if reading.failed(failure, Time::ZERO, now).is_err() {
-                self.refuse(out, now);
-            }
-            return true;
-        }
-        let Some(work) = self.work.as_mut().filter(|work| mine(&work.attempt)) else {
-            return false;
-        };
-        if work.attempt.failed(failure, Time::ZERO, now).is_err() {
-            let span = work.span;
-            self.hand(span, None, out);
-        }
-        true
+        out.push(Command::Cues {
+            second: self.second,
+            from,
+            until,
+            cues,
+        });
     }
 
     /// The playlist cannot be read. Without a first one there is nothing to show.
-    fn refuse(&mut self, out: &mut Outbox, now: Duration) {
+    fn refuse(&mut self, source: &Source, out: &mut Outbox, now: Duration) {
         self.reading = Some(Attempt::new(now + PAUSE));
-        let source = chosen(&mut self.tracks, self.chosen);
-        let read = source.is_some_and(|source| source.media.is_read());
-        if !read {
+        if !source.media.is_read() {
             let (from, until) = (Time::ZERO, Time::MAX);
             let cues = None;
-            out.push(Command::Cues { from, until, cues });
+            out.push(Command::Cues {
+                second: self.second,
+                from,
+                until,
+                cues,
+            });
         }
     }
 }

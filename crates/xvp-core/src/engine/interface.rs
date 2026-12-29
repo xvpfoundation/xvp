@@ -404,6 +404,13 @@ pub enum Event<'a> {
         /// Show them this much later than the picture.
         delay: Time,
     },
+    /// Choose a second subtitle track on the same timeline.
+    SecondSubtitle {
+        /// Position in the announced ones.
+        track: Option<usize>,
+        /// Show this language this much later than the picture.
+        delay: Time,
+    },
     /// The answer to [`Command::Inspect`], one for each format in its order.
     Inspected(&'a [bool]),
     /// Something that the engine reads arrived.
@@ -523,6 +530,8 @@ pub enum Command {
     /// because the next stretch can repeat a cue. Keep the newest
     /// [`STRETCHES`] of the same choice.
     Cues {
+        /// Whether these are for the second language.
+        second: bool,
         /// Where the stretch starts.
         from: Time,
         /// Where it ends.

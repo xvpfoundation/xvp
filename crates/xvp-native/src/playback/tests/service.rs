@@ -164,7 +164,9 @@ impl Service {
         if self.texts {
             group += ",SUBTITLES=\"t\"";
             text += "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"t\",NAME=\"English\",\
-                     LANGUAGE=\"en\",URI=\"t0.m3u8\"\n";
+                     LANGUAGE=\"en\",URI=\"t0.m3u8\"\n\
+                     #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"t\",NAME=\"Deutsch\",\
+                     LANGUAGE=\"de\",URI=\"t1.m3u8\"\n";
         }
         if self.captions {
             group += ",CLOSED-CAPTIONS=\"c\"";
@@ -312,6 +314,19 @@ impl Service {
 
     /// The media of one address, or none if it does not exist yet.
     fn media(&self, name: &str, file: &str, now: Duration) -> Option<Vec<u8>> {
+        if name.starts_with('t') {
+            let number = file.split('.').next()?.parse().ok()?;
+            let (done, _) = self.done(now);
+            let start = self.clock(number);
+            // The clock of the text starts with the segment.
+            let ticks = start * 90;
+            let line = if name == "t1" { "Zeile" } else { "Line" };
+            let text = format!(
+                "WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:{ticks},LOCAL:00:00:00.000\n\n\
+                 00:00:00.500 --> 00:00:01.500\n{line} {number}\n"
+            );
+            return (number < done).then(|| text.into_bytes());
+        }
         let at = name[1..].parse().ok()?;
         let shape = match &name[..1] {
             "a" => Self::voice(at),
@@ -338,15 +353,6 @@ impl Service {
         let part = names.next().and_then(|part| part.parse::<i64>().ok());
         let (done, parts) = self.done(now);
         let start = self.clock(number);
-        if name.starts_with('t') {
-            // The clock of the text starts with the segment.
-            let ticks = start * 90;
-            let text = format!(
-                "WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:{ticks},LOCAL:00:00:00.000\n\n\
-                 00:00:00.500 --> 00:00:01.500\nLine {number}\n"
-            );
-            return (number < done).then(|| text.into_bytes());
-        }
         let bytes = if let Some(part) = part {
             if number > done || (number == done && part as u64 >= parts) {
                 return None;

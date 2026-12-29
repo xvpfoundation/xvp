@@ -200,7 +200,9 @@ impl Host<'_> {
                 assert!(Time::ZERO <= start && start <= end, "{start:?} {end:?}");
                 assert!(distance >= Time::ZERO);
             }
-            Command::Cues { from, until, cues } => {
+            Command::Cues {
+                from, until, cues, ..
+            } => {
                 assert!(from <= until);
                 for cue in cues.into_iter().flatten() {
                     assert!(cue.start.is_finite() && cue.start < cue.end);

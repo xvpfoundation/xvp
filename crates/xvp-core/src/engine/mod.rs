@@ -597,7 +597,10 @@ impl Engine {
                 }
             }
             Event::Subtitle { track, delay } => {
-                self.subtitles.choose(track, delay, &mut self.outbox);
+                self.subtitles.choose(0, track, delay, &mut self.outbox);
+            }
+            Event::SecondSubtitle { track, delay } => {
+                self.subtitles.choose(1, track, delay, &mut self.outbox);
             }
             Event::Inspected(answers) => self.inspected(answers, now)?,
             Event::Body { id, body, address } => self.received(id, body, address, now)?,
