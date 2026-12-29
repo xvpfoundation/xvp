@@ -46,6 +46,8 @@ Inside it, `<source src type height>` gives several places or sizes, and `<track
 
 Subtitles and chapters that are inside a file or a stream need no element. Of those subtitles, only the ones that everybody should read are on from the start, such as the words of an alien. The key `C` leaves them on when it turns the others off. The menu can hide them, too, until the next title.
 
+Choose a text subtitle, then **Second language** to read two at once. The second appears above the first, a little smaller. A stream can play one of its tracks with a separate file. The key `C` switches both together. When reading aloud is on, a screen reader reads only the first language.
+
 ### When it loads
 
 With `preload="metadata"`, the default, the title opens as soon as the player comes near the window. Then it has a first picture and a duration. If there is a `poster`, or if the visitor saves data, it waits for the first press, and only the engine loads as soon as someone reaches for the player. `auto` opens the title in every case, and `none` in no case before the first press.

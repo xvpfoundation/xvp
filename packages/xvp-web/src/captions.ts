@@ -14,6 +14,7 @@ export class Captions {
   readonly overlay = document.createElement('div')
   private announcements?: HTMLDivElement
   private external?: CaptionTimeline
+  private language?: string
   private disc?: DiscPictures
   private embedded?: CaptionTimeline
   private bitmaps?: BitmapCaptions
@@ -148,8 +149,12 @@ export class Captions {
   get second() {
     return this.other?.selected ?? null
   }
+  get canLoadSecond() {
+    if (this.disc) return false
+    return this.track ? !this.external && !bitmapCodec(this.track.codec) : !!this.external
+  }
   get availableSecond() {
-    if (!this.track || this.menu() || this.disc || this.external) return []
+    if (!this.canLoadSecond || (this.track && this.menu())) return []
     return this.tracks.filter((track) => track.index !== this.selected && !bitmapCodec(track.codec))
   }
   get subtitleError() {
@@ -157,18 +162,30 @@ export class Captions {
   }
 
   selectSecond(index: number | null, position: number) {
-    if (index === this.second) return
     if (index === null) {
-      this.other?.reset()
-      this.other = undefined
-    } else {
-      if (!this.availableSecond.some((track) => track.index === index))
-        throw new RangeError('Choose a different text track from this film.')
-      // Each track owns its reader, buffered cues and cancellation on a seek.
-      this.other ??= new Captions(this.files, this.wake)
-      this.other.offset = this.offset
-      this.other.select(index, position)
+      if (this.other) this.replaceSecond()
+      return
     }
+    if (index === this.second) return
+    if (!this.availableSecond.some((track) => track.index === index))
+      throw new RangeError('Choose a different text track from this film.')
+    const next = new Captions(this.files, this.wake, this.menu)
+    next.offset = this.offset
+    next.select(index, position)
+    this.replaceSecond(next)
+  }
+
+  loadSecond(document: string, language?: string) {
+    if (!this.canLoadSecond) throw new RangeError('Choose a text subtitle first.')
+    const next = new Captions(this.files, this.wake)
+    next.offset = this.offset
+    next.load(document, language)
+    this.replaceSecond(next)
+  }
+
+  private replaceSecond(next?: Captions) {
+    this.other?.reset()
+    this.other = next
     this.dirty = true
     this.wake()
   }
@@ -180,7 +197,7 @@ export class Captions {
     return this.menu()?.tracks ?? this.files.media?.subtitles ?? []
   }
 
-  load(text: string | Uint8Array | null) {
+  load(text: string | Uint8Array | null, language?: string) {
     let next: CaptionTimeline | undefined
     let disc: DiscPictures | undefined
     if (text instanceof Uint8Array) {
@@ -197,10 +214,11 @@ export class Captions {
           'XVP cannot read this as SRT, WebVTT, ASS, TTML or another subtitle format.',
         )
     }
-    if (text !== null) this.selectSecond(null, 0)
+    if (text !== null || !this.track) this.selectSecond(null, 0)
     this.external?.free()
     this.disc?.close()
     this.external = next
+    this.language = captionLanguage(language)
     this.disc = disc
     this.dirty = true
     this.wake()
@@ -209,7 +227,11 @@ export class Captions {
   delay(seconds: number, position: number) {
     if (!Number.isFinite(seconds) || Math.abs(seconds) > 600)
       throw new RangeError('Subtitle delay must be within ten minutes.')
-    if (this.other) this.other.offset = seconds
+    if (this.other) {
+      this.other.offset = seconds
+      this.other.reader?.delay(seconds)
+      this.other.dirty = true
+    }
     this.offset = seconds
     this.reader?.delay(seconds)
     this.dirty = true
@@ -220,7 +242,13 @@ export class Captions {
   select(index: number | null, position: number) {
     const track = this.tracks.find((t) => t.index === index)
     if (index !== null && !track) throw new RangeError('Unknown subtitle track.')
-    if (index === null || index === this.second) this.selectSecond(null, position)
+    if (
+      index === null ||
+      index === this.second ||
+      this.external ||
+      (track && bitmapCodec(track.codec))
+    )
+      this.selectSecond(null, position)
     if (this.track !== track) this.fonts.clear()
     this.track = track
     this.restart(position)
@@ -418,7 +446,7 @@ export class Captions {
     const aliases = new Map<CaptionCue, string>()
     for (const timeline of [selected, this.external]) {
       if (!timeline) continue
-      const language = timeline === selected ? captionLanguage(this.track?.language) : undefined
+      const language = timeline === selected ? captionLanguage(this.track?.language) : this.language
       const count = timeline.count()
       for (let i = 0; i < count; i++) {
         const [start, end, x, y, anchorX, anchorY, size, align, direction, index, lines, scroll] =
@@ -429,7 +457,9 @@ export class Captions {
         const family = style ? timeline.family(i) : undefined
         const alias = timeline === selected ? this.fonts.family(family) : undefined
         const cue: CaptionCue = {
-          ...(secondary && { secondary: true }),
+          ...((secondary || (timeline === this.external && this.track && !this.bitmaps)) && {
+            secondary: true,
+          }),
           start: start! + this.offset,
           end: end! + this.offset,
           text,

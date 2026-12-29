@@ -1183,12 +1183,20 @@ export interface PlayerSubtitles {
   readonly list: readonly SubtitleTrack[]
   /** Selected file track or adaptive text rendition. Null when switched off. */
   readonly selected: number | null
-  /** Other embedded text tracks that can play with the current one. */
+  /** Whether a second text document can play with this selection. */
+  readonly canLoadSecond: boolean
+  /** Text tracks that can play with the current subtitle. */
   readonly availableSecond: readonly SubtitleTrack[]
-  /** Index of the second embedded language, or null when off. */
+  /** Index of the second track, or null for a document or when off. */
   readonly second: number | null
-  /** Select a different embedded text track from availableSecond. Null removes it. */
+  /** Select a track from availableSecond. Null clears any second language. */
   selectSecond(index: number | null): void
+  /** Supply a second text document. The same limits and encoding rules apply as for load(). */
+  loadSecond(
+    document: string | ArrayBuffer | Uint8Array,
+    encoding?: string,
+    language?: string,
+  ): void
   /** The track that suits a viewer of these languages best, such as `navigator.languages`.
    * With `forced`, it is one for everybody, such as the words of an alien, in the language of
    * the sound. Undefined if none suits. This selects nothing. */
@@ -1204,9 +1212,13 @@ export interface PlayerSubtitles {
    * media-time TTML, MicroDVD, SubViewer, SAMI, Scenarist (SCC), MPL2, VPlayer,
    * JacoSub, MPSub, AQTitle, RealText, SBV and similar. Null clears it. Text bytes
    * are decoded by their byte order mark, as UTF-8, or else in the code page
-   * of the browser language. Name an encoding to override that.
+   * of the supplied language or the browser language. Name an encoding to override that.
    */
-  load(document: string | ArrayBuffer | Uint8Array | null, encoding?: string): void
+  load(
+    document: string | ArrayBuffer | Uint8Array | null,
+    encoding?: string,
+    language?: string,
+  ): void
   /** Show subtitles later, or earlier with a negative number, by up to 600 seconds. A new source
    * starts at zero. Throws a `RangeError` beyond that. */
   setDelay(seconds: number): void

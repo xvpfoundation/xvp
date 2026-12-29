@@ -1088,6 +1088,31 @@ test('a paused return in the active tab needs no focus change', async ({ page, b
   }
 })
 
+test('a second language stays above the first in the floating window', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(await windowless(page, browserName), 'This browser has no floating window.')
+  await float(page, true)
+  await ask(page, ({ player }) => {
+    const { subtitles } = player
+    window.lines = {}
+    const draw = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
+      if (text === 'One' || text === 'Eins')
+        window.lines[text] = { y, width: this.measureText('M').width }
+      draw.call(this, text, x, y, ...rest)
+    }
+    subtitles.select(null)
+    subtitles.load('WEBVTT\n\n00:00.000 --> 00:59.000\nOne')
+    subtitles.loadSecond('WEBVTT\n\n00:00.000 --> 00:59.000\nEins')
+  })
+  await expect.poll(() => page.evaluate(() => Object.keys(window.lines).length)).toBe(2)
+  const { One, Eins } = await page.evaluate(() => window.lines)
+  expect(Eins.y).toBeLessThan(One.y)
+  expect(Eins.width).toBeLessThan(One.width)
+})
+
 test('a paused floating window shows and clears disc subtitles', async ({ page, browserName }) => {
   test.skip(await windowless(page, browserName), 'This browser has no floating window.')
   await float(page, true)

@@ -184,6 +184,7 @@ export function renderCues(
     // The persistent text is the only accessible copy while announcing.
     // Replacing a styled box must not remove and add a still-active phrase.
     for (const child of fragment.children) {
+      if (child.hasAttribute('aria-hidden')) continue
       child.setAttribute('aria-hidden', 'true')
       child.setAttribute('data-xvp-visual', '')
     }

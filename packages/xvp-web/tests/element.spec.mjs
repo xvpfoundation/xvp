@@ -1104,6 +1104,85 @@ test('a song without a press waits for one', async ({ page }) => {
   await expect.poll(() => ask(page, (player) => player.currentTime)).toBeGreaterThan(0.3)
 })
 
+test('a stream and a file share two lines each in either order', async ({ page }) => {
+  serveStream()
+  const german = 'Sie schlafen\nund träumen'
+  const english = 'They sleep, and\nthey dream'
+  host.routes.set('/de.vtt', (_, res) =>
+    res
+      .writeHead(200, { 'Content-Type': 'text/vtt' })
+      .end('WEBVTT\n\n00:04.000 --> 00:07.000\n' + german),
+  )
+  await place(
+    page,
+    '<xvp-player preload="auto" start="5" src="' +
+      host.url +
+      '/master.m3u8">' +
+      '<track kind="subtitles" srclang="de" label="Deutsch" src="' +
+      host.url +
+      '/de.vtt"/>' +
+      '</xvp-player>',
+  )
+  await expect.poll(() => state(page)).toBe('paused')
+  const cc = page.locator('#cc')
+  const pick = async (name, second = false) => {
+    await cc.click()
+    if (second) {
+      await page.getByRole('menuitem', { name: /^Second language/ }).click()
+      await expect(page.getByRole('menuitemradio')).toHaveCount(2)
+    }
+    await page.getByRole('menuitemradio', { name, exact: true }).click()
+    await page.keyboard.press('Escape')
+  }
+  const cues = () =>
+    ask(page, ({ player }) =>
+      player.playback.activeCues.map((cue) => [cue.text, Boolean(cue.secondary)]),
+    )
+  await pick('English')
+  await expect.poll(cues).toEqual([[english, false]])
+  await pick('Deutsch', true)
+  const both = [
+    [english, false],
+    [german, true],
+  ]
+  await expect.poll(cues).toEqual(both)
+  const overlay = page.locator('[data-xvp-captions]')
+  const lines = await overlay.locator('span').evaluateAll((spans) =>
+    spans.map((span) => ({
+      ...span.getBoundingClientRect().toJSON(),
+      size: parseFloat(getComputedStyle(span).fontSize),
+    })),
+  )
+  expect(lines[1].bottom).toBeLessThanOrEqual(lines[0].top)
+  expect(lines[1].size).toBeLessThan(lines[0].size)
+  await cc.click()
+  await page.getByRole('menuitemcheckbox', { name: 'Read by screen readers' }).click()
+  await page.keyboard.press('Escape')
+  const speech = overlay.locator('[data-xvp-announcements]')
+  await expect(speech).toHaveText(english)
+  await cc.press('Control+c')
+  await expect.poll(cues).toEqual(both)
+  await cc.press('c')
+  await expect.poll(cues).toEqual([])
+  await cc.press('c')
+  await expect.poll(cues).toEqual(both)
+  await pick('Deutsch')
+  await expect.poll(cues).toEqual([[german, false]])
+  await pick('English', true)
+  await expect.poll(cues).toEqual([
+    [german, false],
+    [english, true],
+  ])
+  await expect(speech).toHaveText(german)
+  await cc.press('c')
+  await expect.poll(cues).toEqual([])
+  await cc.press('c')
+  await expect.poll(cues).toEqual([
+    [german, false],
+    [english, true],
+  ])
+})
+
 test('the words of an alien are on from the start, and others once the viewer wants them', async ({
   page,
 }) => {

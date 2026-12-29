@@ -80,7 +80,8 @@ export class Subtitles {
   private chosen?: Choice | null
   /** The ones to turn back on. */
   private last?: Choice
-  private lastSecond: number | null = null
+  private second?: Choice
+  private lastSecond?: Choice
   /** What the viewer decided for this and the next titles: a language, or only the ones for
    * everybody. */
   wish?: string | null
@@ -141,7 +142,7 @@ export class Subtitles {
     this.asked++
     this.files = [...files]
     this.chosen = this.last = undefined
-    this.lastSecond = null
+    this.second = this.lastSecond = undefined
     this.delay = 0
   }
   /** The title is open. Show what the page or the viewer wants. */
@@ -151,7 +152,7 @@ export class Subtitles {
     if (chosen === null) return void this.select(undefined)
     // The same title in another size goes on with the same subtitles.
     const same = list.find(({ index, file }) => index === chosen?.index && file === chosen?.file)
-    if (chosen && same) return void this.select(same)
+    if (chosen && same) return void this.select(same, this.second)
     const choice =
       (wish && this.suited([wish])) ||
       (wish !== null && list.find(({ file }) => file?.default)) ||
@@ -161,20 +162,19 @@ export class Subtitles {
 
   /** Turn them off, or the last ones back on. The ones for everybody stay. */
   async toggle() {
-    const { list, last } = this
-    const subtitles = this.media.player?.subtitles
+    const { list, last, lastSecond } = this
     const always = this.track(navigator.languages, true)
     if (this.on) {
-      this.lastSecond = subtitles?.second ?? null
-      subtitles?.selectSecond(null)
+      this.lastSecond = this.second
       return this.choose(always?.index === this.current?.index ? undefined : always)
     }
     const same = list.find(({ index, file }) => last && index === last.index && file === last.file)
     const other = list.find(({ forced }) => !forced)
-    await this.choose(same ?? this.suited(navigator.languages) ?? other ?? always ?? list[0])
-    if (subtitles?.availableSecond.some(({ index }) => index === this.lastSecond))
-      subtitles.selectSecond(this.lastSecond)
-    this.lastSecond = null
+    this.lastSecond = undefined
+    return this.choose(
+      same ?? this.suited(navigator.languages) ?? other ?? always ?? list[0],
+      lastSecond,
+    )
   }
   /** The first of these languages that there is, in the source or in a file beside it. */
   private suited(languages: readonly string[]) {
@@ -187,12 +187,12 @@ export class Subtitles {
     const track = ready ? player!.subtitles.preferred(languages, forced) : undefined
     return track && this.list.find(({ index }) => index === track.index)
   }
-  private async choose(choice: Choice | undefined) {
+  private async choose(choice: Choice | undefined, second?: Choice) {
     this.wish = choice && !choice.forced ? choice.language || undefined : null
-    await this.select(choice)
+    await this.select(choice, second)
   }
 
-  private async select(choice: Choice | undefined) {
+  private async select(choice: Choice | undefined, second?: Choice) {
     this.reading?.abort()
     const asked = ++this.asked
     const { player, ready } = this.media
@@ -206,13 +206,20 @@ export class Subtitles {
       if (choice?.file) {
         const text = await this.read(choice.file)
         if (asked !== this.asked) return
-        subtitles.load(text)
+        subtitles.load(text, undefined, choice.language || undefined)
         subtitles.select(null)
       } else {
         subtitles.load(null)
+        subtitles.selectSecond(null)
         subtitles.select(choice?.index ?? null)
       }
       this.chosen = choice ?? null
+      this.second = undefined
+      if (
+        second &&
+        this.secondChoices().some((one) => one.index === second.index && one.file === second.file)
+      )
+        return this.chooseSecond(second)
     } catch {
       if (asked !== this.asked) return
       this.files = this.files.filter((file) => file !== choice?.file)
@@ -283,26 +290,59 @@ export class Subtitles {
     this.changed()
   }
 
-  private secondLanguage(): Row[] {
+  private secondChoices() {
     const subtitles = this.media.ready && this.media.player?.subtitles
-    if (!subtitles || !subtitles.availableSecond.length) return []
-    const available = subtitles.availableSecond
-    const choices = this.list.filter((one) => available.some(({ index }) => index === one.index))
+    if (!subtitles || !subtitles.canLoadSecond) return []
+    const { availableSecond } = subtitles
+    const source = this.current?.file?.source
+    return this.list.filter(({ index, file }) => {
+      if (!file) return availableSecond.some((track) => track.index === index)
+      const other = file.source
+      if (
+        other === source ||
+        (address(other) && address(source) && String(other) === String(source))
+      )
+        return false
+      return !/\.sup(?:[?#]|$)/i.test(other instanceof File ? other.name : String(other))
+    })
+  }
+
+  private async chooseSecond(choice?: Choice) {
+    this.reading?.abort()
+    const asked = ++this.asked
+    const subtitles = this.media.player?.subtitles
+    if (!subtitles) return
+    try {
+      if (choice?.file) {
+        const text = await this.read(choice.file)
+        if (asked !== this.asked) return
+        subtitles.loadSecond(text, undefined, choice.language || undefined)
+      } else subtitles.selectSecond(choice?.index ?? null)
+      this.second = choice
+    } catch {
+      if (asked !== this.asked) return
+      this.tell(this.words().say('unreadable'))
+    }
+    this.changed()
+  }
+
+  private secondLanguage(): Row[] {
+    const choices = this.secondChoices()
+    if (!choices.length) return []
     const off = this.words().say('off')
-    const selected = choices.find((one) => one.index === subtitles.second)
-    const row = (label: string, index: number | null): Row => ({
-      label,
-      checked: subtitles.second === index,
-      run: () => {
-        subtitles.selectSecond(index)
-        this.changed()
-      },
+    const selected = choices.find(
+      (one) => one.index === this.second?.index && one.file === this.second?.file,
+    )
+    const row = (choice?: Choice): Row => ({
+      label: choice?.label ?? off,
+      checked: choice === selected,
+      run: () => void this.chooseSecond(choice),
     })
     return [
       {
         label: this.words().say('secondLanguage'),
         value: selected?.label ?? off,
-        items: () => [row(off, null), ...choices.map((one) => row(one.label, one.index!))],
+        items: () => [row(), ...choices.map(row)],
       },
     ]
   }

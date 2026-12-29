@@ -67,7 +67,8 @@ export class PaintedCaptions {
       if (!cue.text.trim()) continue
       const { appearance: own } = cue
       const whole = cue.runs?.find(({ start, end }) => !start && end >= cue.text.length)
-      const step = Math.max(size * 0.7, own ? own.size * height : size) * 1.3
+      const step =
+        (cue.secondary ? size * 0.85 : Math.max(size * 0.7, own ? own.size * height : size)) * 1.3
       const font = [
         (own ?? whole)?.italic && 'italic',
         (own ?? whole)?.bold && 'bold',
@@ -79,7 +80,9 @@ export class PaintedCaptions {
       const lines = cue.text.split('\n').flatMap((line) => wrap(ctx, line, room))
       const wide = Math.max(...lines.map((line) => ctx.measureText(line).width)) + step * 0.5
       // Subtitles that share a place stand below one another.
-      const key = [cue.x, cue.y, cue.anchorX, cue.anchorY, cue.line, cue.region?.index].join()
+      const key = cue.secondary
+        ? 'secondary'
+        : [cue.x, cue.y, cue.anchorX, cue.anchorY, cue.line, cue.region?.index].join()
       const block = places.get(key)
       if (block) {
         block.lines.push(...lines)
@@ -101,11 +104,16 @@ export class PaintedCaptions {
     if (!blocks.length) return
     this.empty = false
     // Dialogue comes first. The others make room for it.
-    blocks.sort((a, b) => Number(a.cue.x !== undefined) - Number(b.cue.x !== undefined))
+    const order = ({ cue }: Block) => (cue.secondary ? 1 : cue.x === undefined ? 0 : 2)
+    blocks.sort((a, b) => order(a) - order(b))
+    let bottom = height * 0.94
     const rows = blocks.flatMap(({ cue, lines, step, width: w }) => {
       const h = lines.length * step
       const { x, y = 0, anchorX = 0, anchorY = 0, line } = cue
-      if (x === undefined) return [(width - w) / 2, height * 0.94 - h, w, h, 0]
+      if (x === undefined || cue.secondary) {
+        bottom -= h
+        return [(width - w) / 2, bottom, w, h, 0]
+      }
       const left = x * width - anchorX * w
       if (line === undefined) return [left, y * height - anchorY * h, w, h, 1]
       return [left, y * (height - h) + (line < 0 ? line + 1 : line) * step, w, h, 1]
