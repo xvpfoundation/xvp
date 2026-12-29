@@ -93,22 +93,79 @@ public struct XVPCue: Decodable, Sendable, Equatable {
   let decorations: [UInt16]?
   var colors: [UInt32?]?
 
+  struct Frame: Decodable, Equatable, Sendable {
+    struct Edge: Decodable, Equatable, Sendable {
+      let size: Double
+      let color: UInt32
+    }
+    struct Syllable: Decodable, Equatable, Sendable {
+      let start, end: Int
+      let progress: Double
+      let secondary: UInt32
+      let outline: Bool
+    }
+    let opacity, scaleX, scaleY, rotation, size: Double
+    let rgba: UInt32
+    let outline, shadow: Edge?
+    let karaoke: [Syllable]
+  }
+
+  let frame: Frame?
+  private let animated: Bool
+  private var events: Events?
+  private var index = 0
+
+  // The parsed script is immutable. A timeline may be sampled by both the view and PiP.
+  private final class Events: @unchecked Sendable, Equatable {
+    let pointer: OpaquePointer
+    init(_ pointer: OpaquePointer) { self.pointer = pointer }
+    deinit { xvp_apple_v1_events_close(pointer) }
+    static func == (lhs: Events, rhs: Events) -> Bool { lhs === rhs }
+  }
+
+  fileprivate func sample(at time: Double) -> Self {
+    guard let events else { return self }
+    return withExtendedLifetime(events) {
+      let value = xvp_apple_v1_events_sample(events.pointer, UInt(index), time)
+      return (try? decodePayload(Self.self, value)) ?? self
+    }
+  }
+
   /// Parse SRT, WebVTT, ASS or media-time TTML as accessible plain text. Older files that
   /// are not in UTF-8 work as well.
   @concurrent public static func parse(_ data: Data) async throws -> [Self] {
     try Task.checkCancellation()
     let data = data.inUTF8
     return try data.withUnsafeBytes { raw in
-      try decodePayload(
-        [Self].self,
-        xvp_apple_v1_captions(raw.bindMemory(to: UInt8.self).baseAddress, UInt(raw.count)))
+      let bytes = raw.bindMemory(to: UInt8.self).baseAddress
+      var cues = try decodePayload([Self].self, xvp_apple_v1_captions(bytes, UInt(raw.count)))
+      if cues.contains(where: \.animated),
+        let pointer = xvp_apple_v1_events_open(bytes, UInt(raw.count))
+      {
+        let events = Events(pointer)
+        for i in cues.indices where cues[i].animated {
+          cues[i].index = i
+          cues[i].events = events
+        }
+      }
+      return cues
     }
   }
 }
 
 extension XVPCue {
+  init(start: Double, end: Double, text: String, placement: Placement?, decorations: [UInt16]?) {
+    self.start = start
+    self.end = end
+    self.text = text
+    self.placement = placement
+    self.decorations = decorations
+    frame = nil
+    animated = false
+  }
+
   private enum CodingKeys: String, CodingKey {
-    case start, end, text, placement, decorations, colors
+    case start, end, text, placement, decorations, colors, animated, frame
   }
 
   public init(from decoder: Decoder) throws {
@@ -121,6 +178,8 @@ extension XVPCue {
     placement = place.map { Placement($0, beginsOnTheRight: text.beginsOnTheRight) }
     decorations = try fields.decodeIfPresent([UInt16].self, forKey: .decorations)
     colors = try fields.decodeIfPresent([UInt32?].self, forKey: .colors)
+    frame = try fields.decodeIfPresent(Frame.self, forKey: .frame)
+    animated = try fields.decodeIfPresent(Bool.self, forKey: .animated) ?? false
   }
 }
 
@@ -172,7 +231,7 @@ struct CaptionTimeline {
     var active: [XVPCue] = []
     for cue in cues[low...] {
       if cue.start > time || active.count == 8 { break }
-      if cue.end > time { active.append(cue) }
+      if cue.end > time { active.append(cue.sample(at: time)) }
     }
     return active
   }

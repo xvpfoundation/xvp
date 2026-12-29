@@ -101,6 +101,30 @@ import Testing
   }
 
   @Test(arguments: [PlaybackRoute.engine, .reader])
+  func twoPictureFilesKeepTheirOwnDelay(route: PlaybackRoute) async throws {
+    let player = try await open("sup", on: route)
+    defer { player.close() }
+    let theater = try Theater(player)
+    defer { theater.close() }
+    try await player.seek(to: 1)
+    try await Task.sleep(for: .milliseconds(200))
+    let plain = try await picture(of: player, "before the files")
+    player.selectedSubtitleTrack = try await player.addSubtitles(sidecar, label: "One")
+    let first = try await picture(of: player, "with one sign") { distance($0, plain) > 20 }
+    let other = try await player.addSubtitles(sidecar, label: "Two")
+    try #require(player.availableSecondarySubtitles.contains(other))
+    player.secondarySubtitleTrack = other
+    let both = try await picture(of: player, "with both signs") { distance($0, first) > 20 }
+    #expect(distance(both, plain) > distance(first, plain))
+    player.secondarySubtitleDelay = 2
+    _ = try await picture(of: player, "before the second sign") { distance($0, first) == 0 }
+    player.secondarySubtitleDelay = 0
+    _ = try await picture(of: player, "both visible again") { distance($0, both) == 0 }
+    player.secondarySubtitleTrack = nil
+    _ = try await picture(of: player, "after removing the second sign") { distance($0, first) == 0 }
+  }
+
+  @Test(arguments: [PlaybackRoute.engine, .reader])
   func aPausedPictureHasTheLastDelayHoweverFastItChanges(route: PlaybackRoute) async throws {
     let player = try await open("sup", on: route)
     defer { player.close() }

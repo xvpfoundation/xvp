@@ -4,6 +4,45 @@ import Testing
 @testable import XVP
 
 extension CodecTests {
+  @MainActor @Test func aKaraokeLineMovesAndFillsAsItPlays() async throws {
+    let source = #"""
+      [Script Info]
+      PlayResX: 600
+      PlayResY: 200
+      [Events]
+      Dialogue: 0,0:00:00.00,0:00:02.00,Default,,0,0,0,,{\an5\fs32\move(150,100,450,100)\1c&HFFFFFF&\2c&H0000FF&\kf200}MMMM
+      """#
+    let timeline = CaptionTimeline(try await XVPCue.parse(Data(source.utf8)))
+    func pixels(at time: Double) throws -> (white: Int, red: Int, x: Int) {
+      let overlay = CaptionOverlay(
+        cues: timeline.active(at: time), style: .init(), showsControls: false
+      )
+      .frame(width: 600, height: 200)
+      let image = try #require(ImageRenderer(content: overlay).cgImage)
+      let pixels = try #require(
+        CGContext(
+          data: nil, width: 600, height: 200, bitsPerComponent: 8, bytesPerRow: 2400,
+          space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+      pixels.draw(image, in: CGRect(x: 0, y: 0, width: 600, height: 200))
+      let bytes = try #require(pixels.data).assumingMemoryBound(to: UInt8.self)
+      var red = 0
+      var white = 0
+      var x = 0
+      for i in 0..<120000 where bytes[i * 4] > 160 {
+        if bytes[i * 4 + 1] > 128 { white += 1 } else { red += 1 }
+        x += i % 600
+      }
+      return (white, red, x / max(1, white + red))
+    }
+    let before = try pixels(at: 0.5)
+    let after = try pixels(at: 1.5)
+    #expect(before.red > before.white && before.white > 0)
+    #expect(after.white > after.red && after.red > 0)
+    #expect(after.x - before.x > 130)
+    #expect(try pixels(at: 0.5).white == before.white)
+  }
+
   @Test func legacyPlacement() throws {
     let json = #"{"x":0.1,"y":0.3,"anchorX":0.5,"anchorY":1}"#
     let point = try JSONDecoder().decode(XVPCue.Placement.self, from: Data(json.utf8))

@@ -342,8 +342,9 @@ struct CaptionOverlay: View {
   }
 
   var body: some View {
-    if !secondary && cues.contains(where: { $0.placement != nil }) {
-      PositionedCaptions(cues: cues, style: displayStyle, bottomInset: bottomInset)
+    if cues.contains(where: { $0.frame != nil || (!secondary && $0.placement != nil) }) {
+      PositionedCaptions(
+        cues: cues, style: displayStyle, bottomInset: bottomInset, secondary: secondary)
     } else {
       basic
     }

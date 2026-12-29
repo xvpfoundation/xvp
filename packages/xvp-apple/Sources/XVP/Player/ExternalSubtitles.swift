@@ -38,6 +38,15 @@ final class DiscSubtitles: @unchecked Sendable {
     self.codec = codec
   }
 
+  init?(first: DiscSubtitles?, second: DiscSubtitles, delay: Double) {
+    let pair = withExtendedLifetime((first, second)) {
+      xvp_apple_v1_sup_pair(first?.track, second.track, delay)
+    }
+    guard let pair else { return nil }
+    track = pair
+    codec = second.codec
+  }
+
   deinit { xvp_apple_v1_sup_close(track) }
 }
 

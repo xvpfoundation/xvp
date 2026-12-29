@@ -234,6 +234,10 @@ XVPOutput xvp_apple_v1_poll(uint64_t id);
 int32_t xvp_apple_v1_renew_bearer(uint64_t id, const uint8_t *token, uintptr_t size);
 void xvp_apple_v1_stop(uint64_t id);
 char *xvp_apple_v1_captions(const uint8_t *data, uintptr_t size);
+typedef struct XVPEvents XVPEvents;
+XVPEvents *xvp_apple_v1_events_open(const uint8_t *data, uintptr_t size);
+char *xvp_apple_v1_events_sample(const XVPEvents *events, uintptr_t index, double seconds);
+void xvp_apple_v1_events_close(XVPEvents *events);
 int32_t xvp_apple_v1_offline_retain(uint64_t budget, uintptr_t capacity, uint64_t incoming,
                                     const uint32_t *sizes, uintptr_t count);
 intptr_t xvp_apple_v1_queue_destination(intptr_t count, intptr_t current, int32_t direction,
@@ -473,6 +477,7 @@ void *xvp_apple_v1_player_sample(XVPPlayerCore *player, XVPLane lane);
 // An indexed Blu-ray subtitle file. The caller owns it until sup_close.
 typedef struct XVPSup XVPSup;
 XVPSup *xvp_apple_v1_sup_open(const uint8_t *bytes, uintptr_t size);
+XVPSup *xvp_apple_v1_sup_pair(const XVPSup *first, const XVPSup *second, double delay);
 int32_t xvp_apple_v1_sup_visible(const XVPSup *track, double seconds);
 void xvp_apple_v1_sup_close(XVPSup *track);
 

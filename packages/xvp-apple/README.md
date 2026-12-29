@@ -150,13 +150,15 @@ player.selectedSubtitleTrack = track
 
 For picture subtitles, pass the file bytes to `addSubtitles` or provide a URL in a `SubtitleFile`. XVP accepts Blu-ray `.sup` files up to 32 MiB and image-only IMSC documents with embedded PNGs up to 2 MiB. The engine and reader draw these pictures, including in Picture in Picture. The system player cannot draw them.
 
-For an external text file, `player.searchableCues` gives the selected track's entire timeline. For two languages, choose a primary track and assign another track from `player.availableSecondarySubtitles` to `player.secondarySubtitleTrack`. This list includes embedded text tracks in supported films and loaded text files. `PlayerView` draws the second language above the first. Custom views can read `player.secondaryCues`. Adjust `player.secondarySubtitleDelay` in seconds. A positive delay moves the second language later. Choosing that track as the primary one removes it from the second position. Set `player.secondarySubtitleTrack` to `nil` to keep just the primary language.
+For an external text file, `player.searchableCues` gives the selected track's entire timeline. For two languages, choose a primary track and assign another track from `player.availableSecondarySubtitles` to `player.secondarySubtitleTrack`. The engine supports embedded tracks, separate files, two subtitle playlists and two bitmap tracks. `PlayerView` draws the second language above the first. Custom views can read `player.secondaryCues`. Adjust `player.secondarySubtitleDelay` in seconds. A positive delay moves the second language later. Choosing that track as the primary one removes it from the second position. Set `player.secondarySubtitleTrack` to `nil` to keep just the primary language.
 
 The first subtitles follow the caption settings of the device: some viewers always want them, others only for a language that they do not speak. Set `options.subtitleLanguages` to decide it yourself.
 
-The engine lists closed captions in recordings as each service sends text. It also reads QuickTime CEA-608 tracks and DVB teletext subtitle pages. On HLS and DASH, a second language can use a caption service carried by the video or a separate text file. Only the primary language can load a subtitle playlist.
+The engine lists closed captions in recordings as each service sends text. It also reads QuickTime CEA-608 tracks and DVB teletext subtitle pages. On HLS and DASH, each language can use a caption service carried by the video or a separate subtitle rendition. Each playlist loads and retries independently.
 
-On a seek, the engine reuses caption history where possible. For an in-band service in a recording, it can read up to six seconds before an unfamiliar position, subject to the network read limit. If a caption started earlier and its commands are unavailable, it may reappear only at the next update.
+On a seek, the engine reuses caption history where possible. With a caption service selected in a recording, it reads missing picture packets to recover lines that stay visible until an erase. Jumping far ahead in a remote recording can require substantial extra reads. Live streams can recover only what remains in the buffer or the playlist.
+
+The engine samples ASS motion, fades, karaoke and leading style transforms on the media clock. Seeking or changing the delay also moves the effects. Picture in Picture uses plain text for readability. Complex drawing commands, 3D transforms and clipping require the styled software renderer.
 
 DVD, Blu-ray and DVB picture subtitles keep their own colors and placement. The player draws them on the film, so `subtitleStyle` does not change them. They appear in `snapshot()` and Picture in Picture.
 

@@ -691,6 +691,60 @@ fn captions(bytes: &[u8]) -> *mut c_char {
         .map_or(std::ptr::null_mut(), CString::into_raw)
 }
 
+/// Immutable source cues for sampling a sidecar at playback time.
+pub struct Events(Vec<xvp_core::captions::Cue>);
+
+/// # Safety
+/// The caller lends size bytes for this call and owns the returned events.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_events_open(data: *const u8, size: usize) -> *mut Events {
+    if data.is_null() || size > MAX_CAPTION_BYTES {
+        return std::ptr::null_mut();
+    }
+    // SAFETY: Swift lends this contiguous buffer during parsing.
+    let bytes = unsafe { std::slice::from_raw_parts(data, size) };
+    contain(|| {
+        let cues = xvp_core::captions::parse(std::str::from_utf8(bytes).ok()?)?;
+        Some(Box::into_raw(Box::new(Events(cues))))
+    })
+    .flatten()
+    .unwrap_or(std::ptr::null_mut())
+}
+
+/// # Safety
+/// The events live for the duration of this call. Free the result like a caption list.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_events_sample(
+    events: *const Events,
+    index: usize,
+    seconds: f64,
+) -> *mut c_char {
+    // SAFETY: The caller owns these immutable events while sampling.
+    let Some(events) = (unsafe { events.as_ref() }) else {
+        return std::ptr::null_mut();
+    };
+    contain(|| {
+        let cue = events.0.get(index)?;
+        let frame = crate::player::cue(&cue.sample(seconds));
+        json(frame).ok().map(CString::into_raw)
+    })
+    .flatten()
+    .unwrap_or(std::ptr::null_mut())
+}
+
+/// # Safety
+/// A single matching open gave the caller this pointer, now no longer in use.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_events_close(events: *mut Events) {
+    if !events.is_null() {
+        // SAFETY: Release the caller's sole ownership.
+        drop(unsafe { Box::from_raw(events) });
+    }
+}
+
 /// Replace the bounded queue before resuming the decoder. A worker that is
 /// still serving an earlier seek moves on to this one, so the newest position
 /// wins. An unseekable or finished worker returns zero so the host can use its

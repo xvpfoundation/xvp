@@ -267,7 +267,7 @@ public final class Player {
     }
   }
 
-  /// Text tracks in a film and loaded text files, excluding the primary track.
+  /// Subtitle tracks that can play alongside the primary track.
   public var availableSecondarySubtitles: [MediaTrack] {
     let selected = selectedSubtitleTrack?.id
     let film =
@@ -277,16 +277,16 @@ public final class Player {
         && opening?.source.url?.pathExtension.lowercased() != "m3u8")
     let embedded = tracks(of: .subtitles).filter {
       guard $0.id != selected else { return false }
-      if $0.isInsidePicture { return activeRoute == .engine }
+      if activeRoute == .engine { return film || $0.isInsidePicture }
       guard film else { return false }
-      if $0.codec == "dvb_teletext" || $0.codec == "eia_608" {
-        return activeRoute == .engine
-      }
       return ["subrip", "mov_text", "webvtt", "text", "ass", "ssa"].contains($0.codec)
     }
     return embedded
       + externalSubtitles.compactMap { track in
-        guard track.cues != nil, track.track.id != externalChoice else { return nil }
+        guard track.track.id != externalChoice else { return nil }
+        if track.pictures != nil && activeRoute != .engine && classic?.software == nil {
+          return nil
+        }
         return track.track
       }
   }
@@ -300,6 +300,7 @@ public final class Player {
       let wasEmbedded = secondaryChoice?.isExternal == false
       secondaryChoice = choice
       if wasEmbedded || choice?.isExternal == false { selectSecondSubtitle() }
+      loadExternalCues(second: true)
       showExternalCues()
       updateWindowText()
     }
@@ -476,6 +477,7 @@ public final class Player {
   private var externalChoice: MediaTrack.ID?
   private var externalCues: [XVPCue] = []
   @ObservationIgnored private var externalLoad: Task<Void, Never>?
+  @ObservationIgnored private var secondaryLoad: Task<Void, Never>?
   @ObservationIgnored private let hub = Broadcast<PlaybackEvent>()
 
   @ObservationIgnored private var routeNumber = UUID()
@@ -680,6 +682,7 @@ public final class Player {
     viewing = Viewing()
     needsSubtitles = true
     externalLoad?.cancel()
+    secondaryLoad?.cancel()
     externalSubtitles = []
     externalChoice = nil
     externalCues = []
@@ -1611,12 +1614,14 @@ public final class Player {
     }
   }
 
-  /// A tenth of a second, or less if the section ends before that.
   private var nextTick: Duration {
+    let moves =
+      externalCues.contains { $0.frame != nil } || secondExternalCues.contains { $0.frame != nil }
+    let interval = moves ? 1.0 / 30 : 0.1
     guard let end = repeatedSection?.upperBound, let route, route.actualRate > 0 else {
-      return .milliseconds(100)
+      return .seconds(interval)
     }
-    return .seconds(min(max((end - route.position) / route.actualRate, 0.001), 0.1))
+    return .seconds(min(max((end - route.position) / route.actualRate, 0.001), interval))
   }
 
   private func stayInSection() {
@@ -1646,13 +1651,13 @@ public final class Player {
   }
 
   /// Get the file that the viewer chose, unless it is here.
-  private func loadExternalCues() {
-    externalLoad?.cancel()
-    guard let external, external.document == nil, let file = external.file, let opening else {
-      return
-    }
-    let track = external.track
-    externalLoad = Task { [weak self] in
+  private func loadExternalCues(second: Bool = false) {
+    (second ? secondaryLoad : externalLoad)?.cancel()
+    guard let source = second ? secondary : external,
+      source.document == nil, let file = source.file, let opening
+    else { return }
+    let track = source.track
+    let task = Task { [weak self] in
       let found: Result<SubtitleDocument, PlaybackError>
       do throws(PlaybackError) {
         found = .success(try await file.read(for: opening.source))
@@ -1661,6 +1666,7 @@ public final class Player {
       }
       if !Task.isCancelled { self?.receive(found, for: track) }
     }
+    if second { secondaryLoad = task } else { externalLoad = task }
   }
 
   private func receive(_ found: Result<SubtitleDocument, PlaybackError>, for track: MediaTrack) {
@@ -1674,7 +1680,7 @@ public final class Player {
       }
       showExternalCues()
     case .failure(let error):
-      externalChoice = nil
+      if secondaryChoice == track.id { secondarySubtitleTrack = nil } else { externalChoice = nil }
       tell(.subtitlesFailed(track, error))
     }
     updateWindowText()
@@ -1757,13 +1763,20 @@ public final class Player {
     let bitmap = ["hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle"]
     let text = track.map { !bitmap.contains($0.codec) } ?? false
     let small = pictureInPicture.isActive
-    guard external?.pictures != nil || (small && (text || secondaryChoice != nil)) else {
+    guard
+      external?.pictures != nil || secondary?.pictures != nil
+        || (small && (text || secondaryChoice != nil))
+    else {
       setWindowText(nil)
       return
     }
     var lines = windowStyle
     lines.pictures = external?.pictures
-    lines.primary = external?.timeline
+    if let second = secondary?.pictures {
+      lines.pictures = DiscSubtitles(
+        first: lines.pictures, second: second, delay: secondarySubtitleDelay - subtitleDelay)
+    }
+    lines.primary = small ? external?.timeline : nil
     lines.delay = subtitleDelay
     lines.secondary = small ? secondary?.timeline : nil
     lines.embeddedSecondary = small && secondaryChoice?.isExternal == false

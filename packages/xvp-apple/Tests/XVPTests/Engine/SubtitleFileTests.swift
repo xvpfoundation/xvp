@@ -90,6 +90,82 @@ import Testing
     try await checkBothServices()
   }
 
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["XVP_CEA"] != nil))
+  func twoPlaylistsKeepTheirOwnTime() async throws {
+    let path = try #require(ProcessInfo.processInfo.environment["XVP_CEA"])
+    let master = """
+      #EXTM3U
+      #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="English",LANGUAGE="en",URI="one.m3u8"
+      #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="French",LANGUAGE="fr",URI="two.m3u8"
+      #EXT-X-STREAM-INF:BANDWIDTH=500000,CODECS="avc1.64001e,mp4a.40.2",SUBTITLES="s"
+      captions.m3u8
+      """
+    var files = ["master.m3u8": Data(master.utf8)]
+    for name in ["captions.m3u8", "captions0.ts", "captions1.ts", "captions2.ts"] {
+      files[name] = try Data(contentsOf: URL(filePath: path).appending(path: name))
+    }
+    for (name, word) in [("one", "Hello"), ("two", "Bonjour")] {
+      files["\(name).m3u8"] = Data(
+        "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n\(name).vtt\n#EXT-X-ENDLIST\n".utf8)
+      files["\(name).vtt"] = Data("WEBVTT\n\n00:00.000 --> 00:04.000\n\(word)\n".utf8)
+    }
+    let server = try await MediaServer(files)
+    defer { withExtendedLifetime(server) {} }
+    var options = PlaybackOptions()
+    options.route = .engine
+    try await player.open(server.url.appending(path: "master.m3u8"), options: options)
+    try #require(player.subtitleTracks.count == 2)
+    player.selectedSubtitleTrack = player.subtitleTracks[0]
+    let french = try #require(player.availableSecondarySubtitles.first)
+    player.secondarySubtitleTrack = french
+    player.secondarySubtitleDelay = 1
+    for at in [2.0, 0.5, 2.5] {
+      try await player.seek(to: at)
+      try await wait("two playlists at \(at)") {
+        self.player.cues.first?.text == "Hello"
+          && self.player.secondaryCues.first?.text == (at < 1 ? nil : "Bonjour")
+      }
+    }
+  }
+
+  @Test func embeddedKaraokeCanBeTheSecondLanguage() async throws {
+    let file = try #require(Bundle.module.url(forResource: "karaoke", withExtension: "mkv"))
+    var options = PlaybackOptions()
+    options.route = .engine
+    options.subtitleLanguages = []
+    try await player.open(file, options: options)
+    player.selectedSubtitleTrack = try await player.addSubtitles(Self.words, label: "English")
+    let track = try #require(player.availableSecondarySubtitles.first)
+    player.secondarySubtitleTrack = track
+    player.secondarySubtitleDelay = 0.25
+    for at in [0.75, 2.75, 1.25, 3.5, 0.5] {
+      try await player.seek(to: at)
+      try await wait("karaoke at \(at)") {
+        if at > 3.25 { return self.player.secondaryCues.isEmpty }
+        let beat = self.player.secondaryCues.first?.frame?.karaoke.first
+        return abs((beat?.progress ?? -1) - (at - 0.25) / 3) < 0.03
+      }
+      #expect(player.cues.first?.text == "Hello")
+    }
+  }
+
+  @Test func movingSubtitlesFollowASeek() async throws {
+    let script = #"""
+      [Script Info]
+      PlayResX: 400
+      PlayResY: 200
+      [Events]
+      Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\move(0,0,400,200)\fad(1000,0)\kf200}Line
+      """#
+    let timeline = CaptionTimeline(try await XVPCue.parse(Data(script.utf8)))
+    for at in [1.5, 2.5, 1.25] {
+      let word = try #require(timeline.active(at: at).first)
+      #expect(word.placement?.x == (at - 1) / 2)
+      #expect(word.frame?.opacity == min(1, at - 1))
+      #expect(word.frame?.karaoke.first?.progress == (at - 1) / 2)
+    }
+  }
+
   private func checkBothServices() async throws {
     let analog = try #require(player.subtitleTracks.first { $0.codec == "CC1" })
     let digital = try #require(player.subtitleTracks.first { $0.codec == "SERVICE1" })
@@ -188,6 +264,23 @@ import Testing
     // It came once, with what signs in to the server.
     let requests = server.requests.filter { $0.path == "/en.srt" }
     #expect(requests.map { $0.headers["authorization"] } == ["secret"])
+  }
+
+  @Test func theSecondFileLoadsIndependentlyAndCanFailAlone() async throws {
+    let server = try await server()
+    let english = SubtitleFile(server.url.appending(path: "en.srt"), language: "en")
+    let broken = SubtitleFile(server.url.appending(path: "long.srt"), language: "fr")
+    try await player.open(source(server, english, broken), options: options([]))
+    let words = Data("1\n00:00:00,000 --> 00:00:09,000\nHallo\n\n".utf8)
+    player.selectedSubtitleTrack = try await player.addSubtitles(words, label: "Deutsch")
+    player.secondarySubtitleTrack = player.subtitleTracks[0]
+    try await wait("the second file") { player.secondaryCues.map(\.text) == ["Hello"] }
+    player.secondarySubtitleTrack = player.subtitleTracks[1]
+    try await wait("the failed file") { player.secondarySubtitleTrack == nil }
+    #expect(player.cues.map(\.text) == ["Hallo"])
+    player.secondarySubtitleTrack = player.subtitleTracks[0]
+    #expect(player.secondaryCues.map(\.text) == ["Hello"])
+    #expect(server.requests.count { $0.path == "/en.srt" } == 1)
   }
 
   @Test func aFileIsOnFromTheStartForWhoeverNeedsIt() async throws {

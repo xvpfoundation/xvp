@@ -684,7 +684,8 @@ impl Core {
                 json!({"cues": texts.map(cue).collect::<Vec<_>>()})
             }
             News::SecondCues(cues) => {
-                json!({"secondCues": cues.iter().map(cue).collect::<Vec<_>>()})
+                let texts = cues.iter().filter(|cue| cue.picture.is_none());
+                json!({"secondCues": texts.map(cue).collect::<Vec<_>>()})
             }
             News::Date(date) => json!({"date": date.map(Time::as_seconds)}),
             News::Range { start, range } => json!({"metadata": {
@@ -878,10 +879,11 @@ impl Core {
                 Next::Picture(mut sample, at) => {
                     self.losses = 0;
                     let drawing = self.player.drawing(at - self.offset);
-                    sample.draw(drawing.iter().map(AsRef::as_ref));
                     if let Some(window) = window {
                         let time = at - self.offset;
-                        window.draw(&mut sample, time, &self.player.text_at(time));
+                        window.draw(&mut sample, time, &self.player.text_at(time), &drawing);
+                    } else {
+                        sample.draw(drawing.iter().map(AsRef::as_ref));
                     }
                     self.given.push((at, drawing));
                     return Some(sample);
@@ -1070,6 +1072,30 @@ pub(crate) fn cue(cue: &Cue) -> Value {
             })),
         })),
     });
+    if cue.animated() {
+        value["animated"] = Value::Bool(true);
+    }
+    if let Some(style) = &cue.appearance
+        && let Some(frame) = style.sampled()
+    {
+        let syllables = frame
+            .karaoke
+            .iter()
+            .map(|k| {
+                json!({
+                    "start": k.start, "end": k.end, "progress": k.progress,
+                    "secondary": k.secondary, "outline": k.outline,
+                })
+            })
+            .collect::<Vec<_>>();
+        value["frame"] = json!({
+            "opacity": frame.opacity, "scaleX": frame.scale[0], "scaleY": frame.scale[1],
+            "rotation": frame.rotation, "karaoke": syllables,
+            "rgba": style.rgba, "size": style.size,
+            "outline": style.outline.map(|(size, color)| json!({"size":size,"color":color})),
+            "shadow": style.shadow.map(|(size, color)| json!({"size":size,"color":color})),
+        });
+    }
     if !cue.styles.is_empty() {
         // Each run is a start and an end in UTF-16, and four bits of decoration.
         let runs = cue.styles.iter();
@@ -1473,12 +1499,17 @@ pub unsafe extern "C" fn xvp_apple_v1_player_sample(player: *mut Core, output: u
 }
 
 /// Shared by the old and new output queues during a change of route.
-pub enum Sidecar {
+pub struct Sidecar {
+    first: Option<Arc<Sheet>>,
+    second: Option<(Arc<Sheet>, f64)>,
+}
+
+enum Sheet {
     Disc(Mutex<Sup>),
     Images(Vec<Cue>),
 }
 
-impl Sidecar {
+impl Sheet {
     fn open(file: &[u8]) -> Option<Self> {
         if file.starts_with(b"PG") {
             return Sup::parse(file).map(|track| Self::Disc(Mutex::new(track)));
@@ -1489,34 +1520,51 @@ impl Sidecar {
             .then_some(Self::Images(cues))
     }
 
-    fn show(&self, seconds: f64, sample: Option<&mut SampleBuffer>) -> bool {
+    fn pictures(&self, seconds: f64, size: Option<(u32, u32)>) -> Vec<Arc<Picture>> {
         match self {
             Self::Disc(track) => {
                 let Ok(mut track) = track.lock() else {
-                    return false;
+                    return Vec::new();
                 };
-                if let Some(sample) = sample {
-                    track.fit(sample.extent().unwrap_or_default());
-                    track.update(seconds);
-                    sample.draw(track.pictures().iter().map(AsRef::as_ref));
-                } else {
-                    track.update(seconds);
+                if let Some(size) = size {
+                    track.fit(size);
                 }
-                !track.pictures().is_empty()
+                track.update(seconds);
+                track.pictures().to_vec()
             }
-            Self::Images(cues) => {
-                let mut pictures = cues
-                    .iter()
-                    .take_while(|cue| cue.start <= seconds)
-                    .filter(|cue| seconds < cue.end)
-                    .filter_map(|cue| cue.picture.as_deref())
-                    .peekable();
-                let visible = pictures.peek().is_some();
-                if let Some(sample) = sample {
-                    sample.draw(pictures);
-                }
-                visible
-            }
+            Self::Images(cues) => cues
+                .iter()
+                .take_while(|cue| cue.start <= seconds)
+                .filter(|cue| seconds < cue.end)
+                .filter_map(|cue| cue.picture.clone())
+                .collect(),
+        }
+    }
+}
+
+impl Sidecar {
+    fn show(
+        &self,
+        seconds: f64,
+        sample: Option<&mut SampleBuffer>,
+        embedded: &[Arc<Picture>],
+    ) -> bool {
+        let size = sample.as_deref().and_then(SampleBuffer::extent);
+        let mut first = self
+            .first
+            .as_ref()
+            .map_or_else(|| embedded.to_vec(), |t| t.pictures(seconds, size));
+        let mut second = self.second.as_ref().map_or_else(
+            || embedded.to_vec(),
+            |(t, delay)| t.pictures(seconds - delay, size),
+        );
+        if let Some(sample) = sample {
+            xvp_native::playback::separate_pictures(&mut first, &mut second);
+            first.extend(second);
+            sample.draw(first.iter().map(AsRef::as_ref));
+            !first.is_empty()
+        } else {
+            !first.is_empty() || !second.is_empty()
         }
     }
 }
@@ -1531,9 +1579,34 @@ pub unsafe extern "C" fn xvp_apple_v1_sup_open(bytes: *const u8, size: usize) ->
     }
     // SAFETY: The caller lends these bytes until parsing has finished.
     let file = unsafe { slice::from_raw_parts(bytes, size) };
-    contain(|| Sidecar::open(file))
+    contain(|| Sheet::open(file))
         .flatten()
-        .map_or(ptr::null_mut(), |track| Box::into_raw(Box::new(track)))
+        .map_or(ptr::null_mut(), |track| {
+            Box::into_raw(Box::new(Sidecar {
+                first: Some(Arc::new(track)),
+                second: None,
+            }))
+        })
+}
+
+/// # Safety
+/// Both tracks are borrowed during the call. The returned pair owns its references.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_sup_pair(
+    first: *const Sidecar,
+    second: *const Sidecar,
+    delay: f64,
+) -> *mut Sidecar {
+    // SAFETY: The caller keeps both tracks alive for this call.
+    let (a, b) = unsafe { (first.as_ref(), second.as_ref()) };
+    let Some(track) = b.and_then(|t| t.first.clone()) else {
+        return ptr::null_mut();
+    };
+    Box::into_raw(Box::new(Sidecar {
+        first: a.and_then(|t| t.first.clone()),
+        second: Some((track, delay)),
+    }))
 }
 
 /// # Safety
@@ -1545,7 +1618,7 @@ pub unsafe extern "C" fn xvp_apple_v1_sup_visible(track: *const Sidecar, seconds
     let Some(track) = (unsafe { track.as_ref() }) else {
         return 0;
     };
-    contain(|| i32::from(track.show(seconds, None))).unwrap_or(0)
+    contain(|| i32::from(track.show(seconds, None, &[]))).unwrap_or(0)
 }
 
 /// # Safety
@@ -1580,19 +1653,21 @@ struct CaptionDrawer {
 
 impl CaptionDrawer {
     #[expect(unsafe_code, reason = "the host lends the mask for this call")]
-    fn draw(&self, sample: &mut SampleBuffer, at: Time, text: &str) {
+    fn draw(&self, sample: &mut SampleBuffer, at: Time, text: &str, embedded: &[Arc<Picture>]) {
         let mask = (self.draw)(self.owner, at.as_seconds(), text.as_bytes().into());
         // SAFETY: The callback lends the mask until this picture is done.
-        unsafe { mask.paint(sample, false) };
+        unsafe { mask.paint(sample, false, embedded) };
     }
 }
 
 impl CaptionMask {
     #[expect(unsafe_code, reason = "the caller lends the mask")]
-    unsafe fn paint(&self, sample: &mut SampleBuffer, above: bool) {
+    unsafe fn paint(&self, sample: &mut SampleBuffer, above: bool, embedded: &[Arc<Picture>]) {
         // SAFETY: The host holds the track as long as the text mask.
         if let Some(track) = unsafe { self.pictures.as_ref() } {
-            track.show(self.seconds, Some(sample));
+            track.show(self.seconds, Some(sample), embedded);
+        } else {
+            sample.draw(embedded.iter().map(AsRef::as_ref));
         }
         let mask = self;
         if mask.pixels.is_null() || mask.width > 640 || mask.height > 320 {
@@ -1648,7 +1723,7 @@ pub unsafe extern "C" fn xvp_apple_v1_window_positioned_picture(
         // SAFETY: The caller lends these exclusively.
         unsafe {
             let mut sample = pool.as_mut()?.copy(pixels, at, duration)?;
-            mask.paint(&mut sample, above != 0);
+            mask.paint(&mut sample, above != 0, &[]);
             Some(sample)
         }
     });
