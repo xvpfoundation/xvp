@@ -180,3 +180,65 @@ test('long seeks scan unseen commands once and preserve presentation order', asy
   assert.equal(visible(25), undefined)
   media.services.close()
 })
+
+test('a silent seek while captions are off reads history only on first selection', async () => {
+  const media = { origin: 0, subtitles: [], video: { codec: 'mpeg2video' } }
+  const paint = {
+    timestamp: 0,
+    key: true,
+    data: Buffer.from('000001b2474139340342fffc9429fcc8e9ff', 'hex'),
+  }
+  const held = { timestamp: 25e6, key: true, data: Buffer.alloc(0) }
+  const erase = {
+    timestamp: 28e6,
+    key: true,
+    data: Buffer.from('000001b2474139340341fffc942cff', 'hex'),
+  }
+  const first = FileServices.watch(media, () => {})
+  first.push(paint)
+  first.advance(0)
+  let reads = 0
+  const { promise, resolve } = Promise.withResolvers()
+  const read = () =>
+    FileServices.watch(media, resolve, () => {
+      reads++
+      return ReadableStream.from(
+        reads === 1 ? [paint, held] : [paint, held, { ...held, timestamp: 55e6 }],
+      )
+    })
+  const unused = read()
+  unused.push(held)
+  const current = read()
+  current.push(held)
+  current.push(erase)
+  current.advance(held.timestamp)
+  assert.equal(reads, 0)
+  const stop = media.services.listen(() => {})
+  const other = media.services.listen(() => {})
+  assert.equal(reads, 1)
+  await promise
+  const visible = (seconds) => {
+    const cues = media.services.snapshot('CC1')
+    cues.update(seconds)
+    const result = cues.text(0)
+    cues.free()
+    return result
+  }
+  assert.equal(visible(25), 'Hi')
+  current.advance(erase.timestamp)
+  assert.equal(visible(28), undefined)
+  stop()
+  other()
+  const retry = read()
+  retry.push({ ...held, timestamp: 55e6 })
+  retry.advance(55e6)
+  media.services.listen(() => {})()
+  await new Promise(setImmediate)
+  assert.equal(visible(55), undefined)
+  const finish = media.services.listen(() => {})
+  await new Promise(setImmediate)
+  assert.equal(visible(55), 'Hi')
+  assert.equal(reads, 3)
+  finish()
+  media.services.close()
+})

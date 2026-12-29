@@ -11,6 +11,7 @@ export class FileServices {
   private through = -Infinity
   private generation = 0
   private scanning = false
+  private deferred?: () => void
   private readonly listeners = new Set<() => void>()
   revision = 0
 
@@ -33,6 +34,7 @@ export class FileServices {
   // fallback must also retire the selections that depend on this decoder.
   listen(lost: () => void) {
     this.listeners.add(lost)
+    this.deferred?.()
     return () => this.listeners.delete(lost)
   }
 
@@ -45,7 +47,8 @@ export class FileServices {
 
   read({ origin, subtitles }: Media, wake: () => void, history?: History) {
     const generation = ++this.generation
-    if (this.scanning) {
+    if (this.scanning || this.deferred) {
+      this.deferred = undefined
       this.scanning = false
       this.through = -Infinity
     }
@@ -72,6 +75,7 @@ export class FileServices {
             this.through = -Infinity
           }
           if (recover) void scan(history, time)
+          else if (history && time > 0) defer(history, time)
         }
       }
       if (time <= skip) return
@@ -81,10 +85,8 @@ export class FileServices {
     }
     const advance = (timestamp: number, recovered = false) => {
       if (generation !== this.generation) return
-      if (this.scanning) {
-        clock = timestamp
-        return
-      }
+      clock = timestamp
+      if (this.scanning) return
       // Only decoded output is in presentation order. An earlier B picture
       // may still follow a reference picture in the packet stream.
       const time = timestamp / 1e6 - origin
@@ -107,20 +109,36 @@ export class FileServices {
       this.revision++
       wake()
     }
+    // Commands read after an unwatched seek can still reveal new services.
+    // On selection, replay through the last shown picture. Keep the unshown
+    // packets from the active reader in the decoder's queue.
+    const defer = (source: History, start: number) => {
+      this.deferred = () => {
+        this.deferred = undefined
+        this.revision++
+        const shown = this.through
+        this.decoder.skip_gap(shown)
+        this.through = skip = -Infinity
+        void scan(source, Math.max(start, shown), shown >= start)
+      }
+    }
     // Playback continues at the target while a second reader looks for
     // earlier commands. Never retain or decode those compressed pictures.
-    const scan = async (source: History, until: number) => {
+    const scan = async (source: History, until: number, inclusive = false) => {
       this.scanning = true
       let reader: ReadableStreamDefaultReader<Packet> | undefined
       try {
         reader = source(origin + Math.max(0, skip)).getReader()
         let previousKey = -Infinity
+        let reached = false
         for (;;) {
           const { value, done } = await reader.read()
           if (generation !== this.generation) return
+          if (done && reached) break
           if (done || !this.listeners.size) throw new Error('Unfinished caption scan.')
           const time = value.timestamp / 1e6 - origin
-          if (time >= until) {
+          if (time >= until) reached = true
+          if (time > until || (time === until && !inclusive)) {
             if (value.key) break
             continue
           }
@@ -137,6 +155,7 @@ export class FileServices {
         if (generation !== this.generation) return
         this.decoder.skip_gap(until)
         this.from = until
+        if (!this.listeners.size) defer(source, until)
       } finally {
         void reader?.cancel().catch(() => {})
       }
@@ -153,6 +172,7 @@ export class FileServices {
 
   close() {
     this.generation++
+    this.deferred = undefined
     for (const lost of this.listeners) lost()
     this.listeners.clear()
     this.decoder.free()

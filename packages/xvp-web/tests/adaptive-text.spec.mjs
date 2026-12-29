@@ -476,10 +476,26 @@ test('a cold seek recovers both screens across a long silent recording', async (
   await move(page, 0.8)
   const host = page.locator('xvp-player')
   await expect.poll(() => host.evaluate(({ player }) => player.subtitles.list.length)).toBe(2)
-  await host.evaluate(({ player: { subtitles } }) => {
-    subtitles.selectService('CC1')
-    subtitles.selectSecond(subtitles.list.find((track) => track.instreamId === 'SERVICE1').index)
-  })
+  const enable = () =>
+    host.evaluate(({ player: { subtitles } }) => {
+      subtitles.selectService('CC1')
+      subtitles.selectSecond(subtitles.list.find((track) => track.instreamId === 'SERVICE1').index)
+    })
+  await enable()
+  await cues(page, 'Hello', 'Bonjour')
+  await host.evaluate(
+    ({ player }) =>
+      new Promise((done) => {
+        player.subtitles.select(null)
+        const stop = player.on('seeked', () => {
+          stop()
+          done()
+        })
+        player.seek(25)
+      }),
+  )
+  await cues(page)
+  await enable()
   await cues(page, 'Hello', 'Bonjour')
   await move(page, 39.8)
   await cues(page, 'Roll')

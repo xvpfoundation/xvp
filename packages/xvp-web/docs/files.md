@@ -270,7 +270,8 @@ for example `subtitles.selectService('CC1')`. The player reads the captions from
 the same video packets, in presentation order. With a service selected, a
 seek outside the recent history scans the missing compressed packets for
 earlier caption commands. Playback can resume before the scan finishes.
-A long backward seek may need to read from the beginning of the file.
+If captions are off, that scan waits until you select a service, even
+while paused. A long backward seek may read from the start of the file.
 Switching video angles
 clears services from the previous angle. Switching to software video decoding
 also clears them, since that decoder does not discover services.
