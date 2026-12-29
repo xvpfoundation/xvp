@@ -772,9 +772,16 @@ fn rendition<'a, 'input>(
                 base_lead = add_lead(base_lead, value);
             }
         }
-        if choice.is_none() && text_mime.is_none() {
+        if choice.is_none() {
+            // Optional tracks can share a long run of comments between URLs.
+            let scans = if text_mime.is_some() {
+                MAX_VARIANTS
+            } else {
+                usize::MAX
+            };
             let more = node
                 .next_siblings()
+                .take(scans)
                 .take_while(|n| !n.is_element() || n.has_tag_name("BaseURL"))
                 .filter(|n| n.has_tag_name("BaseURL") && n.text().is_some());
             let all: Vec<_> = more.take(MAX_MIRRORS).collect();
@@ -787,8 +794,23 @@ fn rendition<'a, 'input>(
     let mut mirrors = Vec::new();
     if let Some((at, all)) = choice {
         for (index, node) in all.into_iter().enumerate() {
-            let base = node.text().unwrap_or_default().trim();
-            budget.charge(base.len())?;
+            let base = shared.trimmed(node).unwrap_or_default();
+            if text_mime.is_some() {
+                if base.is_empty()
+                    || base.len() > MAX_REFERENCE
+                    || base.chars().any(char::is_control)
+                {
+                    continue;
+                }
+                // A mirror retains the entire inherited chain and its service name.
+                let extra = node.attribute("serviceLocation").map_or(0, str::len);
+                let bytes = bases.iter().map(String::len).sum::<usize>() - bases[at].len();
+                if budget.charge(bytes + base.len() + extra).is_err() {
+                    break;
+                }
+            } else {
+                budget.charge(base.len())?;
+            }
             let mut bases = bases.clone();
             bases[at] = base.into();
             mirrors.push(Mirror {

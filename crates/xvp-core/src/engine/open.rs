@@ -472,19 +472,19 @@ fn dash_subtitles(periods: &mut [dash::Period], base: &str, origin: Time) -> Vec
         let end = next.or(period.end).map_or(Time::MAX, |end| end - origin);
         let start = period.start - origin;
         for version in std::mem::take(&mut period.text) {
-            let mut bases = version.bases.iter();
-            let base = bases.try_fold(base.to_owned(), |base, next| address::follow(&base, next));
-            let (Some(format), Some(base)) = (Format::of(&version.mime), base) else {
+            let resolved = dash_routes(base, &version);
+            let (Some(format), Ok((address, routes))) = (Format::of(&version.mime), resolved)
+            else {
                 continue;
             };
             if version.segments.is_empty() {
                 continue;
             }
-            let part = Part {
+            let mut part = Part {
                 start,
                 mime: version.mime,
                 list: List::Dash {
-                    base,
+                    base: address,
                     index: Box::new(version.segments),
                     unread: None,
                     open: false,
@@ -502,6 +502,11 @@ fn dash_subtitles(periods: &mut [dash::Period], base: &str, origin: Time) -> Vec
                     .then_some(source)
             });
             if let Some(source) = sources.next() {
+                extend_routes(&mut source.media.routes, &routes);
+                // The next period can list the same servers in another order.
+                if let List::Dash { base, .. } = &mut part.list {
+                    base.clone_from(&source.media.routes[0].addresses[source.media.parts.len()]);
+                }
                 source.media.parts.push(part);
                 source.ends.push(end);
                 continue;
@@ -521,7 +526,7 @@ fn dash_subtitles(periods: &mut [dash::Period], base: &str, origin: Time) -> Vec
                     media: Rendition {
                         quality: Quality::default(),
                         parts: vec![part],
-                        routes: Vec::new(),
+                        routes,
                         route: 0,
                         absent: Vec::new(),
                     },
@@ -779,6 +784,41 @@ pub(crate) fn keep_playable(
     Ok(())
 }
 
+fn dash_routes(base: &str, version: &dash::Rendition) -> Result<(String, Vec<Route>), Error> {
+    let resolve = |bases: &[String]| {
+        let mut bases = bases.iter();
+        bases.try_fold(base.to_owned(), |base, next| absolute(&base, next))
+    };
+    let address = resolve(&version.bases)?;
+    let mut routes = Vec::new();
+    for mirror in &version.mirrors {
+        let resolved = resolve(&mirror.bases);
+        if resolved.is_err() && Format::of(&version.mime).is_some() {
+            continue;
+        }
+        routes.push(Route {
+            pathway: mirror.name.clone(),
+            addresses: vec![resolved?],
+        });
+    }
+    if routes.is_empty() {
+        routes.push(Route {
+            pathway: String::new(),
+            addresses: vec![address.clone()],
+        });
+    }
+    Ok((address, routes))
+}
+
+fn extend_routes(whole: &mut [Route], routes: &[Route]) {
+    // A period that names no server like this one has only its own.
+    for route in whole {
+        let twin = routes.iter().find(|r| r.pathway == route.pathway);
+        let twin = twin.unwrap_or(&routes[0]);
+        route.addresses.extend(twin.addresses.iter().cloned());
+    }
+}
+
 /// Join the versions of one quality from every period.
 fn assemble<'a>(
     base: &str,
@@ -789,24 +829,7 @@ fn assemble<'a>(
     let mut whole: Option<Rendition> = None;
     for version in versions {
         let (start, version) = version.ok_or(missing(CHANGES))?;
-        let resolve = |bases: &[String]| {
-            let mut bases = bases.iter();
-            bases.try_fold(base.to_owned(), |base, next| absolute(&base, next))
-        };
-        let address = resolve(&version.bases)?;
-        let mut routes = Vec::new();
-        for mirror in &version.mirrors {
-            routes.push(Route {
-                pathway: mirror.name.clone(),
-                addresses: vec![resolve(&mirror.bases)?],
-            });
-        }
-        if routes.is_empty() {
-            routes.push(Route {
-                pathway: String::new(),
-                addresses: vec![address.clone()],
-            });
-        }
+        let (address, routes) = dash_routes(base, version)?;
         let part = Part {
             start: start - origin,
             mime: version.mime.clone(),
@@ -830,12 +853,7 @@ fn assemble<'a>(
             }
             whole.quality.shape = whole.quality.shape.common(version.shape);
             whole.parts.push(part);
-            // A period that names no server like this one has only its own.
-            for route in &mut whole.routes {
-                let twin = routes.iter().find(|r| r.pathway == route.pathway);
-                let twin = twin.unwrap_or(&routes[0]);
-                route.addresses.extend(twin.addresses.iter().cloned());
-            }
+            extend_routes(&mut whole.routes, &routes);
         } else {
             whole = Some(Rendition {
                 quality: Quality {

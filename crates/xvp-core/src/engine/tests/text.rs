@@ -547,9 +547,8 @@ fn canceled_playlist_and_segment_replies_cannot_replace_the_new_reader() {
     }
 }
 
-#[test]
-fn dash_documents_and_segments_follow_independent_delays() {
-    let mut host = Host::new(|_, _| Ok(20_000));
+fn dash_pair() -> Host {
+    let mut host = Host::new(|_, _| Ok(8_000));
     let tracks = r#"<AdaptationSet mimeType="text/vtt" lang="en"><Representation>
         <SegmentTemplate duration="2" media="en/$Number$.vtt"/>
         </Representation></AdaptationSet>
@@ -571,6 +570,12 @@ fn dash_documents_and_segments_follow_independent_delays() {
             format!(r#"<tt><body><p begin="{start}s" dur="1s">Ligne {n}</p></body></tt>"#),
         );
     }
+    host
+}
+
+#[test]
+fn dash_documents_and_segments_follow_independent_delays() {
+    let mut host = dash_pair();
     host.open();
     host.seek(ms(9_000));
     host.send(choose(Some(0)));
@@ -588,6 +593,118 @@ fn dash_documents_and_segments_follow_independent_delays() {
         received(&host, true)[0],
         (ms(4_000), ms(6_000), Some("Ligne 3"))
     );
+}
+
+#[test]
+fn dash_moves_both_languages_with_the_picture() {
+    let mut host = dash_pair();
+    host.source = routes::on(&host.source, &["one", "two"]).into();
+    host.trouble = Box::new(|server, path, _| {
+        (server == "one" && path.starts_with('v') && path.ends_with("/3")).then_some(Failure::Lost)
+    });
+    host.send(choose(Some(0)));
+    host.send(other(Some(1)));
+    host.play();
+    assert_eq!(host.error, None);
+    assert!(host.served.iter().any(|p| p.starts_with("two:v")));
+    for (second, language) in [(false, "en"), (true, "fr")] {
+        let language = format!("/{language}/");
+        let paths: Vec<_> = host
+            .commands
+            .iter()
+            .filter_map(|command| match command {
+                Command::Fetch {
+                    from,
+                    purpose: Purpose::Text,
+                    ..
+                } if from.path.contains(&language) => Some(from.path.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(paths.first().unwrap().starts_with("https://one."));
+        let moved = paths.partition_point(|p| p.starts_with("https://one."));
+        assert!(moved < paths.len(), "{paths:?}");
+        assert!(paths[moved..].iter().all(|p| p.starts_with("https://two.")));
+        let notes = received(&host, second);
+        assert_eq!(notes.len(), 10);
+        assert!(notes.iter().all(|s| s.2.is_some()));
+    }
+}
+
+#[test]
+fn dash_matches_subtitle_servers_by_name_across_periods() {
+    let period = |start, urls: &str| {
+        format!(
+            r#"<Period start="PT{start}S">
+      <AdaptationSet mimeType="video/mp4"><Representation codecs="avc1">
+        <SegmentTemplate duration="1" media="$Number$.m4s"/>
+      </Representation></AdaptationSet>
+      <AdaptationSet mimeType="text/vtt">{urls}
+        <Representation><BaseURL>file:///invalid.vtt</BaseURL></Representation>
+        <Representation><BaseURL>sub/{start}.vtt</BaseURL></Representation>
+      </AdaptationSet></Period>"#
+        )
+    };
+    let first = period(
+        0,
+        r#"<BaseURL serviceLocation="a">https://first.test/</BaseURL>
+        <BaseURL serviceLocation="local">file:///invalid/</BaseURL>
+        <BaseURL serviceLocation="empty"> </BaseURL>
+        <BaseURL serviceLocation="b">https://second.test/</BaseURL>"#,
+    );
+    let next = period(
+        2,
+        r#"<BaseURL serviceLocation="b">https://second.test/later/</BaseURL>
+        <BaseURL serviceLocation="a">https://first.test/later/</BaseURL>"#,
+    );
+    let xml = format!(r#"<MPD mediaPresentationDuration="PT4S">{first}{next}</MPD>"#);
+    let mut offer = Offer::Dash {
+        manifest: Box::new(dash::parse_at(&xml, false, |_| None).unwrap()),
+        base: "https://media.test/".to_owned(),
+    };
+    let mut source = offer.subtitles(Time::ZERO).remove(0).source.unwrap();
+    assert_eq!(source.media.routes.len(), 2);
+    let later = source.stretch(ms(2000), None).unwrap().0;
+    assert_eq!(
+        source.media.get(later).unwrap().media.path,
+        "https://first.test/later/sub/2.vtt"
+    );
+    assert!(source.media.follow(1));
+    for (time, path) in [
+        (0, "https://second.test/sub/0.vtt"),
+        (2000, "https://second.test/later/sub/2.vtt"),
+    ] {
+        let place = source.stretch(ms(time), None).unwrap().0;
+        assert_eq!(source.media.get(place).unwrap().media.path, path);
+    }
+}
+
+#[test]
+fn dash_bounds_the_inherited_addresses_of_optional_subtitle_servers() {
+    // Each mirror keeps the prefix from the period as well as its own path.
+    let prefix = "a".repeat(1024);
+    let server = format!("<BaseURL>{}/</BaseURL>", "b".repeat(4000));
+    let alternatives = server.repeat(7);
+    let versions = "<Representation><BaseURL>sub.vtt</BaseURL></Representation>".repeat(256);
+    let tracks = format!(
+        r#"<AdaptationSet mimeType="text/vtt">
+        <BaseURL>main/</BaseURL>{alternatives}{versions}</AdaptationSet></Period>"#
+    );
+    let xml = manifest()
+        .replace("<Period>", &format!("<Period><BaseURL>{prefix}/</BaseURL>"))
+        .replace("</Period>", &tracks);
+    let parsed = dash::parse_at(&xml, false, |_| None).unwrap();
+    let period = &parsed.periods[0];
+    assert!(!period.video.is_empty());
+    assert_eq!(period.text[0].mirrors.len(), 8);
+    let bytes: usize = period
+        .text
+        .iter()
+        .flat_map(|t| &t.mirrors)
+        .flat_map(|m| &m.bases)
+        .map(String::len)
+        .sum();
+    assert!(bytes <= crate::adaptive::MAX_MANIFEST_BYTES);
 }
 
 #[test]
