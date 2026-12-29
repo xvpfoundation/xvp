@@ -527,7 +527,7 @@ The parser accepts up to 128 regions with IDs up to 128 bytes and limits
 each region to 32 lines. `cue.region` exposes the group index, line count
 and overflow direction for custom renderers.
 
-Rotated or zoomed subtitle coordinates and ASS animation are outside this text renderer.
+The text overlay stays upright when you rotate or zoom the video.
 
 For custom rendering use
 `subtitles.setStyle({ hidden: true })` and read `playback.activeCues`. The time interval
