@@ -342,6 +342,7 @@ async function openJob({
   metadata = false,
   toneMapping = false,
   rawPixels = false,
+  raw: rawPackets = false,
   kind = software || fullReader ? 'decoder' : 'reader',
   name,
   soundfont,
@@ -432,7 +433,9 @@ async function openJob({
   }
   let script: Uint8Array<ArrayBuffer> | undefined
   const fonts: Uint8Array<ArrayBuffer>[] = []
-  readingText = track === 'text'
+  // Teletext carries pages without a duration. Select the subtitle stream,
+  // then use the packet reader so those updates survive demultiplexing.
+  readingText = track === 'text' && !rawPackets
   waitingForKey = track === 'video' && !software
   // Keep references only while probing. Use the same bytes FFmpeg needed
   // for inspection, including noncontiguous reads around a large mdat.
@@ -562,6 +565,7 @@ async function openJob({
           'dvd_subtitle',
           'eia_608',
           'dvb_subtitle',
+          'dvb_teletext',
           'subrip',
           'webvtt',
           'ass',
@@ -720,6 +724,10 @@ async function openJob({
     admit: (video: number, key: number, seconds: number) =>
       Number(broadcast?.admit(Boolean(video), Boolean(key), seconds) ?? true),
     packet(data: Uint8Array<ArrayBuffer>, timestamp: number, key: number) {
+      if (track === 'text')
+        return post({ value: { start: timestamp / 1e6 - probe.origin, duration: 0, data } }, [
+          data.buffer,
+        ])
       if (waitingForKey && !key) return
       waitingForKey = false
       const init = {
@@ -794,7 +802,7 @@ async function openJob({
     if (!probe.video) throw new Error('No video in this broadcast.')
     return post({ configure: probe.video })
   }
-  if (readingText) {
+  if (track === 'text') {
     await call('select_text', streamIndex, target + probe.origin, Number(embeddedFonts))
     if (script)
       return post({ value: { start: 0, duration: 0, data: script, fonts } }, [

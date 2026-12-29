@@ -169,6 +169,7 @@ impl FileCaptions {
 #[derive(Default)]
 pub struct CaptionTimeline {
     cues: Vec<(Cue, Option<Appearance>)>,
+    page: Option<Box<captions::teletext::Decoder>>,
     script: Script,
     // Maximum end time through each sidecar cue. A backward scan can stop
     // as soon as the remaining prefix has expired, even with overlapping cues.
@@ -182,6 +183,25 @@ pub struct CaptionTimeline {
 impl CaptionTimeline {
     pub(crate) fn from_cues(cues: Vec<Cue>) -> Self {
         Self::from_events(cues.into_iter().map(|c| (c, None)).collect())
+    }
+
+    fn teletext(&mut self, data: &[u8], start: f64) -> bool {
+        let page = self.page.get_or_insert_default();
+        let closed = page.push(data, start);
+        let next = page.current(f64::INFINITY);
+        let open = self.cues.last().filter(|(cue, _)| cue.end == f64::INFINITY);
+        if closed.is_none() && open.map(|(cue, _)| cue) == next.as_ref() {
+            return false;
+        }
+        if let Some((cue, _)) = open {
+            self.bytes -= cue.text.len();
+            self.cues.pop();
+            self.last = None;
+        }
+        for cue in closed.into_iter().chain(next) {
+            self.add(cue, None);
+        }
+        true
     }
 
     fn from_events(mut cues: Vec<(Cue, Option<Appearance>)>) -> Self {
@@ -256,6 +276,9 @@ impl CaptionTimeline {
 
     /// Add a sample of a text track.
     pub fn push(&mut self, start: f64, duration: f64, codec: &str, data: &[u8], lines: u8) -> bool {
+        if codec == "dvb_teletext" {
+            return self.teletext(data, start);
+        }
         let end = start + duration;
         if !start.is_finite() || !end.is_finite() || end <= start {
             return false;
@@ -281,12 +304,16 @@ impl CaptionTimeline {
             return false;
         };
         cue.placement = placement.or(cue.placement);
+        self.add(cue, appearance)
+    }
+
+    fn add(&mut self, cue: Cue, appearance: Option<Appearance>) -> bool {
         if self.cues.len() >= 2048 || self.bytes + cue.text.len() > 2 * 1024 * 1024 {
             return false;
         }
         self.ends.clear();
         self.bytes += cue.text.len();
-        let index = self.cues.partition_point(|(cue, _)| cue.start <= start);
+        let index = self.cues.partition_point(|(old, _)| old.start <= cue.start);
         self.cues.insert(index, (cue, appearance));
         self.last = None;
         true
@@ -492,6 +519,33 @@ mod tests {
         file.seek();
         assert_eq!(file.services(), ["CC1"]);
         assert!(file.snapshot("CC0").is_none());
+    }
+
+    #[test]
+    fn zero_duration_teletext_keeps_the_current_page_until_the_next_header() {
+        let mut pages = CaptionTimeline::embedded();
+        let data = include_bytes!("../../../testdata/Teletext.ts");
+        let mut packets = data
+            .as_chunks::<188>()
+            .0
+            .iter()
+            .filter(|packet| packet[..3] == [0x47, 0x41, 1])
+            .map(|packet| &packet[13 + usize::from(packet[12])..]);
+        let header = packets.next().unwrap();
+        let row = packets.next().unwrap();
+        assert!(!pages.push(0.5, 0., "dvb_teletext", header, 0));
+        assert!(pages.push(0.54, 0., "dvb_teletext", row, 0));
+        assert!(!pages.push(0.6, 0., "dvb_teletext", row, 0));
+        pages.update(1.);
+        assert_eq!(pages.text(0).as_deref(), Some("Hi"));
+        assert_eq!(pages.layout(0).unwrap()[..2], [0.5, f64::INFINITY]);
+        assert!(pages.push(2., 0., "dvb_teletext", header, 0));
+        pages.update(2.);
+        assert_eq!(pages.count(), 0);
+        pages.update(1.);
+        assert_eq!(pages.layout(0).unwrap()[..2], [0.5, 2.]);
+        pages.discard_before(2.);
+        assert_eq!(pages.bytes, 0);
     }
 
     #[test]

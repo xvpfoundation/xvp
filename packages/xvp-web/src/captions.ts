@@ -369,6 +369,7 @@ export class Captions {
       Math.max(0, (this.reverseFrom ?? this.time) - 15),
       media.fullReader || Boolean(bitmaps),
       this.embeddedFonts && !this.fonts.requested,
+      track.codec === 'dvb_teletext',
     )
     const read = async () => {
       try {
@@ -401,6 +402,13 @@ export class Captions {
             )
               this.wake()
           } else {
+            if (
+              data.length &&
+              data.length <= 65535 &&
+              track.codec === 'dvb_teletext' &&
+              timeline.push(start, 0, track.codec, data, 0)
+            )
+              this.wake()
             timeline.discard_before((this.reverseFrom ?? this.time) - 1)
             this.watermark = start
             if (start > this.time + 0.5) caughtUp()

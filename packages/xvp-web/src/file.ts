@@ -428,9 +428,11 @@ export function textPackets(
   start: number,
   fullReader: boolean,
   embeddedFonts: boolean,
+  raw: boolean,
 ): ReadableStreamDefaultReader<TextPacket> {
   const known = fullReader ? undefined : files.get(file)
-  if (!known?.file) return reader.textPackets(file, signal, index, start, fullReader, embeddedFonts)
+  if (!known?.file)
+    return reader.textPackets(file, signal, index, start, fullReader, embeddedFonts, raw)
   const { origin, tracks, fonts } = known.info
   async function* cues(source: Known): AsyncGenerator<TextPacket, void, undefined> {
     const { codec, extra, lines } = tracks[index]!

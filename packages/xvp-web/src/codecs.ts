@@ -1013,9 +1013,10 @@ export function textPackets(
   start: number,
   fullReader: boolean,
   embeddedFonts: boolean,
+  raw: boolean,
 ) {
   return stream<TextPacket>(
-    { file, track: 'text', software: false, fullReader, index, start, embeddedFonts },
+    { file, track: 'text', software: false, fullReader, index, start, embeddedFonts, raw },
     signal,
   ).getReader()
 }

@@ -347,6 +347,23 @@ async function cues(page, ...lines) {
     .toEqual(lines.sort())
 }
 
+test('DVB teletext shows and clears a page across seeks', async ({ page }) => {
+  await page.goto('/')
+  const host = page.locator('xvp-player')
+  await page.locator('#file').setInputFiles('testdata/Teletext.ts')
+  await expect(page.locator('#name')).toHaveText('Teletext.ts')
+  await expect
+    .poll(() => host.evaluate(({ player }) => player.subtitles.list.map((t) => t.codec)))
+    .toContain('dvb_teletext')
+  await move(page, 0.8)
+  await host.evaluate(({ player: { subtitles } }) => subtitles.select(subtitles.list[0].index))
+  await cues(page, 'Hi')
+  await move(page, 2.2)
+  await cues(page)
+  await move(page, 1)
+  await cues(page, 'Hi')
+})
+
 for (const codec of ['avc1', 'avc3']) {
   test('QuickTime c608 with ' + codec + ' applies pairs and timed erases', async ({ page }) => {
     // avc1 uses the file reader. avc3 goes through FFmpeg and returns A/53 triplets.

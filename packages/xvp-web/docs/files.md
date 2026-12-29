@@ -258,7 +258,8 @@ player.subtitles.setStyle({ size: 24, announce: true })
 `skip(seconds)` accepts negative jumps. `seek(player.duration / 2)` seeks halfway through a file.
 Audio changes restart decoding at the current position and retain play or pause intent.
 Selecting a separate subtitle track in the file opens an independent reader.
-This includes the CC1 channel of QuickTime closed-caption tracks (`c608`).
+This includes the CC1 channel of QuickTime closed-caption tracks (`c608`) and
+the first subtitle page in a DVB teletext track.
 A seek reads up to 15 seconds of preceding data, so it may miss an unusually long cue.
 
 When WebCodecs plays a recording with CEA-608 or CEA-708 in the AVC, HEVC or MPEG-2
