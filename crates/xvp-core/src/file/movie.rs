@@ -58,6 +58,24 @@ pub(super) fn is(bytes: &[u8]) -> bool {
     matches!(name, Some(b"ftyp" | b"moov" | b"mdat" | b"wide"))
 }
 
+/// When the media precedes the index, a range reader can ask for the next
+/// box while the file reader starts. Never search inside the media.
+pub fn after_media(mut prefix: &[u8], size: u64) -> Option<u64> {
+    let mut at = 0;
+    for _ in 0..8 {
+        let (name, _, length) = extent(prefix, size - at)?;
+        at += length;
+        match name {
+            b"mdat" => return (size - at >= 8).then_some(at),
+            b"ftyp" | b"wide" | b"free" | b"skip" => {
+                prefix = prefix.get(usize::try_from(length).ok()?..)?;
+            }
+            _ => return None,
+        }
+    }
+    None
+}
+
 /// What the search needs next.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Step {
@@ -534,6 +552,11 @@ impl Movie {
         let strip = self.strips.get(index)?;
         let seek = || Cursor::seek(strip, &self.header, seconds);
         (track.kind != Kind::Other && strip.tables.count > 0).then(seek)
+    }
+
+    pub fn seek_picture(&self, index: usize, cursor: Cursor, seconds: f64) -> Option<i64> {
+        let strip = self.strips.get(index)?;
+        cursor.seek_picture(strip, &self.header, seconds)
     }
 
     /// See [`File::end`](super::File::end).

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { platforms } from '../platforms.mjs'
-import { setups, standings } from '../benchmark.mjs'
+import { setups, standings, webBuild } from '../benchmark.mjs'
 import { downloadGroups } from '../downloads.mjs'
 import { areas, checked, coverage, featureCount, featureTable as data } from '../features.mjs'
 import { formatTest } from '../formats.mjs'
@@ -482,7 +482,7 @@ player.play() // after a click`,
 </section>
 
 <section class="chapter wrap" id="measured" aria-labelledby="measured-title">
-  ${head('measured', 'Startup and download size', `Measured with an HLS stream, after every player had loaded.${note('speed', 'How we measured', `Middle value of six runs in ${host('web-hls')}, with every download delayed by 40 ms and all of them limited to 50 Mbit/s. The clock starts when a loaded player opens the stream. The code is counted before compression.`)}`)}
+  ${head('measured', 'Startup and download size', `Measured with an HLS stream, after every player had loaded.${note('speed', 'How we measured', `We tested ${webBuild}. Middle value of six runs in ${host('web-hls')}, with every download delayed by 40 ms and all of them limited to 50 Mbit/s. The clock starts when a loaded player opens the stream. The code is counted before compression.`)}`)}
   <div class="charts">
     ${chart('First picture of an HLS stream', hls, `${(quickest.value / hls.find(({ ours }) => ours).value).toFixed(1)} times faster than ${quickest.name}, the next one.`)}
     ${chart('Code that a page loads', standings('web-hls', 'size'), `${megabytes(core.gzip)} compressed. That is enough for ${core.files.length} of our ${files.length} test files: MP4, MKV and WebM with common codecs.`)}
@@ -490,7 +490,7 @@ player.play() // after a click`,
   <div class="details">${more(
     'Files, DASH and seeking',
     `<p>XVP shows the first picture of an MP4 file after ${stream('web')} and of a DASH stream after ${stream('web-dash')}. The next fastest take ${rival('web').text} (${rival('web').name}) and ${rival('web-dash').text} (${rival('web-dash').name}).</p>
-    <p>A jump in an HLS stream takes ${seek('XVP')}, against ${seek('Video.js')} for Video.js and ${seek('hls.js')} for hls.js. We count a difference of less than 100 ms as level.</p>`,
+    <p>A jump in a paused HLS stream takes ${seek('XVP')}, against ${seek('Video.js')} for Video.js and ${seek('hls.js')} for hls.js. We count a difference of less than 100 ms as level. See <a href="/benchmarks/#motion">seeks during playback</a> in Chrome and WebKit.</p>`,
   )}${more(
     'When a page loads more',
     `<p>The first ${megabytes(core.gzip)} hold the engine and the readers for MP4, MKV and WebM. Sound and picture decoders arrive only when a file needs them. ${files.length - light} of our ${files.length} test files need FFmpeg, which brings the total to as much as ${megabytes(heaviest.gzip)}.</p><p>An app can leave FFmpeg out and still play the other ${light}, with picture and sound.</p>`,
@@ -798,7 +798,7 @@ const macos = {
   <div class="mac-performance">
     <div class="chapter-head">
       <h2 id="measured-title">Powered by the XVP SDK</h2>
-      <p>In our tests, XVP showed the first frame sooner than AVPlayer for both local files and HLS streams.${note('speed', 'How we measured', `Median time to the first frame over six runs on ${host('apple')}. Each player opened the same H.264 file in a new process. We used XVP Apple 0.3.0. For HLS, we used a 50 Mbps connection with 40 ms added per request. The libVLC 3.0.24 size includes all plugins.`)}</p>
+      <p>In our tests, XVP showed the first frame sooner than AVPlayer for both local files and HLS streams.${note('speed', 'How we measured', `Median time to the first frame over six runs on ${host('apple')}. Each player opened the same H.264 file in a new process. We used XVP Apple 0.3.1. For HLS, we used a 50 Mbps connection with 40 ms added per request. The libVLC 3.0.24 size includes all plugins.`)}</p>
     </div>
     ${dial}
   </div>

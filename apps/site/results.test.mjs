@@ -7,8 +7,9 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { madeUp } from './bench/made-up.mjs'
+import { withoutFFmpeg } from './data/roadmap.mjs'
 import { downloadGroups } from './downloads.mjs'
-import { formatResults } from './formats.mjs'
+import { formatResults, formatRounds, formatTest } from './formats.mjs'
 import { readNetwork } from './network.mjs'
 import { parseRuns } from './results.mjs'
 
@@ -125,6 +126,28 @@ test('each number of the playback charts and tables is the middle of its runs', 
       }
     }
   }
+})
+
+test('seeks during playback count every run and keep the browser frame totals', () => {
+  const html = real.split('id="motion"')[1]?.split('</table>')[0]
+  assert.ok(html)
+  const rows = table(src('motion.csv'))
+  const groups = Map.groupBy(rows, (row) => row.browser + ' ' + row.stream)
+  const shown = parts(html, /<tr><th scope="row">([^<]+)<\/th>(.*?)<\/tr>/g)
+  assert.equal(shown.length, 4)
+  for (const [name, cells] of shown) {
+    const runs = groups.get(name)
+    assert.equal(runs.length, 6)
+    const totals = (key) => runs.reduce((n, row) => n + Number(row[key]), 0)
+    const [picture, motion, drops] = parts(cells, /<td>(.*?)<\/td>/g).flat()
+    close(picture, middle(runs.map(seek)), [name])
+    const next = (row) => middle([3375, 1375, 4625, 2125].map((at) => Number(row[`next_${at}_ms`])))
+    close(motion, middle(runs.map(next)), [name])
+    assert.equal(drops.replaceAll(',', ''), totals('dropped') + ' of ' + totals('total'))
+    groups.delete(name)
+  }
+  assert.equal(groups.size, 0)
+  assert.match(real, /href="\/motion.csv" download/)
 })
 
 test('the overview has every result once, whether XVP is ahead or behind', () => {
@@ -281,6 +304,33 @@ test('the overview says ahead only where XVP plays more files', () => {
     assert.equal(ours, plays(id, 'XVP'))
     assert.equal(theirs, Math.max(...[...players].map((player) => plays(id, player))))
     assert.equal(verdict, ours > theirs ? 'better' : ours < theirs ? 'worse' : 'tie')
+  }
+})
+
+test('the roadmap counts the same files as the test without FFmpeg', () => {
+  const rows = table(src('formats-without-ffmpeg.csv'))
+  for (const { name, whole, silent, none } of withoutFFmpeg) {
+    const id = name === 'Mac' ? 'macos' : 'web'
+    const { players } = formatTest.results.find((result) => result.id === id)
+    const runs = rows.filter((row) => row.platform === id && row.player === 'XVP')
+    for (const [file] of formatTest.files) {
+      const rounds = runs.filter((row) => row.file === file).map((row) => row.round)
+      assert.equal(new Set(rounds).size, formatRounds, file)
+    }
+    const { outcomes } = players.find((player) => player.name === 'XVP without FFmpeg')
+    const count = (result) => outcomes.filter((value) => value === result).length
+    assert.equal(count('Both'), whole, name)
+    assert.equal(count('Picture only'), silent, name)
+    assert.equal(count('Neither'), none, name)
+  }
+})
+
+test('the MP4 download and startup tests counted the same code', () => {
+  const runs = table(src('playback.csv')).filter((row) => row.platform === 'web')
+  const downloads = table(src('downloads.csv')).filter((row) => row.file === 'mp4-h264-aac.mp4')
+  for (const { sdk, sdk_bytes } of runs) {
+    const file = downloads.find((row) => row.player === sdk)
+    assert.equal(file?.code, sdk_bytes, sdk)
   }
 })
 

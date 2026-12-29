@@ -1,13 +1,14 @@
 // Run from apps/site. See bench/README.md for the pinned SDKs and marked test file.
-// node playback.bench.mjs <clip.mp4> [rounds] [file|hls|dash]
-import { chromium } from '@playwright/test'
+// node playback.bench.mjs <clip.mp4> [rounds] [file|hls|dash|motion]
+import { chromium, webkit } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { readFileSync, readdirSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
 
 const mode = process.argv[4] || 'file'
-assert(['file', 'hls', 'dash'].includes(mode))
+assert(['file', 'hls', 'dash', 'motion'].includes(mode))
+const targets = [3375, 1375, 4625, 2125]
 const files = new Map([
   ['/fixture.mp4', readFileSync(process.argv[2])],
   ['/video.js', readFileSync('.cache/bench/video.js')],
@@ -64,9 +65,10 @@ const server = createServer(async (req, res) => {
 })
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 
-async function trial(name) {
+async function trial(name, source = mode, engine) {
   requested.clear()
-  const browser = await chromium.launch({ channel: 'chrome' })
+  const browser =
+    engine === 'WebKit' ? await webkit.launch() : await chromium.launch({ channel: 'chrome' })
   try {
     const page = await browser.newPage()
     page.on('pageerror', console.error)
@@ -79,7 +81,7 @@ async function trial(name) {
     }[name]
     if (script) await page.addScriptTag({ url: script })
     const times = await page.evaluate(
-      async ([which, kind]) => {
+      async ([which, kind, moving, jumps]) => {
         const stream = kind !== 'file'
         const file = stream
           ? undefined
@@ -184,8 +186,40 @@ async function trial(name) {
           }
           return value
         }
+        if (moving) {
+          const player = window.sessionPlayer
+          player.muted = true
+          let failure
+          const until = async (start, marker, playing) => {
+            for (;;) {
+              if (failure) throw failure
+              if (performance.now() - start > 10000) throw Error('Missed marker ' + marker)
+              if ((!playing || player.state === 'playing') && stamp() === marker)
+                return +(performance.now() - start).toFixed(2)
+              await new Promise((resolve) => setTimeout(resolve, 5))
+            }
+          }
+          const begin = performance.now()
+          Promise.all([open(), player.play()]).catch((err) => {
+            failure = err
+          })
+          await until(begin, 1, true)
+          const pictures = []
+          const next = []
+          const video = picture()
+          for (const ms of jumps) {
+            const marker = Math.floor(ms / 250)
+            const start = performance.now()
+            seek(ms / 1000)
+            pictures.push(await until(start, marker, false))
+            next.push(await until(start, marker + 1, true))
+          }
+          if (picture() !== video) throw Error('Frame counter changed during playback')
+          const { droppedVideoFrames, totalVideoFrames } = video.getVideoPlaybackQuality()
+          return [...pictures, ...next, droppedVideoFrames, totalVideoFrames]
+        }
         const values = []
-        for (const ms of [0, 3375, 1375, 4625, 2125]) {
+        for (const ms of [0, ...jumps]) {
           const start = performance.now()
           let failure
           Promise.resolve(ms ? seek(ms / 1000) : open()).catch((err) => {
@@ -201,8 +235,12 @@ async function trial(name) {
         }
         return values
       },
-      [name, mode],
+      [name, source, Boolean(engine), targets],
     )
+    if (engine) {
+      console.error(engine, browser.version(), source)
+      return times
+    }
     const cdp = await browser.newBrowserCDPSession()
     const { processInfo } = await cdp.send('SystemInfo.getProcessInfo')
     const ids = processInfo.filter((p) => p.type === 'renderer').map((p) => p.id)
@@ -217,20 +255,46 @@ async function trial(name) {
     await browser.close()
   }
 }
-try {
+async function motion(rounds) {
+  const columns = (name) => targets.map((at) => `${name}_${at}_ms`)
+  console.log(
+    ['browser', 'stream', 'round', ...columns('seek'), ...columns('next'), 'dropped', 'total'].join(
+      ',',
+    ),
+  )
+  const cases = [
+    ['Chrome', 'hls'],
+    ['WebKit', 'hls'],
+    ['Chrome', 'dash'],
+    ['WebKit', 'dash'],
+  ]
+  for (let n = 0; n < rounds; n++) {
+    for (const [engine, source] of n % 2 ? cases.toReversed() : cases) {
+      const values = await trial('XVP', source, engine)
+      console.log([engine, source.toUpperCase(), n + 1, ...values].join(','))
+    }
+  }
+}
+
+async function compare(rounds) {
   const players = {
     file: ['XVP', 'Video.js', 'Shaka Player', 'Native video'],
     hls: ['XVP', 'hls.js', 'Shaka Player', 'Video.js'],
     dash: ['XVP', 'dash.js', 'Shaka Player', 'Video.js'],
   }[mode]
   const platform = mode === 'file' ? 'web' : 'web-' + mode
-  for (let n = 0; n < Number(process.argv[3] || 6); n++) {
+  for (let n = 0; n < rounds; n++) {
     const order = n % 2 ? [...players].reverse() : players
     for (let i = 0; i < players.length; i++) {
       const name = order[(i + Math.floor(n / 2)) % players.length]
       console.log([platform, name, n + 1, ...(await trial(name))].join(','))
     }
   }
+}
+try {
+  const rounds = Number(process.argv[3] || 6)
+  if (mode === 'motion') await motion(rounds)
+  else await compare(rounds)
 } finally {
   server.close()
 }

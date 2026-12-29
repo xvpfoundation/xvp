@@ -78,7 +78,7 @@ export class Display {
   }
 
   private reschedule = () => {
-    if (!this.pending) return
+    // A paused player also hands off its system timeline when visibility changes.
     this.cancel()
     this.wake()
   }

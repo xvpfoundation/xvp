@@ -351,6 +351,36 @@ impl Cursor {
         Self::find(strip, header, target).unwrap_or_else(|| Self::walk(strip, header, target))
     }
 
+    // Look ahead in the timing tables, leaving the packet reader at its key frame.
+    // A very long group can wait for the next decoded picture as usual.
+    pub(super) fn seek_picture(
+        mut self,
+        strip: &Strip,
+        header: &[u8],
+        seconds: f64,
+    ) -> Option<i64> {
+        if strip.about.kind != Kind::Video || !seconds.is_finite() {
+            return None;
+        }
+        let target = target(strip, seconds);
+        let mut best = None;
+        for _ in 0..512 {
+            if strip.present(self.dts) > target.saturating_add(strip.early)
+                || self.sample == strip.tables.count
+            {
+                return best;
+            }
+            let (time, _, _) = self.advance(strip, header, 1)?;
+            if time <= target {
+                if best == Some(time) {
+                    return None;
+                }
+                best = Some(best.map_or(time, |old: i64| old.max(time)));
+            }
+        }
+        None
+    }
+
     // Look at every sample from the start on. That takes milliseconds in a long film.
     fn walk(strip: &Strip, header: &[u8], target: i64) -> Self {
         let mut cursor = Self::default();

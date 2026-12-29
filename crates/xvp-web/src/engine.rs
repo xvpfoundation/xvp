@@ -25,6 +25,7 @@ use xvp_core::{
     },
     fragment::Clock,
     history::History,
+    recovery::PictureProgress,
     source::DOWNLOAD_LIMIT,
     time::Time,
 };
@@ -153,6 +154,8 @@ extern "C" {
         shift: f64,
         skip: u32,
         again: bool,
+        start: f64,
+        end: f64,
     );
     /// Go on somewhere else. Only media in the stretch from `from` until `until`
     /// may stay.
@@ -252,6 +255,7 @@ struct Early {
 #[wasm_bindgen]
 pub struct StreamEngine {
     engine: Engine,
+    pictures: PictureProgress,
     host: Host,
     loads: HashMap<u32, Load>,
     formats: HashMap<u32, Format>,
@@ -286,6 +290,17 @@ const fn track(number: u32) -> Track {
     }
 }
 
+fn stretches(held: &[f64]) -> Vec<Held> {
+    let stretch = |numbers: &[f64; 3]| {
+        Some(Held {
+            track: track(numbers[0] as u32),
+            from: Time::from_seconds(numbers[1])?,
+            until: Time::from_seconds(numbers[2])?,
+        })
+    };
+    held.as_chunks().0.iter().filter_map(stretch).collect()
+}
+
 #[wasm_bindgen]
 impl StreamEngine {
     /// Nothing happens before `open`.
@@ -293,6 +308,7 @@ impl StreamEngine {
     pub fn new(host: Host) -> Self {
         Self {
             engine: Engine::default(),
+            pictures: PictureProgress::default(),
             host,
             loads: HashMap::new(),
             formats: HashMap::new(),
@@ -331,19 +347,46 @@ impl StreamEngine {
         self.handle(Event::Rate(rate));
     }
 
+    /// The next resource, while the current video request is still in flight.
+    pub fn successor(&self, id: u32, seconds: f64) -> Option<String> {
+        self.engine
+            .successor(RequestId::from_host(id), Time::from_seconds(seconds)?)
+    }
+
+    /// The browser can finish seeking with the rest of the current append.
+    pub fn continues(
+        &mut self,
+        seconds: f64,
+        held: &[f64],
+        start: Option<f64>,
+        end: Option<f64>,
+    ) -> bool {
+        let Some(to) = Time::from_seconds(seconds) else {
+            return false;
+        };
+        let finishing = start
+            .and_then(Time::from_seconds)
+            .zip(end.and_then(Time::from_seconds));
+        if !self.engine.continues(to, &stretches(held), finishing) {
+            return false;
+        }
+        self.handle(Event::Position(to));
+        true
+    }
+
     /// The viewer wants to be somewhere else. `held` has three numbers for each
     /// stretch of media that the output can keep: its track, start and end.
-    pub fn seek(&mut self, seconds: f64, held: &[f64]) {
-        let stretch = |numbers: &[f64; 3]| {
-            Some(Held {
-                track: track(numbers[0] as u32),
-                from: Time::from_seconds(numbers[1])?,
-                until: Time::from_seconds(numbers[2])?,
-            })
-        };
-        let held: Vec<_> = held.as_chunks().0.iter().filter_map(stretch).collect();
-        let (to, held) = (Time::from_seconds(seconds).unwrap_or_default(), &held);
-        self.handle(Event::Seek { to, held });
+    /// `pending` is the previous target if the browser is still seeking.
+    pub fn seek(&mut self, seconds: f64, held: &[f64], pending: Option<f64>) {
+        let to = Time::from_seconds(seconds).unwrap_or_default();
+        if !held.is_empty()
+            && let Some(from) = pending.and_then(Time::from_seconds)
+            && self.engine.same_segment(from, to)
+        {
+            return self.handle(Event::Position(to));
+        }
+        let held = stretches(held);
+        self.handle(Event::Seek { to, held: &held });
     }
 
     /// The viewer points at a moment of the timeline, or no longer does.
@@ -356,6 +399,16 @@ impl StreamEngine {
         if let Some(at) = Time::from_seconds(seconds) {
             self.handle(Event::Position(at));
         }
+    }
+
+    /// Omit the frame count when the output cannot be observed.
+    pub fn frozen(&mut self, now: f64, seconds: f64, frames: Option<u32>) -> bool {
+        let Some(frames) = frames else {
+            self.pictures.reset();
+            return false;
+        };
+        self.pictures
+            .frozen(moment(now), crate::time(seconds), frames)
     }
 
     /// The output has nothing at its position, but maybe from `next` on.
@@ -882,6 +935,8 @@ impl StreamEngine {
                     shift_by,
                     skip.unwrap_or(0),
                     again,
+                    span.0.as_seconds(),
+                    span.1.as_seconds(),
                 );
                 self.formats.remove(&media);
                 let given = Given {
@@ -1033,5 +1088,16 @@ fn took(all: f64, wait: f64) -> Took {
     Took {
         all: moment(all),
         wait: moment(wait),
+    }
+}
+
+/// Remaining bytes at which a file range or segment can open its successor.
+#[wasm_bindgen]
+pub fn request_overlap(bytes: u32, total: u32, all: f64, wait: f64, video: bool) -> u32 {
+    let transfer = took(all, wait);
+    if video {
+        transfer.video_overlap(bytes, total)
+    } else {
+        transfer.overlap(bytes, total)
     }
 }

@@ -67,6 +67,7 @@ pub struct Presentation<O: Output> {
     last_video: Option<f64>,
     cadence: VecDeque<i64>,
     content_rate: Option<f32>,
+    indexed: Option<Duration>,
     displayed: Option<Duration>,
     previous: Option<Duration>,
     audio_origin: Option<f64>,
@@ -80,6 +81,7 @@ pub struct Presentation<O: Output> {
     dropped: u32,
     last_playing_tick: Option<Duration>,
     video_refill_until: Option<Duration>,
+    joining: bool,
     join_deadline: Option<Duration>,
     join_refill_until: Option<Duration>,
     join_rechecked: bool,
@@ -97,6 +99,7 @@ impl<O: Output> Presentation<O> {
             last_video: None,
             cadence: VecDeque::new(),
             content_rate: None,
+            indexed: None,
             displayed: None,
             previous: None,
             audio_origin: None,
@@ -110,6 +113,7 @@ impl<O: Output> Presentation<O> {
             dropped: 0,
             last_playing_tick: None,
             video_refill_until: None,
+            joining: false,
             join_deadline: None,
             join_refill_until: None,
             join_rechecked: false,
@@ -190,6 +194,7 @@ impl<O: Output> Presentation<O> {
         if self.live || self.displayed.is_some() || !clock.current(self.epoch) {
             return false;
         }
+        self.joining = true;
         let Ok(target) = Duration::try_from_secs_f64(self.target) else {
             return false;
         };
@@ -424,14 +429,28 @@ impl<O: Output> Presentation<O> {
         self.content_rate
     }
 
-    /// The frame covering a file seek, once the next timestamp or end of
-    /// input confirms it. Before the first timestamp, use the first frame.
+    /// A file index can confirm the seek picture before the decoder returns
+    /// its successor. Use the same timestamp rounding as the picture queue.
+    pub fn indexed_picture(&mut self, micros: f64) {
+        self.indexed = self.origin.and_then(|origin| {
+            let at = micros / 1e6 - origin;
+            (at >= 0. && at <= self.target)
+                .then(|| Duration::try_from_secs_f64(at).ok())
+                .flatten()
+        });
+    }
+
+    /// The frame covering a file seek, once the index, the next timestamp or
+    /// end of input confirms it. Before the first timestamp, use the first frame.
     pub fn preview(&self) -> Option<&O::Picture> {
         if self.live {
             return None;
         }
         let newest = self.pictures.back()?;
-        if !self.video_done && newest.pts.as_secs_f64() < self.target {
+        if !self.video_done
+            && newest.pts.as_secs_f64() < self.target
+            && self.indexed != Some(newest.pts)
+        {
             return None;
         }
         self.pictures.front().map(|picture| &picture.frame)
@@ -653,7 +672,35 @@ impl<O: Output> Presentation<O> {
         while self.sounds.front().is_some_and(|clip| clip.end <= position) {
             self.sounds.pop_front();
         }
-        if !clock.prepare(self.buffers()) {
+        // The picture on screen counts toward priming, but not toward
+        // what remains to play once the clock starts.
+        let mut buffers = self.buffers();
+        buffers.video.depth += usize::from(self.displayed.is_some());
+        let mut span = 0.;
+        if self.target > 0.
+            && !self.joining
+            && !self.live
+            && self.last_playing_tick.is_none()
+            && clock.requested()
+            && (4..8).contains(&buffers.audio.depth)
+            && buffers.video.depth >= 4
+        {
+            self.buffered(clock, now, |range| {
+                if range.start <= position + 0.001 {
+                    span = range.end - position;
+                }
+            });
+        }
+        if !clock.prepare_with_span(buffers, span) {
+            // A join can still move the target. An ordinary file seek can
+            // show its confirmed picture while the sound fills up.
+            if !self.joining
+                && self.target > 0.
+                && self.displayed.is_none()
+                && self.preview().is_some()
+            {
+                self.present(clock, now, output)?;
+            }
             return Ok(());
         }
         self.present(clock, now, output)?;
@@ -766,6 +813,38 @@ mod tests {
         assert_eq!(clock.phase(), Phase::Playing);
         assert!(queue.sounds.back().unwrap().scheduled.is_none());
         (clock, queue)
+    }
+
+    #[test]
+    fn only_a_continuous_reserve_on_both_tracks_can_restart_a_file_seek_early() {
+        for (rate, gap, count, playing) in [
+            (1., false, 6, true),
+            (1., true, 6, false),
+            (1., false, 3, false),
+            (2., false, 6, false),
+        ] {
+            let mut clock = Playback::new(Some(Duration::from_secs(8)));
+            let epoch = clock.seek(Duration::from_secs(5));
+            let mut queue = Presentation::<Recorder>::new(epoch, 5., Some(0.));
+            clock.set_rate(Duration::ZERO, rate);
+            clock.toggle(Duration::ZERO);
+            for n in 0..count {
+                queue
+                    .picture(5_000_000. + f64::from(n) * 16_667., n)
+                    .unwrap();
+            }
+            for n in 0..5 {
+                if !gap || n != 2 {
+                    queue
+                        .sound(5_000_000. + f64::from(n) * 20_000., 0.02, ())
+                        .unwrap();
+                }
+            }
+            queue
+                .refresh(&mut clock, Duration::ZERO, true, None, &Recorder::default())
+                .unwrap();
+            assert_eq!(clock.phase() == Phase::Playing, playing);
+        }
     }
 
     #[test]
@@ -1179,6 +1258,16 @@ mod tests {
     }
 
     #[test]
+    fn indexed_preview_does_not_wait_for_the_following_packet() {
+        let mut queue = Presentation::<Recorder>::new(0, 0.1, Some(1.));
+        queue.indexed_picture(1.04e6);
+        queue.picture(1e6, 0).unwrap();
+        assert_eq!(queue.preview(), None);
+        queue.picture(1.04e6, 1).unwrap();
+        assert_eq!(queue.preview(), Some(&1));
+    }
+
+    #[test]
     fn preview_uses_presentation_time_with_a_nonzero_origin() {
         let mut queue = Presentation::<Recorder>::new(0, 0.1, Some(1.));
         assert_eq!(queue.preview(), None);
@@ -1192,6 +1281,38 @@ mod tests {
         tail.picture(5.96e6, 3).unwrap();
         tail.finish_video();
         assert_eq!(tail.preview(), Some(&3));
+    }
+
+    #[test]
+    fn a_seek_shows_the_confirmed_picture_while_the_sound_is_still_on_its_way() {
+        let mut clock = Playback::new(Some(Duration::from_secs(8)));
+        clock.toggle(Duration::ZERO);
+        let target = Duration::from_millis(1_025);
+        let mut queue = Presentation::<Recorder>::new(clock.seek(target), 1.025, Some(0.));
+        let recorder = Recorder::default();
+        for n in 0..=2 {
+            queue.picture(980_000. + f64::from(n) * 40_000., n).unwrap();
+            queue
+                .refresh(&mut clock, Duration::ZERO, true, None, &recorder)
+                .unwrap();
+            if n < 2 {
+                assert!(recorder.0.borrow().is_empty());
+            }
+        }
+        assert_eq!(*recorder.0.borrow(), [1]);
+        assert_eq!(clock.phase(), Phase::Buffering);
+        assert_eq!(clock.position(Duration::from_secs(1)), target);
+        for n in 0..8 {
+            queue
+                .sound(1_025_000. + f64::from(n) * 25_000., 0.025, ())
+                .unwrap();
+        }
+        queue
+            .refresh(&mut clock, Duration::from_secs(1), true, None, &recorder)
+            .unwrap();
+        assert_eq!(*recorder.0.borrow(), [1]);
+        assert_eq!(clock.phase(), Phase::Playing);
+        assert!(queue.sounds.front().unwrap().scheduled.is_some());
     }
 
     #[test]

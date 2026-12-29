@@ -468,10 +468,18 @@ import Testing
   @Test func aPauseAtTheBorderStaysAPause() async throws {
     let url = try await film("a.mp4", length: 1.6)
     // It can come before, at and after the change.
-    for left in [0.03, 0.015, 0.005, 0.001] {
+    for left in [0.03, 0.015, 0.005, 0.001, 0] {
       let queue = queue([url, url])
       #expect(try await queue.next())
-      try await wait(untilLeft: left)
+      // A poll can miss the last millisecond. Never wait for the end of the second item.
+      try await wait("the first change") {
+        if queue.currentIndex == 1 { return true }
+        guard left > 0, let duration = player.duration, player.status == .playing else {
+          return false
+        }
+        return duration - player.currentTime < left
+      }
+      #expect(queue.currentIndex == 0 || player.currentTime < 0.3)
       player.pause()
       try await wait("pauses") { player.status == .paused }
       try await Task.sleep(for: .milliseconds(200))

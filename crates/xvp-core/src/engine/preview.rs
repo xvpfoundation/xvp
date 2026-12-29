@@ -22,7 +22,7 @@ const TRIES: u32 = 2;
 /// Where the pictures of a stream come from.
 pub(super) struct Source {
     pub media: Rendition,
-    /// Images, not video.
+    /// An HLS image playlist. DASH can have a different kind in each period.
     pub images: bool,
     /// Each piece of video starts with the only picture that it has.
     pub single: bool,
@@ -43,6 +43,7 @@ struct Piece {
     media: Object,
     /// Where it lies on the timeline.
     span: (Time, Time),
+    image: bool,
     tiles: Option<Tiles>,
 }
 
@@ -91,7 +92,7 @@ impl Piece {
     /// Which part of it to draw for a moment.
     fn view(&self, source: &Source, at: Time) -> View {
         let into = (at - self.span.0).max(Time::ZERO);
-        if source.images {
+        if source.images || self.image {
             return cell(self.tiles, into, self.span.1 - self.span.0);
         }
         View::Frame {
@@ -185,13 +186,6 @@ impl Previews {
             return self.give_up(out);
         };
         routes.guide(&mut source.media);
-        if source.media.parts.is_empty() {
-            let known = qualities.iter().find(|quality| quality.is_read());
-            let Some(known) = known.and_then(Rendition::borrow_parts) else {
-                return self.give_up(out);
-            };
-            source.media.parts = known;
-        }
         if let Some(playlist) = source.media.playlist() {
             let old = source.media.due().is_some_and(|at| at <= now);
             if old || !source.media.is_read() {
@@ -204,24 +198,43 @@ impl Previews {
                 return;
             }
         }
+        // A DASH period without previews borrows the lowest readable video
+        // directly, without copying its entire index.
+        let mut media = &source.media;
+        if media.playlist().is_none() && media.parts.len() != current.parts.len() {
+            let start = current.parts[current.locate(at + ROUNDING).part].start;
+            let listed = media.parts.binary_search_by_key(&start, |part| part.start);
+            if listed.is_err() {
+                let Some(known) = qualities.iter().find(|q| q.is_read()) else {
+                    return self.give_up(out);
+                };
+                media = known;
+            }
+        }
         // A live playlist has a timeline of its own. Only what plays now is sure to
         // be where the viewer sees it.
-        let shift = if source.media.is_live() {
-            source.media.behind(current, at)
+        let shift = if media.is_live() {
+            media.behind(current, at)
         } else {
             Some(Time::ZERO)
         };
         let item = shift.and_then(|shift| {
-            // A piece that cannot be decoded alone shows nothing.
-            let place = source.media.entry(at + shift + ROUNDING);
-            let item = source.media.get(place).ok()?;
+            // A DASH preview must not skip to a later segment when playback
+            // failed to load the one that contains the requested picture.
+            let target = at + shift + ROUNDING;
+            let place = if media.playlist().is_some() {
+                media.entry(target)
+            } else {
+                media.locate(target)
+            };
+            let item = media.get(place).ok()?;
             let start = item.segment.start - shift;
             let end = start + item.segment.duration;
             if at < start - NEAR || at > end + NEAR {
                 return None;
             }
             let stated = source.tiles.get(place.part).copied().flatten();
-            let tiles = stated.or_else(|| source.media.playlist()?.window()?.tiles);
+            let tiles = stated.or_else(|| media.playlist()?.window()?.tiles);
             let small = |resource: &Resource| {
                 let size = resource.range.map(|(first, last)| last - first);
                 size.is_none_or(|size| size < MAX_BYTES)
@@ -274,6 +287,7 @@ impl Previews {
             setup: shared.or(setup),
             media: Object::new(item.media, now),
             span,
+            image: item.mime.starts_with("image"),
             tiles,
         });
     }

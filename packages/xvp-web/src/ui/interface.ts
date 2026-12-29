@@ -228,16 +228,16 @@ export class Interface {
     player.on('ratechange', ({ playbackRate }) => {
       if (!this.hurried) this.settings.speed = playbackRate
     })
-    player.subscribe(
-      (now) => {
-        media.observe(now)
-        // A song without sound is nothing. It waits for a press.
-        if (!this.silenced || !media.audioOnly) return
-        media.pause(new DOMException('A song waits for a press.', 'NotAllowedError'))
-        this.sound(() => level.mute())
-      },
-      { signal, interval: 250 },
-    )
+    player.subscribe((now) => media.observe(now), { signal, interval: 250 })
+  }
+
+  /** Opening can finish between two snapshots. A song waits for a press even then. */
+  changed() {
+    if (this.silenced && this.media.audioOnly) {
+      this.silenced = false
+      this.media.pause(new DOMException('A song waits for a press.', 'NotAllowedError'))
+      this.sound(() => this.level.mute())
+    } else this.render()
   }
 
   /** Another title has its turn. */
@@ -692,7 +692,7 @@ export class Interface {
   }
 
   /** Follow the player. This only touches what has changed. */
-  render() {
+  private render() {
     const { media } = this
     if (this.life.signal.aborted) return
     if (media.stage === 'opening' && this.gathered !== media.turn) {

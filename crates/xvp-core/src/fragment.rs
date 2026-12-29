@@ -150,7 +150,12 @@ impl Header {
     /// it is damaged, or if bytes of a sample are missing. Tracks can be missing, and so
     /// can a picture at which decoding could start.
     pub fn samples(&self, media: &[u8]) -> Option<Vec<Sample>> {
-        let (samples, rest) = self.walk(media, media.len() as u64)?;
+        self.samples_up_to(media, MAX_SAMPLES)
+    }
+
+    /// Reject a run before allocating more packets than the decoder can stage.
+    pub fn samples_up_to(&self, media: &[u8], limit: u32) -> Option<Vec<Sample>> {
+        let (samples, rest) = self.walk(media, media.len() as u64, limit.min(MAX_SAMPLES))?;
         rest.is_empty().then_some(samples)
     }
 
@@ -158,17 +163,17 @@ impl Header {
     /// Bytes of the samples can be missing, but only at the end. None if it is damaged, or
     /// if it ends inside anything but samples.
     pub fn listed(&self, media: &[u8]) -> Option<Vec<Sample>> {
-        let (samples, rest) = self.walk(media, u64::from(u32::MAX))?;
+        let (samples, rest) = self.walk(media, u64::from(u32::MAX), MAX_SAMPLES)?;
         let whole = rest.is_empty() || rest.get(4..8) == Some(b"mdat");
         whole.then_some(samples)
     }
 
     /// The samples of a segment of this size, and what follows the last complete box.
-    fn walk<'a>(&self, media: &'a [u8], size: u64) -> Option<(Vec<Sample>, &'a [u8])> {
+    fn walk<'a>(&self, media: &'a [u8], size: u64, left: u32) -> Option<(Vec<Sample>, &'a [u8])> {
         let mut walk = Walk {
             header: self,
             size,
-            left: MAX_SAMPLES,
+            left,
             next: vec![None; self.strips.len()],
             samples: Vec::new(),
         };

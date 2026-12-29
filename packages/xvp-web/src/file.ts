@@ -4,6 +4,7 @@ import {
   type FilePart,
   type FileTrackInfo,
   type MediaCursor,
+  type OutputQueue,
 } from '../generated/files.js'
 import * as reader from './codecs'
 import {
@@ -282,9 +283,11 @@ async function* samples(
   start: number,
   signal: AbortSignal,
   ahead = true,
+  queue?: OutputQueue,
 ): AsyncGenerator<Sample | { reached: number }, void, undefined> {
   const cursor: MediaCursor | undefined = file.seek(index, start)
   if (!cursor) return
+  queue?.index_picture(cursor)
   const track = info.tracks[index]!
   const input = bytes.reader(ahead)
   // The start of a sample that the file cut into pieces.
@@ -360,13 +363,21 @@ export function packets<T extends Track>(
   signal: AbortSignal,
   fullReader: boolean,
   index?: number,
+  queue?: OutputQueue,
 ): ReadableStream<Chunk<T>> {
   signal.throwIfAborted()
   const known = fullReader ? undefined : files.get(file)
   if (!known?.file) return reader.packets(file, track, start, signal, fullReader, index)
   const make = track === 'video' ? EncodedVideoChunk : EncodedAudioChunk
   async function* chunks(source: Known) {
-    for await (const sample of samples(source, index ?? usual(source, track), start, signal)) {
+    for await (const sample of samples(
+      source,
+      index ?? usual(source, track),
+      start,
+      signal,
+      true,
+      queue,
+    )) {
       if ('reached' in sample) continue
       const { data, timestamp, key } = sample
       const type = key ? 'key' : 'delta'

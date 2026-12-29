@@ -9,7 +9,7 @@ npm run dev
 
 Open [the local Worker](http://127.0.0.1:8787/). It is the Worker as it goes online, built by `cf` with the Cloudflare Vite plugin. Run `npm run build` again after editing templates, scripts or styles. Run `npm test` with the local server running to check the numbers on the benchmark page against their CSV files, generated links, assets, release states, error handling and video seeking. The tests talk to `http://127.0.0.1:8787` unless `SITE_ORIGIN` names another local origin, such as a preview on a second port: `SITE_ORIGIN=http://127.0.0.1:8790 npm test`. `npm run check` builds the site and runs these tests on a local Worker of its own.
 
-The homepage runs the managed XVP Web SDK from `../../dist-web`. Run `npm ci` and `npm run pack:web` at the repository root before the first site build and after SDK changes. See the [Web build requirements](../../docs/development.md#web-build). If the SDK is missing, the site build runs the pack command automatically. It copies the module, worker, WebAssembly, licenses and codec sources together.
+The homepage runs the managed XVP Web SDK from `../../dist-web`. Run `npm ci` and `npm run pack:web` at the repository root before the first site build and after SDK changes. See the [Web build requirements](../../docs/development.md#web-build). If the SDK is missing, the site build runs the pack command automatically. It copies the module, worker, WebAssembly, licenses and codec sources together. The homepage, platform examples and article load the engine from a directory under `/sdk/build/` named by the digest of the complete runtime. The build retains the previous runtime for tabs still waiting for their first play. Local builds take it from the previous output. Workers Builds reads `/sdk/runtime.json` from the published site and checks the retained files against the directory digest. Keep that manifest and both directories together when rolling back.
 
 The site uses the gallery in `../../brand` and the sample video in `../../samples`. The first build caches 360p, 480p, 720p and 1080p MP4s, each with four audio mixes, two subtitle tracks and five chapters. The player starts with music and sea sounds. Open **Settings**, then **Sound**, and choose **English narration** or **السرد العربي** to hear the story. The build copies the two narration tracks from `samples/showcase/narrated.m4a` and uses the matching Arabic subtitle timing. The poster and the play button need no engine. Nothing of the video loads until somebody presses play.
 
@@ -124,6 +124,8 @@ Add a Markdown file to `content/news/` or `content/articles/`. It starts with `t
 ### Results
 
 The benchmark page compares XVP with the best other player in each test and says ahead, level or behind. [The statistics of the lab](../../lab/compare/report.mjs) decide. Numbers, verdicts and headlines come from the CSV files in `src/`, so a new recording changes them by itself. `results.test.mjs` counts them again from the rows. Don't write a result by hand.
+
+The separate table of XVP seeks during playback uses `src/motion.csv`. It includes the browser’s frame counts for the whole run.
 
 Three parts depend on files that may not exist yet. Without its file, a part is left out:
 

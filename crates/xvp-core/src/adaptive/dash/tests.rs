@@ -792,6 +792,39 @@ fn availability_lead_opens_the_incomplete_segment_without_advertising_future_tim
 }
 
 #[test]
+fn live_segments_use_the_lead_of_each_first_base_url() {
+    let source = r#"<MPD type="dynamic" availabilityStartTime="clock">
+    <BaseURL availabilityTimeComplete="false" availabilityTimeOffset="1.25">primary/</BaseURL>
+    <BaseURL availabilityTimeComplete="true" availabilityTimeOffset="20">backup/</BaseURL>
+    <Period><BaseURL availabilityTimeOffset="0.75">live/</BaseURL>
+    <AdaptationSet contentType="video" codecs="avc1.42E01E">
+    <SegmentTemplate duration="4" initialization="init" media="$Number$.m4s" availabilityTimeOffset="1"/>
+    <Representation id="v" bandwidth="200"/>
+    </AdaptationSet></Period></MPD>"#;
+    let read = |s: &str, now| parse_at(s, false, |_| Some(seconds(now)));
+    let count = |s: &str, now| read(s, now).unwrap().periods[0].video[0].segments.len();
+    assert_eq!(count(source, 8.999), 2);
+    let p = read(source, 9.).unwrap();
+    let v = &p.periods[0].video[0];
+    assert!(v.chunked);
+    assert_eq!(v.segments.len(), 3);
+    assert_eq!(p.window.unwrap().end, seconds(9.));
+    let base_only = source
+        .replace("1.25", "2.25")
+        .replace(r#" availabilityTimeOffset="1""#, "");
+    assert_eq!(count(&base_only, 9.), 3);
+    assert_eq!(count(&source.replace("false", "true"), 9.), 2);
+    let template = source
+        .replace(r#"Complete="false""#, r#"Complete="true""#)
+        .replace("duration=", r#"availabilityTimeComplete="0" duration="#);
+    assert_eq!(count(&template, 9.), 3);
+    assert!(read(&source.replace("1.25", "28.25"), 9.).is_ok());
+    for bad in ["28.251", "-1", "NaN", "1e60"] {
+        assert!(read(&source.replace("1.25", bad), 9.).is_err());
+    }
+}
+
+#[test]
 fn list_attributes_and_addresses_inherit_independently() {
     let xml = sample(
         r#"<SegmentList timescale="10">

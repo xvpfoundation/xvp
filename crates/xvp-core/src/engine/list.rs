@@ -127,6 +127,28 @@ impl Playlist {
         }
     }
 
+    /// Ask for the last published part on the first read of another quality.
+    /// A report can name the address, never choose it.
+    pub fn reported(&self, current: &Self, now: Duration) -> Option<String> {
+        let read = current.read.as_ref()?;
+        let window = &read.window;
+        if self.read.is_some()
+            || current.moved
+            || window.blocking.is_none()
+            || now.saturating_sub(read.fresh) > window.refresh? * 3
+        {
+            return None;
+        }
+        let (_, number, part) = window.reports.iter().find(|(uri, _, _)| {
+            address::follow(&read.base, &uri.path).as_ref() == Some(&self.address)
+        })?;
+        let query = [
+            ("_HLS_msn", number.to_string()),
+            ("_HLS_part", part.to_string()),
+        ];
+        Some(address::with_query(&self.address, &query))
+    }
+
     /// Where to read it, and whether that asks for more than the plain list: to
     /// answer once the next segment exists, or to leave out what is known.
     pub fn request(&self, plain: bool, now: Duration) -> (String, bool) {
@@ -584,31 +606,6 @@ impl Rendition {
     /// How far behind the live edge the service wants a viewer who is there already.
     pub fn hold_back(&self) -> Option<Time> {
         self.playlist()?.hold_back()
-    }
-
-    /// The same segments once more, if a manifest and not a playlist lists them.
-    pub fn borrow_parts(&self) -> Option<Vec<Part>> {
-        let copy = |part: &Part| match &part.list {
-            List::Dash {
-                base,
-                index,
-                open,
-                growing,
-                ..
-            } => Some(Part {
-                start: part.start,
-                mime: part.mime.clone(),
-                list: List::Dash {
-                    base: base.clone(),
-                    index: index.clone(),
-                    unread: None,
-                    open: *open,
-                    growing: *growing,
-                },
-            }),
-            List::Hls(_) => None,
-        };
-        self.parts.iter().map(copy).collect()
     }
 
     /// When the playlist was read, and where it starts.

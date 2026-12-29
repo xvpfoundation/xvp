@@ -5,6 +5,7 @@ import { XvpError, type ErrorCode } from './errors'
 import type { AdaptiveOptions, OpenOptions } from './sdk'
 import {
   StreamEngine,
+  request_overlap,
   type BroadcastText,
   type CaptionTimeline,
   type EventMessage,
@@ -24,6 +25,7 @@ type Reading = 'm' | 'p' | 'x' | 'c' | 't' | 'h' | 'r'
 
 /** Milliseconds since a request, and how many of them it had no answer. */
 type Took = [all: number, wait: number]
+type Writing = { fragment: Fragment; start: number; end: number; target?: number }
 /** A manifest or a piece of media, and how long it was on its way. */
 type Part = { bytes: Bytes; url: string; took: Took }
 /** What is here before the engine asks for it. */
@@ -73,12 +75,15 @@ export class EngineHost {
   private readonly sources = new Map<number, Source>()
   /** Segments that an output took before their end. */
   private readonly given = new Set<number>()
+  private readonly writing = new Set<Writing>()
   /** The subtitles that the viewer has open. */
   private reader?: EngineText
   /** Pictures for the timeline. */
   private readonly pictures: EnginePictures
   /** Where the engine moved the playhead to. */
   private moved?: number
+  /** The target of a seek while the browser waits for media. */
+  private pending?: number
   /** Whether the output has yet to go where the engine sent it. */
   private flushing = false
   /** The outputs that still have media that has to go. */
@@ -114,17 +119,25 @@ export class EngineHost {
       if (!this.flushing) this.engine.position(output.position())
     }
     on('timeupdate', report)
+    if (
+      navigator.vendor === 'Apple Computer, Inc.' &&
+      typeof video.requestVideoFrameCallback === 'function'
+    )
+      this.observePictures()
     on('playing', report)
     // What the engine did not want by now, it does not want.
     on('playing', () => (this.parts = undefined))
     on('seeking', () => {
       if (this.covered(video.currentTime)) report()
     })
-    on('seeked', () => (this.moved = undefined))
+    on('seeked', () => (this.moved = this.pending = undefined))
     on('waiting', () => {
       report()
-      // A seek into media that is here waits for the decoder and not for media.
-      if (this.flushing || (video.seeking && this.covered(video.currentTime))) return
+      // A queued wait can arrive after the seek and discard both retained ranges.
+      if (this.flushing) return
+      if (video.seeking || video.readyState === HTMLMediaElement.HAVE_ENOUGH_DATA) {
+        if (this.covered(video.currentTime)) return
+      }
       this.engine.starved(this.beyond())
     })
     on('play', () => this.engine.play(true))
@@ -135,10 +148,23 @@ export class EngineHost {
       report()
       this.engine.select(track, index ?? undefined)
     }
+    output.continues = (target) => {
+      if (this.flushing || this.pending !== undefined) return false
+      const held = output.held(this.stale, target)
+      // A later segment can be downloading while this one waits to append.
+      const part = Array.from(this.writing).find(
+        ({ start, end }) => start <= target && target < end,
+      )
+      const finishing = part?.fragment.complete ? part : undefined
+      if (!this.engine.continues(target, held, finishing?.start, finishing?.end)) return false
+      if (part) part.target = target
+      return true
+    }
     output.relocated = () => {
       const { currentTime } = video
       if (this.moved !== undefined && Math.abs(currentTime - this.moved) < 0.01) return
-      this.seek(currentTime)
+      if (video.seeking && output.continues(currentTime)) return
+      this.seek(currentTime, video.seeking ? this.pending : undefined)
     }
     signal.addEventListener(
       'abort',
@@ -171,15 +197,82 @@ export class EngineHost {
     return this.over
   }
 
-  private seek(to: number) {
-    this.engine.seek(to, this.output.held(this.stale))
+  private seek(to: number, pending?: number) {
+    this.engine.seek(to, this.output.held(this.stale), pending)
+    if (!this.flushing && pending !== undefined) this.pending = to
   }
 
-  private covered(time: number) {
+  private covered(time: number, through = time) {
     const { buffered } = this.video
     for (let i = 0; i < buffered.length; i++)
-      if (buffered.start(i) <= time && time < buffered.end(i)) return true
+      if (buffered.start(i) <= time && through < buffered.end(i)) return true
     return false
+  }
+
+  // WebKit can play sound to the end of a buffered movie on a frozen picture.
+  // Check a pending presentation against the decoder counter before moving.
+  private observePictures() {
+    const { video, engine, output } = this
+    const { signal } = output
+    let pending: number | undefined
+    let previous = -1
+    const reset = () => {
+      previous = -1
+      if (pending !== undefined) video.cancelVideoFrameCallback(pending)
+      pending = undefined
+      if (!signal.aborted) engine.frozen(0, 0)
+    }
+    for (const event of ['seeking', 'pause', 'waiting'])
+      video.addEventListener(event, reset, { signal })
+    document.addEventListener('visibilitychange', reset, { signal })
+    signal.addEventListener('abort', reset, { once: true })
+    let sampled = -Infinity
+    const sample = (now: number) => {
+      if (signal.aborted) return
+      sampled = now
+      if (
+        this.flushing ||
+        video.paused ||
+        video.seeking ||
+        video.ended ||
+        document.hidden ||
+        video.playbackRate !== 1 ||
+        !video.videoWidth ||
+        !Number.isFinite(output.presentationDuration) ||
+        output.has_keys() ||
+        video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA
+      )
+        return reset()
+      const at = video.currentTime
+      const { totalVideoFrames } = video.getVideoPlaybackQuality()
+      if (previous !== totalVideoFrames) {
+        previous = totalVideoFrames
+        engine.frozen(now, at, totalVideoFrames)
+        return
+      }
+      if (pending === undefined) {
+        pending = video.requestVideoFrameCallback(() => {
+          pending = undefined
+        })
+        return
+      }
+      if (
+        this.covered(at, at + 0.2) &&
+        video.getClientRects().length &&
+        engine.frozen(now, at, totalVideoFrames)
+      ) {
+        reset()
+        // The position is already buffered. Preserve the running rate.
+        video.currentTime = at
+      }
+    }
+    video.addEventListener('timeupdate', () => sample(performance.now()), { signal })
+    // When the clock itself stops there are no time updates. Use the
+    // existing player tick only when an expected report did not arrive.
+    output.checkPictures = () => {
+      const now = performance.now()
+      if (now - sampled >= 300) sample(now)
+    }
   }
 
   /** Where media starts again after the hole at the playhead, if it is there. */
@@ -313,47 +406,52 @@ export class EngineHost {
     this.sources.set(id, source)
     const object = kind === 'i' ? 'i' : track ? 'a' : 'v'
     const note = { object, bitrate, seconds, top, speed }
-    void this.attempt(id, async (watch, took) => {
-      if (progressive && !this.output.has_keys() && !this.parts?.has(key(source))) {
-        const fragment = this.output.fragment(address, first, limit, watch, note, growing)
-        this.arriving.set(id, fragment)
-        const start = (bytes: Bytes) => {
-          if (!fragment.complete && !watch.signal.aborted) this.engine.started(id, bytes)
+    const arriving = progressive && !this.output.has_keys() && !this.parts?.has(key(source))
+    void this.attempt(
+      id,
+      async (watch, took) => {
+        if (arriving) {
+          const fragment = this.output.fragment(address, first, limit, watch, note, growing)
+          this.arriving.set(id, fragment)
+          const start = (bytes: Bytes) => {
+            if (!fragment.complete && !watch.signal.aborted) this.engine.started(id, bytes)
+          }
+          fragment.head().then(start, () => {})
+          try {
+            const load = async () => ({ bytes: await fragment.whole(), url: address })
+            const pieces = (): Took =>
+              fragment.elapsed === undefined ? took() : [fragment.elapsed, 0]
+            const part = await this.part(source, load, pieces)
+            return () => this.engine.stored(id, part.bytes, ...part.took)
+          } finally {
+            this.arriving.delete(id)
+          }
         }
-        fragment.head().then(start, () => {})
-        try {
-          const load = async () => ({ bytes: await fragment.whole(), url: address })
-          const pieces = (): Took =>
-            fragment.elapsed === undefined ? took() : [fragment.elapsed, 0]
-          const part = await this.part(source, load, pieces)
-          return () => this.engine.stored(id, part.bytes, ...part.took)
-        } finally {
-          this.arriving.delete(id)
+        const load = () => this.output.mediaResource(address, first, limit, watch, note)
+        const part = await this.part(source, load, took)
+        let { bytes } = part
+        if (lock) bytes = await this.output.decrypt(bytes, this.media.get(lock[0])!, lock[1])
+        let origin: number | undefined
+        if (kind === 's' && bytes[0] === 0x47) {
+          // Half a packet at the end means that more of them are missing.
+          const rest = bytes.length % 188
+          if (rest && bytes[bytes.length - rest] === 0x47)
+            throw new Damage('A media segment is incomplete.')
+          const converted = await this.output.remux(bytes, watch.signal).catch((cause) => {
+            watch.signal.throwIfAborted()
+            if (cause instanceof NeedsFFmpeg) this.lack(track, address + '#' + first, cause)
+            // All of it is here, so this is about what it says.
+            throw new Damage('A media segment cannot be read.', { cause })
+          })
+          this.converted.add(track)
+          this.missing.delete(track)
+          bytes = converted.bytes
+          origin = converted.origin
         }
-      }
-      const load = () => this.output.mediaResource(address, first, limit, watch, note)
-      const part = await this.part(source, load, took)
-      let { bytes } = part
-      if (lock) bytes = await this.output.decrypt(bytes, this.media.get(lock[0])!, lock[1])
-      let origin: number | undefined
-      if (kind === 's' && bytes[0] === 0x47) {
-        // Half a packet at the end means that more of them are missing.
-        const rest = bytes.length % 188
-        if (rest && bytes[bytes.length - rest] === 0x47)
-          throw new Damage('A media segment is incomplete.')
-        const converted = await this.output.remux(bytes, watch.signal).catch((cause) => {
-          watch.signal.throwIfAborted()
-          if (cause instanceof NeedsFFmpeg) this.lack(track, address + '#' + first, cause)
-          // All of it is here, so this is about what it says.
-          throw new Damage('A media segment cannot be read.', { cause })
-        })
-        this.converted.add(track)
-        this.missing.delete(track)
-        bytes = converted.bytes
-        origin = converted.origin
-      }
-      return () => this.engine.stored(id, bytes, ...part.took, origin)
-    })
+        return () => this.engine.stored(id, bytes, ...part.took, origin)
+      },
+      arriving && !track && !growing && first === undefined,
+    )
   }
 
   /** Without FFmpeg a damaged segment looks like one that only FFmpeg reads. The
@@ -365,26 +463,53 @@ export class EngineHost {
   }
 
   /** Do one attempt and report how it went, unless the engine lost interest. */
-  private async attempt(id: number, task: (watch: Watch, took: () => Took) => Promise<() => void>) {
+  private async attempt(
+    id: number,
+    task: (watch: Watch, took: () => Took) => Promise<() => void>,
+    video = false,
+  ) {
     const stop = new AbortController()
     this.loads.set(id, stop)
-    const started = performance.now()
+    let started = performance.now()
     let answered = started
     const took = (): Took => [performance.now() - started, answered - started]
     let total = 0
     let received = 0
+    let reserved = false
+    let lead: number | undefined
     const limit = this.limits.get(id) ?? Infinity
     this.limits.delete(id)
     const silence = new AbortController()
     const watch: Watch = {
       fresh: this.doubted.delete(id),
       signal: anySignal([stop.signal, silence.signal]),
-      expect: (length) => {
-        answered = performance.now()
+      expect: (length, opened, headers) => {
+        started = opened ?? started
+        answered = headers ?? performance.now()
         total = Number(length ?? 0)
         received = 0
+        lead = undefined
       },
-      arrived: (count) => (received += count),
+      arrived: (count) => {
+        received += count
+        if (
+          !video ||
+          received >= total ||
+          received * 2 < total ||
+          stop.signal.aborted ||
+          this.output.signal.aborted
+        )
+          return
+        // Sample once halfway through. The periodic progress tick can miss the whole tail.
+        lead ??= request_overlap(received, total, ...took(), true)
+        if (total - received > lead) return
+        video = false
+        const next = this.engine.successor(id, this.output.position())
+        if (next) {
+          this.output.reserve(next, stop.signal)
+          reserved = true
+        }
+      },
     }
     const timer = setInterval(() => {
       if (received && total > received && !stop.signal.aborted)
@@ -398,6 +523,7 @@ export class EngineHost {
     try {
       report = await task(watch, took)
     } catch (error) {
+      if (reserved && !stop.signal.aborted) this.output.discard()
       const answer = error instanceof MediaError ? error : undefined
       report = () => {
         this.given.delete(id)
@@ -557,6 +683,8 @@ export class EngineHost {
     shift: number,
     skip: number,
     again: boolean,
+    start: number,
+    end: number,
   ) {
     const bytes = this.media.get(media)?.subarray(skip)
     this.media.delete(media)
@@ -565,6 +693,9 @@ export class EngineHost {
     const header = setup === undefined ? undefined : this.media.get(setup)
     const source = this.sources.get(media)
     this.sources.delete(media)
+    const part: Writing | undefined =
+      !track && fragment && !bytes ? { fragment, start, end } : undefined
+    if (part) this.writing.add(part)
     this.enqueue(track, async () => {
       // Media on another clock starts anew. Otherwise the browser takes it for a
       // broken continuation of what came before.
@@ -572,13 +703,17 @@ export class EngineHost {
         this.output.discontinuity(track)
       this.shifts[track] = shift
       let refused = setup === undefined ? undefined : this.sources.get(setup)
+      let target: number | undefined
       try {
         if (header && this.setups[track] !== setup)
           await this.output.append(track, mime, header, shift, true)
         this.setups[track] = setup
         refused = source
         if (bytes) await this.output.append(track, mime, bytes, shift, false, again)
-        else await fragment!.finish(track, mime, shift)
+        else {
+          await fragment!.finish(track, mime, shift)
+          if (part && this.writing.has(part)) target = part.target
+        }
         this.output.begun[track] ??= source
         if (this.output.mended(track)) this.skip(this.output.position())
       } catch (error) {
@@ -586,7 +721,18 @@ export class EngineHost {
         if (fragment?.error) return
         if (error instanceof Rejection) error.source = refused
         throw error
+      } finally {
+        if (part) this.writing.delete(part)
       }
+      // The listed end can be later than the last actual picture.
+      if (
+        target !== undefined &&
+        !this.output.signal.aborted &&
+        this.video.seeking &&
+        this.video.currentTime === target &&
+        !this.covered(target)
+      )
+        return this.seek(target)
       // The playhead can wait where nothing will come.
       if (this.video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return
       const next = this.beyond()
@@ -602,10 +748,12 @@ export class EngineHost {
   }
 
   flush(to: number, from?: number, until?: number) {
+    this.writing.clear()
     const era = ++this.era
     const { video } = this
     const [at, since] = [video.currentTime, performance.now()]
     this.flushing = true
+    this.pending = undefined
     this.ended.clear()
     this.output.interrupt()
     const keeps = from !== undefined && until !== undefined
@@ -624,6 +772,7 @@ export class EngineHost {
       const moved = video.currentTime - at
       const played = ((performance.now() - since) / 1000) * video.playbackRate
       if (moved < -0.01 || moved > played + 0.1) return this.seek(video.currentTime)
+      if (kept && video.seeking) this.pending = to
       if (Math.abs(this.output.position() - to) < 0.001) return
       this.moved = to
       this.output.startAt(to)
@@ -631,6 +780,8 @@ export class EngineHost {
   }
 
   replace(track: number) {
+    if (!track) this.writing.clear()
+    this.pending = undefined
     this.turns[track]!++
     this.stale.add(track)
     this.ended.delete(track)
@@ -642,6 +793,7 @@ export class EngineHost {
   }
 
   skip(to: number) {
+    this.pending = undefined
     this.moved = to
     this.output.startAt(to)
   }

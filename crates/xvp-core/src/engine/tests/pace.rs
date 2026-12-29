@@ -3,6 +3,61 @@
 use super::*;
 use crate::start::RESERVE;
 
+#[test]
+fn the_next_request_can_hide_the_time_a_server_takes_to_answer() {
+    let lead = |latency| {
+        Took {
+            all: wait(300 + latency),
+            wait: wait(latency),
+        }
+        .overlap(600_000, 1_200_000)
+    };
+    assert_eq!(lead(0), 0);
+    assert_eq!(lead(60), 120_000);
+    assert_eq!(lead(120), 240_000);
+    assert!(lead(5_000) <= 300_000);
+    assert_eq!(Took::default().overlap(1, 0), 0);
+}
+
+#[test]
+fn a_new_video_segment_leaves_room_to_decode_its_first_picture() {
+    let transfer = Took {
+        all: wait(360),
+        wait: wait(60),
+    };
+    assert_eq!(transfer.video_overlap(600_000, 1_200_000), 180_000);
+    assert_eq!(transfer.video_overlap(600_000, 620_000), 155_000);
+    assert_eq!(Took::default().video_overlap(1, 2), 0);
+}
+
+#[test]
+fn only_the_current_picture_close_to_its_end_can_get_a_head_start() {
+    for source in [manifest(), master()] {
+        let mut host = Host::new(|_, _| Ok(1_000));
+        host.early = true;
+        host.source = source.into();
+        host.open();
+        host.send(Event::Play);
+        let picture = |h: &Host| {
+            h.arriving
+                .iter()
+                .find_map(|(&id, &(track, end))| (track == Track::Video).then_some((id, end)))
+        };
+        host.until(|h| {
+            picture(h).is_some() && h.stock.iter().any(|(track, _, _)| *track == Track::Audio)
+        });
+        let (id, end) = picture(&host).unwrap();
+        let at = end - ms(100);
+        assert!(host.engine.successor(id, end - ms(1500)).is_none());
+        assert!(host.engine.successor(id, at).unwrap().ends_with("/2"));
+        host.send(Event::Pause);
+        assert!(host.engine.successor(id, at).is_none());
+        host.send(Event::Play);
+        host.seek(ms(8500));
+        assert!(host.engine.successor(id, at).is_none());
+    }
+}
+
 /// How many segments the output has when the clock begins, on a connection that carries this
 /// many bits in a millisecond.
 fn ready(speed: u64, rate: f64) -> i64 {
@@ -311,4 +366,44 @@ fn a_live_show_begins_low_whatever_was_known_before() {
         host.until(|host| host.running);
         assert!(host.pictures()[0].starts_with("v360"), "{kind:?}");
     }
+}
+
+#[test]
+fn the_part_before_a_seek_costs_time_but_does_not_fill_the_reserve() {
+    for source in [manifest(), master()] {
+        for (to, wanted) in [(12_100, "v1080/7"), (13_600, "v720/7")] {
+            let mut host = Host::new(|_, _| Ok(12_000));
+            host.source = source.into();
+            host.engine.expect(known(12_000));
+            host.open();
+            host.send(Event::Play);
+            host.until(|h| h.running);
+            let before = host.pictures().len();
+            host.seek(ms(to));
+            host.until(|h| h.pictures().len() > before);
+            assert_eq!(host.pictures()[before], wanted);
+            host.until(Host::over);
+            assert_eq!(host.error, None);
+            assert_eq!(host.pictures()[before + 2], "v1080/9");
+            assert_eq!(host.pictures().last(), Some(&"v1080/10"));
+        }
+    }
+}
+
+#[test]
+fn sound_leaves_room_for_the_picture_after_a_seek() {
+    let mut host = Host::new(|_, _| Ok(16_000));
+    host.engine.expect(known(16_000));
+    host.open();
+    host.send(Event::Play);
+    host.until(|h| h.running);
+    let before = host.played.len();
+    host.seek(ms(5_000));
+    host.until(|h| h.played[before..].iter().any(|path| path.starts_with('v')));
+    let sound = host.played[before..]
+        .iter()
+        .take_while(|path| path.starts_with("sound"));
+    assert_eq!(sound.count(), 2);
+    host.until(Host::over);
+    assert_eq!(host.error, None);
 }

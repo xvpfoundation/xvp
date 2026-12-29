@@ -15,19 +15,36 @@ decoder module only when needed. While a player exists, XVP keeps a few idle
 workers ready so that files open quickly. They stop about a second after the
 last player is destroyed.
 
+Deploy the whole runtime in a directory named for the build. Change the
+page's imports and preloads together, and keep the previous directory available
+for open tabs. The JavaScript, workers and WebAssembly must come from the same
+build. On WebKit, XVP can use the file reader to pass clear AAC-LC packets to
+WebCodecs. Other formats and rejected configurations retain the worker fallback.
+
 A page that opens a player at once can name the files that it needs, so that
 the browser does not find them one after the other:
 
 ```html
 <link rel="modulepreload" href="/xvp/index.js" />
 <link rel="preload" href="/xvp/assets/xvp_bg.wasm" as="fetch" crossorigin />
-<!-- Only for files, not for HLS and DASH. -->
+<!-- For files or managed AAC audio on WebKit. -->
 <link rel="preload" href="/xvp/assets/files_bg.wasm" as="fetch" crossorigin />
 ```
 
 Compress all of them, also the WebAssembly. Brotli makes the engine about a
 sixth smaller than gzip does. `<xvp-player>` loads both files side by side
 without these tags, so it only needs the first one, for its own `player.js`.
+
+With your own controls, call `preload({ files: false })` on focus. On a
+cold click, load a public DASH manifest alongside the engine.
+
+```js
+const options = { signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' }
+const response = fetch(url, options)
+response.catch(() => {}) // XVP handles a failed request once the engine is ready.
+const player = await import('/xvp/index.js').then((sdk) => sdk.createPlayer(container))
+await Promise.all([player.open(url, { protocol: 'dash', response, signal }), player.play()])
+```
 
 A page with a content security policy needs at least these sources:
 
@@ -199,7 +216,9 @@ stream itself, so that effects and levels work, and keeps one stretch of it.
 Where nothing is loaded, playback begins with the best quality that arrives
 within about a second, and a better one follows.
 Low-latency HLS supports contiguous fMP4
-parts and blocking reloads. The player waits for published parts and skips
+parts and blocking reloads. On the first switch to another quality, XVP can
+ask for its latest published part using `EXT-X-RENDITION-REPORT`. If the
+server refuses, XVP retries with the plain playlist. It skips
 speculative preload hints. A stale snapshot with fewer parts in the same
 media sequence cannot move the blocking request backwards. If a completed
 fMP4 segment replaces its parts before the player reaches the boundary,

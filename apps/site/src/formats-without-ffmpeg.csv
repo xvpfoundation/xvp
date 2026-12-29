@@ -1,4 +1,76 @@
 platform,file,container,video,audio,player,round,picture,sound
+web,mp4-h264-aac.mp4,MP4,H.264,AAC,XVP,1,1,1
+web,mp4-h264-ac3.mp4,MP4,H.264,AC-3,XVP,1,1,1
+web,mp4-hevc-aac.mp4,MP4,HEVC,AAC,XVP,1,1,1
+web,mp4-av1-opus.mp4,MP4,AV1,Opus,XVP,1,1,1
+web,mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,XVP,1,1,1
+web,mov-prores-pcm.mov,QuickTime,ProRes,PCM,XVP,1,0,0
+web,mov-h264-alac.mov,QuickTime,H.264,ALAC,XVP,1,1,0
+web,mkv-h264-aac.mkv,Matroska,H.264,AAC,XVP,1,1,1
+web,mkv-hevc-eac3.mkv,Matroska,HEVC,E-AC-3,XVP,1,1,1
+web,mkv-h264-dts.mkv,Matroska,H.264,DTS,XVP,1,1,0
+web,mkv-vp9-opus.mkv,Matroska,VP9,Opus,XVP,1,1,1
+web,mkv-av1-flac.mkv,Matroska,AV1,FLAC,XVP,1,1,1
+web,mkv-h264-truehd.mkv,Matroska,H.264,TrueHD,XVP,1,1,0
+web,webm-vp8-vorbis.webm,WebM,VP8,Vorbis,XVP,1,1,1
+web,webm-vp9-opus.webm,WebM,VP9,Opus,XVP,1,1,1
+web,avi-mpeg4-mp3.avi,AVI,MPEG-4 Part 2,MP3,XVP,1,1,1
+web,avi-mjpeg-pcm.avi,AVI,Motion JPEG,PCM,XVP,1,0,0
+web,wmv-wmv2-wma.wmv,ASF (WMV),WMV 8,WMA 2,XVP,1,0,0
+web,flv-h264-aac.flv,FLV,H.264,AAC,XVP,1,0,0
+web,ts-h264-aac.ts,MPEG-TS,H.264,AAC,XVP,1,0,0
+web,ts-mpeg2-ac3.ts,MPEG-TS,MPEG-2,AC-3,XVP,1,0,0
+web,mpg-mpeg2-mp2.mpg,MPEG-PS,MPEG-2,MP2,XVP,1,0,0
+web,mpg-mpeg1-mp2.mpg,MPEG-PS,MPEG-1,MP2,XVP,1,0,0
+web,mxf-mpeg2-pcm.mxf,MXF,MPEG-2,PCM,XVP,1,0,0
+web,mp4-h264-aac.mp4,MP4,H.264,AAC,XVP,2,1,1
+web,mp4-h264-ac3.mp4,MP4,H.264,AC-3,XVP,2,1,1
+web,mp4-hevc-aac.mp4,MP4,HEVC,AAC,XVP,2,1,1
+web,mp4-av1-opus.mp4,MP4,AV1,Opus,XVP,2,1,1
+web,mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,XVP,2,1,1
+web,mov-prores-pcm.mov,QuickTime,ProRes,PCM,XVP,2,0,0
+web,mov-h264-alac.mov,QuickTime,H.264,ALAC,XVP,2,1,0
+web,mkv-h264-aac.mkv,Matroska,H.264,AAC,XVP,2,1,1
+web,mkv-hevc-eac3.mkv,Matroska,HEVC,E-AC-3,XVP,2,1,1
+web,mkv-h264-dts.mkv,Matroska,H.264,DTS,XVP,2,1,0
+web,mkv-vp9-opus.mkv,Matroska,VP9,Opus,XVP,2,1,1
+web,mkv-av1-flac.mkv,Matroska,AV1,FLAC,XVP,2,1,1
+web,mkv-h264-truehd.mkv,Matroska,H.264,TrueHD,XVP,2,1,0
+web,webm-vp8-vorbis.webm,WebM,VP8,Vorbis,XVP,2,1,1
+web,webm-vp9-opus.webm,WebM,VP9,Opus,XVP,2,1,1
+web,avi-mpeg4-mp3.avi,AVI,MPEG-4 Part 2,MP3,XVP,2,1,1
+web,avi-mjpeg-pcm.avi,AVI,Motion JPEG,PCM,XVP,2,0,0
+web,wmv-wmv2-wma.wmv,ASF (WMV),WMV 8,WMA 2,XVP,2,0,0
+web,flv-h264-aac.flv,FLV,H.264,AAC,XVP,2,0,0
+web,ts-h264-aac.ts,MPEG-TS,H.264,AAC,XVP,2,0,0
+web,ts-mpeg2-ac3.ts,MPEG-TS,MPEG-2,AC-3,XVP,2,0,0
+web,mpg-mpeg2-mp2.mpg,MPEG-PS,MPEG-2,MP2,XVP,2,0,0
+web,mpg-mpeg1-mp2.mpg,MPEG-PS,MPEG-1,MP2,XVP,2,0,0
+web,mxf-mpeg2-pcm.mxf,MXF,MPEG-2,PCM,XVP,2,0,0
+web,mp4-h264-aac.mp4,MP4,H.264,AAC,XVP,3,1,1
+web,mp4-h264-ac3.mp4,MP4,H.264,AC-3,XVP,3,1,1
+web,mp4-hevc-aac.mp4,MP4,HEVC,AAC,XVP,3,1,1
+web,mp4-av1-opus.mp4,MP4,AV1,Opus,XVP,3,1,1
+web,mp4-mpeg4-mp3.mp4,MP4,MPEG-4 Part 2,MP3,XVP,3,1,1
+web,mov-prores-pcm.mov,QuickTime,ProRes,PCM,XVP,3,0,0
+web,mov-h264-alac.mov,QuickTime,H.264,ALAC,XVP,3,1,0
+web,mkv-h264-aac.mkv,Matroska,H.264,AAC,XVP,3,1,1
+web,mkv-hevc-eac3.mkv,Matroska,HEVC,E-AC-3,XVP,3,1,1
+web,mkv-h264-dts.mkv,Matroska,H.264,DTS,XVP,3,1,0
+web,mkv-vp9-opus.mkv,Matroska,VP9,Opus,XVP,3,1,1
+web,mkv-av1-flac.mkv,Matroska,AV1,FLAC,XVP,3,1,1
+web,mkv-h264-truehd.mkv,Matroska,H.264,TrueHD,XVP,3,1,0
+web,webm-vp8-vorbis.webm,WebM,VP8,Vorbis,XVP,3,1,1
+web,webm-vp9-opus.webm,WebM,VP9,Opus,XVP,3,1,1
+web,avi-mpeg4-mp3.avi,AVI,MPEG-4 Part 2,MP3,XVP,3,1,1
+web,avi-mjpeg-pcm.avi,AVI,Motion JPEG,PCM,XVP,3,0,0
+web,wmv-wmv2-wma.wmv,ASF (WMV),WMV 8,WMA 2,XVP,3,0,0
+web,flv-h264-aac.flv,FLV,H.264,AAC,XVP,3,0,0
+web,ts-h264-aac.ts,MPEG-TS,H.264,AAC,XVP,3,0,0
+web,ts-mpeg2-ac3.ts,MPEG-TS,MPEG-2,AC-3,XVP,3,0,0
+web,mpg-mpeg2-mp2.mpg,MPEG-PS,MPEG-2,MP2,XVP,3,0,0
+web,mpg-mpeg1-mp2.mpg,MPEG-PS,MPEG-1,MP2,XVP,3,0,0
+web,mxf-mpeg2-pcm.mxf,MXF,MPEG-2,PCM,XVP,3,0,0
 macos,mp4-h264-aac.mp4,MP4,H.264,AAC,XVP,1,1,1
 macos,mp4-h264-ac3.mp4,MP4,H.264,AC-3,XVP,1,1,1
 macos,mp4-hevc-aac.mp4,MP4,HEVC,AAC,XVP,1,1,1

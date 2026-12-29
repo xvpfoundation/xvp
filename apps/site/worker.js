@@ -121,11 +121,27 @@ export default {
     }
     if (pageRequest) return varied(response)
 
+    const range = request.headers.get('Range')
+    if (!range || request.method !== 'GET' || !filmSizes[path]) return response
+
+    // A browser filling holes in a cached film needs the same strong tag.
+    // An asset backend can honor Range but ignore If-Range.
+    const version = request.headers.get('If-Range')
+    if (
+      version !== null &&
+      (!version.startsWith('"') || version !== response.headers.get('ETag'))
+    ) {
+      if (response.status !== 206) return response
+      await response.body?.cancel()
+      const whole = new Request(request)
+      whole.headers.delete('Range')
+      whole.headers.delete('If-Range')
+      return env.ASSETS.fetch(whole)
+    }
+
     // Some static asset backends ignore Range. Browsers need partial responses
     // to seek in the short film before it has fully buffered.
-    const range = request.headers.get('Range')
-    if (!range || request.method !== 'GET' || response.status !== 200 || !filmSizes[path])
-      return response
+    if (response.status !== 200) return response
 
     const match = /^bytes=(\d*)-(\d*)$/.exec(range)
     const size = Number(response.headers.get('Content-Length')) || filmSizes[path]

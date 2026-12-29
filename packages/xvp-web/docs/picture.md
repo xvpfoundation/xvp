@@ -34,7 +34,8 @@ For HLS and DASH streams, XVP uses the cheapest pictures the stream offers:
 
 1. Image grids: `EXT-X-IMAGE-STREAM-INF` playlists with `EXT-X-TILES`, or a DASH
    image adaptation set with the DASH-IF `thumbnail_tile` property.
-2. Key frames from an `EXT-X-I-FRAME-STREAM-INF` playlist.
+2. Key frames from an `EXT-X-I-FRAME-STREAM-INF` playlist or a clear DASH-IF
+   `trickmode` video that the device can decode.
 3. One segment of the lowest video quality, decoded by the browser if it can.
 
 These requests run beside playback and never move it. XVP keeps the last segment,

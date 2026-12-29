@@ -202,7 +202,8 @@
   .finding figcaption strong {
     color: var(--text-primary);
   }
-  .finding .legend {
+  .finding .legend,
+  .motion .legend {
     max-width: 44rem;
     margin-top: var(--space-5);
   }
@@ -648,6 +649,17 @@
     position: sticky;
     left: 0;
     background: var(--surface-page);
+  }
+  @media (max-width: 40rem) {
+    .motion .figures :is(th, td) {
+      padding-right: var(--space-2);
+    }
+    .motion .figures :is(th, td):last-child {
+      padding-right: 0;
+    }
+    .motion .figures th {
+      white-space: normal;
+    }
   }
   .figures.files :is(td, thead tr:last-child th) {
     padding-inline: 0.25rem 0.5rem;

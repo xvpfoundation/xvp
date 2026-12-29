@@ -220,6 +220,15 @@ impl File {
         }
     }
 
+    /// Absolute presentation time, in track ticks, of the picture covering a
+    /// seek. Only an indexed movie can prove this without reading more bytes.
+    pub fn seek_picture(&self, cursor: &Cursor, seconds: f64) -> Option<i64> {
+        let (Format::Movie(movie), Place::Movie(place)) = (&self.format, &cursor.place) else {
+            return None;
+        };
+        movie.seek_picture(cursor.index, *place, seconds)
+    }
+
     /// Start reading a track so that `seconds` can be shown or heard. For a picture
     /// that is the independent picture before it. For sound it is a few packets
     /// earlier, which settles the decoder.

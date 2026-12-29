@@ -6,6 +6,71 @@ use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 use xvp_core::file::{Cursor, File, Kind, Opening, Packing, Part, Sample, Step, Track};
 
+/// A clear AAC-LC track for the browser's audio decoder. Rate, channels and
+/// configuration length, then the configuration bytes and one row per packet
+/// (offset, size and presentation time in microseconds).
+#[wasm_bindgen]
+pub fn aac_packets(setup: &[u8], media: &[u8]) -> Option<Vec<f64>> {
+    let header = xvp_core::fragment::Header::read(setup)?;
+    let [track] = header.tracks() else {
+        return None;
+    };
+    if header.is_protected()
+        || track.kind != Kind::Audio
+        || track.codec != "aac"
+        || !(1..=2).contains(&track.channels)
+        || !(8000..=96000).contains(&track.sample_rate)
+        || !(2..=64).contains(&track.config.len())
+        || track.config[0] >> 3 != 2
+    {
+        return None;
+    }
+    // Keep the staging work of a single decode bounded. Longer and unusual
+    // fragments still have the streaming decoder in the worker.
+    let samples = header.samples_up_to(media, 512)?;
+    if samples.is_empty() {
+        return None;
+    }
+    let mut rows = vec![
+        f64::from(track.sample_rate),
+        f64::from(track.channels),
+        track.config.len() as f64,
+    ];
+    rows.extend(track.config.iter().copied().map(f64::from));
+    for sample in samples {
+        rows.extend([
+            sample.offset as f64,
+            sample.size as f64,
+            (sample.present.as_seconds() * 1e6).round(),
+        ]);
+    }
+    Some(rows)
+}
+
+#[test]
+fn streamed_sound_needs_its_setup_and_every_packet() {
+    let file = include_bytes!("../../../testdata/stream/english.mp4");
+    let (setup, media) = file.split_at(765);
+    let packets = aac_packets(setup, &media[..6129]).unwrap();
+    assert_eq!(packets[0], 48_000.);
+    let rows = &packets[3 + packets[2] as usize..];
+    assert_eq!(rows.len(), 91 * 3);
+    let header = xvp_core::fragment::Header::read(setup).unwrap();
+    assert!(header.samples_up_to(&media[..6129], 90).is_none());
+    assert_eq!(header.samples_up_to(&media[..6129], 91).unwrap().len(), 91);
+    assert!(
+        rows.as_chunks::<3>()
+            .0
+            .iter()
+            .all(|row| row[0] + row[1] <= 6129.)
+    );
+    let next = aac_packets(setup, &media[6129..6129 + 6507]).unwrap();
+    assert_eq!(rows[2], -21_333.);
+    assert_eq!(next[5 + next[2] as usize], 1_920_000.);
+    assert!(aac_packets(setup, &media[..6128]).is_none());
+    assert!(aac_packets(&[], media).is_none());
+}
+
 #[wasm_bindgen(typescript_custom_section)]
 const TYPES: &str = r#"
 /** One track of a file. Its position in the list is its index. */
@@ -296,6 +361,13 @@ pub struct MediaCursor {
     first: Option<i64>,
     offset: u64,
     count: usize,
+}
+
+impl MediaCursor {
+    pub(crate) fn seek_picture(&self, seconds: f64) -> Option<f64> {
+        let ticks = self.file.seek_picture(&self.cursor, seconds)?;
+        Some((ticks as f64 * self.scale).round())
+    }
 }
 
 #[wasm_bindgen]

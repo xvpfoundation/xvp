@@ -541,6 +541,7 @@ export class StreamPlayer {
   tick(refresh?: Refresh) {
     if (this.options.adaptive?.liveTargetSeconds && !this.connection.signal.aborted)
       this.followEdge()
+    this.media?.checkPictures?.()
     this.sound?.tick()
     if (!this.managed || this.connection.signal.aborted) return
     this.output.tick(refresh)
@@ -559,7 +560,12 @@ export class StreamPlayer {
 
   /** Whether the picture of the last seek is still on its way. */
   get seeking() {
-    return this.video.seeking || this.state === 'loading' || this.state === 'reconnecting'
+    return (
+      this.media?.pendingTarget !== undefined ||
+      this.video.seeking ||
+      this.state === 'loading' ||
+      this.state === 'reconnecting'
+    )
   }
   /** Changes with the tracks. */
   get revision() {
@@ -582,6 +588,10 @@ export class StreamPlayer {
   }
   get usesWebAudio() {
     return Boolean(this.sound?.active)
+  }
+
+  get audioDecoder() {
+    return this.sound?.webCodecs ? 'WebCodecs' : 'WASM'
   }
   get live() {
     return !this.closed && this.session.live()
@@ -616,7 +626,10 @@ export class StreamPlayer {
     if (this.managed) return this.output.position
     if (this.failedPosition !== undefined) return this.failedPosition
     // A reconnecting on-demand stream keeps its place on the timeline.
-    return (!this.closed && this.session.resume()) || this.video.currentTime
+    return (
+      this.media?.pendingTarget ??
+      ((!this.closed && this.session.resume()) || this.video.currentTime)
+    )
   }
   get pictures() {
     return this.media?.pictures

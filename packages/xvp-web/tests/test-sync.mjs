@@ -364,6 +364,7 @@ export async function checkSync(page, base, delayedRefresh = false, stress = fal
           if (replace && !replacement && data.more) replacement = p.open(url, { protocol: 'file' })
         }
         onPost = (worker, job, ...rest) => {
+          if (replacement) return send.call(worker, job, ...rest)
           if (job?.track === 'video') {
             mark('video')
             video = worker
@@ -407,9 +408,10 @@ export async function checkSync(page, base, delayedRefresh = false, stress = fal
         0,
       )
       if (!result?.seek) throw Error('Missing remote seek')
+      // A refresh can run between the two transfers. Keep observing the retiring reader.
       while (
         (replace
-          ? !replacement
+          ? !replacement || splitPending
           : p.playback.currentTime < 31.6 || p.playback.state !== 'playing') &&
         performance.now() - at < 4000
       ) {

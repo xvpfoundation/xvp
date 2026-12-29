@@ -383,6 +383,12 @@ export class Session implements XvpPlayer, Floor {
       player instanceof StreamPlayer && (player.catchingUp || player.peer)
         ? player.videoElement!.playbackRate
         : this.rate,
+      this.system.active &&
+        navigator.platform.startsWith('Mac') &&
+        !navigator.maxTouchPoints &&
+        !document.hidden &&
+        !this.floating.open &&
+        !this.audioOnly,
     )
     this.answer(player)
     if (this.seeking && !player.seeking) {
@@ -1399,7 +1405,7 @@ export class Session implements XvpPlayer, Floor {
               : stream.managed
                 ? stream.decoder
                 : stream.usesWebAudio
-                  ? 'Browser + WASM audio'
+                  ? `Browser + ${stream.audioDecoder} audio`
                   : 'Browser'
           : this.files.decoder,
       retries: player?.retries ?? 0,

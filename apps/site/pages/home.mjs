@@ -1,5 +1,5 @@
 // The home page. Each chapter makes one claim and shows what proves it.
-import { setups, standings } from '../benchmark.mjs'
+import { setups, standings, webBuild } from '../benchmark.mjs'
 import { coverage, featureCount } from '../features.mjs'
 import { formatTest, untested } from '../formats.mjs'
 import { qualities } from '../media.mjs'
@@ -176,7 +176,7 @@ const home = {
 <section class="chapter wrap" aria-labelledby="speed-title">
   <div class="chapter-head split">
     <h2 id="speed-title"><span id="measured-title"></span>Time to the first picture</h2>
-    <p>We timed the wait from opening a video to seeing it, in a browser, next to other players.${note('speed', 'How we measured startup', `Middle value of six runs in ${setups[0].host}. Time to the first picture once each player is loaded and ready. Less is better.`)}</p>
+    <p>We timed the wait from opening a video to seeing it, in a browser, next to other players.${note('speed', 'How we measured startup', `We tested ${webBuild}. Middle value of six runs in ${setups[0].host}. Time to the first picture once each player is loaded and ready. Less is better.`)}</p>
   </div>
   <div class="results" data-chart>${races
     .map(
@@ -193,7 +193,7 @@ const home = {
     <p>On Android, more features are still to come than on any other platform. Protected video is one of them. XVP also adds more to the size of an app than ExoPlayer. We have compared the speed only in an emulator, which says nothing about phones.</p>`,
   )}
   </div>
-  <a class="go" href="/benchmarks/">See all benchmarks</a>
+  <div class="actions"><a class="go" href="/benchmarks/">See all benchmarks</a><a class="go" href="/benchmarks/#motion">Seeking and dropped frames</a></div>
 </section>
 
 <section class="band" aria-labelledby="trust-title"><div class="wrap">

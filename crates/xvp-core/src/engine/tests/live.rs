@@ -64,6 +64,7 @@ pub(super) struct Live {
     pub subtitles: Option<i64>,
     /// Whether a server that promises to wait for news answers at once.
     pub hasty: bool,
+    pub report: bool,
 }
 
 /// One segment: where it is in the show, on the clock of its recording, how long
@@ -328,6 +329,8 @@ impl Live {
         }
         if newest == last {
             text += "#EXT-X-ENDLIST\n";
+        } else if self.report && parts && quality != "v1080" {
+            text += "#EXT-X-RENDITION-REPORT:URI=\"../v1080/list\",LAST-MSN=10,LAST-PART=2\n";
         }
         text
     }
@@ -434,6 +437,7 @@ fn host(
         forgets: false,
         subtitles: None,
         hasty: false,
+        report: false,
     });
     host.source = "live".into();
     host
@@ -1086,6 +1090,25 @@ fn a_live_playlist_without_a_master_plays() {
         assert_eq!(host.error, None, "{kind:?}");
         assert!(host.tries.keys().all(|path| !path.starts_with("sound")));
         assert!(numbers(&host, true).ends_with(&[23, 24, 25]), "{kind:?}");
+    }
+}
+
+#[test]
+fn a_rendition_report_leads_to_one_request_for_the_announced_part() {
+    let reported = "v1080/list?_HLS_msn=10&_HLS_part=2";
+    for refused in [false, true] {
+        let mut host = host(Kind::Parts, 25, move |path, _| {
+            if refused && path == reported {
+                return Err(Failure::Status(400));
+            }
+            Ok(20_000)
+        });
+        host.live.as_mut().unwrap().report = true;
+        host.play();
+        assert_eq!(host.error, None);
+        assert_eq!(host.tries.get(reported), Some(&1));
+        assert_eq!(host.tries.contains_key("v1080/list"), refused);
+        assert!(numbers(&host, true).ends_with(&[24, 25]));
     }
 }
 

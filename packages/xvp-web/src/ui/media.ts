@@ -479,11 +479,11 @@ export class Media {
     this.changed()
   }
   private changed() {
+    this.keeper.changed()
     if (this.state === 'playing') {
       this.starting?.resolve()
       this.starting = undefined
     }
-    this.keeper.changed()
   }
 }
 

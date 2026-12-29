@@ -1,7 +1,15 @@
 // The benchmark page. First every result in one view, then one section for each question,
 // then how it was measured. All numbers, verdicts and headlines come from the runs in src/,
 // so a new recording changes the page by itself.
-import { metrics, playbackRuns, rounds, setups } from '../benchmark.mjs'
+import {
+  metrics,
+  motion,
+  motionRuns,
+  playbackRuns,
+  rounds,
+  setups,
+  webBuild,
+} from '../benchmark.mjs'
 import { downloadGroups } from '../downloads.mjs'
 import { formatResults, formatRounds, formatRuns, formatTest, untested } from '../formats.mjs'
 import { github } from '../lib/layout.mjs'
@@ -64,7 +72,7 @@ const questions = {
     name: 'Seeking',
     topic: 'on seeking',
     prefix: 'seek',
-    text: 'We jumped to four places in a paused video and timed each until the right picture was there.',
+    text: 'We jumped to four places in a paused video and timed each until the right picture was there. We also tested <a href="#motion">seeking during playback</a> in XVP.',
     wins: 'was faster',
     counts: '100 ms',
     more: 'faster to the right picture than',
@@ -712,9 +720,29 @@ function glance() {
 </section>`
 }
 
+const moving = `<section class="chapter wrap motion" aria-labelledby="motion">
+  <div class="chapter-head split">
+    <h2 id="motion">Seeking during playback</h2>
+    <p>We jumped four times while XVP played a muted stream. We timed each jump to the target picture and to the next mark, 125 ms further into the video.</p>
+  </div>
+  ${frame(
+    'XVP playing through seeks',
+    `<table class="figures"><thead><tr><th scope="col">Setup</th><th scope="col">Target picture</th><th scope="col">Next mark</th><th scope="col">Frames dropped</th></tr></thead>
+    <tbody>${motion.map(({ name, picture, next, dropped, total }) => `<tr><th scope="row">${name}</th><td>${picture}</td><td>${next}</td><td>${number(dropped)} of ${number(total)}</td></tr>`).join('')}</tbody></table>`,
+  )}
+  <p class="legend">Times are medians. Frame counts cover all ${count(rounds)} runs. Browsers count frames differently and can miss skips on the display.</p>
+  <div class="details">${more(
+    'How we checked motion',
+    `<p>We used ${webBuild} in Chrome 159 and Playwright WebKit 27.2 on an Apple M4 Pro. Each browser played the same 1080p stream as in the paused test. ${link}</p>
+    <p>After the first change of mark we jumped to 3.375, 1.375, 4.625 and 2.125 seconds. We read the marks from the picture and waited for playback to continue before each new jump. Some jumps can land in the buffer.</p>
+    <p>Times are the middle of ${count(rounds)} runs, using the middle of each run’s four jumps. Frame counts are totals across those runs. This test is separate from the player rankings.</p>`,
+  )}</div>
+</section>`
+
 /* How it was measured. */
 const versions = [
-  'XVP 0.3.0',
+  webBuild,
+  'XVP Apple 0.3.1',
   'Shaka Player 5.3.9',
   'Video.js 8.24.2',
   'hls.js 1.7.5',
@@ -734,6 +762,7 @@ const comparisons = setups.flatMap((setup) =>
 
 const data = [
   ['playback.csv', `${number(playbackRuns)} runs`, 'First picture, each jump, memory and size'],
+  ['motion.csv', `${number(motionRuns)} runs`, 'XVP jumps during playback and dropped frames'],
   [
     'formats.csv',
     `${number(formatRuns.all)} runs`,
@@ -813,6 +842,7 @@ node lab/shared/server.mjs --media-only
 node playback.bench.mjs .cache/bench/clip.mp4 6
 node playback.bench.mjs .cache/bench/clip.mp4 6 hls
 node playback.bench.mjs .cache/bench/clip.mp4 6 dash
+node playback.bench.mjs .cache/bench/clip.mp4 6 motion
 node formats.bench.mjs 3
 node formats.bench.mjs downloads`,
   )}
@@ -917,7 +947,7 @@ const features = [
   ['Skip silence', 'Web and Apple', '', '', 'Automatic', '', ''],
   [
     'Recovery',
-    'Shared retry policy',
+    '<a href="/platforms/features/?q=ETag#matrix">File version checks</a> and shared retries',
     'State and error events',
     '<a href="https://developer.apple.com/documentation/avfoundation/avplayeritem/playbackstallednotification">Stall alerts and auto-resume</a>',
     '<a href="https://developer.android.com/reference/androidx/media3/exoplayer/upstream/LoadErrorHandlingPolicy">Load error policies</a>',
@@ -926,6 +956,7 @@ const features = [
   ],
 ]
 const sources = `<p>We compared the built-in features of each SDK for media that it can play. Apple covers macOS, iOS and tvOS. Mobile browsers count as web. A dash means that we could not verify direct support. Apps and plugins can extend an SDK.</p>
+  <p>On the web, XVP can retry a stale file range once and check that it belongs to the original file. On WebKit, XVP can also restart a frozen picture in a visible, buffered stream at normal speed. This check is for on-demand video without DRM.</p>
   <p>XVP plays DASH streams without DRM on Apple devices and on Android. On the web it can also play protected ones, through the browser. We tested that with Clear Key, not with a commercial DRM service. XVP can step through a supported file frame by frame on every platform. It can shift the audio by up to 200 ms on the web and on Apple devices, and by up to 500 ms on Android. On Apple devices, an app can allow up to 5 seconds for local files. On the web and on Apple devices, it can also play a file backward without sound, and skip silence jumps over one quiet passage at a time.</p>
   <ul>
     <li>libVLC: <a href="https://github.com/videolan/vlc/blob/master/modules/demux/adaptive/adaptive.cpp">adaptive streaming</a>, <a href="https://videolan.videolan.me/vlc/master/group__libvlc__media__player.html">next frame</a>, <a href="https://videolan.videolan.me/vlc/master/group__libvlc__audio.html">audio delay</a></li>
@@ -973,6 +1004,7 @@ ${network.html}
 ${picker}
 ${sections.map(({ html }) => html).join('\n')}
 </div>
+${moving}
 ${method}
 ${lab}
 ${builtIn}

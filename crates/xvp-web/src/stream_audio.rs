@@ -24,6 +24,8 @@ pub struct StreamAudio {
     bytes: u32,
     next: usize,
     anchor: Option<f64>,
+    correction: Option<f64>,
+    stalled: bool,
     when: f64,
     trim: f64,
     from: f64,
@@ -104,8 +106,20 @@ impl StreamAudio {
         }
     }
 
+    /// Only sound the media element has accepted can follow an in-place seek.
+    pub fn covers(&self, position: f64) -> bool {
+        self.blocks
+            .iter()
+            .take(self.committed)
+            .any(|block| block.start <= position && position < block.end)
+    }
+
     /// Recompute the scheduling anchor on resume, rate change or seek.
-    pub fn reset(&mut self) {
+    /// Allow one correction at a stationary position. WebKit can stop
+    /// without a waiting event, even as the audio clock keeps running.
+    pub fn reset(&mut self, correction: Option<f64>) {
+        self.stalled = correction.is_some() && self.correction == correction;
+        self.correction = correction;
         self.next = 0;
         self.anchor = None;
     }
@@ -121,6 +135,13 @@ impl StreamAudio {
     pub fn due(&mut self, position: f64, now: f64, rate: f64) -> Option<JsValue> {
         if !rate.is_finite() || rate <= 0. {
             return None;
+        }
+        if self.stalled {
+            if self.correction == Some(position) {
+                return None;
+            }
+            self.stalled = false;
+            self.correction = None;
         }
         let anchor = now - position / rate;
         if self.anchor.is_none_or(|a| (a - anchor).abs() > 0.05) {
@@ -153,7 +174,8 @@ impl StreamAudio {
         let intended = anchor + start / rate;
         self.when = now.max(intended);
         self.trim = (self.when - intended) * rate;
-        self.trim < duration
+        // A packet timestamp rounded to microseconds can leave less than a sample.
+        duration - self.trim > 0.000_001
     }
 
     /// Whether every committed block has been returned by `due`.
@@ -190,6 +212,32 @@ impl StreamAudio {
 mod tests {
     use super::*;
     #[test]
+    fn rounded_aac_preroll_does_not_schedule_a_fraction_of_a_sample() {
+        let mut audio = StreamAudio::new();
+        assert!(audio.stage(-0.021333, 1024. / 48000., 4096, JsValue::NULL));
+        assert!(audio.commit());
+        assert!(audio.due(0., 0., 1.).is_none());
+    }
+
+    #[test]
+    fn a_stalled_clock_resumes_at_the_next_sample_or_explicit_seek() {
+        let mut audio = StreamAudio::new();
+        assert!(audio.stage(2., 1., 100, JsValue::NULL));
+        assert!(audio.commit());
+        audio.reset(Some(2.));
+        assert!(audio.due(2., 10., 1.).is_some());
+        audio.reset(Some(2.));
+        assert!(audio.due(2., 10.1, 1.).is_none());
+        assert!(audio.due(2., 11., 1.).is_none());
+        assert!(audio.due(2.25, 12., 1.).is_some());
+        assert_eq!(audio.trim(), 0.25);
+        audio.reset(Some(2.25));
+        audio.reset(Some(2.25));
+        audio.reset(None);
+        assert!(audio.due(2.25, 13., 1.).is_some());
+    }
+
+    #[test]
     fn late_start_rate_change_seek_and_eviction() {
         let mut audio = StreamAudio::new();
         assert!(!audio.stage(f64::NAN, 1., 100, JsValue::NULL));
@@ -203,7 +251,7 @@ mod tests {
         assert_eq!(audio.trim(), 0.5);
         assert!(audio.due(2.5, 9., 2.).is_some());
         assert_eq!(audio.when(), 9.25);
-        audio.reset();
+        audio.reset(None);
         audio.remove_before(3.);
         assert_eq!(audio.bytes, 100);
         assert!(audio.due(2., 10., 1.).is_none());
@@ -234,7 +282,7 @@ mod tests {
         assert_eq!((audio.when(), audio.trim()), (10.375, 0.125));
         assert!(!audio.place(1., 0.25, 10.5, 1.));
         assert!(audio.due(1., 10.25, 1.).is_none());
-        audio.reset();
+        audio.reset(None);
         assert!(audio.due(1.125, 17., 1.).is_some());
         assert_eq!(audio.trim(), 0.375);
     }

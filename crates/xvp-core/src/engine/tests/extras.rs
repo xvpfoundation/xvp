@@ -62,6 +62,21 @@ fn paused(source: &'static str) -> Host {
 }
 
 #[test]
+fn a_paused_first_picture_does_not_cost_an_extra_segment() {
+    for source in [manifest(), master()] {
+        let mut host = paused(source);
+        host.until(|h| h.reach(Track::Video, Time::ZERO) >= ms(16_000));
+        let before = host.tries.clone();
+        host.send(Event::Position(ms(21)));
+        assert_eq!(host.tries, before);
+        host.send(Event::Play);
+        host.until(Host::over);
+        assert_eq!(host.error, None);
+        assert_eq!(host.pictures().len(), 10);
+    }
+}
+
+#[test]
 fn a_seek_loads_nothing_that_the_output_still_has() {
     for source in [manifest(), files()] {
         let mut host = paused(source);
@@ -154,6 +169,72 @@ fn what_is_closest_stays_if_there_is_no_memory_for_all() {
 fn part(path: &str) -> (bool, i64) {
     let (quality, number) = path.split_once('/').unwrap();
     (quality == "sound", number.parse().unwrap())
+}
+
+#[test]
+fn a_second_jump_can_stay_in_the_segment_of_the_first() {
+    for (source, steady) in [(manifest(), true), (files(), true), (master(), false)] {
+        let mut host = paused(source);
+        host.seek(ms(4_500));
+        host.until(|h| h.reach(Track::Video, ms(4_500)) >= ms(6_000));
+        let from = ms(4_500);
+        assert_eq!(host.engine.same_segment(from, ms(5_500)), steady);
+        assert!(!host.engine.same_segment(from, ms(4_000)));
+        assert!(!host.engine.same_segment(from, ms(6_000)));
+        assert!(!host.engine.same_segment(from, ms(LENGTH)));
+    }
+}
+
+#[test]
+fn a_seek_can_wait_for_the_rest_of_a_picture_segment_when_sound_is_here() {
+    for source in [manifest(), master()] {
+        let mut host = Host::new(|_, _| Ok(1_000));
+        host.early = true;
+        host.source = source.into();
+        if source == master() {
+            let list = playlist("", true).replace("#EXT-X-DISCONTINUITY\n", "");
+            for folder in ["v360", "v720", "v1080", "sound"] {
+                host.files.insert(format!("{folder}/list"), list.clone());
+            }
+        }
+        host.open();
+        host.send(Event::Play);
+        host.until(|h| {
+            h.arriving.values().any(|&(track, _)| track == Track::Video)
+                && h.reach(Track::Audio, ms(LAG)) >= ms(SEGMENT)
+        });
+        let to = ms(1_500);
+        let picture = Held {
+            track: Track::Video,
+            from: Time::ZERO,
+            until: ms(500),
+        };
+        let sound = Held {
+            track: Track::Audio,
+            from: ms(LAG),
+            until: ms(SEGMENT),
+        };
+        let held = [picture, sound];
+        assert!(host.engine.continues(to, &held, None));
+        assert!(!host.engine.continues(to, &[picture], None));
+        assert!(
+            !host
+                .engine
+                .continues(to, &[picture, Held { until: to, ..sound }], None)
+        );
+        assert!(!host.engine.continues(ms(300), &held, None));
+        assert!(!host.engine.continues(ms(SEGMENT), &held, None));
+
+        host.until(|h| h.reach(Track::Video, Time::ZERO) >= ms(SEGMENT));
+        assert!(!host.engine.continues(to, &held, None));
+        let append = Some((Time::ZERO, ms(SEGMENT)));
+        assert!(host.engine.continues(to, &held, append));
+        assert!(
+            !host
+                .engine
+                .continues(to, &held, Some((Time::ZERO, ms(900))))
+        );
+    }
 }
 
 #[test]
@@ -322,16 +403,64 @@ fn images() -> &'static str {
     manifest().replace("</Period>", set).leak()
 }
 
+fn trick(source: &str, codecs: &str) -> &'static str {
+    let set = format!(
+        r#"<AdaptationSet mimeType="video/mp4" codecs="{codecs}">
+        <EssentialProperty schemeIdUri="http://dashif.org/guidelines/trickmode" value="1"/>
+        <SegmentTemplate media="small/$Number$" duration="2" initialization="small/setup"/>
+        <Representation id="small" bandwidth="9000"/></AdaptationSet></Period>"#
+    );
+    source
+        .replace(
+            r#"<AdaptationSet mimeType="video"#,
+            r#"<AdaptationSet id="1" mimeType="video"#,
+        )
+        .replace("</Period>", &set)
+        .leak()
+}
+
+#[test]
+fn dash_previews_use_the_best_source_in_each_period() {
+    let first = trick(manifest(), "avc1.42c01e");
+    let second = images().split_once("<Period>").unwrap().1;
+    let source = first.replace("</MPD>", &format!(r#"<Period start="PT10S">{second}"#));
+    let mut host = paused(source.leak());
+    host.until(|h| h.played.len() > 2);
+    for (i, (at, path)) in [(13_300, "images/1"), (3_300, "small/2")]
+        .into_iter()
+        .enumerate()
+    {
+        host.point(Some(ms(at)));
+        host.until(|h| h.pointers.len() > i);
+        let (name, view) = host.pointers[i].as_ref().unwrap();
+        assert_eq!(name, path);
+        assert_eq!(matches!(view, View::Cell { .. }), i == 0);
+    }
+}
+
 #[test]
 fn a_viewer_sees_the_picture_for_each_moment_of_the_timeline() {
     let frame = |at| (at, None);
     let cell = |column, row| (Time::ZERO, Some((column, row)));
+    let broken = trick(manifest(), "avc1.42c01e").replace("small/$Number$", "small/$Bad$");
     for (source, name, (at, spot)) in [
+        (broken.leak() as &str, "v360/7", frame(ms(1_300))),
         (manifest(), "v360/7", frame(ms(1_300))),
         (files(), "v360/7", frame(ms(1_300))),
         (master(), "v360/7", frame(ms(1_300))),
         (dated(""), "v360/7", frame(ms(1_300))),
         (images(), "images/2", cell(1, 0)),
+        (trick(images(), "avc1.42c01e"), "images/2", cell(1, 0)),
+        (
+            trick(manifest(), "hvc1.1.6.L150"),
+            "v360/7",
+            frame(ms(1_300)),
+        ),
+        (
+            trick(manifest(), "avc1.42c01e"),
+            "small/7",
+            frame(ms(1_300)),
+        ),
     ] {
         let mut host = paused(source);
         host.until(|h| h.played.len() > 2);

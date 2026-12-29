@@ -59,8 +59,10 @@ export class Menu {
     menu.addEventListener('toggle', (event) => {
       const open = (event as ToggleEvent).newState === 'open'
       settings.ariaExpanded = String(open)
-      if (open) this.focus(first)
-      else {
+      if (open) {
+        // A keyboard shortcut can already have focused another row before toggle runs.
+        if (!menu.querySelector(':focus')) this.focus(first)
+      } else {
         this.pages.length = 0
         this.leave()
       }

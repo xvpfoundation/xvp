@@ -265,7 +265,16 @@ export class Segment {
     try {
       await decodeTrack(
         start,
-        (from) => packets(file, 'video', from, signal, media.fullReader, media.videoIndex),
+        (from) =>
+          packets(
+            file,
+            'video',
+            from,
+            signal,
+            media.fullReader,
+            media.videoIndex,
+            !this.film && from === start ? this.queue : undefined,
+          ),
         (hardware) => {
           const chosen: VideoDecoderConfig = hardware
             ? { ...config, hardwareAcceleration: 'prefer-hardware' }

@@ -9,6 +9,8 @@ export class SystemControls {
   private lastRate = 0
   private lastDuration = 0
   private lastState?: State
+  private reportedAt = 0
+  private bufferingSince?: number
 
   constructor(
     private readonly player: XvpPlayer,
@@ -89,13 +91,27 @@ export class SystemControls {
   update(
     source: { state: State; position: number; duration: number; live: boolean },
     rate: number,
+    visibleVideo: boolean,
   ) {
     if (SystemControls.owner !== this) return
     this.offerTitles()
-    this.publish(source.state, source.position, source.live ? 0 : source.duration, rate)
+    const { state, position, live, duration } = source
+    // Starting the system scrubber on macOS can stall the compositor.
+    // Keep media keys active and hand off the timeline in the background.
+    this.publish(state, position, live || visibleVideo ? 0 : duration, rate)
   }
 
   private publish(state: State, time: number, duration: number, rate: number) {
+    const now = performance.now()
+    // A short seek must not tear down and recreate the system transport.
+    if (
+      (state === 'buffering' && this.lastState === 'playing') ||
+      (state === 'loading' && this.lastState === 'paused')
+    ) {
+      this.bufferingSince ??= now
+      if (now - this.bufferingSince < 250) return
+    }
+    this.bufferingSince = undefined
     const session = navigator.mediaSession
     const changed = this.lastState !== state
     if (changed) {
@@ -116,15 +132,19 @@ export class SystemControls {
     // The OS extrapolates between updates. Re-anchor after jumps, speed
     // changes and state transitions without an IPC call for every frame.
     const position = Math.min(duration, Math.max(time, 0))
+    const elapsed = state === 'playing' ? ((now - this.reportedAt) * rate) / 1000 : 0
     if (
       !changed &&
       rate === this.lastRate &&
       duration === this.lastDuration &&
-      (position === this.lastPosition ||
-        (state === 'playing' && position > this.lastPosition && position - this.lastPosition < 1))
+      this.lastPosition >= 0 &&
+      (state === 'playing'
+        ? Math.abs(position - (this.lastPosition + elapsed)) < 0.1
+        : position === this.lastPosition)
     )
       return
     session.setPositionState({ position, duration, playbackRate: rate })
+    this.reportedAt = now
     this.lastPosition = position
     this.lastRate = rate
     this.lastDuration = duration

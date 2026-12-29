@@ -23,7 +23,12 @@ const { Captions } = await load('src/captions.ts')
 const { MediaError, NeedsFFmpeg } = await load('src/codecs.ts')
 await server.close()
 await init({ module_or_path: await readFile('packages/xvp-web/generated/xvp_bg.wasm') })
-globalThis.HTMLMediaElement ??= { HAVE_FUTURE_DATA: 3 }
+globalThis.HTMLMediaElement ??= {
+  HAVE_METADATA: 1,
+  HAVE_CURRENT_DATA: 2,
+  HAVE_FUTURE_DATA: 3,
+  HAVE_ENOUGH_DATA: 4,
+}
 
 function box(name, payload, extended = false) {
   const size = extended ? 16 : 8
@@ -166,9 +171,11 @@ test('a seek into media that is here is not short of media', async (t) => {
     [3, true, 0],
     [3, false, 1],
     [1, true, 1],
+    [3, false, 0, HTMLMediaElement.HAVE_ENOUGH_DATA],
+    [1, false, 1, HTMLMediaElement.HAVE_ENOUGH_DATA],
   ]
-  for (const [at, seeking, times] of waits) {
-    Object.assign(video, { currentTime: at, seeking })
+  for (const [at, seeking, times, readyState = HTMLMediaElement.HAVE_FUTURE_DATA] of waits) {
+    Object.assign(video, { currentTime: at, seeking, readyState })
     starved = 0
     video.dispatchEvent(new Event('waiting'))
     assert.equal(starved, times, `${at} ${seeking}`)
@@ -276,6 +283,137 @@ test('sound inside the video is hidden only from a film with sound of its own', 
       [1239, 3134, 3881],
     )
   }
+})
+
+async function seekDuringAppend(t, segment, end, to) {
+  const { host, output, seen, video } = simulate(t, serve(film))
+  const fragment = output.fragment.bind(output)
+  const tail = Promise.withResolvers()
+  output.fragment = (...args) => {
+    const part = fragment(...args)
+    return args[0].endsWith('/' + segment)
+      ? { ...part, whole: () => tail.promise.then(part.whole) }
+      : part
+  }
+  host.play('https://media.test/film').catch(() => {})
+  const appended = (name) => seen.appended.some(([, path]) => path === name)
+  await until(() => appended(segment) && appended('a2'))
+  output.keep = async () => true
+  output.held = () => new Float64Array([0, 0, end, 1, 0, 4])
+  assert.equal(host.engine.continues(to, output.held().slice(0, 3)), false)
+  assert.equal(host.engine.continues(0.5, output.held()), false)
+  assert.equal(host.engine.continues(segment === 'v1' ? 2 : 4, output.held()), false)
+  if (segment === 'v2')
+    assert.equal(host.engine.continues(to, new Float64Array([0, 0, 1.9, 1, 0, 4])), false)
+  Object.assign(video, { currentTime: to, seeking: true })
+  output.relocated()
+  assert.deepEqual(
+    seen.asked.filter((path) => path === segment),
+    [segment],
+  )
+  tail.resolve()
+  await until(() => seen.ended)
+  assert.ok(appended('v3'))
+  assert.equal(host.engine.continues(to, output.held()), false)
+}
+
+test('a seek just past the pictures already appended keeps their download', (t) =>
+  seekDuringAppend(t, 'v1', 0.7, 1.5))
+
+test('the first picture of the next segment can still be on its way', (t) =>
+  seekDuringAppend(t, 'v2', 1.999999, 2.5))
+
+async function seekDuringLastWrite(t, end, downloading = false, change) {
+  const { host, output, seen, video } = simulate(t, serve(film))
+  const fragment = output.fragment.bind(output)
+  const download = Promise.withResolvers()
+  const writing = Promise.withResolvers()
+  const tail = Promise.withResolvers()
+  output.fragment = (...args) => {
+    const part = fragment(...args)
+    if (!args[0].endsWith('/v1')) return part
+    const finish = part.finish
+    const whole = part.whole
+    if (downloading) part.whole = () => download.promise.then(whole)
+    part.finish = async (...data) => {
+      writing.resolve()
+      part.complete = await part.whole()
+      await tail.promise
+      return finish(...data)
+    }
+    return part
+  }
+  host.play('https://media.test/film').catch(() => {})
+  await writing.promise
+  await until(() => (downloading || seen.asked.includes('v2')) && seen.asked.includes('a2'))
+  output.held = () => new Float64Array([0, 0, 1, 1, 0, 4])
+  if (!downloading) {
+    for (const ranges of [
+      [0, 0, 1],
+      [0, 0, 1, 1, 0, 1.3],
+      [0, 0, 1, 1, 0, 4, 0, 5, 7],
+    ])
+      assert.equal(host.engine.continues(1.5, new Float64Array(ranges), 0, 2), false)
+    assert.equal(host.engine.continues(1.5, output.held(), 0, 1.7), false)
+    assert.equal(host.engine.continues(1.5, output.held(), 0, 2), true)
+  }
+  Object.assign(video, { currentTime: 1.5, seeking: true })
+  output.relocated()
+  if (change) {
+    video.currentTime = change
+    output.relocated()
+  }
+  assert.equal(seen.asked.filter((path) => path === 'v1').length, 1)
+  download.resolve()
+  await until(() => seen.asked.includes('v2'))
+  video.buffered = { length: 1, start: () => 0, end: () => end }
+  tail.resolve()
+  await until(() => seen.ended)
+  return seen.asked.filter((path) => path === 'v1').length
+}
+
+test('a seek can use the last bytes between download and append', async (t) => {
+  assert.equal(await seekDuringLastWrite(t, 2), 1)
+})
+
+test('an append that falls short of the target still needs a seek', async (t) => {
+  assert.equal(await seekDuringLastWrite(t, 1.4), 2)
+})
+
+test('a seek before the download ends checks the final range too', async (t) => {
+  assert.equal(await seekDuringLastWrite(t, 1.4, true), 2)
+})
+
+test('only the latest seek into an active write needs coverage', async (t) => {
+  assert.equal(await seekDuringLastWrite(t, 1.6, true, 1.7), 2)
+  assert.equal(await seekDuringLastWrite(t, 1.8, true, 1.7), 1)
+})
+
+test('moving forward within a pending segment only downloads it once', async (t) => {
+  const { host, output, seen, video } = simulate(t, serve(film))
+  host.play('https://media.test/film').catch(() => {})
+  await until(() => seen.ended)
+  seen.asked.length = 0
+  output.held = () => new Float64Array([1, 0, 6])
+  output.keep = async () => true
+  const fragment = output.fragment.bind(output)
+  const whole = () => new Promise(() => {})
+  output.fragment = (...args) => ({ ...fragment(...args), whole })
+  const jump = (currentTime) => {
+    Object.assign(video, { currentTime, seeking: true })
+    output.relocated()
+  }
+  jump(2.2)
+  await until(() => !host.flushing)
+  jump(2.5)
+  jump(2.8)
+  assert.deepEqual(seen.asked, ['v2'])
+  jump(4.1)
+  assert.deepEqual(seen.asked, ['v2', 'v3'])
+  await until(() => !host.flushing)
+  video.dispatchEvent(new Event('seeked'))
+  jump(4.5)
+  assert.deepEqual(seen.asked, ['v2', 'v3', 'v3'])
 })
 
 test('a jump during another one counts, even before the browser reports it', async (t) => {
@@ -416,6 +554,206 @@ test('the page hears what the manifest says about the stream and its moments', a
   assert.ok(!hls.asked.includes('cast.json'))
 })
 
+test('a frozen WebKit picture needs a stalled counter and a missing presentation', (t) => {
+  const { host, video, output, stop } = simulate(t, serve(film))
+  globalThis.document = new EventTarget()
+  t.after(() => {
+    delete globalThis.document
+  })
+  let now = 0
+  let stopped
+  let next
+  const repairs = []
+  t.mock.method(performance, 'now', () => now)
+  Object.assign(video, {
+    paused: false,
+    duration: 40,
+    videoWidth: 640,
+    getClientRects: () => [{}],
+    buffered: { length: 1, start: () => 0, end: () => 40 },
+    requestVideoFrameCallback: (frame) => {
+      next = frame
+      return 1
+    },
+    cancelVideoFrameCallback: () => {
+      next = undefined
+    },
+  })
+  output.presentationDuration = video.duration
+  // Recovery must not enter the normal seek hold if the clock advances
+  // between reading the position and moving the element.
+  Object.defineProperty(video, 'currentTime', {
+    get: () => stopped ?? now / 1000,
+    set: (at) => {
+      repairs.push(at)
+    },
+  })
+  const starts = t.mock.method(output, 'startAt')
+  host.observePictures()
+  const tick = (frames) => {
+    now += 250
+    video.getVideoPlaybackQuality = () => ({ totalVideoFrames: frames })
+    video.dispatchEvent(new Event('timeupdate'))
+  }
+  for (const n of [0, 6, 12, 12]) tick(n)
+  next()
+  tick(12)
+  assert.deepEqual(repairs, [])
+  document.hidden = true
+  document.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(next, undefined)
+  for (const n of [12, 18, 24, 24, 24]) tick(n)
+  document.hidden = false
+  for (const n of [24, 30, 36, 36, 36, 36, 36, 36]) tick(n)
+  assert.deepEqual(repairs, [3.75])
+  assert.equal(starts.mock.callCount(), 0)
+  stopped = 5
+  video.dispatchEvent(new Event('seeking'))
+  video.getVideoPlaybackQuality = () => ({ totalVideoFrames: 65 })
+  // No timeupdate can arrive while the media clock is stopped.
+  for (let i = 0; i < 10; i++) {
+    now += 310
+    output.checkPictures()
+    if (i === 2) video.dispatchEvent(new Event('seeking'))
+  }
+  assert.deepEqual(repairs, [3.75, 5])
+  // A slow first tick must not spend the attempt before its callback
+  // is pending or before there is enough media for a repair.
+  stopped = 6
+  video.dispatchEvent(new Event('seeking'))
+  video.buffered.end = () => 6.1
+  for (const delay of [310, 610, 310]) {
+    now += delay
+    output.checkPictures()
+  }
+  assert.deepEqual(repairs, [3.75, 5])
+  video.buffered.end = () => 8
+  now += 310
+  output.checkPictures()
+  assert.deepEqual(repairs, [3.75, 5, 6])
+  stop.abort()
+  assert.equal(next, undefined)
+})
+
+test('a playing Chromium or WebKit seek gives the target one refresh before the clock runs', (t) => {
+  globalThis.MediaSource ??= class extends Blob {}
+  const browser = { vendor: 'Google Inc.' }
+  t.mock.getter(globalThis, 'navigator', () => browser)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const stop = new AbortController()
+  const refresh = new Map()
+  const old = globalThis.document
+  globalThis.document = { hidden: false }
+  globalThis.requestAnimationFrame = (draw) => {
+    refresh.set(1, draw)
+    return 1
+  }
+  globalThis.cancelAnimationFrame = (id) => refresh.delete(id)
+  t.after(() => {
+    stop.abort()
+    globalThis.document = old
+    delete globalThis.requestAnimationFrame
+    delete globalThis.cancelAnimationFrame
+  })
+  const video = Object.assign(new EventTarget(), {
+    currentTime: 0,
+    duration: 10,
+    videoWidth: 640,
+    playbackRate: 1,
+    defaultPlaybackRate: 1,
+    buffered: { length: 1, start: () => 0, end: () => 10 },
+  })
+  const output = new MediaOutput(
+    video,
+    stop.signal,
+    () => {},
+    () => {},
+  )
+  output.presentationDuration = video.duration
+  const seeked = () => video.dispatchEvent(new Event('seeked'))
+  output.startAt(2)
+  assert.equal(video.playbackRate, 0)
+  assert.equal(video.defaultPlaybackRate, 1)
+  seeked()
+  const stale = refresh.get(1)
+  output.startAt(3)
+  stale()
+  assert.equal(video.playbackRate, 0)
+  seeked()
+  refresh.get(1)()
+  assert.equal(video.playbackRate, 1)
+  output.startAt(4)
+  t.mock.timers.tick(500)
+  assert.equal(video.playbackRate, 1)
+  video.paused = true
+  output.startAt(5)
+  assert.equal(video.playbackRate, 1)
+  video.paused = false
+  output.presentationDuration = Infinity
+  output.startAt(6)
+  assert.equal(video.playbackRate, 1)
+  output.presentationDuration = video.duration
+  browser.vendor = 'Apple Computer, Inc.'
+  output.startAt(6)
+  assert.equal(video.playbackRate, 1, 'recovering the current picture keeps the clock running')
+  output.startAt(7)
+  assert.equal(video.playbackRate, 0)
+  seeked()
+  refresh.get(1)()
+  assert.equal(video.playbackRate, 1)
+  refresh.clear()
+  video.buffered.end = () => 7.8
+  output.startAt(8)
+  video.buffered.end = () => 8.025
+  seeked()
+  assert.equal(refresh.size, 0, 'a partial append contains only the seek picture')
+  video.buffered.end = () => 8.125
+  output.settle()
+  assert.equal(refresh.size, 0, 'the clock can still run into the keyframe boundary')
+  video.buffered.end = () => 8.2
+  output.settle()
+  refresh.get(1)()
+  assert.equal(video.playbackRate, 1)
+  video.seeking = true
+  output.startAt(7)
+  t.mock.timers.tick(1000)
+  assert.equal(video.playbackRate, 0, 'a long native seek has no picture to release yet')
+  video.seeking = false
+  seeked()
+  t.mock.timers.tick(500)
+  assert.equal(video.playbackRate, 1, 'a missing refresh cannot leave a finished seek on hold')
+  output.continues = () => true
+  const prior = video.currentTime
+  output.startAt(8.5)
+  assert.equal(video.currentTime, prior, 'the current append can deliver the picture')
+  assert.equal(output.position(), 8.5)
+  output.startAt(8.6)
+  video.buffered.end = () => 8.55
+  output.settle()
+  assert.equal(video.currentTime, prior, 'the first target is obsolete')
+  video.buffered.end = () => 8.8
+  output.settle()
+  assert.equal(video.currentTime, 8.6)
+  video.seeking = true
+  video.readyState = 3
+  video.currentTime = 8.61
+  output.settle()
+  assert.equal(video.currentTime, 8.61, 'later appends cannot send this seek twice')
+  video.seeking = false
+  seeked()
+  refresh.get(1)()
+  assert.equal(video.playbackRate, 1)
+  output.startAt(9)
+  t.mock.timers.tick(500)
+  assert.equal(video.currentTime, 9, 'a missing append falls back to a normal seek')
+  output.startAt(9.5)
+  video.playbackRate = 1.5
+  seeked()
+  stop.abort()
+  assert.equal(refresh.size, 0)
+  assert.equal(video.playbackRate, 1.5)
+})
+
 test('a show can end a little later than its playlist says', (t) => {
   // Like a browser: no length below the last sound or picture.
   const buffers = []
@@ -461,6 +799,89 @@ test('a show can end a little later than its playlist says', (t) => {
   // A longer one stays as it is.
   media.duration(60)
   assert.equal(media.source.duration, 60)
+})
+
+test('only the next matching video can use a request opened early', async (t) => {
+  globalThis.MediaSource ??= class extends Blob {}
+  globalThis.location ??= { protocol: 'https:' }
+  const stop = new AbortController()
+  t.after(() => stop.abort())
+  const video = new EventTarget()
+  const output = new MediaOutput(
+    video,
+    stop.signal,
+    () => {},
+    () => {},
+  )
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    requests.push([url, options.signal])
+    return new Response(url)
+  })
+  const watch = { signal: stop.signal, expect() {}, arrived() {} }
+  const read = async (address) => {
+    const result = await output.mediaResource(address, undefined, 1024, watch, { object: 'v' })
+    assert.equal(new TextDecoder().decode(result.bytes), address)
+  }
+  const next = 'https://media.test/v2'
+  output.reserve(next)
+  assert.equal(requests.length, 1)
+  await read(next)
+  assert.equal(requests.length, 1)
+  output.reserve(next)
+  await read('https://media.test/v3')
+  assert.ok(requests[1][1].aborted)
+  assert.equal(requests.length, 3)
+  output.reserve(next)
+  output.interrupt()
+  assert.ok(requests[3][1].aborted)
+  const parent = new AbortController()
+  output.reserve(next, parent.signal)
+  parent.abort()
+  assert.ok(requests[4][1].aborted)
+  await read(next)
+  assert.equal(requests.length, 6)
+  output.reserve(next)
+  video.dispatchEvent(new Event('pause'))
+  assert.ok(requests[6][1].aborted)
+  output.reserve(next)
+  stop.abort()
+  assert.ok(requests[7][1].aborted)
+})
+
+test('an early request expires and never bypasses the request policy or data saver', async (t) => {
+  globalThis.MediaSource ??= class extends Blob {}
+  const stop = new AbortController()
+  t.after(() => stop.abort())
+  const video = new EventTarget()
+  const make = (policy) =>
+    new MediaOutput(
+      video,
+      stop.signal,
+      () => {},
+      () => {},
+      undefined,
+      policy,
+    )
+  const output = make()
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('answer')).mock
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const next = 'https://media.test/next'
+  make({ origin: 'https://media.test', authorized: true }).reserve(next)
+  t.mock.getter(globalThis, 'navigator', () => ({ connection: { saveData: true } }))
+  output.reserve(next)
+  assert.equal(fetch.callCount(), 0)
+  t.mock.getter(globalThis, 'navigator', () => ({}))
+  output.reserve(next)
+  output.reserve(next)
+  assert.equal(fetch.callCount(), 1)
+  t.mock.timers.tick(500)
+  assert.ok(fetch.calls[0].arguments[1].signal.aborted)
+  output.reserve(next)
+  const watch = { signal: stop.signal, fresh: true, expect() {}, arrived() {} }
+  await output.mediaResource(next, undefined, 1024, watch, { object: 'v' })
+  assert.ok(fetch.calls[1].arguments[1].signal.aborted)
+  assert.equal(fetch.calls[2].arguments[1].cache, 'reload')
 })
 
 test('a request leaves nothing behind on the signal of its connection', async (t) => {

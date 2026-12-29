@@ -19,6 +19,8 @@ export const words = {
 }
 
 const addon = 'Needs the add-on xvp-android-ffmpeg.'
+const fileVersion =
+  'XVP’s file reader needs a strong ETag from the server. It rejects later ranges if that tag changes or disappears.'
 const gateway = 'Needs a gateway, run by your service, that turns the feed into an HTTP stream.'
 const review =
   'Labels, order and keys are in place. A full review with screen readers is still to come.'
@@ -26,6 +28,11 @@ const pinned = `Version ${latest.version}. Interfaces can still change before 1.
 // Exact limits, from the SDK guides and the code. `apple` stands for macOS, iOS
 // and tvOS where they share one answer.
 const limits = {
+  'File version checks on HTTP ranges': {
+    web: 'The server must expose a strong ETag. If a range has a different or missing tag, XVP can bypass the cache once and accepts only the original version.',
+    apple: fileVersion,
+    android: fileVersion,
+  },
   'Servers without range support': {
     web: 'Files up to 64 MiB. A larger file needs a server that can send parts of it.',
     apple:
@@ -55,7 +62,7 @@ const limits = {
     apple: 'Single files up to 64 MiB, not streams. The system can delete them at any time.',
   },
   'Low-latency HLS parts and reloads': {
-    web: 'For parts in fragmented MP4. Streams with MPEG-TS or AES-128 parts still play, but further behind live.',
+    web: 'For fragmented MP4, XVP can use rendition reports when switching quality. MPEG-TS or AES-128 parts play further behind live.',
     apple:
       'For parts in fragmented MP4. Streams with MPEG-TS or AES-128 parts play from whole segments.',
     android:
@@ -195,7 +202,7 @@ const limits = {
       'Exact with every file of our test lab, in an emulator. Not tried on a real device yet.',
   },
   'Scrub previews and trick-play tracks': {
-    web: 'For files and clear HLS and DASH. An encrypted stream shows previews only if it has separate clear images.',
+    web: 'For files and clear HLS and DASH, including HLS I-frames and clear DASH trick-mode tracks the browser can decode. Encrypted streams need separate clear images.',
     apple:
       'For files, HLS and DASH, also without extra preview images. Not for encrypted streams or live MPEG-TS.',
     android:
@@ -442,7 +449,7 @@ const limits = {
     web: 'Keeps playing while the browser lets the page run. The finished player pauses a video on phones, but not a song.',
   },
   'Lock screen and system media commands': {
-    web: 'Depends on the browser. Files play without a media element, and a browser may show no system controls for that.',
+    web: 'Browsers may hide system controls for files. On macOS, video in the foreground uses the player’s timeline. Background playback and Picture in Picture still report the position to the system.',
   },
   'Fullscreen playback': {
     apple:
@@ -535,7 +542,9 @@ const aliases = {
   'Lock screen and system media commands': 'MediaSession notification',
   'Automatic adaptive bitrate': 'ABR quality',
   'Manual rendition selection': 'quality resolution',
-  'Low-latency HLS parts and reloads': 'LL-HLS',
+  'File version checks on HTTP ranges': 'ETag stale cache',
+  'Low-latency HLS parts and reloads': 'LL-HLS EXT-X-RENDITION-REPORT',
+  'Scrub previews and trick-play tracks': 'DASH trickmode trick-mode HLS I-frame',
   'Low-latency DASH': 'LL-DASH',
   'HLS interstitial ad breaks': 'advertising SGAI',
   'Events and SCTE-35 in HLS and DASH manifests': 'EventStream daterange ad markers splice',

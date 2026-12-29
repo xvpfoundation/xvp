@@ -45,6 +45,67 @@ function serve(t, refused = []) {
   return ranges
 }
 
+test('a stale partial response can be replaced only by the original version', async (t) => {
+  const size = BLOCK
+  for (const [second, backoff] of [
+    ['"original"', false],
+    ['"other"', false],
+    [null, false],
+    ['"original"', true],
+  ]) {
+    const requests = []
+    const fetch = t.mock.method(globalThis, 'fetch', async (_, { headers, cache }) => {
+      requests.push([new Headers(headers).get('range'), cache])
+      const tag = cache === 'reload' ? second : '"stale"'
+      const body = tag === '"original"' ? film.slice(0, size) : new Uint8Array(size)
+      return new Response(body, {
+        status: 206,
+        headers: {
+          'Content-Range': `bytes 0-${size - 1}/${size}`,
+          ...(tag && { ETag: tag }),
+          ...(backoff && { 'Retry-After': '60' }),
+        },
+      })
+    })
+    const file = new RemoteBytes('https://example.com/file.mp4', size, '"original"')
+    try {
+      const reading = file.reader().read(0, 100, AbortSignal.timeout(2000))
+      if (second === '"original"' && !backoff) assert.deepEqual(await reading, film.slice(0, 100))
+      else await assert.rejects(reading, /Media changed/)
+      const range = `bytes=0-${size - 1}`
+      assert.deepEqual(
+        requests,
+        backoff
+          ? [[range, undefined]]
+          : [
+              [range, undefined],
+              [range, 'reload'],
+            ],
+      )
+    } finally {
+      file.close()
+      fetch.mock.restore()
+    }
+  }
+})
+
+test('a trailing MP4 index can arrive while the file reader loads', async (t) => {
+  const ranges = serve(t)
+  const file = new RemoteBytes('https://example.com/movie.mp4', film.length)
+  t.after(() => file.close())
+  const prefix = film.slice(0, BLOCK / 4)
+  const header = new DataView(prefix.buffer)
+  prefix.set([0, 0, 0, 16, ...Buffer.from('ftypisom')])
+  prefix.set(Buffer.from('mdat'), 20)
+  header.setUint32(16, 39 * BLOCK - 16)
+  await file.follow(new Blob([prefix]).stream(), prefix.length)
+  assert.deepEqual(ranges, [[39, 40]])
+  const input = file.reader()
+  const bytes = await input.read(39 * BLOCK, 64, AbortSignal.timeout(2000))
+  assert.deepEqual(bytes, film.slice(39 * BLOCK, 39 * BLOCK + 64))
+  assert.equal(ranges.length, 1)
+})
+
 /** Pictures come from block 10 on in one long answer. Subtitles took block 14 out of its way
  * meanwhile. Then a key frame needs the blocks 13 to 15. */
 async function keyFrame() {
@@ -162,4 +223,161 @@ test('the older answer helps out if the server refuses the new request', async (
   serve(t, [12])
   const { start } = await jump(t)
   assert.ok(start.at > 12 * BLOCK)
+})
+
+test('sound a few blocks past the key frame shares the video request after a seek', async (t) => {
+  const ranges = serve(t)
+  const file = new RemoteBytes('https://example.com/film.mp4', film.length)
+  t.after(() => file.close())
+  const signal = AbortSignal.timeout(5000)
+  const probe = file.reader()
+  await probe.read(0, 1000, signal)
+  probe.close()
+  const video = file.reader()
+  const sound = file.reader()
+  const at = 10 * BLOCK
+  const audio = at + 5 * BLOCK
+  const picture = video.read(at, 1000, signal)
+  const sample = sound.read(audio, 1000, signal)
+  await picture
+  assert.deepEqual(await sample, film.slice(audio, audio + 1000))
+  assert.equal(ranges.filter(([from, to]) => from <= 15 && to > 15).length, 1)
+})
+
+test('a remote seek leaves out the pictures well before the key frame', async (t) => {
+  const ranges = serve(t)
+  const file = new RemoteBytes('https://example.com/film.mp4', film.length)
+  t.after(() => file.close())
+  const signal = AbortSignal.timeout(5000)
+  const probe = file.reader()
+  await probe.read(0, 1000, signal)
+  probe.close()
+  const at = 11 * BLOCK - 1000
+  const video = file.reader()
+  assert.deepEqual(await video.read(at, 2000, signal), film.slice(at, at + 2000))
+  const [from] = ranges.find(([, to]) => to > 11)
+  assert.ok(at - from * BLOCK < 64 * 1024)
+  assert.deepEqual(
+    await video.read(at - BLOCK, 2000, signal),
+    film.slice(at - BLOCK, at - BLOCK + 2000),
+  )
+})
+
+test('one large key frame does not start overlapping requests for its own bytes', async (t) => {
+  const ranges = serve(t)
+  const file = new RemoteBytes('https://example.com/film.mp4', film.length)
+  t.after(() => file.close())
+  const signal = AbortSignal.timeout(5000)
+  const probe = file.reader()
+  await probe.read(0, 1000, signal)
+  probe.close()
+  const video = file.reader()
+  const bytes = await video.read(12 * BLOCK, 8 * BLOCK, signal)
+  assert.equal(Buffer.compare(bytes, film.subarray(12 * BLOCK, 20 * BLOCK)), 0)
+  assert.equal(ranges.filter(([from]) => from >= 12 && from < 20).length, 1)
+})
+
+test('a change of readers keeps an answer just behind the old reader', async (t) => {
+  const ranges = serve(t)
+  const file = new RemoteBytes('https://example.com/film.mp4', film.length)
+  t.after(() => file.close())
+  const signal = AbortSignal.timeout(5000)
+  const probe = file.reader()
+  await probe.read(0, 1000, signal)
+  probe.close()
+  const video = file.reader()
+  await video.read(10 * BLOCK, 1000, signal)
+  const old = new AbortController()
+  const reading = video.read(11.25 * BLOCK, 1000, old.signal)
+  old.abort()
+  const next = file.reader().read(12 * BLOCK, 1000, signal)
+  video.close()
+  await assert.rejects(reading, { name: 'AbortError' })
+  assert.deepEqual(await next, film.slice(12 * BLOCK, 12 * BLOCK + 1000))
+  assert.equal(ranges.filter(([, end]) => end > 10).length, 1)
+})
+
+test('a growing window does not race the opening response for bandwidth', async (t) => {
+  const ranges = serve(t)
+  const file = new RemoteBytes('https://example.com/film.mp4', film.length)
+  t.after(() => file.close())
+  file.budget(6 * BLOCK)
+  const signal = AbortSignal.timeout(5000)
+  let at = 0
+  const body = new ReadableStream(
+    {
+      async pull(controller) {
+        await new Promise((done) => setTimeout(done, 5))
+        if (at < 32 * BLOCK) controller.enqueue(film.slice(at, (at += BLOCK)))
+        else controller.close()
+      },
+    },
+    { highWaterMark: 0 },
+  )
+  void file.follow(body, 32 * BLOCK)
+  const video = file.reader()
+  for (let i = 0; i <= 5; i++) await video.read(i * BLOCK, BLOCK, signal)
+  assert.deepEqual(ranges, [])
+  assert.deepEqual(await video.read(34 * BLOCK, BLOCK, signal), film.slice(34 * BLOCK, 35 * BLOCK))
+})
+
+test('reading toward a seek does not split the connection with later pictures', async (t) => {
+  const ranges = serve(t)
+  const file = new RemoteBytes('https://example.com/film.mp4', film.length)
+  t.after(() => file.close())
+  const signal = AbortSignal.timeout(5000)
+  const probe = file.reader()
+  await probe.read(0, 1000, signal)
+  probe.close()
+  const video = file.reader()
+  for (let i = 10; i <= 14; i++) await video.read(i * BLOCK, 1000, signal)
+  assert.equal(ranges.filter(([from]) => from >= 10).length, 1)
+  assert.deepEqual(
+    await video.read(20 * BLOCK, 1000, signal),
+    film.slice(20 * BLOCK, 20 * BLOCK + 1000),
+  )
+})
+
+test('a range finishing slowly gets the connection until the next response is due', async (t) => {
+  const block = BLOCK / 4
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const ranges = []
+  t.mock.method(globalThis, 'fetch', async (_, { headers }) => {
+    const [, from, to] = /bytes=(\d+)-(\d+)/.exec(new Headers(headers).get('range')).map(Number)
+    now += 60
+    ranges.push([from / block, (to + 1) / block])
+    let at = from
+    return new Response(
+      new ReadableStream(
+        {
+          async pull(controller) {
+            await new Promise(setImmediate)
+            now += 30
+            controller.enqueue(film.slice(at, (at += block)))
+            if (at > to) controller.close()
+          },
+        },
+        { highWaterMark: 0 },
+      ),
+      {
+        status: 206,
+        headers: {
+          'content-range': `bytes ${from}-${to}/${film.length}`,
+          'content-length': String(to + 1 - from),
+        },
+      },
+    )
+  })
+  const file = new RemoteBytes('https://example.com/film.mp4', film.length)
+  t.after(() => file.close())
+  const signal = AbortSignal.timeout(5000)
+  const probe = file.reader()
+  await probe.read(0, 1000, signal)
+  probe.close()
+  const video = file.reader()
+  for (let i = 40; i < 69; i++) await video.read(i * block, 1000, signal)
+  assert.deepEqual(ranges.slice(1), [[40, 73]])
+  await video.read(71 * block, 1000, signal)
+  assert.equal(ranges[2][0], 73)
 })

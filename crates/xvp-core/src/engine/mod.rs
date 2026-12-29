@@ -452,6 +452,65 @@ impl Engine {
         self.lanes.iter().any(hurries)
     }
 
+    /// Whether an output still seeking to `from` can move a little further
+    /// without changing where any track has to start decoding.
+    pub fn same_segment(&self, from: Time, to: Time) -> bool {
+        self.stage == Stage::Ready
+            && !self.timeline.show
+            && from >= Time::ZERO
+            && from < to
+            && self.timeline.length.is_some_and(|end| to < end)
+            && !self.lanes.is_empty()
+            && self.lanes.iter().all(|lane| {
+                let media = lane.current();
+                lane.is_steady()
+                    && media.covers(from).is_some_and(|place| {
+                        media.start_of(place).is_some_and(|start| start <= from)
+                            && media.end_of(place).is_some_and(|end| to < end)
+                            && media.landing(to) == place
+                    })
+            })
+    }
+
+    /// An output can open this request early, then use it only if the next
+    /// command still asks for the same resource. No change of the playback clock.
+    pub fn successor(&self, id: RequestId, position: Time) -> Option<String> {
+        if self.stage != Stage::Ready
+            || !self.wanted
+            || self.timeline.show
+            || self.timeline.length.is_none()
+            || self.preferences.memory.is_some()
+            || self.lanes.iter().any(|lane| {
+                lane.track == Track::Audio
+                    && lane
+                        .ready(position)
+                        .is_some_and(|ahead| ahead <= Time::ZERO)
+            })
+        {
+            return None;
+        }
+        let path = self
+            .lanes
+            .iter()
+            .find_map(|lane| lane.successor(id, position))?;
+        (!self.avoided.iter().any(|r| r.path == path)).then_some(path)
+    }
+
+    /// Whether an output seeking ahead of its pictures can keep appending in place.
+    /// A completed download may still be waiting for its last append.
+    pub fn continues(&self, to: Time, held: &[Held], finishing: Option<(Time, Time)>) -> bool {
+        self.stage == Stage::Ready
+            && !self.timeline.show
+            && self.timeline.length.is_some_and(|end| to < end)
+            && held.len() == self.lanes.len()
+            && self.lanes.iter().any(|lane| lane.track == Track::Video)
+            && self.lanes.iter().all(|lane| {
+                held.iter()
+                    .find(|range| range.track == lane.track)
+                    .is_some_and(|range| lane.continues(to, range, finishing))
+            })
+    }
+
     /// The host lets the clock run before [`Command::Run`], because the beginning of a
     /// segment is enough for that. Whoever has to stop after this gets no credit.
     pub fn runs(&mut self) {
@@ -766,11 +825,24 @@ impl Engine {
                 self.settle();
                 self.recover();
                 let going = self.lanes.iter().filter(|lane| !lane.ended).count();
+                let seeking = self.lanes.iter().any(Lane::fetching_picture);
                 for lane in &mut self.lanes {
+                    if seeking && lane.sound_in_hand(self.position) {
+                        continue;
+                    }
                     let (speed, routes) = (&self.throughput, &self.routes);
                     let (avoided, keys) = (&self.avoided, &self.keys);
                     let out = &mut self.outbox;
-                    lane.request(self.position, speed, routes, avoided, keys, out, now)?;
+                    lane.request(
+                        self.position,
+                        self.wanted,
+                        speed,
+                        routes,
+                        avoided,
+                        keys,
+                        out,
+                        now,
+                    )?;
                 }
                 // The other track may have waited for one that is over now.
                 if self.lanes.iter().filter(|lane| !lane.ended).count() == going {

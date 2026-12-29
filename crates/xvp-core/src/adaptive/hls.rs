@@ -211,6 +211,8 @@ pub struct Window {
     pub distance: Option<Time>,
     /// Next media sequence and part for a blocking reload, when advertised.
     pub blocking: Option<(u64, u16)>,
+    /// Last published sequence and part in other renditions of a live stream.
+    pub reports: Vec<(Resource, u64, u16)>,
     /// Preferred start, from the end when negative.
     pub start: Option<Time>,
     /// Media sequence numbers with their wall-clock time since 1970.
@@ -375,6 +377,7 @@ pub fn parse_with_keys(input: &str, has_keys: bool) -> Result<Manifest> {
     // Parts that cannot play, so only whole segments count.
     let mut whole = false;
     let mut can_block = false;
+    let mut reports = Vec::new();
     let mut part_index = 0_u16;
     let mut number = 0_u64;
     let mut epoch = 0_u64;
@@ -440,6 +443,7 @@ pub fn parse_with_keys(input: &str, has_keys: bool) -> Result<Manifest> {
                     attr(value, "PART-TARGET").ok_or("Missing HLS part target.")?,
                 )?)
             }
+            "#EXT-X-RENDITION-REPORT" if reports.len() < MAX_VARIANTS => reports.push(value),
             "#EXT-X-SERVER-CONTROL" => {
                 can_block = attr(value, "CAN-BLOCK-RELOAD") == Some("YES");
                 hold_back = attr(value, "PART-HOLD-BACK").map(positive).transpose()?;
@@ -727,7 +731,23 @@ pub fn parse_with_keys(input: &str, has_keys: bool) -> Result<Manifest> {
         return Err("Empty or invalid HLS media playlist.");
     }
     let part_target = part_target.filter(|_| !whole);
+    // Omitted attributes describe the same last part as this playlist.
+    let report = |value: &str| {
+        let last = segments.last()?;
+        let path = Resource::new(attr(value, "URI")?, None).ok()?;
+        let number = match attr(value, "LAST-MSN") {
+            Some(n) => integer(n).ok()?,
+            None => last.number,
+        };
+        let part = match attr(value, "LAST-PART") {
+            Some(n) => u16::try_from(integer(n).ok()?).ok()?,
+            None => last.part?.index,
+        };
+        Some((path, number, part))
+    };
+    let reports = reports.into_iter().filter_map(report).collect();
     Ok(Manifest::Media(Window {
+        reports,
         segments,
         has_gaps: !gaps.is_empty(),
         gaps,

@@ -2,7 +2,6 @@
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 import { latest } from './data/releases.mjs'
@@ -30,8 +29,15 @@ async function open(t, options = {}) {
 }
 /** The page never scrolls sideways. Chrome's phone mode widens innerWidth to fit an overflow. */
 async function fits(page, note = page.url()) {
-  const width = await page.evaluate(() => document.documentElement.scrollWidth)
-  assert.equal(width, page.viewportSize().width, note)
+  // A stable scrollbar gutter can leave less room than the viewport.
+  const [viewport, layout, content] = await page.evaluate(() => {
+    const root = document.documentElement
+    return [innerWidth, root.offsetWidth, root.scrollWidth]
+  })
+  assert.equal(viewport, page.viewportSize().width, note)
+  assert.ok(layout <= viewport, note)
+  assert.equal(content, layout, note)
+  return layout
 }
 /** What FFmpeg writes. Options are words with spaces between them, or lists. */
 const ffmpeg = (...options) =>
@@ -117,7 +123,8 @@ const cue = (page, pattern) =>
 function heavy(page) {
   const requests = []
   page.on('request', (request) => {
-    const [, name] = /([^/]+\.(?:mp4|wasm)|sdk\/index\.js)/.exec(request.url()) ?? []
+    const [, name] =
+      /([^/]+\.(?:mp4|wasm)|sdk\/(?:build\/[a-f0-9]{64}\/)?index\.js)/.exec(request.url()) ?? []
     if (name) requests.push(name)
   })
   return requests
@@ -454,14 +461,10 @@ test('local videos use the SDK without transmitting the file or its name', async
   const invitation = await page.locator('#first-picture').textContent()
 
   // The SDK bundle, the favicon and another size of the site's poster can load meanwhile.
-  const bundle = readdirSync('dist/sdk/assets').map((file) => '/sdk/assets/' + file)
-  const hash = createHash('sha256').update(readFileSync('dist/sdk/index.js')).digest('hex')
-  const own = [
-    `/sdk/index.js?v=${hash.slice(0, 10)}`,
-    '/guide/svg/favicon.svg',
-    ...bundle,
-    ...(await posters(page)),
-  ]
+  const { current } = JSON.parse(readFileSync('dist/sdk/runtime.json'))
+  const root = '/sdk/build/' + current.id
+  const bundle = readdirSync('dist/sdk/assets').map((file) => root + '/assets/' + file)
+  const own = [root + '/index.js', '/guide/svg/favicon.svg', ...bundle, ...(await posters(page))]
   const allowed = new Set(own.map((path) => local + path))
   const unexpected = []
   await page.context().route('**/*', (route) => {
@@ -571,8 +574,8 @@ test('local videos use the SDK without transmitting the file or its name', async
     await page.setViewportSize({ width, height })
     const frame = await box(page, 'xvp-player')
     assert.ok(frame.height < height - (await below(page)), 'portrait file fits ' + width)
-    if (width < height) assert.equal(frame.width, width)
-    await fits(page, 'portrait file at ' + width)
+    const available = await fits(page, 'portrait file at ' + width)
+    if (width < height) assert.equal(frame.width, available)
   }
   await page.setViewportSize({ width: 1024, height: 880 })
   const chooser = page.waitForEvent('filechooser')
@@ -1782,6 +1785,18 @@ test('one field answers what plays where, and agrees with the list below it', as
   const target = await row.boundingBox()
   assert.ok(target.y >= (await below(page)) && target.y < 844, `the row is at ${target.y}`)
   await fits(page)
+})
+
+test('the playing seek times and frame totals fit together on a small phone', async (t) => {
+  const page = await open(t, { ...phone, viewport: { width: 320, height: 640 } })
+  await page.goto(origin)
+  await page.getByRole('link', { name: 'Seeking and dropped frames' }).tap()
+  await page.waitForURL(origin + 'benchmarks/#motion')
+  await page.evaluate(() => document.fonts.ready)
+  const table = page.getByRole('region', { name: 'XVP playing through seeks' })
+  assert.equal(await table.locator('tbody tr').count(), 4)
+  assert.ok(await table.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await fits(page, 'playing seeks')
 })
 
 test('a setup changes every chart of the benchmarks and keeps the place of the reader', async (t) => {

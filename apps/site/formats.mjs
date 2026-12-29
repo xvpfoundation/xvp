@@ -23,7 +23,7 @@ const platforms = [
     name: 'Web',
     label: 'Web',
     players: ['XVP', 'Shaka Player', 'Video.js', 'Native video'],
-    method: `Each run played the file from memory in a new headless Chrome 159.0.8154.113 process, ${rounds} times per player. XVP Web 0.3.0 opened the File object and loaded its optional FFmpeg decoder when the browser had none. Shaka Player 5.3.9, Video.js 8.24.2 and a plain video element read a blob URL with the file’s standard MIME type. We read the picture from each player’s canvas or video element and the sound from its Web Audio output.`,
+    method: `Each run played the file from memory in a new headless Chrome 159.0.8154.113 process, ${rounds} times per player. XVP Web 0.3.1 opened the File object and loaded its optional FFmpeg decoder when the browser had none. We also ran XVP with FFmpeg turned off. Shaka Player 5.3.9, Video.js 8.24.2 and a plain video element read a blob URL with the file’s standard MIME type. We read the picture from each player’s canvas or video element and the sound from its Web Audio output.`,
   },
   {
     id: 'macos',

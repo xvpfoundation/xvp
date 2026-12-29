@@ -145,6 +145,23 @@ test('switching mixes preserves subtitle options and keyboard selection', async 
   await expect(page.locator('#state')).toHaveText('paused')
 })
 
+test('opening settings keeps a choice focused before the toggle event', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('#duration')).toHaveText('1:00')
+  const kept = await page.locator('#settings').evaluate((settings) => {
+    const menu = window.part('#menu')
+    return new Promise((resolve) => {
+      settings.click()
+      const choice = [...menu.querySelectorAll('button')].find((item) =>
+        item.textContent.startsWith('Subtitles'),
+      )
+      choice.focus()
+      menu.addEventListener('toggle', () => resolve(choice.matches(':focus')), { once: true })
+    })
+  })
+  expect(kept).toBe(true)
+})
+
 test('caption announcements preserve keyboard focus and follow the selected language', async ({
   page,
 }) => {

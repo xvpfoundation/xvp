@@ -614,7 +614,13 @@ function stream<T extends Output>(
   // The first video stream of a file continues in the worker that probed it.
   const probe = home && job.track === 'video' && !job.fullReader && !kept.get(home)?.has(key)
   let held = home && reclaim(home, probe ? 'probe' : key)
-  let spare = idle || held || !pooled || job.track === 'fragment' ? undefined : take(kind)
+  // Stream audio keeps its own decoder. A pool refill would also start file readers.
+  let spare =
+    idle || held || !pooled || job.track === 'fragment'
+      ? undefined
+      : job.track === 'fragment-audio'
+        ? launch(kind)
+        : take(kind)
   let worker = idle ?? held?.worker ?? spare?.worker ?? spawn()
   // Seek commands this worker has been sent, and the one not yet answered.
   let sent = held?.seeks ?? 0

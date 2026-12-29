@@ -11,6 +11,24 @@ pub(crate) fn words(values: &[u32]) -> Vec<u8> {
     values.iter().flat_map(|v| v.to_be_bytes()).collect()
 }
 
+#[test]
+fn the_next_box_can_be_known_before_the_first_media_payload_arrives() {
+    let mut prefix = atom(b"ftyp", &[b"isom"]);
+    prefix.extend(atom(b"free", &[]));
+    let before = prefix.len() as u64;
+    let size = before + (1 << 33);
+    prefix.extend(words(&[1]));
+    prefix.extend(b"mdat");
+    prefix.extend((1_u64 << 33).to_be_bytes());
+    assert_eq!(after_media(&prefix, size + 8), Some(size));
+    assert_eq!(after_media(&prefix, size), None);
+    assert_eq!(after_media(&prefix, size - 1), None);
+    assert_eq!(after_media(&prefix[..30], size + 8), None);
+    let fast = [atom(b"moov", &[]), prefix].concat();
+    assert_eq!(after_media(&fast, size + 16), None);
+    assert_eq!(after_media(b"\0\0\0\0mdat", size), None);
+}
+
 // A list with a version, a count and the entries.
 fn table(name: &[u8; 4], width: usize, values: &[u32]) -> Vec<u8> {
     let count = (values.len() / width) as u32;
@@ -194,6 +212,34 @@ fn open(tracks: &[Vec<u8>]) -> Option<File> {
 fn all(movie: &File, track: usize, seconds: f64) -> Vec<Sample> {
     // The header lists every sample, so there is nothing to read.
     file::samples(movie, &[], track, seconds)
+}
+
+#[test]
+fn seek_picture_uses_composition_time_and_leaves_the_cursor_at_the_key() {
+    let movie = open(&[video().build()]).unwrap();
+    for (ms, expected, key) in [
+        (0, 0, 0),
+        (65, 40, 0),
+        (80, 80, 0),
+        (179, 160, 120),
+        (230, 200, 120),
+    ] {
+        let time = f64::from(ms) / 1000.;
+        let mut cursor = movie.seek(0, time).unwrap();
+        assert_eq!(movie.seek_picture(&cursor, time), Some(expected));
+        let file::Step::Done(Some(first)) = movie.next(&mut cursor) else {
+            panic!("no key")
+        };
+        assert_eq!(first.time, key);
+    }
+    let repeated = Sketch {
+        offsets: &[80; 6],
+        durations: &[40, 0, 40, 40, 40, 40],
+        ..video()
+    };
+    let movie = open(&[repeated.build()]).unwrap();
+    let cursor = movie.seek(0, 0.06).unwrap();
+    assert_eq!(movie.seek_picture(&cursor, 0.06), None);
 }
 
 #[test]

@@ -210,6 +210,22 @@ globalThis.EncodedVideoChunk = class {
 for (const [name, check] of Object.entries(checks))
   test('without FFmpeg the page ' + name, async () => check(await pageSide()))
 
+test('stream audio only starts the decoder that keeps playing its fragments', async () => {
+  const codecs = await pageSide()
+  const release = codecs.holdCodecs()
+  const stop = new AbortController()
+  const decoding = new codecs.FragmentAudio(stop.signal).decode(file(), 0, stop.signal, () => {})
+  try {
+    await pause(20)
+    assert.deepEqual(downloads, [assets.decoderWasm])
+    assert.equal(workers.length, 1)
+  } finally {
+    stop.abort()
+    await assert.rejects(decoding, { name: 'AbortError' })
+    release()
+  }
+})
+
 test('only true and false turn FFmpeg on and off', async () => {
   const codecs = await pageSide()
   for (const wrong of [undefined, null, 0, 'false'])

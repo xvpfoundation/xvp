@@ -1,7 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { runtime } from './lib/runtime.mjs'
 import { sponsors } from './data/people.mjs'
 import { qualities } from './media.mjs'
 import { hasMarkdown } from './lib/plain.mjs'
@@ -303,13 +306,72 @@ test('Web SDK selectors match elements in the companion HTML example', async () 
   for (const [, id] of selectors) assert.ok(markup.includes('id="' + id + '"'), id)
 })
 
+test('a change to Wasm alone keeps the last page playable through a clean build', async (t) => {
+  const temp = mkdtempSync(join(tmpdir(), 'xvp-runtime-'))
+  t.after(() => rmSync(temp, { recursive: true, force: true }))
+  const sdk = temp + '/source'
+  mkdirSync(sdk + '/assets', { recursive: true })
+  for (const file of ['player.js', 'index.js', 'assets/worker.js', 'assets/movie.wasm'])
+    writeFileSync(sdk + '/' + file, file)
+  const first = await runtime(sdk, temp + '/one', false)
+  first.write()
+  writeFileSync(sdk + '/assets/movie.wasm', 'new')
+  t.mock.method(globalThis, 'fetch', async (address) => {
+    const url = new URL(address)
+    assert.equal(url.origin, 'https://xvpfoundation.com')
+    return new Response(readFileSync(temp + '/one' + url.pathname))
+  })
+  const out = temp + '/two'
+  const next = await runtime(sdk, out, true)
+  assert.notEqual(first.root, next.root)
+  next.write()
+  const same = await runtime(sdk, out, false)
+  assert.equal(next.root, same.root)
+  rmSync(out, { recursive: true })
+  same.write()
+  assert.equal(readFileSync(out + first.root + '/assets/movie.wasm', 'utf8'), 'assets/movie.wasm')
+  assert.equal(readFileSync(out + next.root + '/assets/movie.wasm', 'utf8'), 'new')
+  writeFileSync(temp + '/one' + first.root + '/assets/worker.js', 'mismatched')
+  await assert.rejects(runtime(sdk, out, true), /revision does not match/)
+})
+
 test('the homepage loads the matching SDK even with an older module in cache', async () => {
   const page = await html('/')
   const [, map] = /<script type="importmap">(.*?)<\/script>/.exec(page) ?? []
   assert.ok(map && page.indexOf(map) < page.indexOf('<script type="module"'))
-  const file = readFileSync('dist/sdk/index.js')
-  const hash = createHash('sha256').update(file).digest('hex').slice(0, 10)
-  assert.equal(JSON.parse(map).imports['/sdk/index.js'], '/sdk/index.js?v=' + hash)
+  const { current, previous } = JSON.parse(readFileSync('dist/sdk/runtime.json'))
+  const files = [
+    'index.js',
+    'player.js',
+    ...readdirSync('dist/sdk/assets').map((file) => 'assets/' + file),
+  ].sort()
+  assert.deepEqual(current.files, files)
+  for (const entry of [current, previous].filter(Boolean)) {
+    const root = '/sdk/build/' + entry.id
+    const hash = createHash('sha256')
+    for (const file of entry.files) {
+      const response = await fetch(origin + root + '/' + file)
+      assert.equal(response.status, 200, file)
+      if (file.endsWith('.wasm'))
+        assert.match(response.headers.get('content-type'), /application\/wasm/)
+      const bytes = Buffer.from(await response.arrayBuffer())
+      if (entry === current) assert.ok(bytes.equals(readFileSync('dist/sdk/' + file)), file)
+      hash.update(file).update('\0').update(createHash('sha256').update(bytes).digest())
+    }
+    assert.equal(hash.digest('hex'), entry.id)
+  }
+  const root = '/sdk/build/' + current.id
+  assert.ok(page.includes('src="' + root + '/player.js"'))
+  for (const address of ['/platforms/web/', '/articles/how-video-works/'])
+    assert.ok(
+      (await html(address)).includes('<script type="importmap">' + map + '</script>'),
+      address,
+    )
+  assert.equal(JSON.parse(map).imports['/sdk/index.js'], root + '/index.js')
+  assert.match(
+    readFileSync('dist/_headers', 'utf8'),
+    /\/sdk\/build\/\*\n  Cache-Control: public, max-age=31536000, immutable/,
+  )
 })
 
 test('homepage ships the managed SDK, matching codec assets and notices', async () => {
@@ -332,7 +394,7 @@ test('homepage ships the managed SDK, matching codec assets and notices', async 
 
 test('homepage has the finished player with every sample size, and works without it', async () => {
   const page = await html('/')
-  assert.match(page, /<script type="module" src="\/sdk\/player\.js[?"]/)
+  assert.match(page, /<script type="module" src="\/sdk\/build\/[a-f0-9]{64}\/player\.js"/)
   const [, player] = page.split(/<xvp-player\b/)
   const markup = player.split('</xvp-player>')[0]
   const sources = [...markup.matchAll(/<source src="([^"]+)" height="(\d+)">/g)]
@@ -373,6 +435,27 @@ test('homepage previews cover the whole sample and lie inside their sheet', asyn
     end = to
   }
   assert.equal(end, 60)
+})
+
+test('a cached range can only be completed with the same film', async () => {
+  const file = 'night-signal-360.mp4'
+  const url = origin + '/' + file
+  const tag = (await fetch(url, { method: 'HEAD' })).headers.get('ETag')
+  assert.match(tag, /^".+"$/)
+  const film = readFileSync('dist/' + file)
+  for (const version of ['"old"', 'W/' + tag, tag]) {
+    const response = await fetch(url, { headers: { Range: 'bytes=0-999', 'If-Range': version } })
+    const current = version === tag
+    assert.equal(response.status, current ? 206 : 200)
+    assert.equal(
+      response.headers.get('Content-Range'),
+      current ? `bytes 0-999/${film.length}` : null,
+    )
+    assert.deepEqual(
+      Buffer.from(await response.arrayBuffer()),
+      current ? film.subarray(0, 1000) : film,
+    )
+  }
 })
 
 test('film serves correct bytes for seeks and rejects invalid offsets', async () => {
@@ -742,6 +825,23 @@ test('the feature table distinguishes a Blu-ray file from embedded picture track
   assert.match(find('Horizontal WebVTT cue positioning'), /data-on="android" data-state="works"/)
   assert.match(find('Manual audio delay'), /5 seconds/)
   assert.doesNotMatch(find('Simultaneous subtitle tracks'), /older XVPPlayer/)
+})
+
+test('the matrix distinguishes range validation from a browser cache retry', async () => {
+  const page = await html('/platforms/features/')
+  const rows = page.match(/<tr role="row" data-row[^]*?<\/tr>/g)
+  const versions = rows.find((row) => row.includes('File version checks on HTTP ranges'))
+  assert.ok(versions)
+  assert.equal(versions.match(/data-state="limited"/g)?.length, 5)
+  assert.match(versions, /data-for="web">[^]*?strong ETag[^]*?once[^]*?<\/dd>/)
+  assert.match(
+    rows.find((row) => row.includes('Scrub previews')),
+    /DASH trick-mode/,
+  )
+  assert.match(
+    rows.find((row) => row.includes('Low-latency HLS parts')),
+    /rendition reports/,
+  )
 })
 
 test('feature tables, platform counts and the roadmap match the feature data', async () => {

@@ -208,7 +208,7 @@ export class XvpPlayerElement extends Base {
       height: () => this.#interface?.pixels ?? 0,
       hold: async () => this.#interface?.hold(),
       began: () => this.#interface?.began(),
-      changed: () => this.#interface?.render(),
+      changed: () => this.#interface?.changed(),
       skipped: (name) => this.#interface?.skippedTitle(name),
       failed: (reason) => this.#interface?.failed(reason),
     })

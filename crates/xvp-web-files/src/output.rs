@@ -186,6 +186,13 @@ impl OutputQueue {
             .map_err(describe)
     }
 
+    /// Read the target timestamp before fetching any packets.
+    pub fn index_picture(&mut self, cursor: &crate::demux::MediaCursor) {
+        if let Some(time) = cursor.seek_picture(self.0.start()) {
+            self.0.indexed_picture(time);
+        }
+    }
+
     /// Borrow the picture covering the target until the queue is freed.
     pub fn preview(&self) -> Option<Frame> {
         self.0.preview().map(|picture| picture.0.clone())

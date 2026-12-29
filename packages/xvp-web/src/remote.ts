@@ -1,22 +1,24 @@
-import { ByteRead, request_delay } from '../generated/xvp.js'
+import { ByteRead, request_delay, request_overlap } from '../generated/xvp.js'
 import { MediaError, SourceReadError } from './codecs'
 import { mediaRequest, type RequestPolicy } from './requests'
 import { Silence, anySignal } from './signals'
 
 // What the window keeps and forgets at once.
-const BLOCK = 256 * 1024
+const BLOCK = 64 * 1024
+// Grow the window in 256 KiB steps, but start a seek close to its first sample.
+const STEP = 4
 // Blocks to keep behind and around the readers for a seek back: 16 MiB.
-const BEHIND = 64
+const BEHIND = 64 * STEP
 // Blocks to keep ahead of a reader before the bit rate is known.
-const AHEAD = 32
+const AHEAD = 32 * STEP
 // Blocks that a request asks for at least once playback reads the file.
-const FLOW = 8
+const FLOW = 8 * STEP
 // Blocks that hold the first pictures of most files, also where the index is at the end.
-const START = 2
+const START = 2 * STEP
 // A reader waits this many blocks for an answer on its way rather than make a request.
-const PATIENCE = 2
+const PATIENCE = 2 * STEP
 // A block that takes longer than this comes over a slow link.
-const SLOW = 3000
+const SLOW = 3000 / STEP
 
 type Wait = { readonly until: number; resolve(): void; reject(error: unknown): void }
 /** Its first `filled` bytes are here. */
@@ -27,6 +29,8 @@ type Flow = {
   readonly end: number
   stop(): void
   readonly opening?: boolean
+  readonly landing?: boolean
+  lead?: number
   /** The server has agreed to send it. */
   granted?: boolean
 }
@@ -61,10 +65,12 @@ export class RemoteBytes {
   // Until the readers that play the file begin, its start stays wanted, and so
   // does the place where the one that described it ended.
   private opening = true
+  private header?: Flow
   private described?: Cursor
   private ahead = AHEAD
   // Smoothed time for one block in milliseconds.
   private pace = 0
+  private responseWait = 0
   // Read ahead only while the source answers. A reader that waits for a
   // range makes the first request and the first one after any failure.
   private proven = false
@@ -91,7 +97,7 @@ export class RemoteBytes {
    * that starts refusing requests is then reported within that time. */
   budget(bytesPerSecond: number) {
     if (!(bytesPerSecond > 0)) return
-    this.ahead = Math.min(96, Math.max(4, Math.ceil((12 * bytesPerSecond) / BLOCK)))
+    this.ahead = Math.min(96 * STEP, Math.max(4 * STEP, Math.ceil((12 * bytesPerSecond) / BLOCK)))
   }
 
   /** Whether all is here that those who play the file still need. Text does not count, for
@@ -134,7 +140,7 @@ export class RemoteBytes {
 
   private window({ run }: Cursor) {
     // Like a file system, trust a sequential reader a little more each time.
-    return Math.min(this.ahead, 2 << Math.min(run, 6))
+    return Math.min(this.ahead, (2 * STEP) << Math.min(run, 6))
   }
 
   private async read(cursor: Cursor, offset: number, count: number, signal: AbortSignal) {
@@ -145,7 +151,8 @@ export class RemoteBytes {
     if (last !== cursor.at) {
       const sequential =
         cursor.at >= 0 && last > cursor.at && last - cursor.at <= this.window(cursor) + 1
-      cursor.run = sequential ? cursor.run + 1 : 0
+      if (!sequential) cursor.run = 0
+      else if (Math.floor(cursor.at / STEP) !== Math.floor(last / STEP)) cursor.run++
       cursor.at = last
       if (described && described !== cursor) {
         this.described = undefined
@@ -158,7 +165,7 @@ export class RemoteBytes {
     const parts: Promise<Block>[] = []
     for (let index = first; index <= last; index++) {
       const until = Math.min(BLOCK, offset + count - index * BLOCK)
-      parts.push(this.wait(index, until, cursor, signal))
+      parts.push(this.wait(index, until, cursor, signal, first))
     }
     this.asked.resolve()
     this.pump()
@@ -176,7 +183,13 @@ export class RemoteBytes {
   }
 
   /** The block, once its first `until` bytes are here. */
-  private wait(index: number, until: number, cursor: Cursor, signal: AbortSignal): Promise<Block> {
+  private wait(
+    index: number,
+    until: number,
+    cursor: Cursor,
+    signal: AbortSignal,
+    first: number,
+  ): Promise<Block> {
     const block = this.block(index)
     // Move to the recent end.
     this.blocks.delete(index)
@@ -211,7 +224,17 @@ export class RemoteBytes {
       if (signal.aborted) return reject(signal.reason)
       signal.addEventListener('abort', abort, { once: true })
       block.waits.add(wait)
-      if (!this.comes(index, PATIENCE)) this.ask(index, index + this.reach(cursor))
+      // Judge the distance to the start of this read, even for a very large picture.
+      if (this.comes(index, PATIENCE + (index - first))) return
+      // Sound can start several blocks past the key frame in the same response.
+      // Let the picture reader have the connection until it catches up.
+      const flow = this.bringer(index)
+      if (cursor.ahead && flow && !flow.opening && index * BLOCK <= flow.at + FLOW * BLOCK) {
+        const next = Math.floor(flow.at / BLOCK)
+        for (const other of this.readers)
+          if (other !== cursor && other.ahead && other.at >= next && other.at < index) return
+      }
+      this.ask(index, index + this.reach(cursor), !cursor.run && cursor.ahead && !this.opening)
     })
   }
 
@@ -250,16 +273,17 @@ export class RemoteBytes {
   /** How many blocks behind a reader are worth a request. One that describes the file
    * jumps around in it, and cutting off a long answer costs a connection. */
   private reach(cursor: Cursor) {
-    if (!cursor.ahead || (this.opening && !cursor.run)) return 0
+    if (!cursor.ahead || (this.opening && !cursor.run)) return STEP - 1
     return this.soon(cursor)
   }
 
   /** Request what is missing from one block on, up to another one. */
-  private ask(index: number, last: number) {
+  private ask(index: number, last: number, landing = false) {
     let to = index + 1
     while (to <= last && to < this.count && !this.complete(to) && !this.comes(to, PATIENCE)) to++
     const cancel = new AbortController()
     const flow: Flow = {
+      landing,
       at: index * BLOCK + (this.blocks.get(index)?.filled ?? 0),
       end: Math.min(to * BLOCK, this.size),
       stop: () => {
@@ -269,6 +293,7 @@ export class RemoteBytes {
     }
     this.flows.add(flow)
     void this.run(flow, cancel.signal)
+    return flow
   }
 
   /** Request the bytes of a flow, and what is left of it again after a failure that can pass. */
@@ -276,6 +301,7 @@ export class RemoteBytes {
     const silence = new Silence(this.policy?.timeoutMs)
     const signal = anySignal([cancel, silence.signal])
     let attempts = 0
+    let cache: RequestCache | undefined
     try {
       for (let retries = 0; flow.at < flow.end; retries++) {
         const { at } = flow
@@ -284,8 +310,15 @@ export class RemoteBytes {
         try {
           const request = ByteRead.flow(this.size, at, flow.end - at)
           try {
-            const send = mediaRequest(this.address, this.policy, { signal }, request.header())
+            const send = mediaRequest(
+              this.address,
+              this.policy,
+              { signal, cache },
+              request.header(),
+            )
+            const asked = performance.now()
             response = await send()
+            this.responseWait = performance.now() - asked
             request
               .validate(
                 response.status,
@@ -318,6 +351,18 @@ export class RemoteBytes {
               : error
           attempts = retries + 1
           if (response?.headers.has('Retry-After')) throw failure
+          // A cached range can be older than the opening response. Discard
+          // it and ask once over the network, still requiring the original tag.
+          if (
+            !cache &&
+            retries === 0 &&
+            response?.status === 206 &&
+            this.etag &&
+            response.headers.get('ETag') !== this.etag
+          ) {
+            cache = 'reload'
+            continue
+          }
           if (status === undefined && !(error instanceof TypeError)) throw failure
           const delay = request_delay(status, retries)
           if (delay === undefined) throw failure
@@ -332,6 +377,7 @@ export class RemoteBytes {
     } catch (error) {
       if (this.flows.delete(flow)) this.lose(flow, error, attempts)
     } finally {
+      if (this.header === flow) this.header = undefined
       silence.rest()
     }
   }
@@ -343,7 +389,9 @@ export class RemoteBytes {
     silence: Silence,
   ) {
     try {
-      let started = performance.now()
+      const began = performance.now()
+      const first = flow.at
+      let started = began
       while (flow.at < flow.end) {
         if (flow.opening && !this.useful(flow)) return
         // Another answer was faster.
@@ -362,10 +410,41 @@ export class RemoteBytes {
           block.bytes.set(part, place)
           block.filled = place + part.length
           this.wake(block)
+          // A cold file reader may still be loading. Start the same range
+          // it will need for the box after mdat, using only the prefix.
+          if (
+            flow.opening &&
+            index === 0 &&
+            place < 1024 &&
+            block.filled >= 1024 &&
+            !this.readers.size
+          ) {
+            const next = ByteRead.after_media(block.bytes.subarray(0, 1024), this.size)
+            if (next !== undefined) {
+              const start = Math.floor(next / BLOCK)
+              if (start * BLOCK >= flow.end) this.header = this.ask(start, start + STEP - 1)
+            }
+          }
           if (block.filled < block.bytes.length) continue
           const now = performance.now()
           this.pace = this.pace ? 0.7 * this.pace + 0.3 * (now - started) : now - started
           started = now
+          if (
+            (flow.opening || flow.landing) &&
+            flow.lead === undefined &&
+            flow.end - flow.at <= PATIENCE * BLOCK
+          ) {
+            const wait = this.responseWait
+            const overlap = request_overlap(
+              flow.at - first,
+              flow.end - first,
+              now - began + wait,
+              wait,
+              false,
+            )
+            // Progress is observed only at whole blocks. Round the estimate up.
+            flow.lead = overlap ? Math.ceil(overlap / BLOCK) * BLOCK : PATIENCE * BLOCK
+          }
           this.forget()
           this.pump()
           // WebKit can deliver a whole film in one chunk. Give the readers
@@ -449,14 +528,18 @@ export class RemoteBytes {
   private useful(flow: Flow) {
     const { at, end, opening } = flow
     const next = Math.floor(at / BLOCK)
-    if (opening && this.opening && next < START) return true
+    if (this.opening && ((opening && next < START) || flow === this.header)) return true
     for (let index = next; index * BLOCK < end && index <= next + this.ahead; index++)
       if (this.blocks.get(index)?.waits.size) {
         const closest = this.bringer(index)
         if (closest === flow || !closest?.granted) return true
       }
-    for (const cursor of this.readers)
+    for (const cursor of this.readers) {
       if (cursor.at >= 0 && next >= cursor.at && next <= cursor.at + this.soon(cursor)) return true
+      // The old wait can end just before the new reader takes over the same answer.
+      if (next < cursor.at && cursor.at - next <= PATIENCE && this.bringer(cursor.at) === flow)
+        return true
+    }
     return false
   }
 
@@ -482,12 +565,20 @@ export class RemoteBytes {
     for (const cursor of this.readers) {
       if (this.flows.size >= limit) return
       const reach = this.reach(cursor)
-      if (!reach || cursor.at < 0) continue
+      if (reach < STEP || cursor.at < 0 || this.blocks.get(cursor.at)?.waits.size) continue
       const last = Math.min(cursor.at + reach, this.count - 1)
       let next = cursor.at + 1
       while (next <= last && (this.complete(next) || this.comes(next))) next++
       // Wait until a request is worth it. Small ones would each cost a round trip.
-      if (next <= last && next - cursor.at <= Math.ceil(reach / 2)) this.ask(next, last)
+      if (next > last || next - cursor.at > Math.ceil(reach / 2)) continue
+      // Leave the first answer after opening or jumping alone until it nears its end.
+      const prior = this.bringer(next - 1)
+      if (
+        (prior?.opening || prior?.landing) &&
+        prior.end - prior.at > (prior.lead ?? PATIENCE * BLOCK)
+      )
+        continue
+      this.ask(next, last)
     }
   }
 

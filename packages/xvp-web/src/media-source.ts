@@ -106,6 +106,9 @@ export class MediaOutput {
   pictures?: EnginePictures
   /** Takes over when the viewer is somewhere without media. */
   relocated = () => {}
+  continues: (target: number) => boolean = () => false
+  pendingTarget?: number
+  checkPictures?: () => void
   /** What an output has of a fragment whose download broke off. */
   private readonly beginnings = new Map<number, Beginning>()
   /** Where the pictures on the screen ended when other ones came for them. */
@@ -116,6 +119,9 @@ export class MediaOutput {
   licence: (data: Uint8Array<ArrayBuffer>) => void = () => {}
   // The position to start from until the element accepts one.
   private start?: number
+  private unbuffered = false
+  private releaseClock?: () => void
+  private bufferedClock?: () => void
   private readonly analytics?: ClientData
   /** Bits per second that the network carried lately, or 0. */
   speed = 0
@@ -152,6 +158,14 @@ export class MediaOutput {
   private readonly transfers = [new AbortController(), new AbortController()]
   /** Requests that a change of network may start again. */
   private readonly restartable = new Set<AbortController>()
+  private reserved?: {
+    address: string
+    response: Promise<Response>
+    stop: AbortController
+    started: number
+    answered?: number
+    timer: ReturnType<typeof setTimeout>
+  }
 
   constructor(
     private readonly video: HTMLVideoElement,
@@ -165,6 +179,7 @@ export class MediaOutput {
     private readonly choices = new Choices(),
   ) {
     this.text = new TextMenu(signal)
+    video.addEventListener('pause', () => this.discard(), { signal })
     if (options?.analytics) this.analytics = new ClientData(options.analytics, dash ? 'd' : 'h')
     // Setting the first position can itself fire seeking before there is any
     // media. The engine chose that position.
@@ -184,9 +199,7 @@ export class MediaOutput {
         // Loading may go on behind another part. Start again from this one,
         // which costs no request for what is there.
         if (this.kept && buffered.length > 1) return this.relocated()
-        for (let i = 0; i < buffered.length; i++) {
-          if (buffered.start(i) <= video.currentTime && video.currentTime < buffered.end(i)) return
-        }
+        if (this.covers(buffered, video.currentTime)) return
         if (!this.replayRange && !Number.isFinite(video.duration)) return
         this.relocated()
       },
@@ -215,6 +228,7 @@ export class MediaOutput {
     signal.addEventListener(
       'abort',
       () => {
+        this.discard()
         URL.revokeObjectURL(this.url)
         this.events.free()
       },
@@ -228,6 +242,7 @@ export class MediaOutput {
 
   /** Give up on the media that waits to be appended, on one output or on all. */
   interrupt(only?: number) {
+    if (!only) this.discard()
     this.transfers.forEach((transfer, track) => {
       if (only !== undefined && track !== only) return
       transfer.abort()
@@ -297,11 +312,108 @@ export class MediaOutput {
     return this.start ?? this.video.currentTime
   }
 
+  private covers(buffered: TimeRanges, seconds: number, through = seconds) {
+    for (let i = 0; i < buffered.length; i++)
+      if (buffered.start(i) <= seconds && through < buffered.end(i)) return true
+    return false
+  }
+
   /** Go to a position, for the viewer or for the engine. The last one counts.
    * WebKit forgets a position set before the first header, and returns to zero
    * from one without media. Keep it until there is a picture. */
   startAt(seconds: number) {
-    this.video.currentTime = this.start = seconds
+    this.pendingTarget = undefined
+    this.releaseClock?.()
+    const { video } = this
+    this.unbuffered = !this.covers(video.buffered, seconds)
+    if (
+      !video.paused &&
+      video.videoWidth &&
+      Number.isFinite(this.presentationDuration) &&
+      (navigator.vendor === 'Google Inc.' || navigator.vendor === 'Apple Computer, Inc.') &&
+      !document.hidden &&
+      !this.has_keys() &&
+      video.playbackRate === 1 &&
+      video.defaultPlaybackRate === 1 &&
+      Math.abs(seconds - video.currentTime) > 0.001
+    )
+      this.holdClock(seconds)
+    this.start = seconds
+    // Seeking into an incomplete WebKit fragment can decode the old
+    // pictures twice. Wait for the append only if Rust can keep it.
+    if (
+      this.releaseClock &&
+      this.unbuffered &&
+      !video.seeking &&
+      navigator.vendor === 'Apple Computer, Inc.' &&
+      this.continues(seconds)
+    ) {
+      this.pendingTarget = seconds
+      return
+    }
+    video.currentTime = seconds
+  }
+
+  private land() {
+    const target = this.pendingTarget
+    this.pendingTarget = undefined
+    if (target !== undefined && !this.signal.aborted) this.video.currentTime = target
+  }
+
+  // The clock can run before the compositor has the seek picture.
+  // Leave the play intent alone. A hidden tab can lose the refresh altogether.
+  private holdClock(target: number) {
+    const { video, signal } = this
+    let frame: number | undefined
+    const release = () => {
+      if (this.releaseClock !== release) return
+      this.releaseClock = this.bufferedClock = undefined
+      this.land()
+      clearTimeout(limit)
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      video.removeEventListener('seeked', ready)
+      video.removeEventListener('timeupdate', ready)
+      video.removeEventListener('error', release)
+      video.removeEventListener('pause', release)
+      signal.removeEventListener('abort', release)
+      if (video.playbackRate === 0) video.playbackRate = video.defaultPlaybackRate
+    }
+    const ready = () => {
+      if (video.seeking || frame !== undefined) return
+      limit ??= setTimeout(release, 500)
+      // WebKit can stop at the very next segment boundary without a
+      // waiting event. Check the reserve again on append, not every frame.
+      if (
+        this.unbuffered &&
+        navigator.vendor === 'Apple Computer, Inc.' &&
+        target + 0.14 < this.presentationDuration! &&
+        !this.covers(video.buffered, target, target + 0.14)
+      ) {
+        this.bufferedClock = ready
+        return
+      }
+      this.bufferedClock = undefined
+      frame = requestAnimationFrame(release)
+    }
+    try {
+      video.playbackRate = 0
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'NotSupportedError') return
+      throw error
+    }
+    this.releaseClock = release
+    // A native seek can outlive the refresh deadline. A clock report
+    // also covers a missing seeked event when the browser resumes.
+    let limit: ReturnType<typeof setTimeout> | undefined = setTimeout(() => {
+      this.land()
+      if (!video.seeking) return release()
+      limit = undefined
+      video.addEventListener('timeupdate', ready)
+    }, 500)
+    video.addEventListener('seeked', ready)
+    video.addEventListener('error', release)
+    video.addEventListener('pause', release)
+    signal.addEventListener('abort', release, { once: true })
   }
 
   get hdr() {
@@ -533,12 +645,61 @@ export class MediaOutput {
   /** Start what is on its way again after a change of network. What is loaded
    * stays, and so does the clock. */
   notifyNetworkChange() {
+    this.discard()
     const { restartable } = this
     if (this.signal.aborted || !this.video.buffered.length || !restartable.size) return false
     const requests = Array.from(restartable)
     restartable.clear()
     for (const request of requests) request.abort()
     return true
+  }
+
+  /** Open just the next public request. Read and validate it only when requested. */
+  reserve(address: string, parent?: AbortSignal) {
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } }
+    if (
+      this.reserved ||
+      parent?.aborted ||
+      this.signal.aborted ||
+      this.has_keys() ||
+      this.policy ||
+      this.analytics ||
+      this.distrust ||
+      connection?.saveData
+    )
+      return
+    const stop = new AbortController()
+    const started = performance.now()
+    const signal = anySignal([stop.signal, parent])
+    const send = mediaRequest(address, this.policy, {
+      signal,
+      credentials: 'omit',
+    })
+    const response = send()
+    const timer = setTimeout(() => this.discard(), 500)
+    this.reserved = { address, response, stop, started, timer }
+    const pending = this.reserved
+    signal.addEventListener(
+      'abort',
+      () => {
+        if (this.reserved === pending) this.discard()
+      },
+      { once: true },
+    )
+    void response.then(
+      () => {
+        pending.answered = performance.now()
+      },
+      () => {},
+    )
+  }
+
+  discard() {
+    if (!this.reserved) return
+    const { timer, stop } = this.reserved
+    this.reserved = undefined
+    clearTimeout(timer)
+    stop.abort()
   }
 
   /** Load a segment, or something else that a mirror can have. */
@@ -722,12 +883,33 @@ export class MediaOutput {
     const route = handoff ? new AbortController() : undefined
     let send = direct(route ? anySignal([signal, route.signal]) : signal)
     if (route) this.restartable.add(route)
+    if (
+      note.object === 'v' &&
+      this.reserved &&
+      (this.reserved.address !== address ||
+        range ||
+        given ||
+        fresh ||
+        this.distrust ||
+        this.has_keys())
+    )
+      this.discard()
+    const early = note.object === 'v' ? this.reserved : undefined
+    const cancel = () => early?.stop.abort()
+    if (early) {
+      clearTimeout(early.timer)
+      this.reserved = undefined
+      signal.addEventListener('abort', cancel, { once: true })
+      route?.signal.addEventListener('abort', cancel, { once: true })
+      send = () => early.response
+    }
     for (let retries = 0; ; retries++) {
       const mirrored = send === copy
       let response: Response | undefined
       try {
         response = (await startOf(given, signal)) ?? (await send())
-        expect(response.headers.get('Content-Length'))
+        const timing = retries ? undefined : early
+        expect(response.headers.get('Content-Length'), timing?.started, timing?.answered)
         const pause = retryAfter(response)
         const complete = response.status === (range ? 206 : 200)
         if (route && (!complete || pause !== undefined)) this.restartable.delete(route)
@@ -768,6 +950,10 @@ export class MediaOutput {
         send = changed ? direct(signal) : copy
         await abortable(new Promise((resolve) => setTimeout(resolve, delay)), signal)
       } finally {
+        if (early) {
+          signal.removeEventListener('abort', cancel)
+          route?.signal.removeEventListener('abort', cancel)
+        }
         if (route) this.restartable.delete(route)
       }
     }
@@ -947,14 +1133,33 @@ export class MediaOutput {
   // segment does. Chrome shows it early. WebKit waits forever at such a gap.
   private settle() {
     const { video } = this
-    if (video.readyState !== HTMLMediaElement.HAVE_METADATA) return
+    if (this.pendingTarget !== undefined) {
+      if (this.covers(video.buffered, this.pendingTarget)) {
+        this.start = undefined
+        this.land()
+      }
+      return
+    }
+    this.bufferedClock?.()
+    // WebKit can acknowledge a seek into a partial fragment with the next
+    // keyframe on screen. It can report future data before the target arrives.
+    // Seek once more as soon as the target is buffered.
+    const retry =
+      this.start !== undefined &&
+      video.seeking &&
+      video.readyState >= HTMLMediaElement.HAVE_METADATA &&
+      (this.unbuffered || video.readyState <= HTMLMediaElement.HAVE_CURRENT_DATA) &&
+      navigator.vendor === 'Apple Computer, Inc.'
+    if (!retry && video.readyState !== HTMLMediaElement.HAVE_METADATA) return
     const { buffered } = video
     const target = this.start ?? video.currentTime
     for (let i = 0; i < buffered.length; i++) {
       const first = buffered.start(i)
       if (first > target + 0.5 || buffered.end(i) <= target) continue
+      if (first > target && video.readyState > HTMLMediaElement.HAVE_METADATA) return
       const seconds = Math.max(first, target)
-      if (Math.abs(video.currentTime - seconds) > 0.001) video.currentTime = seconds
+      if (retry) this.start = undefined
+      if (retry || Math.abs(video.currentTime - seconds) > 0.001) video.currentTime = seconds
       return
     }
   }
@@ -1001,9 +1206,13 @@ export class MediaOutput {
   }
 
   /** What a seek could keep: a track, a start and an end for each stretch. */
-  held(stale: ReadonlySet<number>) {
-    // Managed sound has a queue of its own that follows one range.
-    if (this.sound || this.crowded) return new Float64Array()
+  held(stale: ReadonlySet<number>, continuing?: number) {
+    // Managed sound can follow an append in place, but not a partial clear.
+    if (
+      this.crowded ||
+      (this.sound && (continuing === undefined || !this.sound.covers(continuing)))
+    )
+      return new Float64Array()
     const current = Array.from(this.buffers).filter(([track]) => !stale.has(track))
     const ranges = current.flatMap(([track, { buffer }]) =>
       Array.from({ length: buffer.buffered.length }, (_, i) => [

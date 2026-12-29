@@ -68,7 +68,11 @@ impl Offer {
         match self {
             Self::Dash { manifest, .. } => {
                 for period in &manifest.periods {
-                    let all = period.video.iter().chain(&period.audio);
+                    let all = period
+                        .video
+                        .iter()
+                        .chain(&period.audio)
+                        .chain(&period.trick);
                     all.for_each(|r| add(r.mime.clone()));
                 }
             }
@@ -150,19 +154,24 @@ impl Offer {
                 for period in &mut manifest.periods {
                     let mut images = std::mem::take(&mut period.images).into_iter();
                     let images = images.find(|images| !images.segments.is_empty());
-                    let Some(images) = images else {
+                    let mut trick = std::mem::take(&mut period.trick).into_iter();
+                    let video = || trick.find(|r| plays(&r.mime));
+                    let Some(picture) = images.or_else(video) else {
                         continue;
                     };
-                    let mut bases = images.bases.iter();
-                    let base =
-                        bases.try_fold(base.clone(), |base, next| address::follow(&base, next))?;
-                    tiles.push(images.tiles);
+                    let mut bases = picture.bases.iter();
+                    let Some(base) =
+                        bases.try_fold(base.clone(), |base, next| address::follow(&base, next))
+                    else {
+                        continue;
+                    };
+                    tiles.push(picture.tiles);
                     parts.push(Part {
                         start: period.start - origin,
-                        mime: images.mime,
+                        mime: picture.mime,
                         list: List::Dash {
                             base,
-                            index: Box::new(images.segments),
+                            index: Box::new(picture.segments),
                             unread: None,
                             open: false,
                             growing: false,
@@ -174,7 +183,7 @@ impl Offer {
                     return None;
                 }
                 Some(preview::Source {
-                    images: !parts.is_empty(),
+                    images: false,
                     media: Rendition {
                         quality: Quality::default(),
                         parts,

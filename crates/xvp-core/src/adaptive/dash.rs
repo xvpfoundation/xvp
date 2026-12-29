@@ -230,6 +230,8 @@ pub struct Period {
     pub text: Vec<Rendition>,
     /// Pictures for a timeline, the smallest first.
     pub images: Vec<Rendition>,
+    /// Clear trick-mode video for previews, the smallest first.
+    pub trick: Vec<Rendition>,
     /// What the service announces, in order of time.
     pub events: Vec<Event>,
 }
@@ -735,6 +737,12 @@ fn rendition<'a, 'input>(
     };
     let mut bases = Vec::new();
     let mut choice = None;
+    let mut incomplete = false;
+    let mut base_lead = Some(0);
+    let add_lead = |total: Option<i64>, value: &str| {
+        let lead = nanoseconds(value).filter(|&n| n >= 0)?;
+        total?.checked_add(lead).filter(|&n| n <= 30_000_000_000)
+    };
     for level in levels.iter().rev() {
         let Some(node) = shared.child(*level, "BaseURL") else {
             continue;
@@ -752,6 +760,16 @@ fn rendition<'a, 'input>(
             return Err("Invalid text BaseURL.");
         }
         budget.charge(base.len())?;
+        // Only the first address at each level contributes to the common live clock.
+        if window.live && text_mime.is_none() {
+            incomplete |= matches!(
+                node.attribute("availabilityTimeComplete"),
+                Some("false" | "0")
+            );
+            if let Some(value) = node.attribute("availabilityTimeOffset") {
+                base_lead = add_lead(base_lead, value);
+            }
+        }
         if choice.is_none() && text_mime.is_none() {
             let more = node
                 .next_siblings()
@@ -827,14 +845,13 @@ fn rendition<'a, 'input>(
         && nodes
             .first()
             .is_some_and(|node| node.has_tag_name("SegmentTemplate"))
-        && matches!(attr("availabilityTimeComplete"), Some("false" | "0"))
+        && (incomplete || matches!(attr("availabilityTimeComplete"), Some("false" | "0")))
         && attr("initialization").is_some();
     // Offset is a request lead, not permission to seek into the future.
     // Never synthesize a segment beyond an explicit period boundary.
     let mut available = window.duration.unwrap_or_default();
     if chunked && window.duration.is_some() {
-        let lead = nanoseconds(attr("availabilityTimeOffset").unwrap_or("0"))
-            .filter(|n| (0..=30_000_000_000).contains(n))
+        let lead = add_lead(base_lead, attr("availabilityTimeOffset").unwrap_or("0"))
             .ok_or("Unsupported DASH availability offset.")?;
         available += Timescale::NANOSECONDS.time(lead);
         available = available.min(window.period_limit.unwrap_or(Time::MAX));
@@ -1139,6 +1156,7 @@ pub fn parse_at(
     let mut count = 0;
     let mut nodes = Vec::new();
     let mut text_periods = Vec::new();
+    let mut trick_periods = Vec::new();
     let mut grows = None;
     'period: while let Some(period) = periods.next() {
         count += 1;
@@ -1223,8 +1241,10 @@ pub fn parse_at(
             audio: Vec::new(),
             text: Vec::new(),
             images: Vec::new(),
+            trick: Vec::new(),
             events: Vec::new(),
         };
+        let mut trick = Vec::new();
         let mut has_text = false;
         // Why a picture or a sound is left out.
         let mut unread = [Vec::new(), Vec::new()];
@@ -1234,6 +1254,11 @@ pub fn parse_at(
         {
             // Key frames for scrubbing. They cannot play as a film.
             if property(set, "trickmode").is_some() {
+                if trick.len() < MAX_VARIANTS
+                    && let Some(ids) = property(set, "http://dashif.org/guidelines/trickmode")
+                {
+                    trick.push((set, ids));
+                }
                 continue;
             }
             // H.273 transfer characteristics.
@@ -1347,6 +1372,9 @@ pub fn parse_at(
         if has_text {
             text_periods.push((presentation.periods.len(), period, window));
         }
+        if !trick.is_empty() && current.images.is_empty() {
+            trick_periods.push((presentation.periods.len(), trick, window));
+        }
         presentation.periods.push(current);
         nodes.push(period);
     }
@@ -1377,6 +1405,45 @@ pub fn parse_at(
         let (shared, grows) = (&mut shared, &mut grows);
         let found = text::discover(node, window, &mut budget, shared, grows);
         presentation.periods[index].text = found;
+    }
+    // A broken preview must not take the budget of a later recording.
+    for (index, sets, window) in trick_periods {
+        let period = &mut presentation.periods[index];
+        let videos = period
+            .video
+            .iter()
+            .filter_map(|r| doc.get_node(r.group.into())?.attribute("id"));
+        let trick = &mut period.trick;
+        for (set, ids) in sets {
+            if !ids
+                .split_ascii_whitespace()
+                .any(|id| videos.clone().any(|v| v == id))
+            {
+                continue;
+            }
+            for rep in set.children().filter(|n| n.has_tag_name("Representation")) {
+                if trick.len() >= MAX_VARIANTS {
+                    break;
+                }
+                if rep
+                    .ancestors()
+                    .any(|n| shared.child(n, "ContentProtection").is_some())
+                {
+                    continue;
+                }
+                let video = rendition(rep, window, &mut budget, None, &mut shared, &mut None);
+                if let Ok(Some(video)) = video
+                    && video.mime.starts_with("video/")
+                    && video
+                        .segments
+                        .get(0)
+                        .is_ok_and(|s| s.init.is_some() && !s.media.path.is_empty())
+                {
+                    trick.push(video);
+                }
+            }
+        }
+        sort_by_key(trick, |r| r.bandwidth);
     }
     events::fill(&mut presentation.periods, &nodes, live);
     presentation.grows = grows.filter(|_| presentation.refresh.is_some());

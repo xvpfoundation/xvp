@@ -916,7 +916,14 @@
       try Data("?".utf8).write(to: place.appending(path: "item.json"))
       let downloads = folder.open()
       await downloads.worker.adopt(tasks)
-      #expect(tasks.map(\.state) == [.suspended, .canceling])
+      // The removal can finish before adopt returns.
+      let deadline = ContinuousClock.now + .seconds(10)
+      while tasks[1].state != .completed {
+        try #require(ContinuousClock.now < deadline)
+        try await Task.sleep(for: .milliseconds(5))
+      }
+      #expect((tasks[1].error as? URLError)?.code == .cancelled)
+      #expect(tasks[0].state == .suspended)
     }
 
     @Test func whatTheSystemResumesByItselfIsNotLoadedAgain() async throws {

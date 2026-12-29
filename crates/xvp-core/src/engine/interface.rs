@@ -321,6 +321,36 @@ pub struct Took {
     pub wait: Duration,
 }
 
+impl Took {
+    /// How many bytes can arrive during the wait for the next answer. Keep at least
+    /// three quarters of this transfer free of competition, even on a slow server.
+    pub fn overlap(self, bytes: u32, total: u32) -> u32 {
+        self.lead(bytes, total, Duration::ZERO)
+    }
+
+    /// The next video needs time for a complete key frame to reach the decoder.
+    /// Allow up to two refreshes without increasing the byte or fraction limits.
+    pub fn video_overlap(self, bytes: u32, total: u32) -> u32 {
+        self.lead(bytes, total, (self.wait / 2).min(Duration::from_millis(32)))
+    }
+
+    fn lead(self, bytes: u32, total: u32, extra: Duration) -> u32 {
+        let body = self.all.saturating_sub(self.wait);
+        if bytes >= total
+            || body < Duration::from_millis(40)
+            || self.wait < Duration::from_millis(8)
+        {
+            return 0;
+        }
+        let wait = self
+            .wait
+            .saturating_add(extra)
+            .min(Duration::from_millis(250));
+        let lead = f64::from(bytes) * wait.as_secs_f64() / body.as_secs_f64();
+        (lead.round() as u32).min(total / 4).min(512 * 1024)
+    }
+}
+
 /// Something that happened in the host.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event<'a> {

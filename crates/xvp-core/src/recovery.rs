@@ -367,6 +367,71 @@ mod tests {
     }
 }
 
+/// A renderer may stop producing pictures while the media clock still runs.
+/// Sample on ordinary position reports, only during visible, buffered playback.
+#[derive(Default)]
+pub struct PictureProgress {
+    last: Option<(Duration, Duration, u32)>,
+    repaired: Option<Duration>,
+    steady: u8,
+}
+
+impl PictureProgress {
+    /// A pause, jump, loss of visibility or underflow invalidates both clocks.
+    pub fn reset(&mut self) {
+        self.last = None;
+        self.steady = 0;
+    }
+
+    /// Whether a local reposition is warranted. A moving clock needs
+    /// evidence of recent cadence. A stopped clock must also have lost
+    /// the decoder, and must not retry at the same position.
+    pub fn frozen(&mut self, now: Duration, position: Duration, frames: u32) -> bool {
+        let sample = (now, position, frames);
+        let Some((before, at, count)) = self.last else {
+            self.last = Some(sample);
+            return false;
+        };
+        let elapsed = now.saturating_sub(before);
+        let moved = position.saturating_sub(at);
+        if position == at && frames == count {
+            if !position.is_zero()
+                && frames > 0
+                && elapsed >= Duration::from_millis(500)
+                && self.repaired != Some(position)
+            {
+                self.repaired = Some(position);
+                self.reset();
+                return true;
+            }
+            return false;
+        }
+        if moved.is_zero() || moved.abs_diff(elapsed) > Duration::from_millis(150) || frames < count
+        {
+            self.reset();
+            self.last = Some(sample);
+        } else if frames > count {
+            self.repaired = None;
+            let motion = u128::from(frames - count) * 1000 >= moved.as_millis() * 12;
+            // The last batch can be short when the renderer stops.
+            self.steady = if motion {
+                (self.steady + 1).min(3)
+            } else {
+                self.steady.saturating_sub(1)
+            };
+            self.last = Some(sample);
+        } else if elapsed.min(moved) >= Duration::from_millis(500) {
+            let frozen = self.steady >= 2 && elapsed < Duration::from_millis(1000);
+            if frozen {
+                self.repaired = Some(position);
+            }
+            self.reset();
+            return frozen;
+        }
+        false
+    }
+}
+
 /// Sample a live playhead against a monotonic wall clock. A stalled audio
 /// context can freeze media time, so it cannot also measure the stall.
 #[derive(Default)]
@@ -427,6 +492,61 @@ impl Progress {
 mod monitor_tests {
     use super::*;
     use Duration as D;
+
+    #[test]
+    fn a_moving_clock_with_a_frozen_picture_needs_one_local_seek() {
+        let mut watch = PictureProgress::default();
+        for n in 0..10_u32 {
+            let t = D::from_millis(250 * u64::from(n));
+            assert_eq!(watch.frozen(t, t + D::from_secs(35), n.min(2) * 6), n == 4);
+        }
+    }
+
+    #[test]
+    fn a_partial_batch_at_the_freeze_keeps_the_recent_cadence() {
+        let mut watch = PictureProgress::default();
+        for (n, frames) in [101, 107, 116, 122, 128, 131, 131, 131]
+            .into_iter()
+            .enumerate()
+        {
+            let at = D::from_millis(251 * n as u64);
+            assert_eq!(watch.frozen(at, at, frames), n == 7);
+        }
+    }
+
+    #[test]
+    fn a_stopped_clock_gets_one_attempt_until_the_picture_moves() {
+        let mut watch = PictureProgress::default();
+        for n in 0..10 {
+            let at = D::from_millis(n * 300);
+            let seconds = if n < 5 { 2 } else { 3 };
+            let frames = if n < 5 { 24 } else { 48 };
+            let repair = watch.frozen(at, D::from_secs(seconds), frames);
+            assert_eq!(repair, n == 2 || n == 7);
+            if repair {
+                watch.reset();
+            }
+        }
+        watch.reset();
+        for n in 0..5 {
+            assert!(!watch.frozen(D::from_millis(n * 300), D::ZERO, 0));
+        }
+    }
+
+    #[test]
+    fn sparse_frames_and_clock_jumps_are_not_decoder_failures() {
+        for (rate, jump, pause) in [(1, 0, false), (6, 2000, false), (6, 0, true)] {
+            let mut watch = PictureProgress::default();
+            for n in 0..10_u32 {
+                if pause && n == 3 {
+                    watch.reset();
+                }
+                let t = D::from_millis(250 * u64::from(n));
+                let at = if n < 3 { t } else { t + D::from_millis(jump) };
+                assert!(!watch.frozen(t, at, n.min(2) * rate));
+            }
+        }
+    }
 
     #[test]
     fn stall_watchdog_starts_from_the_last_advance() {

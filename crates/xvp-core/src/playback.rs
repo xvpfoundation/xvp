@@ -252,6 +252,12 @@ impl Playback {
     /// Check startup watermarks before choosing a picture. An interleaved
     /// broadcast cannot wait for audio because it may never contain any.
     pub fn prepare(&mut self, queues: Buffers) -> bool {
+        self.prepare_with_span(queues, 0.)
+    }
+
+    /// A finite seek can use a measured reserve shared by both tracks. Never
+    /// take the length of one audio packet as evidence about the picture.
+    pub(crate) fn prepare_with_span(&mut self, queues: Buffers, span: f64) -> bool {
         if self.primed {
             return true;
         }
@@ -264,7 +270,12 @@ impl Playback {
             self.phase = Phase::Empty;
             return false;
         }
-        if !self.enough_to_prime(queues) {
+        let covered = !self.live
+            && !self.audio_only
+            && queues.audio.depth >= 4
+            && queues.video.depth >= 4
+            && span >= 0.080 * self.timeline.rate.max(1.);
+        if !covered && !self.enough_to_prime(queues) {
             return false;
         }
         if let Some(position) = self.join_cursor.take() {

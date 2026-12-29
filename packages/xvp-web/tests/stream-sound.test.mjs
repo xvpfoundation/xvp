@@ -616,6 +616,39 @@ test('a failed drain terminates the worker and falls back to native audio', asyn
   assert.equal(workers.length, 1)
 })
 
+test('a stopped video clock cannot replay the same sound every 50 ms', async (t) => {
+  const { append, audio, video, sound, sounds } = setup(t, (worker, job) => {
+    const value = { samples: new Float32Array(4800), channels: 1, rate: 48000, timestamp: 0 }
+    worker.onmessage({ data: job ? { value } : { done: true } })
+  })
+  await append(Uint8Array.of(1))
+  video.dispatchEvent(new Event('playing'))
+  for (let i = 0; i < 10; i++) {
+    audio.currentTime += 0.06
+    sound.tick()
+  }
+  assert.equal(sounds.length, 2, 'one correction until the video advances')
+  video.currentTime = 0.02
+  sound.tick()
+  assert.equal(sounds.length, 3)
+  assert.ok(Math.abs(sounds.at(-1).trim - 0.02) < 0.0001)
+})
+
+test('only committed sound can follow a seek without clearing the output', async (t) => {
+  const { append, buffer, output, sound } = setup(t, (worker, job) => {
+    const value = { samples: new Float32Array(4800), channels: 1, rate: 48000, timestamp: 0 }
+    worker.onmessage({ data: job ? { value } : { done: true } })
+  })
+  const stale = new Set()
+  await append(Uint8Array.of(1), 1)
+  buffer.buffered = { length: 1, start: () => 1, end: () => 1.1 }
+  assert.equal(output.held(stale).length, 0)
+  assert.equal(output.held(stale, 1.2).length, 0)
+  assert.deepEqual([...output.held(stale, 1.05)], [0, 1, 1.1])
+  sound.removeBefore(1.1)
+  assert.equal(output.held(stale, 1.05).length, 0)
+})
+
 test('only an accepted MSE append may publish audio, including during an unbuffered seek', async (t) => {
   const { append, buffer, video, sound, played } = setup(t, (worker, job) => {
     const value = { samples: new Float32Array(128), channels: 1, rate: 48000, timestamp: 0 }
@@ -747,3 +780,112 @@ test('a place to start counts until the picture is there, or the viewer leaves',
   output.startAt(0)
   assert.deepEqual([output.position(), video.currentTime], [0, 0])
 })
+
+test('WebKit gets the seek again once its first partial fragment covers it', (t) => {
+  const { output, video } = setup(t, () => {})
+  t.mock.getter(globalThis, 'navigator', () => ({ vendor: 'Apple Computer, Inc.' }))
+  const targets = []
+  Object.defineProperty(video, 'currentTime', {
+    get: () => targets.at(-1),
+    set(time) {
+      targets.push(time)
+    },
+  })
+  video.seeking = true
+  for (const ready of [2, 1, 3, 4]) {
+    targets.length = 0
+    video.readyState = ready
+    video.buffered = { length: 0 }
+    output.startAt(3.375)
+    output.settle()
+    assert.deepEqual(targets, [3.375])
+    video.buffered = { length: 1, start: () => 3.2, end: () => 3.5 }
+    output.settle()
+    output.settle()
+    assert.deepEqual(targets, [3.375, 3.375])
+  }
+  // An unrelated append during a buffered seek must not restart it.
+  targets.length = 0
+  output.startAt(3.25)
+  output.settle()
+  assert.deepEqual(targets, [3.25])
+})
+
+async function aac(t, fail) {
+  const { default: files } = await server.ssrLoadModule('/packages/xvp-web/generated/files.js')
+  await files({ module_or_path: await readFile('packages/xvp-web/generated/files_bg.wasm') })
+  const chunks = []
+  globalThis.EncodedAudioChunk = class {
+    constructor(fields) {
+      Object.assign(this, fields)
+    }
+  }
+  globalThis.AudioDecoder = class {
+    constructor({ output }) {
+      this.output = output
+    }
+    configure(config) {
+      this.config = config
+      chunks.push([])
+    }
+    decode({ timestamp, data }) {
+      assert.ok(data.length)
+      chunks.at(-1).push(timestamp)
+      if (fail && chunks.at(-1).length > 1) throw new Error('Rejected packet')
+      this.output({
+        timestamp,
+        numberOfFrames: 1024,
+        numberOfChannels: this.config.numberOfChannels,
+        sampleRate: this.config.sampleRate,
+        copyTo(plane) {
+          plane.fill(0.25)
+        },
+        close() {},
+      })
+    }
+    flush() {
+      return Promise.resolve()
+    }
+    close() {}
+  }
+  t.after(() => {
+    delete globalThis.AudioDecoder
+    delete globalThis.EncodedAudioChunk
+  })
+  const file = new Uint8Array(await readFile('testdata/stream/english.mp4'))
+  const context = fail ? await realDecoder(t) : setup(t, assert.fail)
+  await context.output.append(0, 'audio/mp4; codecs="mp4a.40.2"', file.subarray(0, 765), 0, true)
+  await context.append(file.subarray(765, 6894))
+  await context.append(file.subarray(6894, 13401))
+  return { ...context, chunks, file }
+}
+
+test('clear AAC primes only the next contiguous fragment and never replays the priming packet', async (t) => {
+  const { chunks, file, sounds, video, workers, append, sound } = await aac(t, false)
+  assert.equal(sound.webCodecs, true)
+  assert.equal(workers.length, 0)
+  assert.equal(chunks[0][0], -21333)
+  assert.equal(chunks[1][0], chunks[0].at(-1))
+  assert.equal(chunks[1][1], 1920000)
+  video.currentTime = 1.92
+  video.dispatchEvent(new Event('playing'))
+  assert.ok(sounds.length)
+  assert.equal(sounds[0].when, 0)
+  assert.equal(sounds[0].trim, 0)
+  assert.equal(sounds[0].buffer.planes[0][0], 0.25)
+  await append(file.subarray(19825, 26299))
+  assert.equal(chunks[2].length, 94)
+})
+
+test(
+  'a late AAC rejection restarts the entire fragment once on the worker',
+  decoders,
+  async (t) => {
+    const { chunks, sounds, video, sound } = await aac(t, true)
+    assert.equal(chunks.length, 1)
+    assert.equal(sound.webCodecs, false)
+    video.dispatchEvent(new Event('playing'))
+    assert.ok(sounds.length)
+    assert.ok(sounds.every(({ buffer }) => buffer.planes[0][0] !== 0.25))
+  },
+)

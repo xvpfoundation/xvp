@@ -1,8 +1,8 @@
 //! One track on its way to the output, segment by segment.
 
 use super::{
-    Attempt, Command, Error, Failure, Haste, Lock, Outbox, Preferences, Progress, Purpose, Quality,
-    RequestId, START, Tempo, Track,
+    Attempt, Command, Error, Failure, Haste, Held, Lock, Outbox, Preferences, Progress, Purpose,
+    Quality, RequestId, START, Tempo, Track,
     clock::{self, Clock},
     list::{HOLE, Item, Locked, Place, ROUNDING, Rendition, order},
     routes::{Routes, SILENCE},
@@ -246,6 +246,8 @@ pub(super) struct Lane {
     weight: u64,
     /// The position of a seek that no segment has covered yet.
     landing: Option<Time>,
+    /// The quality left to show the seek sooner.
+    return_to: Option<usize>,
     /// The oldest segment that was listed at that seek.
     oldest_then: Option<u64>,
     /// The recording of the first segment since the last seek.
@@ -310,6 +312,7 @@ impl Lane {
             held: Vec::new(),
             weight: 0,
             landing: None,
+            return_to: None,
             oldest_then: None,
             first: None,
             floor: (0, None),
@@ -506,6 +509,24 @@ impl Lane {
         self.ended || self.edge - position >= least
     }
 
+    /// The first picture after a seek still shares the connection with sound.
+    pub fn fetching_picture(&self) -> bool {
+        !self.live
+            && self.track == Track::Video
+            && self.landing.is_some_and(|to| to > Time::ZERO)
+            && self
+                .work
+                .as_ref()
+                .is_some_and(|work| work.media.attempt.flight.is_some())
+    }
+
+    pub fn sound_in_hand(&self, position: Time) -> bool {
+        let ahead = self.edge - position;
+        self.track == Track::Audio
+            && self.work.is_none()
+            && ahead.min(self.tempo.lasts(ahead)) >= START
+    }
+
     /// Whether this segment is on its way, with little in front of it.
     pub fn hurries(&self, id: RequestId, position: Time) -> bool {
         let loads = |work: &Work| work.media.awaits(id);
@@ -572,6 +593,76 @@ impl Lane {
         // Captions inside the picture have to be read again.
         let captions = |r: &Rendition| r.quality.captions.is_some();
         !self.live && self.current().is_steady() && !self.renditions.iter().any(captions)
+    }
+
+    /// One adjacent video request can start while the current append finishes.
+    /// The output must still wait for the ordinary request before using the answer.
+    pub fn successor(&self, id: RequestId, position: Time) -> Option<String> {
+        let work = self.work.as_ref()?;
+        if self.track != Track::Video
+            || !work.given
+            || !work.media.awaits(id)
+            || self.live
+            || self.current().quality.captions.is_some()
+            || self.pinned.is_some_and(|choice| choice != self.quality)
+            || work.item.growing
+            || work.item.media.range.is_some()
+            || !work.keys.is_empty()
+        {
+            return None;
+        }
+        let segment = &work.item.segment;
+        let end = segment.start + segment.duration;
+        if position < segment.start || position >= end || self.tempo.lasts(end - position) > SURE {
+            return None;
+        }
+        let media = self.current();
+        let place = media.after(self.next);
+        if !media.has(place) || media.lacks(place) {
+            return None;
+        }
+        let next = media.get(place).ok()?;
+        (next.segment.epoch == segment.epoch
+            && next.segment.start.is_near(end, ROUNDING)
+            && next.setup == work.item.setup
+            && next.setup_lock.is_none()
+            && next.media_lock.is_none()
+            && next.media.range.is_none()
+            && next.media != work.item.media)
+            .then_some(next.media.path)
+    }
+
+    /// A partial segment is useful only while the same append can finish it.
+    pub fn continues(&self, to: Time, held: &Held, finishing: Option<(Time, Time)>) -> bool {
+        if !self.is_steady() || self.pinned.is_some_and(|choice| choice != self.quality) {
+            return false;
+        }
+        if self.track == Track::Audio {
+            return held.from <= to && to < held.until && to < self.edge;
+        }
+        let place = self.landing_place(to);
+        let (start, end) = if let Some(span) = finishing {
+            let media = self.current();
+            if media.start_of(place) != Some(span.0) || media.end_of(place) != Some(span.1) {
+                return false;
+            }
+            span
+        } else {
+            let Some(work) = &self.work else {
+                return false;
+            };
+            if !work.given || work.media.attempt.flight.is_none() || place != self.next {
+                return false;
+            }
+            let segment = &work.item.segment;
+            (segment.start, segment.start + segment.duration)
+        };
+        // Before the first picture arrives the browser reports the previous end.
+        held.from <= start + ROUNDING
+            && held.until + ROUNDING >= start
+            && start <= to
+            && held.until <= to
+            && to < end
     }
 
     /// Step over what the output still has.
@@ -662,6 +753,7 @@ impl Lane {
         self.next = self.landing_place(to);
         self.edge = to;
         self.landing = Some(to);
+        self.return_to = None;
         self.oldest_then = self.oldest_listed();
         self.last = None;
         self.yielded = None;
@@ -793,12 +885,23 @@ impl Lane {
                 out.fetch(&mut reading.attempt, resource, Purpose::Index, patience);
             } else if let Some(playlist) = self.renditions[reading.quality].playlist() {
                 // A server can refuse what it promised, but not the plain list.
-                let (path, more) = playlist.request(reading.attempt.retries > 0, now);
+                let retry = reading.attempt.retries > 0;
+                let report = if !retry && reading.quality != self.quality {
+                    let current = self.renditions[self.quality].playlist();
+                    current.and_then(|from| playlist.reported(from, now))
+                } else {
+                    None
+                };
+                let hinted = report.is_some();
+                let (path, more) =
+                    report.map_or_else(|| playlist.request(retry, now), |path| (path, true));
                 reading.more = more;
                 let resource = Resource { path, range: None };
                 // Only a blocking reload may wait for news. A silent variant
                 // playlist would otherwise hold up even a seek.
-                let patience = patience.or(reading.attempt.brief()).filter(|_| !more);
+                let patience = patience
+                    .or(reading.attempt.brief())
+                    .filter(|_| !more || hinted);
                 out.fetch(&mut reading.attempt, resource, Purpose::Playlist, patience);
             }
         }
@@ -821,6 +924,7 @@ impl Lane {
     pub fn request(
         &mut self,
         position: Time,
+        wanted: bool,
         throughput: &Throughput,
         routes: &Routes,
         avoided: &[Resource],
@@ -846,7 +950,14 @@ impl Lane {
             let over = self.live && !self.current().is_live();
             let fading = over || self.current().is_fading(self.next);
             let most = ahead >= MOST || self.fills_room(ahead);
-            if most || (!fading && ahead.min(held) >= GOAL) {
+            // The first picture can start a little after the segment. While paused,
+            // do not fetch a whole segment just to make up that difference.
+            let goal = if wanted || self.live {
+                GOAL
+            } else {
+                GOAL - HOLE
+            };
+            if most || (!fading && ahead.min(held) >= goal) {
                 return Ok(());
             }
             if !cut && !self.faces_hole() {
@@ -870,7 +981,9 @@ impl Lane {
             let setup = item.and_then(|item| item.setup.as_ref());
             if media || setup.is_some_and(refused) {
                 self.lack(media, Failure::Damaged.into(), out, now)?;
-                return self.request(position, throughput, routes, avoided, known, out, now);
+                return self.request(
+                    position, wanted, throughput, routes, avoided, known, out, now,
+                );
             }
         }
         let quality = self.quality;
@@ -1271,7 +1384,9 @@ impl Lane {
             let reading = &mut self.reading[at];
             if !reading.more && routes.leave(&self.renditions[reading.quality], now) {
                 self.reading.remove(at);
-            } else if reading.quality != self.quality {
+            } else if reading.quality != self.quality
+                && (!reading.more || self.renditions[reading.quality].is_read())
+            {
                 self.open_at[reading.quality] = now + SHUT;
                 self.reading.remove(at);
             } else if reading.more {
@@ -1789,6 +1904,7 @@ impl Lane {
             return Ok(());
         };
         let empty = self.landing.is_some();
+        let affordable = wanted;
         if empty {
             wanted = self.soonest(&choices, wanted, throughput);
         }
@@ -1799,7 +1915,10 @@ impl Lane {
         // Whoever follows a live stream closely never has much in hand.
         let current = self.current();
         let newest = self.live && !current.has(current.after(self.next));
-        let early = if better {
+        let returning = self.return_to == Some(wanted) && held >= MARGIN;
+        let early = if better && returning {
+            held < UPGRADE && !self.is_light(wanted, throughput, held)
+        } else if better {
             held < UPGRADE && !(newest && self.is_light(wanted, throughput, held))
         } else {
             held > COMFORT
@@ -1809,6 +1928,11 @@ impl Lane {
             return Ok(());
         }
         if let Some(next) = self.twin(wanted) {
+            let brief = !self.live
+                && self.landing.is_some_and(|to| to > Time::ZERO)
+                && affordable == self.quality
+                && self.length() < START;
+            self.return_to = brief.then_some(self.quality);
             self.switch(wanted, next);
         } else if !self.reads_other() && self.wait.is_none_or(|(at, _)| at != self.edge) {
             // A live list that was read some time ago has moved on since.
@@ -1833,11 +1957,17 @@ impl Lane {
     fn soonest(&self, choices: &[usize], most: usize, throughput: &Throughput) -> usize {
         // Before its list is here, nobody knows how long the segments are.
         let part = self.early || !self.current().is_read();
-        let whole = if part {
-            START
-        } else {
-            self.length().max(START)
-        };
+        let length = self.length();
+        let mut whole = if part { START } else { length.max(START) };
+        // When the reserve spans several segments, the part before a seek
+        // costs time too. Keep the choice for long, progressively played segments.
+        if !self.live
+            && length < START
+            && let Some(to) = self.landing.filter(|to| *to > Time::ZERO)
+            && let Some(start) = self.current().start_of(self.next)
+        {
+            whole += (to - start).max(Time::ZERO);
+        }
         let soon = |at: &usize| {
             let takes = self.takes(whole, *at, throughput);
             *at == choices[0] || takes.is_none_or(|takes| takes <= SOON)

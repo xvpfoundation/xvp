@@ -2,7 +2,7 @@
 
 These optional local runners produce the rows in `src/playback.csv`. The site builds from the recorded data without a browser, network access or native toolchains. Run from `apps/site` on an Apple Silicon Mac with the repository's Playwright dependency, Chrome, Swift 6.2+, VLC 3.0.24, Gradle and the native XVP builds available.
 
-Build the [Web SDK](../README.md) with `npm run pack:web` from the repository root before running the browser comparison. Start the lab server with `node lab/shared/server.mjs --media-only` from the repository root if it isn't already running. Use the same marked file for each SDK. The recorded file has SHA-256 `e39a53b7dfe6be5ee556d605b73c98db9fbfa06590455c8a4ffde260a671d0e4`. All rows of `src/playback.csv` were recorded with it on 2026-12-28, on an Apple M4 Pro.
+Build the [Web SDK](../README.md) with `npm run pack:web` from the repository root before running the browser comparison. Start the lab server with `node lab/shared/server.mjs --media-only` from the repository root if it isn't already running. Use the same marked file for each SDK. The recorded file has SHA-256 `e39a53b7dfe6be5ee556d605b73c98db9fbfa06590455c8a4ffde260a671d0e4`. We used this clip on an Apple M4 Pro. We recorded `src/playback.csv`, `src/motion.csv` and `src/downloads.csv` on 2026-12-29 with XVP Apple 0.3.1 and XVP Web 0.3.1. The web runtime ID in `sdk/runtime.json` is `501d06b70aa2677a7c76b5e9f9d17c598cb23648d22b4019d94a50e95549ab7f`.
 
 ```sh
 mkdir -p .cache/bench
@@ -36,6 +36,19 @@ The page takes the middle of the six runs, and for seeking first the middle of t
 
 Review all 102 data rows before replacing the published CSV. Run each platform separately, alternate player order, and keep the machine idle. Each row represents one fresh process. Four seeks alternate direction and land in the middle of different 250 ms picture markers. Times include observation and polling. They do not measure display refresh, except that the Mac runs of XVP and AVPlayer end with the picture on display. Memory is a single process snapshot per run, including harness costs. See `benchmark.mjs` for platform-specific measurements and limits. For a new environment or ranking, update the chart text, version labels and tests with the data.
 
+## Seeking during playback
+
+With the same files in place, install the WebKit build for the repository’s Playwright version. Run this separately from all other tests.
+
+```sh
+../../node_modules/.bin/playwright install webkit
+node playback.bench.mjs .cache/bench/clip.mp4 6 motion > .cache/bench/motion.csv
+```
+
+Check all 24 rows before copying the file to `src/motion.csv`. XVP plays muted HLS and DASH in fresh Chrome and Playwright WebKit processes, reversing the order every round. The clip, link and four targets are the same as for paused seeks. After the first change of marker we jump and poll the picture every 5 ms. Both times start at the jump. The first ends at the target marker and the second when the next marker appears in the playing state. That marker is 125 ms of video past the target. A missed marker fails the run. Jumps may be buffered.
+
+Take the median of the four times in each run, then the median of the six runs. Sum the browser’s `droppedVideoFrames` and `totalVideoFrames` across the six sessions, from startup through the last marker. These counters vary by browser and cannot see every missed display refresh. The runs measure XVP alone and do not enter the player comparisons.
+
 ## Format comparison
 
 `src/formats.csv` holds one row per platform, file, player and round. `formats.bench.mjs` produces the `web` rows and `formats.native.mjs` the rows for the other platforms. Both need an FFmpeg build with the encoders named in `formats.bench.mjs`. On first use they write 24 three-second files to `.cache/bench/formats`. Each file shows a red, a green and a blue block for one second each over a 1 kHz tone.
@@ -66,7 +79,7 @@ Simulators and the emulator use this Mac's decoders, not a device's. Record on h
 
 ### Without FFmpeg
 
-`src/formats-without-ffmpeg.csv` has the same columns as `formats.csv` and only rows of the player `XVP`, with FFmpeg switched off. A platform may be missing. The Apple runs record both at once: their rows of the player `XVP without FFmpeg` belong in this file, under the name `XVP`. The page adds a line "XVP without FFmpeg" to each platform in the file.
+`src/formats-without-ffmpeg.csv` has the same columns as `formats.csv` and only rows of the player `XVP`, with FFmpeg switched off. A platform may be missing. For the web, run `XVP_FFMPEG=off node formats.bench.mjs 3`. The Apple runs record both at once. In both cases the rows of the player `XVP without FFmpeg` belong in this file under the name `XVP`. The page adds a line "XVP without FFmpeg" to each platform in the file.
 
 ## Code downloads
 

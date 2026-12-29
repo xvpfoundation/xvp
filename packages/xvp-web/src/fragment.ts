@@ -62,7 +62,7 @@ export type Watch = {
   /** Ask the server itself, because a cache can have a bad copy. */
   fresh?: boolean
   signal: AbortSignal
-  expect: (length: string | null) => void
+  expect: (length: string | null, started?: number, answered?: number) => void
   arrived: (count: number) => void
 }
 

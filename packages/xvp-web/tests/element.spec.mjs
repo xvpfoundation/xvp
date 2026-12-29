@@ -1006,7 +1006,7 @@ test('play() rejects where the browser wants a press first', async ({ page }) =>
 
 test('a song without a press waits for one', async ({ page }) => {
   await place(page, '<xvp-player></xvp-player>', unpressed)
-  await ask(
+  const answer = await ask(
     page,
     (player, seconds) => {
       // A quiet tone.
@@ -1028,10 +1028,14 @@ test('a song without a press waits for one', async ({ page }) => {
       for (let i = 0; i < rate * seconds; i++)
         wave.setInt16(44 + i * 2, 300 * Math.sin(i / 3), true)
       player.open(new File([wave], 'Tone.wav', { type: 'audio/wav' }))
-      player.play()
+      return player.play().then(
+        () => 'plays',
+        (error) => [error.name, player.state, player.muted, player.currentTime],
+      )
     },
     10,
   )
+  expect(answer).toEqual(['NotAllowedError', 'paused', false, 0])
   await expect.poll(() => state(page)).toBe('paused')
   await expect(page.locator('#unmute')).toBeHidden()
   expect(await ask(page, (player) => [player.muted, player.currentTime])).toEqual([false, 0])

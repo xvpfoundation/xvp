@@ -6,6 +6,7 @@ import { readRuns } from './results.mjs'
 const rows = readRuns('playback.csv')
 const ROUNDS = 6
 const SEEKS = ['seek_3375_ms', 'seek_1375_ms', 'seek_4625_ms', 'seek_2125_ms']
+export const webBuild = 'XVP Web 0.3.1'
 // These ship with the browser or the system and add no code.
 const builtIn = ['AVPlayer', 'Native video']
 
@@ -70,11 +71,48 @@ function measurements(platform, name) {
   return { name, values, samples: { ...values, seek: seeks.flat() } }
 }
 
+// These runs use the same targets, but playback continues between jumps.
+const playing = readRuns('motion.csv')
+export const motionRuns = playing.length
+export const motion = ['Chrome', 'WebKit'].flatMap((browser) =>
+  ['HLS', 'DASH'].map((stream) => {
+    const runs = playing.filter((row) => row.browser === browser && row.stream === stream)
+    assert.deepEqual(
+      runs.map((row) => Number(row.round)),
+      Array.from({ length: ROUNDS }, (_, i) => i + 1),
+    )
+    let dropped = 0
+    let total = 0
+    const times = runs.map((row) => {
+      assert(row.dropped?.trim() && row.total?.trim(), 'Missing playback quality counters')
+      const lost = Number(row.dropped)
+      const frames = Number(row.total)
+      assert(
+        Number.isSafeInteger(lost) && Number.isSafeInteger(frames) && lost >= 0 && lost < frames,
+      )
+      dropped += lost
+      total += frames
+      const picture = SEEKS.map((key) => Number(row[key]))
+      const next = SEEKS.map((key) => Number(row[key.replace('seek_', 'next_')]))
+      assert(picture.every((value, i) => value > 0 && next[i] > value && Number.isFinite(next[i])))
+      return { picture: median(picture), next: median(next) }
+    })
+    return {
+      name: browser + ' ' + stream,
+      picture: ms(median(times.map((run) => run.picture))),
+      next: ms(median(times.map((run) => run.next))),
+      dropped,
+      total,
+    }
+  }),
+)
+assert.equal(motionRuns, motion.length * ROUNDS)
+
 const webScope =
   'After the last seek, we added up resident memory (RSS) across Chrome’s renderer processes. This includes browser overhead and may count shared pages more than once. We counted each requested JavaScript and WebAssembly file once, before compression. XVP never loaded its optional FFmpeg reader and decoder.'
 
 const stream = (format, engine) =>
-  `Each run opened the clip as ${format === 'HLS' ? 'an' : 'a'} ${format} stream over local HTTP in a new headless Chrome 159.0.8154.113 process. The stream has one 1080p rendition in 0.8-second fragmented MP4 segments, with video and audio in separate tracks. The test server delayed each stream request by 40 ms and limited all stream responses together to 50 Mbps. XVP Web 0.3.0, ${engine}, Shaka Player 5.3.9 and Video.js 8.24.2 ran with default settings and played through Media Source Extensions in a video element. We checked frames on a canvas. Startup excludes player setup and includes the stream downloads. Each seek started as soon as the previous frame appeared, usually before its target had been downloaded, so seek times include fetching media.`
+  `Each run opened the clip as ${format === 'HLS' ? 'an' : 'a'} ${format} stream over local HTTP in a new headless Chrome 159.0.8154.113 process. The stream has one 1080p rendition in 0.8-second fragmented MP4 segments, with video and audio in separate tracks. The test server delayed each stream request by 40 ms and limited all stream responses together to 50 Mbps. ${webBuild}, ${engine}, Shaka Player 5.3.9 and Video.js 8.24.2 ran with default settings and played through Media Source Extensions in a video element. We checked frames on a canvas. Startup excludes player setup and includes the stream downloads. Each seek started as soon as the previous frame appeared, usually before its target had been downloaded, so seek times include fetching media.`
 
 const appleScope =
   'We measured the macOS physical footprint after the last seek, including the Swift or C test harness and its frame buffers. For XVP, we compared stripped release executables with and without the SDK. For libVLC, we counted all libraries and plugins. Bundling fewer plugins would change the result. AVPlayer ships with macOS and adds zero bytes. We tested macOS only.'
@@ -89,8 +127,7 @@ const platforms = [
     start: 'Time to the first picture once the player is loaded and ready',
     memory: 'Chrome renderer memory',
     size: 'Code loaded',
-    method:
-      'Each run opened an MP4 from memory in a new headless Chrome 159.0.8154.113 process. XVP Web 0.3.0 opened the File object. Shaka Player 5.3.9, Video.js 8.24.2 and a plain video element with no library read blob URLs. We checked frames on a canvas. Startup excludes the video download and player setup. During setup, XVP starts the browser’s video decoder with one built-in picture.',
+    method: `Each run opened an MP4 from memory in a new headless Chrome 159.0.8154.113 process. ${webBuild} opened the File object. Shaka Player 5.3.9, Video.js 8.24.2 and a plain video element with no library read blob URLs. We checked frames on a canvas. Startup excludes the video download and player setup. During setup, XVP starts the browser’s video decoder with one built-in picture.`,
     scope: webScope,
   },
   {
@@ -126,7 +163,7 @@ const platforms = [
     memory: 'Process memory',
     size: 'Bundled code',
     method:
-      'Each run opened a local file in a new arm64 process. XVP Apple 0.3.0 and AVPlayer played in a window, and a time ended when the system had the right picture on display. libVLC 3.0.24 gave its pictures to the test before they reached a screen, so its times leave the last step out. VLC paused after its first frame. We excluded the 100 ms wait before each seek.',
+      'Each run opened a local file in a new arm64 process. XVP Apple 0.3.1 and AVPlayer played in a window, and a time ended when the system had the right picture on display. libVLC 3.0.24 gave its pictures to the test before they reached a screen, so its times leave the last step out. VLC paused after its first frame. We excluded the 100 ms wait before each seek.',
     scope: appleScope,
   },
   {
@@ -138,7 +175,7 @@ const platforms = [
     memory: 'Process memory',
     size: 'Bundled code',
     method:
-      'Each run opened the clip as an HLS stream over local HTTP in a new arm64 process. The stream has one 1080p rendition in 0.8-second fragmented MP4 segments, with video and audio in separate tracks. The test server delayed each request by 40 ms and limited all responses together to 50 Mbps. XVP Apple 0.3.0 and AVPlayer ran with default settings in a window, and a time ended when the system had the right picture on display. Each seek started 100 ms after the picture of the one before, so seek times include fetching media. We did not run libVLC with streams.',
+      'Each run opened the clip as an HLS stream over local HTTP in a new arm64 process. The stream has one 1080p rendition in 0.8-second fragmented MP4 segments, with video and audio in separate tracks. The test server delayed each request by 40 ms and limited all responses together to 50 Mbps. XVP Apple 0.3.1 and AVPlayer ran with default settings in a window, and a time ended when the system had the right picture on display. Each seek started 100 ms after the picture of the one before, so seek times include fetching media. We did not run libVLC with streams.',
     scope: appleScope,
   },
 ]

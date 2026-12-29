@@ -21,11 +21,17 @@ import { errors, pages } from './pages.mjs'
 import { discoveryFiles, metadata, skillFiles } from './seo.mjs'
 import { buildSync } from 'esbuild'
 import { render } from './lib/layout.mjs'
+import { runtime } from './lib/runtime.mjs'
 import { out } from './lib/out.mjs'
 import { hasMarkdown, markdownPage } from './lib/plain.mjs'
 import { newest, searchFiles } from './lib/reference.mjs'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
+const sdk = '../../dist-web'
+if (!existsSync(sdk + '/index.js')) {
+  execFileSync('npm', ['run', 'pack:web'], { cwd: '../..', stdio: 'inherit' })
+}
+const player = await runtime(sdk, out, process.argv.includes('--published-media'))
 rmSync(out, { recursive: true, force: true })
 cpSync('src', out, { recursive: true })
 // A preview has its results in another place.
@@ -52,13 +58,10 @@ buildSync({
   external: ['/fonts/*'],
   target: ['chrome123', 'edge123', 'firefox128', 'safari17.5'],
 })
-const sdk = '../../dist-web'
-if (!existsSync(sdk + '/index.js')) {
-  execFileSync('npm', ['run', 'pack:web'], { cwd: '../..', stdio: 'inherit' })
-}
 for (const name of ['index.js', 'player.js', 'assets', 'codecs', 'LICENSE', 'RUST-NOTICES.txt']) {
   cpSync(sdk + '/' + name, `${out}/sdk/` + name, { recursive: true })
 }
+player.write()
 if (process.argv.includes('--published-media')) await restorePublishedMedia()
 else buildMedia()
 writeFilmSizes()
@@ -155,6 +158,7 @@ const mark = (html) =>
   html.replace(
     /(<link rel="stylesheet" href="|<script type="module" src=")(\/[^"?]+)"/g,
     (_, start, file) => {
+      if (file === '/sdk/player.js') return start + player.root + '/player.js"'
       marked.add(file)
       return `${start}${version(file)}"`
     },
@@ -165,8 +169,12 @@ for (const [slug, page] of Object.entries(pages)) {
   const body = typeof page.body === 'function' ? page.body(context) : page.body
   let head = error ? '<meta name="robots" content="noindex">' : metadata(slug, pages, profiles)
   // The controls import the engine only on play. Its contents can change on their own.
-  if (page.scripts?.includes('/sdk/player.js')) {
-    const imports = { '/sdk/index.js': version('/sdk/index.js') }
+  if (
+    page.scripts?.includes('/sdk/player.js') ||
+    page.scripts?.includes('/platforms.js') ||
+    slug === 'articles/how-video-works'
+  ) {
+    const imports = { '/sdk/index.js': player.root + '/index.js' }
     head += `\n<script type="importmap">${JSON.stringify({ imports })}</script>`
   }
   const html = render({ slug, page: { ...page, body }, pages, head })
@@ -182,7 +190,7 @@ for (const [slug, page] of Object.entries(pages)) {
 for (const [file, text] of searchFiles()) writeFileSync(`${out}/${file}`, text)
 writeFileSync(
   `${out}/_headers`,
-  ['/fonts/*', ...[...marked].toSorted()]
+  ['/fonts/*', '/sdk/build/*', ...[...marked].toSorted()]
     .map((path) => `${path}\n  Cache-Control: public, max-age=31536000, immutable\n`)
     .join(''),
 )

@@ -155,6 +155,9 @@ to handle play, pause, seek and queue navigation through the browser’s
 [Media Session API](https://developer.mozilla.org/en-US/docs/Web/API/Media_Session_API).
 A false result means the API is unavailable. Browsers choose which commands to
 expose. Finite media reports its position and speed. Live streams omit the timeline.
+On macOS, video playing in the visible page uses the player's own timeline to
+avoid dropped frames. Background playback and Picture in Picture still report
+the position to the system.
 
 One player owns the controls at a time. Enabling another XVP player transfers
 ownership. Source changes retain the controls and clear the previous metadata.

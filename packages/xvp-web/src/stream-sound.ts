@@ -1,13 +1,79 @@
 import { StreamAudio } from '../generated/xvp.js'
+import { aac_packets } from '../generated/files.js'
+import { prepareFiles } from './files'
+import { copyAudio } from './decode'
 import { FragmentAudio } from './codecs'
 import { FilePitch, adjustable, audioBuffer, planar } from './pitch'
 import { forSpeakers } from './speakers'
 import { Voices } from './voice'
 import type { Player } from './player'
-import { anySignal } from './signals'
+import { abortable, anySignal } from './signals'
+
+// Keep the fragment private until every packet has produced sound. A decoder
+// that rejects the configuration or stops early leaves nothing to replay twice.
+async function decodeAac(
+  header: Uint8Array,
+  bytes: Uint8Array<ArrayBuffer>,
+  signal: AbortSignal,
+  previous?: EncodedAudioChunk,
+) {
+  await abortable(prepareFiles(), signal)
+  const rows = aac_packets(header, bytes)
+  if (!rows) return
+  const start = 3 + rows[2]!
+  const buffers: AudioBuffer[] = []
+  // AAC overlaps adjacent packets. Seed the decoder only across a continuous join.
+  const prime = previous && Math.abs(rows[start + 2]! - previous.timestamp - 1024e6 / rows[0]!) <= 1
+  let skip = prime
+  let last: EncodedAudioChunk | undefined
+  let failed = false
+  const decoder = new AudioDecoder({
+    error: () => {
+      failed = true
+    },
+    output(data) {
+      try {
+        if (data.numberOfFrames !== 1024 || data.sampleRate !== rows[0]) failed = true
+        if (skip) skip = false
+        else if (!failed) buffers.push(copyAudio(data, 'aac'))
+      } catch {
+        failed = true
+      } finally {
+        data.close()
+      }
+    },
+  })
+  try {
+    decoder.configure({
+      codec: 'mp4a.40.2',
+      sampleRate: rows[0]!,
+      numberOfChannels: rows[1]!,
+      description: new Uint8Array(rows.subarray(3, start)),
+    })
+    if (prime) decoder.decode(previous)
+    for (let i = start; i < rows.length; i += 3) {
+      const offset = rows[i]!
+      last = new EncodedAudioChunk({
+        type: 'key',
+        timestamp: rows[i + 2]!,
+        data: bytes.subarray(offset, offset + rows[i + 1]!),
+      })
+      decoder.decode(last)
+    }
+    await abortable(decoder.flush(), signal)
+    if (!failed && last && buffers.length * 3 === rows.length - start)
+      return {
+        last,
+        buffers: buffers.map((buffer, i) => ({ buffer, timestamp: rows[start + i * 3 + 2]! })),
+      }
+    return undefined
+  } finally {
+    if (decoder.state !== 'closed') decoder.close()
+  }
+}
 
 // In the WebKit harness, createMediaElementSource yields a silent analyser
-// for MediaSource playback. Decode clear AAC with the existing worker and
+// for MediaSource playback. Decode clear AAC separately and
 // drive the player's gain node from the same clock as the native picture.
 export class StreamSound {
   private readonly queue = new StreamAudio()
@@ -18,6 +84,10 @@ export class StreamSound {
   private readonly headers = new Map<number, Uint8Array<ArrayBuffer>>()
   private readonly selfContained = new WeakSet<Uint8Array<ArrayBuffer>>()
   private disabled = false
+  private rejected?: Uint8Array
+  private previous?: { header: Uint8Array; offset: number; last: EncodedAudioChunk }
+  private pending?: StreamSound['previous']
+  webCodecs = false
   private running = false
   private pitch?: FilePitch
   // The speed of the scheduled sound.
@@ -71,16 +141,20 @@ export class StreamSound {
     )
   }
 
-  private stop() {
+  private stop(correction?: number) {
     for (const source of this.scheduled) source.stop()
     this.scheduled.clear()
     this.pitch?.dispose()
     this.pitch = this.shift = undefined
-    this.queue.reset()
+    this.queue.reset(correction)
   }
 
   removeBefore(end: number) {
     if (!this.disabled) this.queue.remove_before(end)
+  }
+
+  covers(position: number) {
+    return this.disabled || this.queue.covers(position)
   }
 
   private native() {
@@ -110,21 +184,45 @@ export class StreamSound {
     if (this.disabled) return
     signal.throwIfAborted()
     const header = this.selfContained.has(bytes) ? undefined : this.headers.get(track)
-    const file = new File(header ? [header, bytes] : [bytes], 'audio.mp4')
     const task = anySignal([signal, this.lifetime.signal])
-    try {
-      await this.decoder.decode(file, offset, task, (block) => {
-        const buffer = audioBuffer(forSpeakers(block))
-        if (
-          !this.queue[recoverParent ? 'stage_tail' : 'stage'](
-            block.timestamp / 1e6 + offset,
-            buffer.duration,
-            block.samples.byteLength,
-            buffer,
-          )
+    const stage = (buffer: AudioBuffer, timestamp: number) => {
+      const size = buffer.length * buffer.numberOfChannels * 4
+      if (
+        !this.queue[recoverParent ? 'stage_tail' : 'stage'](
+          timestamp / 1e6 + offset,
+          buffer.duration,
+          size,
+          buffer,
         )
-          throw new Error('Audio replay window full.')
-      })
+      )
+        throw new Error('Audio replay window full.')
+    }
+    try {
+      if (
+        header &&
+        header !== this.rejected &&
+        typeof AudioDecoder !== 'undefined' &&
+        bytes.length <= 1024 * 1024
+      ) {
+        const prior = this.previous
+        const decoded = await decodeAac(
+          header,
+          bytes,
+          task,
+          prior?.header === header && prior.offset === offset ? prior.last : undefined,
+        ).catch(() => undefined)
+        task.throwIfAborted()
+        if (decoded) {
+          for (const { buffer, timestamp } of decoded.buffers) stage(buffer, timestamp)
+          this.pending = { header, offset, last: decoded.last }
+          return
+        }
+        this.rejected = header
+      }
+      const file = new File(header ? [header, bytes] : [bytes], 'audio.mp4')
+      await this.decoder.decode(file, offset, task, (block) =>
+        stage(audioBuffer(forSpeakers(block)), block.timestamp),
+      )
     } catch {
       signal.throwIfAborted()
       this.native()
@@ -140,6 +238,9 @@ export class StreamSound {
       return
     }
     if (this.selfContained.has(bytes)) this.headers.delete(track)
+    this.previous = this.pending
+    this.pending = undefined
+    this.webCodecs = Boolean(this.previous)
     if (this.queue.commit()) {
       this.active = true
       this.video.muted = true
@@ -148,6 +249,7 @@ export class StreamSound {
 
   rollback() {
     // Disconnection already freed the replay window.
+    this.pending = undefined
     if (!this.disabled) this.queue.rollback()
   }
 
@@ -185,9 +287,10 @@ export class StreamSound {
     // all of the sound to its new clock, not only what is still to come.
     if (playbackRate === this.rate && !this.queue.drifted(currentTime, now, playbackRate))
       return this.schedule(now)
+    const correction = playbackRate === this.rate ? currentTime : undefined
     this.rate = playbackRate
     this.voices.replace(() => {
-      this.stop()
+      this.stop(correction)
       this.schedule(now)
     })
   }

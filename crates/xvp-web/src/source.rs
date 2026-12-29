@@ -78,6 +78,11 @@ pub struct ByteRead(Read);
 
 #[wasm_bindgen]
 impl ByteRead {
+    /// A trailing box that the file reader will need next.
+    pub fn after_media(prefix: &[u8], size: f64) -> Option<f64> {
+        xvp_core::file::movie::after_media(prefix, offset(size).ok()?).map(|at| at as f64)
+    }
+
     /// Upper bound for the first file read while the codec worker starts.
     pub fn first_window(size: f64) -> Result<u32, JsError> {
         let size = offset(size)?;

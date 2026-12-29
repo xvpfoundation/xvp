@@ -1,5 +1,5 @@
 {
-  "checked": "2026-12-28",
+  "checked": "2026-12-29",
   "platforms": ["Web", "iOS", "macOS", "tvOS", "Android"],
   "planned": ["Windows", "Linux"],
   "sections": [
@@ -10,6 +10,14 @@
         ["Local files and bundled media", "Yes", "Yes", "Yes", "Yes", "Yes"],
         ["HTTP and HTTPS URLs", "Yes", "Yes", "Yes", "Yes", "Yes"],
         ["HTTP byte ranges and seeking", "Yes", "Yes", "Yes", "Yes", "Yes"],
+        [
+          "File version checks on HTTP ranges",
+          "Limited",
+          "Limited",
+          "Limited",
+          "Limited",
+          "Limited"
+        ],
         ["Servers without range support", "Limited", "Limited", "Limited", "Limited", "Limited"],
         ["App-supplied bytes and random reads", "Yes", "Yes", "Yes", "Yes", "Yes"],
         ["Custom request headers", "Yes", "Limited", "Limited", "Limited", "Yes"],
