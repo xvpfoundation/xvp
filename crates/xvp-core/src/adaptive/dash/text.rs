@@ -10,6 +10,61 @@ use crate::time::{Time, Timescale};
 const VTT: &str = "text/vtt";
 const TTML: &str = "application/ttml+xml";
 
+// DASH-IF IOP §6.4.3. An unnumbered language list can only suggest an
+// order. Use the first service when the descriptor has no value at all.
+pub(super) fn closed_captions(set: Node) -> Vec<crate::adaptive::hls::ClosedCaption> {
+    use crate::{adaptive::hls::ClosedCaption, captions::broadcast::Service};
+    let mut list: Vec<ClosedCaption> = Vec::new();
+    for tag in set.children().filter(|n| n.has_tag_name("Accessibility")) {
+        let digital = match tag.attribute("schemeIdUri") {
+            Some("urn:scte:dash:cc:cea-608:2015") => false,
+            Some("urn:scte:dash:cc:cea-708:2015") => true,
+            _ => continue,
+        };
+        let value = tag.attribute("value").unwrap_or_default();
+        for (index, item) in value.split(';').take(63).enumerate() {
+            let item = item.trim();
+            let (service, language) = if let Some((id, metadata)) = item.split_once('=') {
+                if digital {
+                    let Some(n @ 1..=63) = id.parse().ok() else {
+                        continue;
+                    };
+                    let lang = metadata
+                        .split(',')
+                        .find_map(|s| s.trim().strip_prefix("lang:"));
+                    (Service::Digital(n), lang.unwrap_or_default())
+                } else {
+                    let Some(channel @ Service::Analog(_)) = Service::parse(id) else {
+                        continue;
+                    };
+                    (channel, metadata)
+                }
+            } else if digital {
+                (Service::Digital(index as u8 + 1), item)
+            } else if index < 4 {
+                (Service::Analog(index as u8 + 1), item)
+            } else {
+                continue;
+            };
+            if (!value.is_empty() && language.is_empty())
+                || language.len() > 35
+                || !language
+                    .bytes()
+                    .all(|c| c.is_ascii_alphabetic() || c == b'-')
+                || list.iter().any(|c| c.service == service)
+            {
+                continue;
+            }
+            list.push(ClosedCaption {
+                service,
+                label: service.instream_id(),
+                language: language.to_owned(),
+            });
+        }
+    }
+    list
+}
+
 pub(super) fn is_text(rep: Node, set: Node) -> bool {
     let attr = |name| rep.attribute(name).or_else(|| set.attribute(name));
     match attr("contentType") {

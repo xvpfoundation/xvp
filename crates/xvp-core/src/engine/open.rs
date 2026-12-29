@@ -430,7 +430,12 @@ fn hls_subtitles(
             });
         }
     }
-    for (group, captions) in groups(variants).into_iter().enumerate() {
+    add_services(&mut tracks, groups(variants));
+    tracks
+}
+
+fn add_services(tracks: &mut Vec<text::Track>, groups: Vec<Arc<Vec<hls::ClosedCaption>>>) {
+    for (group, captions) in groups.into_iter().enumerate() {
         tracks.extend(captions.iter().map(|caption| text::Track {
             info: Subtitle {
                 label: caption.label.clone(),
@@ -447,7 +452,16 @@ fn hls_subtitles(
             source: None,
         }));
     }
-    tracks
+}
+
+fn dash_groups(periods: &[dash::Period]) -> Vec<Arc<Vec<hls::ClosedCaption>>> {
+    let mut groups = Vec::new();
+    for version in periods.first().into_iter().flat_map(|p| &p.video) {
+        if !version.captions.is_empty() && !groups.contains(&version.captions) {
+            groups.push(Arc::clone(&version.captions));
+        }
+    }
+    groups
 }
 
 fn dash_subtitles(periods: &mut [dash::Period], base: &str, origin: Time) -> Vec<text::Track> {
@@ -516,6 +530,7 @@ fn dash_subtitles(periods: &mut [dash::Period], base: &str, origin: Time) -> Vec
             });
         }
     }
+    add_services(&mut tracks, dash_groups(periods));
     tracks
 }
 
@@ -653,6 +668,7 @@ fn dash_lanes(
     plays: impl Fn(&String) -> bool,
     permits: impl Fn(u64) -> bool,
 ) -> Result<Lanes, Error> {
+    let services = dash_groups(&manifest.periods);
     for period in &mut manifest.periods {
         let pictures = !period.video.is_empty();
         period.video.retain(|r| permits(r.bandwidth));
@@ -678,11 +694,21 @@ fn dash_lanes(
         let mut order: Vec<_> = (0..video.len()).collect();
         sort_by_key(&mut order, |&at| video[at].bandwidth);
         let renditions = order.into_iter().map(|index| {
+            let captions = &manifest.periods[0].video[index].captions;
+            let group = services.iter().position(|g| g == captions).filter(|_| {
+                manifest
+                    .periods
+                    .iter()
+                    .all(|p| p.video[index].captions == *captions)
+            });
             let versions = manifest.periods.iter_mut().map(|period| {
                 let version = period.video.get_mut(index)?;
                 Some((period.start, version))
             });
-            assemble(base, origin, open, versions)
+            assemble(base, origin, open, versions).map(|mut video| {
+                video.quality.captions = group;
+                video
+            })
         });
         lanes.push((Track::Video, renditions.collect::<Result<_, _>>()?));
     }
@@ -860,6 +886,51 @@ mod tests {
             channels: Some(channels),
             ..Shape::default()
         }
+    }
+
+    #[test]
+    fn dash_lists_the_services_in_the_picture_once_per_group() {
+        let xml = r#"<MPD mediaPresentationDuration="PT6S"><Period>
+            <AdaptationSet contentType="video" codecs="avc1">
+              <Accessibility schemeIdUri="urn:scte:dash:cc:cea-608:2015" value="CC1=eng;CC3=deu;CC5=bad"/>
+              <Accessibility schemeIdUri="urn:scte:dash:cc:cea-708:2015" value="2=lang:spa,er:1;2=lang:fra"/>
+              <SegmentTemplate duration="1" media="$Number$.m4s"/>
+              <Representation bandwidth="50000"/><Representation bandwidth="100000"/>
+            </AdaptationSet>
+            <AdaptationSet contentType="video" codecs="avc1">
+              <Representation bandwidth="200000"><SegmentTemplate duration="1" media="b$Number$.m4s"/></Representation>
+            </AdaptationSet>
+          </Period></MPD>"#;
+        let mut offer = Offer::Dash {
+            manifest: Box::new(dash::parse_at(xml, false, |_| None).unwrap()),
+            base: "https://media.test/".to_owned(),
+        };
+        let tracks = offer.subtitles(Time::ZERO);
+        let services: Vec<_> = tracks
+            .iter()
+            .map(|t| {
+                assert!(t.source.is_none());
+                let inside = t.info.inside.unwrap();
+                (
+                    inside.group,
+                    inside.service.instream_id(),
+                    t.info.language.as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            services,
+            [
+                (0, "CC1".into(), "eng"),
+                (0, "CC3".into(), "deu"),
+                (0, "SERVICE2".into(), "spa")
+            ]
+        );
+        let lanes = offer
+            .lanes(Time::ZERO, |_| true, &Preferences::default())
+            .unwrap();
+        let groups: Vec<_> = lanes[0].1.iter().map(|r| r.quality.captions).collect();
+        assert_eq!(groups, [Some(0), Some(0), None]);
     }
 
     #[test]
