@@ -38,9 +38,13 @@ import Testing
     try await wait("both languages") {
       primary() == "One" && self.player.secondaryCues.first?.text == "Eins"
     }
-    try await player.seek(to: 3.5)
-    try await wait("after a seek") {
-      primary() == "Two" && self.player.secondaryCues.first?.text == "Zwei"
+    for step in 0..<9 {
+      let later = step.isMultiple(of: 2)
+      try await player.seek(to: later ? 3.5 : 0.5)
+      try await wait("after a seek") {
+        primary() == (later ? "Two" : "One")
+          && self.player.secondaryCues.first?.text == (later ? "Zwei" : "Eins")
+      }
     }
     player.secondarySubtitleDelay = 1
     try await wait("second language delayed") { self.player.secondaryCues.isEmpty }

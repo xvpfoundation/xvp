@@ -310,9 +310,12 @@ public final class Player {
   }
 
   /// The text in the second language at the current position.
-  public var secondaryCues: [XVPCue] {
-    guard secondaryChoice?.isExternal == false else { return secondExternalCues }
-    return (route as? EngineRoute)?.secondCues ?? classic?.secondaryCues ?? []
+  public private(set) var secondaryCues: [XVPCue] {
+    get {
+      guard secondaryChoice?.isExternal == false else { return secondExternalCues }
+      return (route as? EngineRoute)?.secondCues ?? classic?.secondaryCues ?? []
+    }
+    set { secondExternalCues = newValue }
   }
 
   private func selectSecondSubtitle() {
@@ -1672,7 +1675,7 @@ public final class Player {
 
   private func showExternalCues() {
     let lines = secondary?.timeline?.active(at: clock.time - secondarySubtitleDelay) ?? []
-    if secondExternalCues != lines { secondExternalCues = lines }
+    if secondExternalCues != lines { secondaryCues = lines }
     let cues = external?.timeline?.active(at: clock.time - subtitleDelay) ?? []
     if externalCues != cues { externalCues = cues }
   }
