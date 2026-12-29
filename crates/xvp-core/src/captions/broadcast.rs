@@ -597,6 +597,11 @@ mod tests {
         assert!(!cc.advance(1.));
         cc.push("mpeg2video", &[], write, 2.);
         assert!(cc.advance(2.));
+        // The erase at four is still pending. Only the first two seconds are known.
+        assert_eq!(cc.resume_at(40.), 2.);
+        assert_eq!(cc.resume_at(4.), 2.);
+        assert_eq!(cc.resume_at(2.), 0.);
+        assert_eq!(cc.resume_at(1.), 0.);
         cc.discard_pending();
         cc.push("mpeg2video", &[], erase, f64::NAN);
         assert!(!cc.advance(f64::INFINITY));
@@ -611,6 +616,7 @@ mod tests {
         assert!(!cc.advance(5.));
         assert_eq!(cc.cues(CC1).len(), 1);
         cc.revisit(8.);
+        assert_eq!(cc.resume_at(40.), 0.);
         assert!(cc.cues(CC1).is_empty());
         assert_eq!(cc.services(), &[CC1]);
     }
