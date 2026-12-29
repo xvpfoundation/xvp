@@ -480,6 +480,42 @@ fn seen(world: &World) -> Vec<Vec<u32>> {
 }
 
 #[test]
+fn a_sign_and_a_second_language_keep_their_own_delays() {
+    let mut film = film(10).to_vec();
+    let shot = film[0]
+        .shots
+        .iter_mut()
+        .find(|shot| shot.at == SCALE)
+        .unwrap();
+    let size = (shot.bytes.len() as u32 - 4).to_be_bytes();
+    shot.bytes = [PAINT_HI, &size, &shot.bytes[4..]].concat();
+    film.push(signs(&[(1_000, 3_000, 100)], 40));
+    let mut world = watch(matroska_with(&film, INDEXED, &disc()), true);
+    world.until("playback", World::is_playing);
+    world.run(1.2);
+    world.send(Event::SecondSubtitle {
+        choice: Some(1),
+        delay: Time::ZERO,
+    });
+    world.send(Event::Subtitle {
+        choice: Some(0),
+        delay: ms(500),
+    });
+    world.run(0.1);
+    assert!(world.player.draws());
+    assert_eq!(world.player.text_at(ms(1_300)), "Hi");
+    assert!(world.player.drawing(ms(1_300)).is_empty());
+    assert_eq!(world.player.drawing(ms(1_500))[0].width, 100);
+    world.send(Event::Subtitle {
+        choice: None,
+        delay: Time::ZERO,
+    });
+    assert!(!world.player.draws());
+    assert!(world.player.drawing(ms(1_500)).is_empty());
+    assert_eq!(world.player.text_at(ms(1_500)), "Hi");
+}
+
+#[test]
 fn a_sign_does_not_flicker() {
     for nearby in [false, true] {
         let mut film = film(100).to_vec();

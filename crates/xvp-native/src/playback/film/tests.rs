@@ -1104,15 +1104,16 @@ fn texts_at<F: Feed>(stage: &Stage<F>, at: f64) -> Vec<String> {
     cues.map(|cue| cue.text.clone()).collect()
 }
 
+// Length-prefixed AVC SEI with two A/53 triplets. Paint on, then "Hi".
+const PAINT_HI: &[u8] =
+    b"\0\0\0\x15\x06\x04\x11\xb5\0\x31GA94\x03\x42\xff\xfc\x94\x29\xfc\xc8\xe9\xff\x80";
+
 #[test]
 fn the_picture_of_a_file_can_carry_closed_captions() {
-    // Length-prefixed AVC SEI with two A/53 triplets. Paint on, then "Hi".
     let mut film = film(40);
     for shot in &mut film[0].shots {
         if shot.at == SCALE || shot.at == SCALE * 35 {
-            shot.bytes =
-                b"\0\0\0\x15\x06\x04\x11\xb5\0\x31GA94\x03\x42\xff\xfc\x94\x29\xfc\xc8\xe9\xff\x80"
-                    .to_vec();
+            shot.bytes = PAINT_HI.to_vec();
         }
     }
     for bytes in files(&film) {
@@ -1191,9 +1192,7 @@ fn a_seek_keeps_the_screen_until_its_erase_even_across_key_frames() {
     let mut film = film(46);
     for shot in &mut film[0].shots {
         if [SCALE, 32 * SCALE].contains(&shot.at) {
-            shot.bytes =
-                b"\0\0\0\x15\x06\x04\x11\xb5\0\x31GA94\x03\x42\xff\xfc\x94\x29\xfc\xc8\xe9\xff\x80"
-                    .to_vec();
+            shot.bytes = PAINT_HI.to_vec();
         }
         if [5 * SCALE, 39 * SCALE].contains(&shot.at) {
             shot.bytes =
