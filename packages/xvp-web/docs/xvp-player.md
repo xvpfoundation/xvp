@@ -20,6 +20,19 @@ The import is small. The engine and the decoders load when a title opens. The el
 
 The player works in Chrome and Edge 114, Firefox 125, Safari 17 and later. [Hosting](hosting.md#hosting) has the content security policy that a page with one needs.
 
+### Keep room for it
+
+Until the script is there, the browser does not know the element and gives it no height. When the player appears, everything below it would jump. This rule keeps the room free from the start:
+
+```css
+xvp-player {
+  display: block;
+  aspect-ratio: 16 / 9;
+}
+```
+
+Put it in the page or in a stylesheet that the page links, because styles that a script brings come too late. For a video of another shape, write its width and height, such as `9 / 16` for a tall one. If only one player differs, `style="aspect-ratio: 4 / 3"` on that element is enough beside the rule.
+
 ## What it plays
 
 | Attribute  | Meaning                                                                                                       |
