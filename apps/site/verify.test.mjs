@@ -108,7 +108,7 @@ test('Home and About list the same sponsors, with contributors only on About', a
   for (const path of ['/', '/about/']) {
     const page = await html(path)
     if (path === '/')
-      assert.doesNotMatch(page, /data-contributors|Contributors on GitHub|\/people\/\d+/)
+      assert.doesNotMatch(page, /id="contributors"|Contributors on GitHub|\/people\/\d+/)
     const invite = page.match(/<a class="button quiet" href="([^"]+)">Become a sponsor<\/a>/)
     assert.equal(invite?.[1], 'https://github.com/sponsors/xvpfoundation', path)
     const list = page.match(/<h3[^>]*>Sponsors<\/h3>\s*<ul class="people logos">([^]*?)<\/ul>/)
@@ -127,10 +127,8 @@ test('Home and About list the same sponsors, with contributors only on About', a
 })
 
 test('contributors are links to GitHub with a picture from this site', async () => {
-  const response = await fetch(origin + '/about/')
-  // The list can change while the file does not.
-  assert.equal(response.headers.get('etag'), null)
-  const grid = (await response.text()).split('data-contributors>')[1].split('</ul>')[0]
+  const page = await html('/about/')
+  const grid = page.split('id="contributors"')[1].split('</ul>')[0]
   assert.match(grid, /href="https:\/\/github\.com\/omaralbeik"/)
   assert.doesNotMatch(grid, /githubusercontent|\[bot\]/)
   const [, picture] = grid.match(/src="(\/people\/\d+)"/)

@@ -60,7 +60,7 @@ const about = {
     <h2 id="contributors-title">Contributors</h2>
     <p id="help">Join them with code, a file that does not play, a test on your device or a translation.</p>
   </div>
-  <ul class="people" data-contributors>${faces(contributors)}</ul>
+  <ul class="people">${faces(contributors)}</ul>
   <div class="actions"><a class="go" href="${github}/blob/main/CONTRIBUTING.md">Guide for contributors</a><a class="go" href="${github}/issues/new">Open an issue</a></div>
 </section>
 
