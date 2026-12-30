@@ -38,7 +38,8 @@ const ESCAPES: Record<string, string> = {
   apos: "'",
 }
 // A name, the end of an element, or a time such as <00:01.500>, as in subtitles. Or an escape.
-const MARKUP = /<(?:[/a-zA-Z][^>]*|\d+:[\d:.]+)>|&(amp|lt|gt|nbsp|lrm|rlm|quot|apos);/g
+// A tag ends before the next one, or a file of open tags would take seconds.
+const MARKUP = /<(?:[/a-zA-Z][^<>]*|\d+:[\d:.]+)>|&(amp|lt|gt|nbsp|lrm|rlm|quot|apos);/g
 
 /** Read chapters. Their names have no tags, and `&amp;` is an ampersand. */
 export function readChapters(file: string) {

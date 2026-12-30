@@ -212,6 +212,11 @@ test('chapter names lose their tags and escapes, and addresses of pictures keep 
     '<i>',
     'Now',
   ])
+  // A broken file must not hold up the page.
+  const broken = '<c'.repeat(40_000)
+  const began = performance.now()
+  assert.deepEqual(names(broken), [broken])
+  assert.ok(performance.now() - began < 1000)
   const address = 'sheet.jpg?a=1&lt;=2&amp;b=<i>#xywh=0,0,160,90'
   assert.equal(readCues(file(address))[0].text, address)
 })
