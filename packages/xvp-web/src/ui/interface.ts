@@ -727,7 +727,7 @@ export class Interface {
   /** The focus moves on from a button that goes away. The menu does that for its own rows. */
   private keepFocus(from: Element) {
     const { stage, menu, play } = this.view
-    if (menu.contains(from) || (from.checkVisibility() && !from.matches(':disabled'))) return
+    if (menu.contains(from) || (from.getClientRects().length && !from.matches(':disabled'))) return
     const root = stage.getRootNode() as ShadowRoot
     // The page can have moved it meanwhile.
     if (root.activeElement !== from && document.activeElement !== document.body) return

@@ -778,7 +778,12 @@ async function pressAway(page, id) {
 }
 
 test('the focus moves on from a button that goes away', async ({ page }) => {
-  await place(page, `<input /><xvp-player autoplay src="${host.url}/a.mp4"></xvp-player>`)
+  await place(
+    page,
+    `<input /><xvp-player autoplay src="${host.url}/a.mp4"></xvp-player>`,
+    // Safari 17.0 does not have it.
+    () => delete Element.prototype.checkVisibility,
+  )
   await pressAway(page, '#unmute')
   await ask(page, ({ player }) =>
     player.navigation.setMarkers([{ kind: 'intro', start: 0, end: 30 }]),
