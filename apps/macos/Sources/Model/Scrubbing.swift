@@ -88,10 +88,9 @@ struct TimelineDrag {
   mutating func move(to point: CGPoint, width: CGFloat) -> CGFloat {
     let distance = max(0, abs(point.y - TimelineBar.height / 2) - 16)
     let scale = 1 + pow(distance / 48, 2)
-    let next = last.map { position + (point.x - $0.x) / scale } ?? point.x
+    position = last.map { position + (point.x - $0.x) / scale } ?? point.x
     last = point
-    position = min(max(0, next), width)
-    return position
+    return min(max(0, position), width)
   }
 }
 

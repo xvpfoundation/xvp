@@ -86,6 +86,15 @@ struct PlaybackControlsTests {
     #expect(drag.move(to: CGPoint(x: 80, y: 9), width: 100) == fine + 10)
   }
 
+  @Test func aDragPastEitherEndComesBackWithThePointer() {
+    var drag = TimelineDrag()
+    #expect(drag.move(to: CGPoint(x: 50, y: 9), width: 100) == 50)
+    #expect(drag.move(to: CGPoint(x: 160, y: 9), width: 100) == 100)
+    #expect(drag.move(to: CGPoint(x: 80, y: 9), width: 100) == 80)
+    #expect(drag.move(to: CGPoint(x: -40, y: 9), width: 100) == 0)
+    #expect(drag.move(to: CGPoint(x: 20, y: 9), width: 100) == 20)
+  }
+
   @Test func aLoopCannotCrossItselfOrLeaveTheFilm() {
     let range = 0.0...60
     let loop = 10.0...15

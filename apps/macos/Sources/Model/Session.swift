@@ -81,6 +81,7 @@ import XVP
   var skipNextAdvance = false
   private(set) var sleep: Sleep?
   @ObservationIgnored private var sleepTask: Task<Void, Never>?
+  @ObservationIgnored private var hasEnded = false
   var skipInitialResume = false
   var panel: Panel?
   var wantsLineSearch = false
@@ -189,13 +190,19 @@ import XVP
     } _: { session, _ in
       session.restoreDelay(secondary: true)
     }
+    var wasSeeking = false
     follow(self) {
-      if case .chapter(let end) = $0.sleep {
-        return $0.player.clock.time >= end && !$0.scrubbing.isActive
+      $0.chapterTimer
+    } _: { session, timer in
+      if timer == .reached {
+        if wasSeeking {
+          let chapter = session.player.info.chapter(at: session.player.clock.time)
+          session.setSleep(chapter.map { .chapter($0.end) } ?? .item)
+        } else {
+          session.pauseForSleep()
+        }
       }
-      return false
-    } _: { session, reached in
-      if reached { session.pauseForSleep() }
+      wasSeeking = timer == .seeking
     }
     watch = Task { [weak self] in
       var seconds = 0
@@ -510,10 +517,13 @@ import XVP
     if !chrome.leavesByItself, !isStepping { chrome.show() }
     switch status {
     case .playing, .paused, .buffering:
+      if hasEnded { skipNextAdvance = false }
+      hasEnded = false
       guard let id = queue.currentItem?.id, begun != id else { return }
       begun = id
       Task { await itemBegan(id) }
     case .ended:
+      hasEnded = true
       if sleep?.stopsThisItem == true {
         skipNextAdvance = true
         setSleep(nil)
@@ -727,6 +737,19 @@ extension Session {
       try? await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow)))
       if !Task.isCancelled { self?.pauseForSleep() }
     }
+  }
+
+  private enum ChapterTimer { case off, seeking, waiting, reached }
+
+  private var chapterTimer: ChapterTimer {
+    guard case .chapter(let end) = sleep else { return .off }
+    if scrubbing.isActive || player.seekTarget != nil { return .seeking }
+    guard player.clock.time >= end else { return .waiting }
+    // Clearing the timer as the last frame arrives can start the next item.
+    if let duration = player.duration, duration - end < 1, (chapters.last?.start ?? 0) < end {
+      return .waiting
+    }
+    return .reached
   }
 
   private func pauseForSleep() {

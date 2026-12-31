@@ -98,4 +98,85 @@ struct SessionTests {
     #expect(history.entries.map(\.url) == films.reversed())
     #expect(session.queue.currentIndex == 1 && session.player.status == .playing)
   }
+
+  private func play(_ files: [String], _ work: (Session) async throws -> Void) async throws {
+    let root = URL(filePath: #filePath).appending(path: "../../../../..").standardizedFileURL
+    let name = "session-\(UUID())"
+    let store = try #require(UserDefaults(suiteName: name))
+    defer { store.removePersistentDomain(forName: name) }
+    let session = Session(preferences: Preferences(store: store), isPrivate: true)
+    defer { session.close() }
+    session.player.isMuted = true
+    session.open(files.map { root.appending(path: $0) })
+    try await until("plays") { session.isPlaying && session.player.currentTime > 0.05 }
+    try #require(session.queue.items.count == files.count && session.queue.currentIndex == 0)
+    try await work(session)
+  }
+
+  @Test func aSkipKeepsTheWayBackFromAJump() async throws {
+    try await play(["samples/night-signal.mp4"]) { session in
+      session.player.pause()
+      session.seek(to: 40, quietly: true)
+      session.seek(to: 5, quietly: true)
+      for forward in [true, true, false] { session.skip(forward: forward, by: 5, quietly: true) }
+      #expect(session.player.currentTime == 10)
+      session.goBack()
+      #expect(session.player.currentTime == 40 && !session.canGoBack)
+    }
+  }
+
+  @Test func replayingAfterSleepRestoresAutomaticAdvance() async throws {
+    try await play(["testdata/Clip.mp4", "samples/night-signal.mp4"]) { session in
+      session.setSleep(.item)
+      session.seek(to: 3.5, quietly: true)
+      try await until("ends") { session.player.status == .ended && session.sleep == nil }
+      #expect(session.sleep == nil && session.queue.currentIndex == 0)
+      session.togglePlayback()
+      try await until("starts over") { session.player.status == .playing }
+      session.seek(to: 3.5, quietly: true)
+      try await until("goes on") { session.queue.currentIndex == 1 }
+    }
+  }
+
+  @Test func lastChapterTimerStopsBeforeTheNextItem() async throws {
+    try await play(["testdata/Clip.mp4", "samples/night-signal.mp4"]) { session in
+      let end = try #require(session.player.duration) - 0.05
+      for _ in 0..<6 {
+        session.seek(to: end - 0.4, quietly: true)
+        session.setSleep(.chapter(end))
+        try await until("stops") { session.sleep == nil }
+        try await Task.sleep(for: .milliseconds(300))
+        try #require(session.queue.currentIndex == 0 && !session.isPlaying)
+        session.togglePlayback()
+        try await until("starts over") { session.player.status == .playing }
+      }
+    }
+  }
+
+  @Test func seekingPastTheTimerMovesItToTheNewChapterEnd() async throws {
+    try await play(["samples/night-signal.mp4"]) { session in
+      let chapters = session.chapters
+      try #require(chapters.count == 5)
+      session.setSleep(.chapter(chapters[0].end))
+      session.goToChapter(forward: true)
+      try await until("arrives") { session.player.clock.time > chapters[1].start + 0.2 }
+      #expect(session.isPlaying && session.sleep == .chapter(chapters[1].end))
+      session.seek(to: 3, quietly: true)
+      try await until("goes back") { session.player.clock.time < 4 }
+      #expect(session.sleep == .chapter(chapters[1].end))
+      session.scrubbing.move(to: chapters[2].start + 1)
+      session.scrubbing.end()
+      try await until("plays again") { session.player.clock.time > chapters[2].start + 1.2 }
+      #expect(session.isPlaying && session.sleep == .chapter(chapters[2].end))
+      session.seek(to: chapters[2].end - 0.4, quietly: true)
+      try await until("stops") { session.sleep == nil }
+      #expect(!session.isPlaying && abs(session.player.currentTime - chapters[2].end) < 0.5)
+    }
+  }
+}
+
+func until(_ what: Comment, _ isTrue: () -> Bool) async throws {
+  let deadline = ContinuousClock.now + .seconds(8)
+  while !isTrue(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+  try #require(isTrue(), what)
 }

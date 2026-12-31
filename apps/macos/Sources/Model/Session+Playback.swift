@@ -17,7 +17,7 @@ extension Session {
     if seconds == preferences.skip {
       if forward { forwardSkips &+= 1 } else { backwardSkips &+= 1 }
     }
-    scrubbing.previous = player.currentTime
+    if !canGoBack { scrubbing.previous = player.currentTime }
     player.skip(by: Double(forward ? seconds : -seconds))
     resumedAt = nil
     if !quietly { showPosition(forward ? "goforward.\(seconds)" : "gobackward.\(seconds)") }
