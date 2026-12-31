@@ -5,6 +5,7 @@ use super::last::Last;
 use super::seek::Point;
 use super::walk::Walk;
 use super::{Clock, Flac, MARK, comments};
+use crate::file::chapters::Chapters;
 use crate::file::id3::{self, Id3};
 use crate::file::labels::Labels;
 use crate::file::movie::word;
@@ -68,6 +69,7 @@ pub struct Opening {
     track: Track,
     index: Vec<Point>,
     tags: Tags,
+    chapters: Chapters,
     /// Tags of the kind that does not belong into such a file, and all pictures.
     labels: Labels,
     /// What the first frame says.
@@ -96,6 +98,7 @@ impl Opening {
             track: Track::new(Kind::Audio, 1),
             index: Vec::new(),
             tags: Tags::default(),
+            chapters: Chapters::default(),
             labels: Labels::default(),
             clock: None,
             end: Point { at: size, time: 0 },
@@ -231,6 +234,7 @@ impl Opening {
             (4, _) => {
                 let data = body(MAX_COMMENTS)?;
                 comments::read(data, &mut self.tags);
+                comments::chapters(data, &mut self.chapters);
                 if let Some(speakers) = comments::speakers(data) {
                     wave::place(&mut self.track, speakers);
                 }
@@ -278,6 +282,11 @@ impl Opening {
             about.tags.push(Some(field), text.as_bytes());
         }
         about.origin = start.time as f64 / f64::from(info.rate);
+        let chapters = std::mem::take(&mut self.chapters).in_order(about.origin + duration);
+        // Those of a foreign tag only count if the file has none of its own.
+        if !chapters.is_empty() {
+            about.chapters = chapters;
+        }
         about.tracks.push(self.track.clone());
         let samples = u128::from(self.end.time - start.time).max(info.most.into());
         let bytes = self.end.at.saturating_sub(start.at);

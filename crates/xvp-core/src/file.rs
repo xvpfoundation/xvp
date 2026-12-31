@@ -23,6 +23,7 @@
 //! the only one leaves them out, without the feature `files`.
 
 pub mod avi;
+mod chapters;
 #[cfg(test)]
 mod damage;
 mod flac;
