@@ -17,6 +17,9 @@
   --quiet: #b9b8c4;
   --ease: cubic-bezier(0.2, 0, 0, 1);
 }
+:host(:fullscreen) {
+  border-radius: 0;
+}
 :host([hidden]),
 [hidden] {
   display: none !important;
@@ -298,10 +301,10 @@ svg[hidden] {
   font-weight: 600;
   pointer-events: none !important;
 }
-#stage.ipad:fullscreen #unmute {
+:host(:fullscreen) #stage.ipad #unmute {
   left: 72px;
 }
-#stage.ipad:fullscreen #top {
+:host(:fullscreen) #stage.ipad #top {
   /* Safari has its own button there. */
   padding-inline-start: 72px;
 }

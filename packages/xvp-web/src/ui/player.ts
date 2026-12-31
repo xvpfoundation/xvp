@@ -119,7 +119,8 @@ export type PlayerElementEventMap = Omit<HTMLElementEventMap, keyof Events> & {
 
 // A server can import this file. It has no elements.
 const Base = (globalThis.HTMLElement ?? class {}) as typeof HTMLElement
-let sheet: CSSStyleSheet | undefined
+/** All players of a page share one sheet. It works only in the document that made it. */
+const sheets = new WeakMap<Document, CSSStyleSheet>()
 
 /** Whether two descriptions of the markup name the same title. */
 const same = (a: PlayerItem, b?: PlayerItem) =>
@@ -334,10 +335,6 @@ export class XvpPlayerElement extends Base {
   /** The browser calls this when the element enters a page. It builds the interface. */
   connectedCallback(): void {
     if (this.#interface) return
-    if (!sheet) {
-      sheet = new CSSStyleSheet()
-      sheet.replaceSync(css)
-    }
     if (this.hasAttribute('muted')) this.#level.silence(true)
     this.#interface = new Interface(
       this,
@@ -345,7 +342,7 @@ export class XvpPlayerElement extends Base {
       this.#level,
       (name) => (this.#internals!.ariaLabel = name),
     )
-    this.shadowRoot!.adoptedStyleSheets = [sheet]
+    this.#dress()
     this.shadowRoot!.replaceChildren(this.#interface.view.stage)
     this.#interface.settings.setRepeat(this.hasAttribute('loop') ? 'all' : 'off')
     // The children of a page that still loads arrive later.
@@ -365,6 +362,23 @@ export class XvpPlayerElement extends Base {
       this.#interface.destroy()
       this.#interface = undefined
     })
+  }
+  /** The browser calls this when the element moves to another window or frame. */
+  adoptedCallback(): void {
+    this.#dress()
+    this.#interface?.enter()
+  }
+  #dress() {
+    const { ownerDocument } = this
+    const { defaultView } = ownerDocument
+    if (!defaultView) return
+    let sheet = sheets.get(ownerDocument)
+    if (!sheet) {
+      sheet = new defaultView.CSSStyleSheet()
+      sheet.replaceSync(css)
+      sheets.set(ownerDocument, sheet)
+    }
+    this.shadowRoot!.adoptedStyleSheets = [sheet]
   }
   /** A browser that moves elements without removing them has nothing to do. */
   connectedMoveCallback(): void {}

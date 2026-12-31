@@ -1,6 +1,6 @@
 # XVP with a framework
 
-`<xvp-player>` is an element like `<video>`. A framework that can draw HTML can draw it, and needs no wrapper. Import `xvp-web/player` once, in the code that a browser loads. A server can run the same import and does nothing with it. It sends the tag, and the browser turns that into a player.
+`<xvp-player>` is an element like `<video>`. A framework that can draw HTML can draw it, and needs no wrapper. Import `xvp-web/player` once, in the code that a browser loads. A server can run the same import and does nothing with it. It sends the tag, and the browser turns that into a player. Until then the tag has no height, so [keep room for it](xvp-player.md#keep-room-for-it).
 
 What the element takes and tells is in [its guide](xvp-player.md). Addresses, numbers and switches also work as attributes. Objects such as `options`, and functions such as `prepare`, are properties. A property that becomes `null` or `undefined` is as if it was never there.
 

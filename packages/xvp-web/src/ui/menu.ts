@@ -32,7 +32,6 @@ export class Menu {
   private opener: HTMLElement
   private typed = false
   private away = false
-  private readonly life = new AbortController()
 
   constructor(
     private readonly view: View,
@@ -41,7 +40,6 @@ export class Menu {
     private readonly changed: () => void,
   ) {
     const { menu, settings } = view
-    const { signal } = this.life
     this.opener = settings
     menu.append(this.panel)
     let first: HTMLElement | undefined
@@ -72,17 +70,22 @@ export class Menu {
       if (event.target === menu) this.close()
     })
     this.follow()
+  }
+
+  /** Follow the window that the menu is in. */
+  listen(page: Window, signal: AbortSignal) {
+    const { view } = this
     const press = (event: Event) => {
       const path = event.composedPath()
-      this.dismissed = this.open && !path.includes(menu)
+      this.dismissed = this.open && !path.includes(view.menu)
       this.away = !path.includes(view.stage)
     }
-    document.addEventListener('pointerdown', press, { capture: true, signal })
+    page.document.addEventListener('pointerdown', press, { capture: true, signal })
     const move = () => {
       if (this.open) this.place()
     }
-    addEventListener('resize', move, { signal })
-    addEventListener('scroll', move, { capture: true, passive: true, signal })
+    page.addEventListener('resize', move, { signal })
+    page.addEventListener('scroll', move, { capture: true, passive: true, signal })
   }
 
   get open() {
@@ -110,14 +113,14 @@ export class Menu {
   }
   destroy() {
     this.close()
-    this.life.abort()
   }
 
   /** The row with the focus is gone, and browsers do not agree where it goes from there. */
   private leave() {
     const { menu, stage, settings } = this.view
     const { activeElement } = menu.getRootNode() as ShadowRoot
-    const lost = document.activeElement === document.body || menu.contains(activeElement)
+    const { ownerDocument: page } = stage
+    const lost = page.activeElement === page.body || menu.contains(activeElement)
     if (lost && !this.away) (this.typed ? this.opener : stage).focus({ preventScroll: true })
     this.opener = settings
   }
@@ -125,7 +128,7 @@ export class Menu {
   /** Beside its button where there is room, else at the edge of the screen. */
   private place() {
     const { menu, settings, stage } = this.view
-    const { clientWidth: width, clientHeight: height } = document.documentElement
+    const { clientWidth: width, clientHeight: height } = stage.ownerDocument.documentElement
     const touch = stage.classList.contains('touch')
     const side = touch && height < 480 && width > height
     this.sheet = side || (touch && width < 620)

@@ -52,9 +52,11 @@ const BUSY =
 /** Whether the key belongs to an element that has the focus, or to one around it. */
 function taken(event: KeyboardEvent, key: string) {
   return event.composedPath().some((node) => {
-    if (!(node instanceof HTMLElement)) return false
-    if (node.isContentEditable || node.matches(BUSY)) return true
-    return key === ' ' && node.matches(PRESSED)
+    // Each window has an `HTMLElement` of its own, and the player can move between them.
+    const element = node as HTMLElement
+    if (element.nodeType !== Node.ELEMENT_NODE) return false
+    if (element.isContentEditable || element.matches(BUSY)) return true
+    return key === ' ' && element.matches(PRESSED)
   })
 }
 

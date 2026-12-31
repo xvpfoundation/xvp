@@ -1,15 +1,26 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { askGitHub, faces } from './contributors.mjs'
+import { askGitHub, faces, readContributors } from './contributors.mjs'
+
+/** GitHub with these contributors, and these authors of the latest commits. */
+const github = (contributors, authors) => async (address) =>
+  Response.json(
+    address.includes('/commits?') ? authors.map((author) => ({ author })) : contributors,
+  )
 
 test('contributors are the people that GitHub names, without bots', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () =>
-    Response.json([
-      { login: 'ada', id: 1, type: 'User' },
-      { login: 'robot[bot]', id: 2, type: 'Bot' },
-      { login: '"><script>', id: 3, type: 'User' },
-      { login: 'bo-b', id: 4, type: 'User' },
-    ]),
+  t.mock.method(
+    globalThis,
+    'fetch',
+    github(
+      [
+        { login: 'ada', id: 1, type: 'User' },
+        { login: 'robot[bot]', id: 2, type: 'Bot' },
+        { login: '"><script>', id: 3, type: 'User' },
+        { login: 'bo-b', id: 4, type: 'User' },
+      ],
+      [],
+    ),
   )
   const people = await askGitHub()
   assert.deepEqual(people, [
@@ -17,6 +28,17 @@ test('contributors are the people that GitHub names, without bots', async (t) =>
     { login: 'bo-b', id: 4 },
   ])
   assert.match(faces(people), /href="https:\/\/github\.com\/bo-b"><img src="\/people\/4"/)
+})
+
+test('the author of a new commit is there before GitHub counts it', async (t) => {
+  const ada = { login: 'ada', id: 1, type: 'User' }
+  const jay = { login: 'jay', id: 5, type: 'User' }
+  // GitHub names no author when it does not know the address of a commit.
+  t.mock.method(globalThis, 'fetch', github([ada], [jay, null, ada, jay]))
+  assert.deepEqual(await askGitHub(), [
+    { login: 'ada', id: 1 },
+    { login: 'jay', id: 5 },
+  ])
 })
 
 test('an answer that is not a list is an error', async (t) => {
@@ -27,6 +49,7 @@ test('an answer that is not a list is an error', async (t) => {
 test('a list that GitHub cuts into pages is read to its end', async (t) => {
   const next = 'https://api.github.com/repositories/1/contributors?per_page=100&page=2'
   t.mock.method(globalThis, 'fetch', async (address) => {
+    if (address.includes('/commits?')) return Response.json([])
     if (address === next) return Response.json([{ login: 'bo-b', id: 4, type: 'User' }])
     const link = `<${next}>; rel="next", <${next}>; rel="last"`
     return Response.json([{ login: 'ada', id: 1, type: 'User' }], { headers: { Link: link } })
@@ -37,28 +60,30 @@ test('a list that GitHub cuts into pages is read to its end', async (t) => {
   )
 })
 
-test('many visitors with an old list cost one question to GitHub', async (t) => {
-  const { default: worker } = await import('./worker.js')
-  let saved = Response.json({ people: [{ login: 'ada', id: 1 }], time: 0 })
-  globalThis.caches = {
-    default: {
-      match: async () => saved.clone(),
-      put: async (_, response) => (saved = response),
-    },
-  }
-  t.after(() => delete globalThis.caches)
-  const github = t.mock.method(globalThis, 'fetch', async () =>
-    Response.json([{ login: 'bo-b', id: 4, type: 'User' }]),
+test('a build that GitHub refuses keeps the people of the live site', async (t) => {
+  const people = [
+    { login: 'ada', id: 1 },
+    { login: 'bo-b', id: 4 },
+  ]
+  t.mock.method(console, 'warn', () => {})
+  t.mock.method(globalThis, 'fetch', async (address) =>
+    address.startsWith('https://api.github.com/')
+      ? new Response('busy', { status: 403 })
+      : new Response(`<a href="https://github.com/xvpfoundation">Us</a>${faces(people)}`),
   )
-  const later = []
-  const visit = () =>
-    worker.fetch(
-      new Request('https://example.com/people/9'),
-      {},
-      { waitUntil: (p) => later.push(p) },
+  assert.deepEqual(await readContributors(), people)
+})
+
+test('a build without any contributors stops', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const answers = [
+    [new Response('busy', { status: 503 }), /503/],
+    [new Response('<ul></ul>'), /No contributors/],
+  ]
+  for (const [live, reason] of answers) {
+    t.mock.method(globalThis, 'fetch', async (address) =>
+      address.startsWith('https://api.github.com/') ? new Response('', { status: 403 }) : live,
     )
-  await Promise.all(Array.from({ length: 20 }, visit))
-  await Promise.all(later)
-  assert.equal(github.mock.callCount(), 1)
-  assert.equal((await saved.clone().json()).people[0].login, 'bo-b')
+    await assert.rejects(readContributors(), reason)
+  }
 })

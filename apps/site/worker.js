@@ -1,7 +1,6 @@
-import builtContributors from './.cache/contributors.js'
+import contributors from './.cache/contributors.js'
 import filmSizes from './.cache/film-size.js'
 import errorPage from './.cache/server-error.js'
-import { askGitHub, faces } from './contributors.mjs'
 
 function serverError(request) {
   return new Response(request.method === 'HEAD' ? null : errorPage, {
@@ -17,40 +16,9 @@ function varied(response) {
   return new Response(response.body, { status: response.status, headers })
 }
 
-const kept = 'https://xvpfoundation.com/people/list'
-const fresh = 10 * 60 * 1000
-let asked = 0
-
-/** The contributors of today. GitHub is asked every ten minutes, and nobody waits for that. */
-async function contributors(env, ctx) {
-  const saved = (await (await caches.default.match(kept))?.json()) ?? {
-    people: builtContributors,
-    time: 0,
-  }
-  const ask = async () => {
-    const people = await askGitHub(env.GITHUB_TOKEN).catch((error) => {
-      console.warn('Contributors: ' + error.message)
-      return saved.people
-    })
-    await caches.default.put(
-      kept,
-      Response.json(
-        { people, time: Date.now() },
-        { headers: { 'Cache-Control': 'max-age=2592000' } },
-      ),
-    )
-  }
-  // Many visitors can find the same old list. Only the first of them asks.
-  if (Date.now() - Math.max(saved.time, asked) > fresh) {
-    asked = Date.now()
-    ctx.waitUntil(ask())
-  }
-  return saved.people
-}
-
 /** The picture of a contributor, and of nobody else on GitHub. */
-async function face(id, env, ctx) {
-  const known = (await contributors(env, ctx)).some((person) => String(person.id) === id)
+async function face(id) {
+  const known = contributors.some((person) => String(person.id) === id)
   if (!known) return new Response(null, { status: 404 })
   const picture = await fetch(`https://avatars.githubusercontent.com/u/${id}?v=4&s=160`, {
     cf: { cacheEverything: true, cacheTtl: 86400 },
@@ -79,19 +47,12 @@ function wantsMarkdown(accept) {
 }
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env) {
     const path = new URL(request.url).pathname
     const readable = request.method === 'GET' || request.method === 'HEAD'
     if (readable && (path === '/500' || path === '/500/')) return serverError(request)
-    if (readable && path.startsWith('/people/')) return face(path.slice(8), env, ctx)
+    if (readable && path.startsWith('/people/')) return face(path.slice(8))
     const pageRequest = readable && path.endsWith('/')
-    const withPeople = pageRequest && path === '/about/'
-    // The list changes while the file stays the same, so the file cannot answer "not modified".
-    if (withPeople) {
-      request = new Request(request)
-      request.headers.delete('If-None-Match')
-      request.headers.delete('If-Modified-Since')
-    }
     let response
     try {
       if (pageRequest && wantsMarkdown(request.headers.get('Accept') ?? '')) {
@@ -108,17 +69,6 @@ export default {
       return serverError(request)
     }
     if (pageRequest && response.status === 500) return serverError(request)
-    if (withPeople && response.ok) {
-      const page = varied(response)
-      page.headers.delete('ETag')
-      return new HTMLRewriter()
-        .on('[data-contributors]', {
-          async element(list) {
-            list.setInnerContent(faces(await contributors(env, ctx)), { html: true })
-          },
-        })
-        .transform(page)
-    }
     if (pageRequest) return varied(response)
 
     const range = request.headers.get('Range')

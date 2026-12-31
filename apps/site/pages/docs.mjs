@@ -104,7 +104,7 @@ const web = {
     },
     embed: {
       say: `<p>One element is the whole player. Its controls suit a mouse, a finger and the keyboard, and a screen reader names each of them.</p>
-        <p>It is 16:9 until your CSS gives it another shape. With a <code>poster</code>, the engine loads only when someone reaches for the player.</p>
+        <p>It is 16:9 until your CSS gives it another shape. Add <code>xvp-player { display: block; aspect-ratio: 16 / 9 }</code> to your CSS, so that nothing below it jumps when it appears. With a <code>poster</code>, the engine loads only when someone reaches for the player.</p>
         <p>The same element works in <a href="${github}/blob/main/packages/xvp-web/docs/frameworks.md">React, Vue, Svelte and Angular</a>.</p>`,
       show: code(
         'HTML',

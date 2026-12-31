@@ -12,7 +12,7 @@ const load = (name) => server.ssrLoadModule(`/packages/xvp-web/src/ui/${name}.ts
 const { bufferTrack } = await load('buffer')
 const { clock } = await load('clock')
 const { Edge } = await load('edge')
-const { readCues } = await load('cues')
+const { readChapters, readCues } = await load('cues')
 const { press } = await load('keys')
 const { Level } = await load('level')
 const { Pictures } = await load('pictures')
@@ -188,6 +188,37 @@ test('chapter files may have names, settings, comments and Windows line ends', (
     { start: 3600, end: 3601, text: 'One hour\nlater' },
   ])
   assert.deepEqual(readCues('not a file of cues'), [])
+})
+
+test('chapter names lose their tags and escapes, and addresses of pictures keep theirs', () => {
+  const file = (...lines) =>
+    'WEBVTT\n\n' + lines.map((line) => `00:00.000 --> 00:20.000\n${line}\n\n`).join('')
+  const names = (...lines) => readChapters(file(...lines)).map(({ title }) => title)
+  assert.deepEqual(names('Tom &amp; Jerry', '<c.loud>The <i>Sea</i></c>'), [
+    'Tom & Jerry',
+    'The Sea',
+  ])
+  assert.deepEqual(names('&lt;3&gt;', 'a&nbsp;b', '&lrm;a&rlm;', '&quot;It&apos;s&quot;'), [
+    '<3>',
+    'a\u00a0b',
+    '\u200ea\u200f',
+    `"It's"`,
+  ])
+  const plain = ['AT&T', '1 < 2', '1 < 2 > 0', '<3', '&copy']
+  assert.deepEqual(names(...plain), plain)
+  // Nothing is read twice, and a name can be empty without its tags.
+  assert.deepEqual(names('&amp;lt;', '&lt;i&gt;', '<00:01.000>Now', '<i></i>'), [
+    '&lt;',
+    '<i>',
+    'Now',
+  ])
+  // A broken file must not hold up the page.
+  const broken = '<c'.repeat(40_000)
+  const began = performance.now()
+  assert.deepEqual(names(broken), [broken])
+  assert.ok(performance.now() - began < 1000)
+  const address = 'sheet.jpg?a=1&lt;=2&amp;b=<i>#xywh=0,0,160,90'
+  assert.equal(readCues(file(address))[0].text, address)
 })
 
 test('the size follows the player, and what the browser knows of the connection', () => {

@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { buildMedia, writeFilmSizes, writePreviews } from './media.mjs'
 import { restorePublishedMedia } from './published-media.mjs'
-import { askGitHub } from './contributors.mjs'
+import { readContributors } from './contributors.mjs'
 import { readNetwork } from './network.mjs'
 import { platforms } from './platforms.mjs'
 import { errors, pages } from './pages.mjs'
@@ -120,11 +120,8 @@ const profiles = [
   'https://instagram.com/xvpfoundation',
 ]
 
-// The Worker has this list too, for when GitHub does not answer it.
-const contributors = await askGitHub(process.env.GITHUB_TOKEN).catch((error) => {
-  console.warn(`No contributors in this build: ${error.message}. The Worker asks again.`)
-  return []
-})
+// The Worker has this list too, to serve the picture of a contributor and of nobody else.
+const contributors = await readContributors(process.env.GITHUB_TOKEN)
 writeFileSync('.cache/contributors.js', `export default ${JSON.stringify(contributors)}\n`)
 
 // What a page can use when its body is a function: things that exist only now.

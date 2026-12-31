@@ -51,6 +51,7 @@ export class Fullscreen {
   private readonly life = new AbortController()
 
   constructor(
+    private readonly element: HTMLElement,
     private readonly stage: HTMLElement,
     private readonly options: {
       /** Whether the picture is wider than it is high. */
@@ -62,7 +63,8 @@ export class Fullscreen {
     },
   ) {
     const { signal } = this.life
-    stage.addEventListener(
+    // The page can fill the screen with the whole element. The event of the stage arrives there too.
+    element.addEventListener(
       'fullscreenchange',
       () => {
         if (!this.on) this.turned = false
@@ -81,8 +83,11 @@ export class Fullscreen {
   get filled() {
     return Boolean(this.sheet)
   }
+  private get large() {
+    return this.stage.matches(':fullscreen') || this.element.matches(':fullscreen')
+  }
   get on() {
-    return this.filled || this.stage.matches(':fullscreen')
+    return this.filled || this.large
   }
 
   toggle() {
@@ -91,7 +96,7 @@ export class Fullscreen {
   async leave() {
     this.turned = false
     if (this.sheet) await this.shrink()
-    else if (this.stage.matches(':fullscreen')) await document.exitFullscreen().catch(() => {})
+    else if (this.large) await this.element.ownerDocument.exitFullscreen().catch(() => {})
   }
   private async enter() {
     if (this.fills) return this.fill()

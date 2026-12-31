@@ -1,6 +1,6 @@
 import type { Playback, PlayerEvents, XvpPlayer } from '../sdk'
 import { clock } from './clock'
-import { readCues } from './cues'
+import { readChapters } from './cues'
 import { address, face, h, hide, icon, write } from './dom'
 import { Engine } from './engine'
 import { Fullscreen } from './fullscreen'
@@ -63,6 +63,7 @@ export class Interface {
   private readonly commands: Commands
   private readonly touch = matchMedia(TOUCH)
   private readonly life = new AbortController()
+  private window = new AbortController()
 
   private words = new Words('en')
   private keys = 'inside'
@@ -142,7 +143,7 @@ export class Interface {
       changed: refresh,
     })
     this.menu = new Menu(view, words, () => this.settings.root(), refresh)
-    this.full = new Fullscreen(view.stage, {
+    this.full = new Fullscreen(element, view.stage, {
       wide: () => {
         const { width = 0, height = 0 } = media.now ?? {}
         // Most pictures are, so do not wait for the first.
@@ -164,6 +165,7 @@ export class Interface {
     this.commands = this.command()
     new Surface(view.surface, view.stage, this.gestures())
     this.listen()
+    this.arrive()
     this.watch()
     this.restore()
     this.configure()
@@ -292,9 +294,9 @@ export class Interface {
     if (!address(chapters)) return
     try {
       const answer = await fetch(chapters, { signal: this.life.signal })
-      const cues = answer.ok ? readCues(await answer.text()) : []
-      if (turn !== this.media.turn || item !== this.media.item || !cues.length) return
-      this.chapters = cues.map(({ start, text }) => ({ start, title: text }))
+      const named = answer.ok ? readChapters(await answer.text()) : []
+      if (turn !== this.media.turn || item !== this.media.item || !named.length) return
+      this.chapters = named
       this.mark()
       this.refresh()
     } catch {
@@ -377,9 +379,24 @@ export class Interface {
     for (const type of ['pointerenter', 'touchstart', 'focusin'])
       element.addEventListener(type, reach, { signal, passive: true })
 
-    const key = (event: KeyboardEvent) => this.key(event)
-    element.addEventListener('keydown', key, { signal })
-    addEventListener('keydown', key, { signal })
+    element.addEventListener('keydown', (event) => this.key(event), { signal })
+  }
+
+  /** The page has moved the player to another window, which may not show now. */
+  enter() {
+    this.arrive()
+    this.hidden()
+  }
+  /** Listen to the window that the player is in. */
+  private arrive() {
+    const { ownerDocument } = this.element
+    const { defaultView } = ownerDocument
+    if (!defaultView) return
+    this.window.abort()
+    const { signal } = (this.window = new AbortController())
+    defaultView.addEventListener('keydown', (event) => this.key(event), { signal })
+    ownerDocument.addEventListener('visibilitychange', () => this.hidden(), { signal })
+    this.menu.listen(defaultView, signal)
   }
 
   /** Follow the size of the player, its place on the page, and the page itself. */
@@ -419,7 +436,6 @@ export class Interface {
     // Safari puts a button of its own over an iPad's fullscreen.
     const { vendor, maxTouchPoints } = navigator
     view.stage.classList.toggle('ipad', vendor.startsWith('Apple') && maxTouchPoints > 1)
-    document.addEventListener('visibilitychange', () => this.hidden(), { signal })
     // The browser can keep the page, and show it again much later.
     addEventListener('pagehide', () => this.media.pause(), { signal })
   }
@@ -448,7 +464,7 @@ export class Interface {
    * nobody misses a silent one. */
   private hidden() {
     const { media, level, touch } = this
-    if (!document.hidden) {
+    if (!this.element.ownerDocument.hidden) {
       if (this.waiting) media.play()
       this.waiting = false
       return
@@ -463,7 +479,7 @@ export class Interface {
     const { view, element, keys } = this
     const inside = event.composedPath().includes(element)
     // The listener of the window hears every key a second time.
-    if (inside === (event.currentTarget === window)) return
+    if (inside !== (event.currentTarget === element)) return
     if (keys === 'none' || (!inside && keys !== 'page') || this.bare) return
     if (view.shortcuts.open || this.media.stage === 'empty') return
     if (!inside && (event.target as Element).closest?.('dialog, [role="dialog"]')) return
@@ -706,6 +722,8 @@ export class Interface {
       this.known = media.asked
       this.begin()
     }
+    // A browser can drop the focus as soon as it measures something below.
+    const { activeElement } = this.view.stage.getRootNode() as ShadowRoot
     const now = performance.now()
     if (now >= this.due) {
       this.due = now + 250
@@ -718,8 +736,24 @@ export class Interface {
       }, this.due - now)
     }
     this.renderState()
+    if (activeElement) this.keepFocus(activeElement)
     this.follow(now)
     this.announce()
+  }
+  /** The focus moves on from a button that goes away. The menu does that for its own rows. */
+  private keepFocus(from: Element) {
+    const { stage, menu, play } = this.view
+    if (menu.contains(from) || (from.getClientRects().length && !from.matches(':disabled'))) return
+    const root = stage.getRootNode() as ShadowRoot
+    // The page can have moved it meanwhile.
+    if (
+      root.activeElement !== from &&
+      stage.ownerDocument.activeElement !== stage.ownerDocument.body
+    )
+      return
+    play.focus({ preventScroll: true })
+    // The controls can be away, too.
+    if (root.activeElement !== play) stage.focus({ preventScroll: true })
   }
   /** Move what follows each picture, while the controls show. */
   private readonly follow = (now: number) => {
@@ -874,7 +908,6 @@ export class Interface {
     // The large button waits for the first press, and for the one after the end.
     const resting = !wanted && !floating && !audioOnly && stage !== 'empty' && stage !== 'failed'
     const action = wanted ? 'pause' : ended ? 'replay' : 'play'
-    const { activeElement } = view.stage.getRootNode() as ShadowRoot
     hide(view.start, !resting || (started && (this.thumb || !ended)))
     face(
       view.start,
@@ -883,10 +916,6 @@ export class Interface {
     )
     face(view.play, action, transport[action])
     view.play.disabled = stage === 'empty'
-    // The focus moves on from a button that goes away.
-    const pressed = activeElement === view.start && view.start.hidden
-    const retried = activeElement === view.retry && !media.failure
-    if (pressed || retried) view.play.focus({ preventScroll: true })
 
     hide(view.previous, count < 2)
     hide(view.next, count < 2)
@@ -980,6 +1009,7 @@ export class Interface {
     this.menu.destroy()
     this.full.close()
     this.life.abort()
+    this.window.abort()
     this.song.close()
     this.subtitles.offer([])
     this.engine.close()

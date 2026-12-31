@@ -53,7 +53,7 @@ For production pushes, connect the existing `xvp-foundation` Worker to `xvpfound
 
 Workers Builds compiles the player from the same commit, as it does for [xvp.app](../xvp-app/README.md#deployment), so the homepage always runs what is on `main`. It downloads the decoders with [`fetch-codecs.sh`](../../script/fetch-codecs.sh) and takes the encoded videos from xvpfoundation.com. Every video must match its SHA-256 digest in `published-media.json`. If a file is missing or different, the build stops and the website stays as it is.
 
-The production watch paths must cover `apps/site/*`, `skills/*`, `packages/xvp-web/*`, `crates/xvp-core/*`, `crates/xvp-sound/*`, `crates/xvp-picture/*`, `crates/xvp-web*`, `codecs/*`, `Cargo.lock`, `package-lock.json`, `lab/compare/*`, `brand/*`, the Apple icon catalogs, the macOS icon, Android resources and the web touch icon.
+The production watch paths must cover `*`, because any merge can bring a new contributor.
 
 A new decoder or movie needs one full local build and the CLI deployment below. Then update the digests in `codecs/published.txt`, or those of the four MP4s and `seek.jpg` in `published-media.json`. The player and article share the first frame from the 1080p encode. After changing the movie, refresh the checked-in still for both build modes with `ffmpeg -i dist/night-signal-1080.mp4 -frames:v 1 -q:v 2 -y src/night-signal-start.jpg`, then build again.
 
@@ -113,7 +113,7 @@ The site treats every platform as equal. A page that shows evidence for only som
 
 ### Contributors
 
-`contributors.mjs` asks GitHub who has a commit on `main`. The build puts the list on the Foundation page, and the Worker replaces it with the list of today, so a merge needs no deploy. The Worker asks at most every ten minutes in each data center, and keeps the last list when GitHub does not answer. GitHub answers 60 times an hour for each address without a token. A secret `GITHUB_TOKEN` raises that.
+`contributors.mjs` asks GitHub who has a commit on `main`, and the build puts the list on the Foundation page. A merge that deploys the site brings it up to date. When GitHub does not answer, the build takes the people from the live site. If that fails too, the build stops and the website stays as it is. GitHub answers 60 times an hour for each address without a token. `GITHUB_TOKEN` in the environment of the build raises that.
 
 The home and Foundation pages share the sponsors in `data/people.mjs`.
 

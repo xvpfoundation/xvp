@@ -73,7 +73,7 @@ Small parts, `styles/components.css`: `button` (`quiet`, `small`), `go`, `action
 | A picture beside words           | `duo`           | `.duo > screen() + div > h2 + p.lead + .actions`                                                                              |
 | Links with a detail              | `rows`          | `ul.rows > li > a > strong + span`                                                                                            |
 | A name and its explanation       | `rows pairs`    | `ol.rows.pairs > li > h3 + p`                                                                                                 |
-| Contributors                     | `people`        | `ul.people[data-contributors]` with `faces()` in it. The Worker updates it                                                    |
+| Contributors                     | `people`        | `ul.people` with `faces()` in it. Each build asks GitHub for them                                                             |
 | Requirements, versions, machines | `facts`         | `dl.facts > div > dt + dd`                                                                                                    |
 | Big numbers                      | `stats`         | `dl.stats > div > dt + dd`                                                                                                    |
 | A result with its chart          | `result`        | `.results > figure.result > (figcaption > span + strong + span) + bars()`                                                     |
