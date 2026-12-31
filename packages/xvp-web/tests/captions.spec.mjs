@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, loadSubtitles, seek, test, toggle } from './browser.mjs'
 
 import { styledFixture } from './test-ass.mjs'
@@ -338,6 +339,20 @@ test('TTML frame and tick offsets follow motion, clearing and paused seeks', asy
   await expect(overlay).toBeEmpty()
   await seek(page, 1.5)
   await expect(cues).toHaveText(['Second'])
+})
+
+test('TTML keeps the authored ruby brackets across seeks', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('#stats').click()
+  await expect(page.locator('#state')).toHaveText('paused')
+  expect(await loadSubtitles(page, await readFile('testdata/Readings.ttml', 'utf8'))).toBe('')
+  const overlay = page.locator('[data-xvp-captions]')
+  await expect(overlay).toHaveText('🌅日【ひ】月(つき)')
+  await seek(page, 2.5)
+  await expect(overlay).toBeEmpty()
+  await seek(page, 1)
+  await expect(overlay.locator('b')).toHaveText('ひ')
+  await expect(overlay).toHaveText('🌅日【ひ】月(つき)')
 })
 
 test('TTML named styles survive a rejected cycle and stop on replacement', async ({ page }) => {

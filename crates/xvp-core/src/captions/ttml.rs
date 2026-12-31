@@ -50,6 +50,7 @@ struct Context {
     sequential: bool,
     fixed: bool,
     hidden: bool,
+    delimiter: bool,
     flags: u8,
     color: Option<u32>,
     reading: Option<roxmltree::NodeId>,
@@ -182,30 +183,47 @@ fn render(parts: &[Part<'_>], clock: Clock, start: u128, end: u128) -> Cue {
     let mut units = 0;
     let mut space = false;
     let mut reading = None;
+    let mut opened = false;
     for part in parts {
         if part.timing.start > start || part.timing.end.is_some_and(|stop| stop <= start) {
             continue;
         }
-        if reading != part.timing.reading && reading.is_some() {
-            text.push(')');
-            units += 1;
+        // Indentation between ruby spans must not separate a delimiter from its reading.
+        if (opened || reading.is_some()) && part.text.is_some_and(|s| s.trim().is_empty()) {
+            space = true;
+            continue;
+        }
+        // TTML2 §10.2.35. Keep explicit fallback delimiters, including their styles.
+        let delimiter = part.timing.delimiter && part.text.is_some_and(|s| !s.trim().is_empty());
+        let closing = reading.is_some() && reading != part.timing.reading;
+        if closing {
+            if delimiter {
+                space = false;
+            } else {
+                text.push(')');
+                units += 1;
+            }
             reading = None;
         }
         let Some(value) = part.text else {
             text.push('\n');
             units += 1;
             space = false;
+            opened = false;
             continue;
         };
         if reading != part.timing.reading {
             if value.trim().is_empty() {
                 continue;
             }
-            text.push('(');
-            units += 1;
+            if !opened {
+                text.push('(');
+                units += 1;
+            }
             space = false;
             reading = part.timing.reading;
         }
+        opened = delimiter && !closing;
         let offset = text.len();
         let leading = space;
         for c in value.chars() {
@@ -498,6 +516,7 @@ fn document(input: &str, end: Option<u64>, images: &[&[u8]]) -> Option<Vec<Cue>>
         sequential: false,
         fixed: false,
         hidden: false,
+        delimiter: false,
         flags: 0,
         color: None,
         reading: None,
@@ -765,6 +784,26 @@ mod tests {
         let times: Vec<_> = cues.iter().map(|c| (&*c.text, c.start, c.end)).collect();
         assert_eq!(times, [("First", 0., 2.), ("Last", 2., 3.5)]);
         assert!(parse(&xml.replace("seq", "invalid")).is_none());
+    }
+
+    #[test]
+    fn ruby_uses_authored_delimiters_and_keeps_the_reading_style() {
+        let xml = include_str!("../../../../testdata/Readings.ttml");
+        let cues = parse(xml).unwrap();
+        assert_eq!(cues[0].text, "🌅日【ひ】月(つき)");
+        let run = cues[0].styles[0];
+        assert_eq!((run.start, run.end, run.flags), (4, 5, 1));
+    }
+
+    #[test]
+    fn ruby_only_uses_delimiters_while_they_are_visible() {
+        let xml = r#"<tt xmlns:s="http://www.w3.org/ns/ttml#styling">
+        <body><p dur="2s">漢字<span s:ruby="delimiter" begin="1s">(</span><span s:ruby="text">かんじ</span><span s:ruby="delimiter" begin="1s">)</span>です</p></body></tt>"#;
+        let cues = parse(xml).unwrap();
+        assert_eq!(cues.len(), 2);
+        for cue in cues {
+            assert_eq!(cue.text, "漢字(かんじ)です");
+        }
     }
 
     #[test]

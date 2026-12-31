@@ -4,6 +4,12 @@ import Testing
 @testable import XVP
 
 extension CodecTests {
+  @Test func rubyKeepsTheAuthorsBrackets() async throws {
+    let url = try #require(Bundle.module.url(forResource: "Readings", withExtension: "ttml"))
+    let cues = try await XVPCue.parse(Data(contentsOf: url))
+    #expect(cues.map(\.text) == ["🌅日【ひ】月(つき)"])
+  }
+
   @Test func aViewersColorTakesPrecedenceOverTheSpeakersColor() async throws {
     let source = Data("WEBVTT\n\n00:01.000 --> 00:02.000\n<c.yellow>🌅</c>Sea\n".utf8)
     let cues = try await XVPCue.parse(source)

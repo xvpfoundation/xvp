@@ -50,6 +50,7 @@ class SubtitleFilesTest {
         when (path) {
             "/good.srt" -> answer(words.encodeToByteArray())
             "/sign.ttml" -> answer(sign.encodeToByteArray())
+            "/Readings.ttml" -> answer(instrumentation.context.assets.open("Readings.ttml").use { it.readBytes() })
             "/captions.mp4" -> answer(withCaptions())
             "/long.mp4" -> answer(slowCaptions(16))
             "/silent.mp4" -> answer(slowCaptions(32))
@@ -85,6 +86,18 @@ class SubtitleFilesTest {
     private fun count(name: String): Int = requests[name]?.get() ?: 0
 
     private fun file(name: String) = SubtitleFile(server.at(name), label = name)
+
+    @Test
+    fun rubyKeepsTheAuthorsBrackets(): Unit = runBlocking {
+        val _ = stage.show(player)
+        player.open(Media("file:///android_asset/Clip.mp4", start = 1.seconds))
+        withTimeout(10.seconds) {
+            player.state.first { it.isReady }
+            player.addSubtitles(file("Readings.ttml"))
+            val cue = player.cues.first { it.isNotEmpty() }.single()
+            assertEquals("🌅日【ひ】月(つき)", cue.text)
+        }
+    }
 
     // A red pixel with a position, as the film sends it.
     private val sign =

@@ -13,11 +13,18 @@ const XML: &str = "http://www.w3.org/XML/1998/namespace";
 const MAX_STYLES: usize = 256;
 const MAX_REFERENCES: usize = 32;
 
+#[derive(Clone, Copy, PartialEq)]
+enum Ruby {
+    Text,
+    Delimiter,
+    Other,
+}
+
 #[derive(Clone, Copy, Default)]
 struct Properties {
     layout: Layout,
     color: Option<u32>,
-    reading: Option<bool>,
+    ruby: Option<Ruby>,
     hidden: Option<bool>,
     bold: Option<bool>,
     italic: Option<bool>,
@@ -28,7 +35,7 @@ impl Properties {
     fn merge(&mut self, other: Self) {
         self.layout.merge(other.layout);
         self.color = other.color.or(self.color);
-        self.reading = other.reading.or(self.reading);
+        self.ruby = other.ruby.or(self.ruby);
         self.hidden = other.hidden.or(self.hidden);
         self.bold = other.bold.or(self.bold);
         self.italic = other.italic.or(self.italic);
@@ -41,7 +48,13 @@ impl Properties {
                 ("color", value) => {
                     self.color = crate::captions::markup::color(value).or(self.color)
                 }
-                ("ruby", value) => self.reading = Some(value == "text"),
+                ("ruby", value) => {
+                    self.ruby = Some(match value {
+                        "text" => Ruby::Text,
+                        "delimiter" => Ruby::Delimiter,
+                        _ => Ruby::Other,
+                    })
+                }
                 ("display", "none") => self.hidden = Some(true),
                 ("display", "auto") => self.hidden = Some(false),
                 ("fontWeight", "bold") => self.bold = Some(true),
@@ -214,8 +227,9 @@ impl Styles {
         scope.flags = props.apply(scope.flags);
         scope.hidden |= props.hidden.unwrap_or(false);
         scope.color = props.color.or(scope.color);
-        if let Some(reading) = props.reading {
-            scope.reading = reading.then(|| node.id());
+        if let Some(ruby) = props.ruby {
+            scope.reading = (ruby == Ruby::Text).then(|| node.id());
+            scope.delimiter = ruby == Ruby::Delimiter;
         }
         scope.block.align = props.layout.align.or(scope.block.align);
         if let Some(name) = node.attribute("region") {
