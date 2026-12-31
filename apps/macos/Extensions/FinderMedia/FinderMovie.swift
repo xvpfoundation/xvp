@@ -19,6 +19,13 @@ import XVP
       var options = PlaybackOptions()
       options.route = .engine
       try await player.open(url, options: options)
+      // Rotated video can report its display size after open returns.
+      let deadline = ContinuousClock.now + .seconds(3)
+      while request == current, player.pictureSize == nil, !player.videoTracks.isEmpty,
+        ContinuousClock.now < deadline
+      {
+        try await Task.sleep(for: .milliseconds(10))
+      }
       try Task.checkCancellation()
       guard request == current else { throw CancellationError() }
       guard let size = player.pictureSize, size.width > 0, size.height > 0 else {

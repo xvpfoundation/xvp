@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import QuickLookThumbnailing
 import Testing
@@ -65,6 +66,48 @@ import XVP
       #expect(frame.width <= 128 && frame.height <= 72)
       #expect(abs(frame.width / frame.height - Double(image.width) / Double(image.height)) < 0.001)
     }
+  }
+
+  @Test func rotatedVideoOpensInConcurrentPreviews() async throws {
+    _ = NSApplication.shared
+    let film = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mkv")
+    defer { try? FileManager.default.removeItem(at: film) }
+    try await writeRotatedVideo(to: film)
+    let previews = (0..<4).map { _ in FinderMovie() }
+    defer { for preview in previews { preview.close() } }
+    let openings = previews.map { preview in Task { try await preview.open(film) } }
+    for (preview, opening) in zip(previews, openings) {
+      try await opening.value
+      #expect(preview.player.pictureSize == CGSize(width: 2160, height: 3840))
+    }
+  }
+
+  private func writeRotatedVideo(to file: URL) async throws {
+    let width = 3840
+    let height = 2160
+    let writer = try AVAssetWriter(url: file, fileType: .mp4)
+    let input = AVAssetWriterInput(
+      mediaType: .video,
+      outputSettings: [
+        AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
+      ])
+    input.transform = CGAffineTransform(rotationAngle: .pi / 2)
+    let pictures = AVAssetWriterInputPixelBufferAdaptor(
+      assetWriterInput: input, sourcePixelBufferAttributes: nil)
+    writer.add(input)
+    try #require(writer.startWriting())
+    writer.startSession(atSourceTime: .zero)
+    var buffer: CVPixelBuffer?
+    CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, nil, &buffer)
+    let picture = try #require(buffer)
+    CVPixelBufferLockBaseAddress(picture, [])
+    memset(CVPixelBufferGetBaseAddress(picture), 0, CVPixelBufferGetDataSize(picture))
+    CVPixelBufferUnlockBaseAddress(picture, [])
+    try #require(pictures.append(picture, withPresentationTime: .zero))
+    writer.endSession(atSourceTime: CMTime(value: 1, timescale: 1))
+    input.markAsFinished()
+    await writer.finishWriting()
+    try #require(writer.status == .completed)
   }
 
   @Test func movingThroughFilesStopsThePreviousPreview() async throws {
