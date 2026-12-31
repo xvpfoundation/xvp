@@ -10,6 +10,28 @@ extension CodecTests {
     #expect(cues.map(\.text) == ["🌅日【ひ】月(つき)"])
   }
 
+  @Test(arguments: [XVPPlayer.Decoding.native, .software])
+  func timedSubtitlesAcrossSeeks(_ path: XVPPlayer.Decoding) async throws {
+    let clip = try #require(Bundle.module.url(forResource: "Clip", withExtension: "mp4"))
+    let timed = try #require(Bundle.module.url(forResource: "Timed", withExtension: "ttml"))
+    let comments = try #require(Bundle.module.url(forResource: "Comments", withExtension: "vtt"))
+    let player = XVPPlayer()
+    player.isMuted = true
+    defer { player.close() }
+    try await player.open(clip, decoding: path)
+    try await player.setSubtitles(Data(contentsOf: timed))
+    #expect(player.caption == "Seen")
+    try await player.seek(to: 1.5)
+    try await wait(player) { player.activeCues.isEmpty }
+    try await player.seek(to: 2.5)
+    try await wait(player) { player.caption == "Seen" }
+    try await player.setSubtitles(Data(contentsOf: comments))
+    try await player.seek(to: 1.5)
+    try await wait(player) { player.caption == "Two" }
+    try await player.seek(to: 0.5)
+    try await wait(player) { player.caption == "One" }
+  }
+
   @Test func aViewersColorTakesPrecedenceOverTheSpeakersColor() async throws {
     let source = Data("WEBVTT\n\n00:01.000 --> 00:02.000\n<c.yellow>🌅</c>Sea\n".utf8)
     let cues = try await XVPCue.parse(source)

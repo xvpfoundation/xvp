@@ -355,6 +355,24 @@ test('TTML keeps the authored ruby brackets across seeks', async ({ page }) => {
   await expect(overlay).toHaveText('🌅日【ひ】月(つき)')
 })
 
+test('timed subtitles survive seeks and track replacement', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('#stats').click()
+  await expect(page.locator('#state')).toHaveText('paused')
+  const overlay = page.locator('[data-xvp-captions]')
+  expect(await loadSubtitles(page, await readFile('testdata/Timed.ttml', 'utf8'))).toBe('')
+  await expect(overlay).toHaveText('Seen')
+  await seek(page, 1.5)
+  await expect(overlay).toBeEmpty()
+  await seek(page, 2.5)
+  await expect(overlay).toHaveText('Seen')
+  expect(await loadSubtitles(page, await readFile('testdata/Comments.vtt', 'utf8'))).toBe('')
+  await seek(page, 1.5)
+  await expect(overlay).toHaveText('Two')
+  await seek(page, 0.5)
+  await expect(overlay).toHaveText('One')
+})
+
 test('TTML named styles survive a rejected cycle and stop on replacement', async ({ page }) => {
   await page.goto('/')
   await page.locator('#stats').click()

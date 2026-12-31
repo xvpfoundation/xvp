@@ -78,11 +78,11 @@ pub(super) struct Compositor {
     external: bool,
 }
 impl Compositor {
-    pub fn new(native: Ref, options: &Options) -> Result<Self> {
+    pub fn new(native: Ref, options: &Options, duration: f64) -> Result<Self> {
         Ok(Self {
             picture: options.picture,
             text: if options.document.is_some() || options.subtitle_track.is_some() {
-                ass::Renderer::new(native, options.document.as_deref())?
+                ass::Renderer::new(native, options.document.as_deref(), duration)?
             } else {
                 None
             },

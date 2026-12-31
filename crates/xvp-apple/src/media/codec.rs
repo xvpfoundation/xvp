@@ -719,7 +719,7 @@ impl Decoder {
             decoder.reader.fields = Some(fields);
         }
         if composite {
-            decoder.compositor = Some(Compositor::new(native.as_ptr(), options)?);
+            decoder.compositor = Some(Compositor::new(native.as_ptr(), options, duration)?);
         }
         if seekable && target > 0. {
             decoder.seek(target)?;

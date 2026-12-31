@@ -137,11 +137,16 @@ public struct XVPCue: Decodable, Sendable, Equatable {
   /// Parse SRT, WebVTT, ASS or media-time TTML as accessible plain text. Older files that
   /// are not in UTF-8 work as well.
   @concurrent public static func parse(_ data: Data) async throws -> [Self] {
+    try await parse(data, duration: nil)
+  }
+
+  @concurrent static func parse(_ data: Data, duration: TimeInterval?) async throws -> [Self] {
     try Task.checkCancellation()
     let data = data.inUTF8
     return try data.withUnsafeBytes { raw in
       let bytes = raw.bindMemory(to: UInt8.self).baseAddress
-      var cues = try decodePayload([Self].self, xvp_apple_v1_captions(bytes, UInt(raw.count)))
+      var cues = try decodePayload(
+        [Self].self, xvp_apple_v1_captions_for_media(bytes, UInt(raw.count), duration ?? 0))
       if cues.contains(where: \.animated),
         let pointer = xvp_apple_v1_events_open(bytes, UInt(raw.count))
       {

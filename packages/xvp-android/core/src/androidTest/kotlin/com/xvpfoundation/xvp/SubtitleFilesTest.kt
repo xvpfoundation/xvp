@@ -50,7 +50,8 @@ class SubtitleFilesTest {
         when (path) {
             "/good.srt" -> answer(words.encodeToByteArray())
             "/sign.ttml" -> answer(sign.encodeToByteArray())
-            "/Readings.ttml" -> answer(instrumentation.context.assets.open("Readings.ttml").use { it.readBytes() })
+            "/Readings.ttml", "/Timed.ttml", "/Comments.vtt" ->
+                answer(instrumentation.context.assets.open(path.drop(1)).use { it.readBytes() })
             "/captions.mp4" -> answer(withCaptions())
             "/long.mp4" -> answer(slowCaptions(16))
             "/silent.mp4" -> answer(slowCaptions(32))
@@ -97,6 +98,27 @@ class SubtitleFilesTest {
             val cue = player.cues.first { it.isNotEmpty() }.single()
             assertEquals("🌅日【ひ】月(つき)", cue.text)
         }
+    }
+
+    @Test
+    fun timedSubtitlesAcrossSeeks(): Unit = runBlocking {
+        val _ = stage.show(player)
+        player.open(Media("file:///android_asset/Clip.mp4", start = 0.5.seconds))
+        withTimeout(10.seconds) {
+            player.state.first { it.isReady }
+            player.addSubtitles(file("Timed.ttml"))
+            player.cues.first { it.singleOrNull()?.text == "Seen" }
+            player.seekTo(1.5.seconds)
+            player.cues.first { it.isEmpty() }
+            player.seekTo(2.5.seconds)
+            player.cues.first { it.singleOrNull()?.text == "Seen" }
+            player.addSubtitles(file("Comments.vtt"))
+            player.seekTo(1.5.seconds)
+            player.cues.first { it.singleOrNull()?.text == "Two" }
+            player.seekTo(0.5.seconds)
+            player.cues.first { it.singleOrNull()?.text == "One" }
+        }
+        assertNull(player.state.value.error)
     }
 
     // A red pixel with a position, as the film sends it.

@@ -1283,7 +1283,9 @@ public final class XVPPlayer {
       // Replacing or disabling an overlay can keep the same native item.
       // Discard both cues and parse errors from a superseded request.
       let result: Result<[XVPCue], Error>
-      do { result = .success(try await XVPCue.parse(data)) } catch { result = .failure(error) }
+      do { result = .success(try await XVPCue.parse(data, duration: duration)) } catch {
+        result = .failure(error)
+      }
       try Task.checkCancellation()
       guard id != nil, id == connection, request == subtitleID else { throw CancellationError() }
       external = CaptionTimeline(try result.get())
@@ -1309,7 +1311,9 @@ public final class XVPPlayer {
     if let data {
       guard let id = connection else { throw XVPError.invalidSource }
       let result: Result<[XVPCue], Error>
-      do { result = .success(try await XVPCue.parse(data)) } catch { result = .failure(error) }
+      do { result = .success(try await XVPCue.parse(data, duration: duration)) } catch {
+        result = .failure(error)
+      }
       try Task.checkCancellation()
       guard id == connection, request == secondaryRequest else { throw CancellationError() }
       secondaryTrack = CaptionTimeline(try result.get())

@@ -156,6 +156,7 @@ impl Scripts {
         id: u32,
         load: &Load<'_>,
         rate: Option<f64>,
+        end: Option<Time>,
         now: Duration,
     ) -> Result<(), (usize, Error)> {
         let is_it = |file: &File| matches!(file, File::Loading(own, ..) if *own == id);
@@ -195,7 +196,8 @@ impl Scripts {
                 let loaded = if is_disc(bytes.iter().copied()) {
                     Sup::parse(bytes).map(File::Disc)
                 } else {
-                    captions::parse_at(&text(bytes), rate).map(File::Here)
+                    captions::parse_for_media(&text(bytes), rate, end.map_or(0., Time::as_seconds))
+                        .map(File::Here)
                 };
                 if let Some(loaded) = loaded {
                     *file = loaded;
@@ -309,7 +311,7 @@ mod tests {
 
     fn load(scripts: &mut Scripts, id: u32, bytes: &[u8]) -> Result<(), (usize, Error)> {
         for load in [Load::Responded(200), Load::Received(bytes), Load::Finished] {
-            scripts.hear(id, &load, None, NOW)?;
+            scripts.hear(id, &load, None, None, NOW)?;
         }
         Ok(())
     }
@@ -373,11 +375,14 @@ Dialogue: 0,0:00:01.00,0:00:03.00,Main,,0,0,0,,{\move(20,50,180,50)\kf200}Hi";
                     first,
                     &Load::Received(std::slice::from_ref(byte)),
                     None,
+                    None,
                     NOW,
                 )
                 .unwrap();
         }
-        scripts.hear(first, &Load::Finished, None, NOW).unwrap();
+        scripts
+            .hear(first, &Load::Finished, None, None, NOW)
+            .unwrap();
         load(&mut scripts, second, TWO.as_bytes()).unwrap();
         assert!(scripts.show(ms(1499)).is_none());
         assert_eq!(scripts.next(ms(1499)), Some(ms(1500)));
@@ -430,12 +435,12 @@ Dialogue: 0,0:00:01.00,0:00:03.00,Main,,0,0,0,,{\move(20,50,180,50)\kf200}Hi";
         scripts.choose([Some(1), None], Time::ZERO);
         let (second, _) = scripts.load(NOW).unwrap();
         scripts
-            .hear(second, &Load::Received(text.as_bytes()), None, NOW)
+            .hear(second, &Load::Received(text.as_bytes()), None, None, NOW)
             .unwrap();
         let too_much = vec![b' '; MOST];
         assert!(
             scripts
-                .hear(second, &Load::Received(&too_much), None, NOW)
+                .hear(second, &Load::Received(&too_much), None, None, NOW)
                 .is_err()
         );
     }
@@ -455,12 +460,12 @@ Dialogue: 0,0:00:01.00,0:00:03.00,Main,,0,0,0,,{\move(20,50,180,50)\kf200}Hi";
         piece[..DISC.len()].copy_from_slice(DISC);
         for _ in 0..Sup::MAX_BYTES / MOST {
             scripts
-                .hear(again, &Load::Received(&piece), None, NOW)
+                .hear(again, &Load::Received(&piece), None, None, NOW)
                 .unwrap();
         }
         assert!(
             scripts
-                .hear(again, &Load::Received(&[0]), None, NOW)
+                .hear(again, &Load::Received(&[0]), None, None, NOW)
                 .is_err()
         );
         assert_eq!(texts(&mut scripts, 1000).unwrap()[1], ["One"]);
@@ -506,7 +511,7 @@ Dialogue: 0,0:00:01.00,0:00:03.00,Main,,0,0,0,,{\move(20,50,180,50)\kf200}Hi";
         let mut scripts = scripts();
         scripts.choose([Some(0), None], Time::ZERO);
         let (id, _) = scripts.load(NOW).unwrap();
-        let answer = scripts.hear(id, &Load::Responded(404), None, NOW);
+        let answer = scripts.hear(id, &Load::Responded(404), None, None, NOW);
         assert_eq!(answer, Err((0, Error::Http(404))));
         assert!(scripts.is_useless(0) && !scripts.is_useless(1));
         // Another delay is no reason.
@@ -517,7 +522,7 @@ Dialogue: 0,0:00:01.00,0:00:03.00,Main,,0,0,0,,{\move(20,50,180,50)\kf200}Hi";
         let (again, address) = scripts.load(NOW).unwrap();
         assert_eq!(address, "a");
         // The rest of the first download is still on its way, and says nothing about this one.
-        assert_eq!(scripts.hear(id, &Load::Finished, None, NOW), Ok(()));
+        assert_eq!(scripts.hear(id, &Load::Finished, None, None, NOW), Ok(()));
         assert!(!scripts.is_useless(0));
         assert_eq!(load(&mut scripts, again, TWO.as_bytes()), Ok(()));
         assert_eq!(texts(&mut scripts, 1500).unwrap()[0], ["One"]);
@@ -535,7 +540,7 @@ Dialogue: 0,0:00:01.00,0:00:03.00,Main,,0,0,0,,{\move(20,50,180,50)\kf200}Hi";
             (Load::Broke(Cause::Timeout), 8),
         ] {
             let (id, _) = scripts.load(now).unwrap();
-            assert_eq!(scripts.hear(id, &trouble, None, now), Ok(()));
+            assert_eq!(scripts.hear(id, &trouble, None, None, now), Ok(()));
             // The page that says so is no text to read.
             assert_eq!(load(&mut scripts, id, TWO.as_bytes()), Ok(()));
             let due = scripts.deadline().unwrap();
@@ -544,7 +549,7 @@ Dialogue: 0,0:00:01.00,0:00:03.00,Main,,0,0,0,,{\move(20,50,180,50)\kf200}Hi";
             now = due;
         }
         let (id, _) = scripts.load(now).unwrap();
-        let answer = scripts.hear(id, &Load::Responded(503), None, now);
+        let answer = scripts.hear(id, &Load::Responded(503), None, None, now);
         assert_eq!(answer, Err((0, Error::Http(503))));
         assert_eq!(scripts.load(now), None);
         assert_eq!(scripts.deadline(), None);
@@ -583,14 +588,17 @@ Dialogue: 0,0:00:01.00,0:00:03.00,Main,,0,0,0,,{\move(20,50,180,50)\kf200}Hi";
         for pause in [1, 2, 4, 8] {
             let (id, _) = scripts.load(now).unwrap();
             let lost = Load::Broke(Cause::Lost);
-            assert_eq!(scripts.hear(id, &lost, None, now), Ok(()));
+            assert_eq!(scripts.hear(id, &lost, None, None, now), Ok(()));
             assert_eq!(scripts.load(now), None);
             now += Duration::from_secs(pause);
             assert_eq!(scripts.deadline(), Some(now));
         }
         let (id, _) = scripts.load(now).unwrap();
         let lost = Load::Broke(Cause::Timeout);
-        assert_eq!(scripts.hear(id, &lost, None, now), Err((0, Error::Network)));
+        assert_eq!(
+            scripts.hear(id, &lost, None, None, now),
+            Err((0, Error::Network))
+        );
         assert_eq!(scripts.load(now), None);
         assert_eq!(scripts.deadline(), None);
     }
@@ -606,7 +614,7 @@ Dialogue: 0,0:00:01.00,0:00:03.00,Main,,0,0,0,,{\move(20,50,180,50)\kf200}Hi";
         assert_eq!(result, Err((0, nonsense)));
         assert_eq!(load(&mut scripts, first, b"no subtitles"), Ok(()));
         let gone = Load::Responded(404);
-        let result = scripts.hear(second, &gone, None, NOW);
+        let result = scripts.hear(second, &gone, None, None, NOW);
         assert_eq!(result, Err((1, Error::Http(404))));
         assert_eq!(scripts.load(NOW), None);
         assert_eq!(texts(&mut scripts, 1000), None);
@@ -615,8 +623,15 @@ Dialogue: 0,0:00:01.00,0:00:03.00,Main,,0,0,0,,{\move(20,50,180,50)\kf200}Hi";
         large.choose([Some(0), None], Time::ZERO);
         let (id, _) = large.load(NOW).unwrap();
         let part = vec![b' '; MOST];
-        assert_eq!(large.hear(id, &Load::Received(&part), None, NOW), Ok(()));
-        assert!(large.hear(id, &Load::Received(b" "), None, NOW).is_err());
+        assert_eq!(
+            large.hear(id, &Load::Received(&part), None, None, NOW),
+            Ok(())
+        );
+        assert!(
+            large
+                .hear(id, &Load::Received(b" "), None, None, NOW)
+                .is_err()
+        );
     }
 
     #[test]

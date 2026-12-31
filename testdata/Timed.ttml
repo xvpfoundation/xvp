@@ -1,0 +1,6 @@
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:s="http://www.w3.org/ns/ttml#styling" xmlns:x="urn:extra">
+  <body><div>
+    <x:p>Not captions</x:p>
+    <p begin="0s"><metadata><x:data>Not dialogue</x:data></metadata><set begin="1s" dur="1s" s:visibility="hidden"/>Seen</p>
+  </div></body>
+</tt>

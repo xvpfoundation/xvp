@@ -252,7 +252,11 @@ export class Captions {
     } else if (text !== null) {
       if (text.length > 2 * 1024 * 1024) throw new RangeError('Subtitles exceed 2 MiB.')
       // Some old formats count frames of the video.
-      next = CaptionTimeline.parse(text, this.files.media?.fps || undefined)
+      next = CaptionTimeline.for_media(
+        text,
+        this.files.media?.fps || undefined,
+        this.files.duration,
+      )
       if (!next)
         throw new Error(
           'XVP cannot read this as SRT, WebVTT, ASS, TTML or another subtitle format.',

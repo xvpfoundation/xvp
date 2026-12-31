@@ -54,7 +54,9 @@ enum SubtitleDocument: Sendable {
   case text(CaptionTimeline)
   case pictures(DiscSubtitles)
 
-  @concurrent static func read(_ data: Data) async throws(PlaybackError) -> Self {
+  @concurrent static func read(_ data: Data, duration: TimeInterval? = nil)
+    async throws(PlaybackError) -> Self
+  {
     if data.starts(with: [0x50, 0x47]),
       data.dropFirst(10).first == 0x16 || data.prefix(10).contains(0)
     {
@@ -68,7 +70,7 @@ enum SubtitleDocument: Sendable {
     {
       return .pictures(images)
     }
-    do { return .text(CaptionTimeline(try await XVPCue.parse(data))) } catch {
+    do { return .text(CaptionTimeline(try await XVPCue.parse(data, duration: duration))) } catch {
       throw PlaybackError(error)
     }
   }
@@ -128,10 +130,12 @@ extension [XVPCue] {
 
 extension SubtitleFile {
   /// Get them in the way in which the requests of the source are made.
-  func read(for source: MediaSource) async throws(PlaybackError) -> SubtitleDocument {
+  func read(for source: MediaSource, duration: TimeInterval? = nil) async throws(PlaybackError)
+    -> SubtitleDocument
+  {
     let limit = url.pathExtension.lowercased() == "sup" ? 32 << 20 : 2 << 20
     let data = try await Loader(source, for: url).file(at: url, limit: limit)
-    guard let document = try? await SubtitleDocument.read(data) else {
+    guard let document = try? await SubtitleDocument.read(data, duration: duration) else {
       throw PlaybackError(.unsupported, "The file has no subtitles that XVP can read.")
     }
     return document

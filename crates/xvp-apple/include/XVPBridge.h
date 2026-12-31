@@ -234,6 +234,7 @@ XVPOutput xvp_apple_v1_poll(uint64_t id);
 int32_t xvp_apple_v1_renew_bearer(uint64_t id, const uint8_t *token, uintptr_t size);
 void xvp_apple_v1_stop(uint64_t id);
 char *xvp_apple_v1_captions(const uint8_t *data, uintptr_t size);
+char *xvp_apple_v1_captions_for_media(const uint8_t *data, uintptr_t size, double end);
 typedef struct XVPEvents XVPEvents;
 XVPEvents *xvp_apple_v1_events_open(const uint8_t *data, uintptr_t size);
 char *xvp_apple_v1_events_sample(const XVPEvents *events, uintptr_t index, double seconds);

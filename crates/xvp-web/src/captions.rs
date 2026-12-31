@@ -234,6 +234,11 @@ impl CaptionTimeline {
         captions::parse_styled(document, rate).map(Self::from_events)
     }
 
+    /// A finite presentation bounds TTML paragraphs without an explicit end.
+    pub fn for_media(document: &str, rate: Option<f64>, end: f64) -> Option<CaptionTimeline> {
+        captions::parse_styled_for_media(document, rate, end).map(Self::from_events)
+    }
+
     /// Create an empty packet timeline for a new reader.
     pub fn embedded() -> Self {
         Self::default()

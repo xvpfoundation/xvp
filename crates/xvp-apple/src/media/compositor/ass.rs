@@ -71,7 +71,7 @@ pub(super) struct Renderer {
 }
 
 impl Renderer {
-    pub fn new(native: Ref, document: Option<&str>) -> Result<Option<Self>> {
+    pub fn new(native: Ref, document: Option<&str>, duration: f64) -> Result<Option<Self>> {
         // SAFETY: `native` is the open decoder that the caller owns on this thread.
         if document.is_none() && unsafe { xvp_bitmap_track(native) } != 0 {
             return Ok(None);
@@ -167,7 +167,7 @@ impl Renderer {
             }
         }
         if let Some(script) = document {
-            for cue in xvp_core::captions::parse(script).ok_or(-9)? {
+            for cue in xvp_core::captions::parse_for_media(script, None, duration).ok_or(-9)? {
                 this.plain(
                     &cue.text,
                     cue.start,

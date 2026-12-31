@@ -511,7 +511,7 @@ impl Show {
     fn hear_script(&mut self, id: u32, load: &Load<'_>, now: Duration, acts: &mut VecDeque<Act>) {
         let pictures = self.offer.as_ref().and_then(|offer| offer.pictures.last());
         let rate = pictures.and_then(|picture| picture.shape.frame_rate());
-        if let Err((script, error)) = &self.scripts.hear(id, load, rate, now) {
+        if let Err((script, error)) = &self.scripts.hear(id, load, rate, self.end, now) {
             let script = *script;
             acts.push_back(self.tell(&wire::Message::Useless { script, error }));
             // The next best is shown in its place.

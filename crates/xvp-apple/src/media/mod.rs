@@ -669,18 +669,32 @@ pub unsafe extern "C" fn xvp_apple_v1_title(path: *const c_char, is_local: i32) 
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn xvp_apple_v1_captions(data: *const u8, size: usize) -> *mut c_char {
+    // SAFETY: Both entry points borrow the same bytes for this call.
+    unsafe { xvp_apple_v1_captions_for_media(data, size, 0.) }
+}
+
+/// The presentation end in seconds, or zero when unknown.
+/// # Safety
+/// The caller lends size bytes for this call and owns the returned JSON string.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_captions_for_media(
+    data: *const u8,
+    size: usize,
+    end: f64,
+) -> *mut c_char {
     if data.is_null() || size > MAX_CAPTION_BYTES {
         return std::ptr::null_mut();
     }
     // SAFETY: Swift lends a contiguous byte buffer for this synchronous call.
     let bytes = unsafe { std::slice::from_raw_parts(data, size) };
-    contain(|| captions(bytes)).unwrap_or(std::ptr::null_mut())
+    contain(|| captions(bytes, end)).unwrap_or(std::ptr::null_mut())
 }
 
-fn captions(bytes: &[u8]) -> *mut c_char {
+fn captions(bytes: &[u8], end: f64) -> *mut c_char {
     let Some(cues) = std::str::from_utf8(bytes)
         .ok()
-        .and_then(xvp_core::captions::parse)
+        .and_then(|text| xvp_core::captions::parse_for_media(text, None, end))
     else {
         return std::ptr::null_mut();
     };
