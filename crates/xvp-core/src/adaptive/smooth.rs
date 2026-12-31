@@ -13,7 +13,7 @@ use std::fmt::Write as _;
 /// follows the address as a URL fragment, which is never sent to a server.
 const MARK: &str = "#smooth=";
 /// Why a manifest is refused whose media only a key system opens.
-pub(crate) const PROTECTED: &str = "Protected Smooth Streaming is not supported.";
+pub const PROTECTED: &str = "Protected Smooth Streaming is not supported.";
 /// An address that holds its own bytes.
 const DATA: &str = "data:video/mp4;base64,";
 const TICKS: u64 = 10_000_000;

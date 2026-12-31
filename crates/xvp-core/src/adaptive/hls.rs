@@ -305,7 +305,8 @@ fn encryption(text: &str) -> Result<Option<Arc<Encryption>>> {
     match attr(text, "METHOD") {
         Some("NONE") => return Ok(None),
         Some("AES-128") if attr(text, "KEYFORMAT").is_none_or(|v| v == "identity") => {}
-        _ => return Err(PROTECTED),
+        Some(_) => return Err(PROTECTED),
+        None => return Err("Missing HLS encryption method."),
     }
     let key = Resource::new(attr(text, "URI").ok_or("Missing HLS key.")?, None)?;
     let iv = attr(text, "IV")

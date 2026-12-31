@@ -479,7 +479,13 @@ impl Stream {
         };
         match load {
             Load::Manifest(address) => {
-                let text = smooth::manifest(done.bytes).map_err(|_| Failure::Damaged)?;
+                let text = match smooth::manifest(done.bytes) {
+                    Err(smooth::PROTECTED) => {
+                        self.decline("encrypted Smooth Streaming", out);
+                        return Ok(());
+                    }
+                    read => read.map_err(|_| Failure::Damaged)?,
+                };
                 let (body, address) = (text.as_bytes(), &whole(address));
                 self.say(Event::Body { id, body, address }, now, out);
                 return Ok(());

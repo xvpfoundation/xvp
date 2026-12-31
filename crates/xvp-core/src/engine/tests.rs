@@ -2648,6 +2648,34 @@ fn protected_media_plays_only_where_the_host_can_get_a_licence() {
 }
 
 #[test]
+fn protected_hls_is_unsupported_and_a_broken_playlist_is_not() {
+    let widevine = "#EXT-X-KEY:METHOD=SAMPLE-AES-CTR,URI=\"data:text/plain;base64,AAAA\",\
+        KEYFORMAT=\"urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed\"\n";
+    let nothing = "#EXT-X-KEY:URI=\"key\"\n";
+    let broken = Error::Media("Missing HLS encryption method.");
+    for (key, error) in [(widevine, missing("encrypted HLS")), (nothing, broken)] {
+        // The key stands in the only playlist, or in those behind the first one.
+        for single in [true, false] {
+            let mut host = Host::new(|_, _| Ok(8_000));
+            let list = |folder: &str| {
+                playlist(folder, false).replacen("#EXTINF", &format!("{key}#EXTINF"), 1)
+            };
+            if single {
+                host.source = list("v360/").into();
+            } else {
+                host.source = master().into();
+                for folder in ["v360", "v720", "v1080", "v2160"] {
+                    host.files.insert(format!("{folder}/list"), list(""));
+                }
+            }
+            host.play();
+            assert_eq!(host.error, Some(error.clone()), "{single}");
+            assert!(host.played.is_empty());
+        }
+    }
+}
+
+#[test]
 fn a_film_with_an_ad_on_another_server_is_refused_by_name() {
     let ad = r#"<Period xmlns:xlink="http://www.w3.org/1999/xlink" duration="PT8S"
         xlink:href="https://ads.example.com/ad.xml" xlink:actuate="onLoad"/>"#;

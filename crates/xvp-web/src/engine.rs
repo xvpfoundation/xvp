@@ -20,8 +20,8 @@ use xvp_core::{
     adaptive::{Resource, smooth},
     captions::carried::Given,
     engine::{
-        Command, Engine, Error, Event, Failure, Held, Lock, Picture, Preferences, Purpose, Quality,
-        RequestId, Subtitle, Took, Track, View,
+        Command, Engine, Error, Event, Failure, Held, Lock, Missing, Picture, Preferences, Purpose,
+        Quality, RequestId, Subtitle, Took, Track, View,
     },
     fragment::Clock,
     history::History,
@@ -487,6 +487,11 @@ impl StreamEngine {
                 self.hls |= text.trim_start_matches('\u{feff}').starts_with("#EXTM3U");
                 let body = text.as_bytes();
                 self.handle(Event::Body { id, body, address });
+            }
+            // Nothing is wrong with it, so nobody has to ask again.
+            Err(smooth::PROTECTED) => {
+                let error = Error::Unsupported(Missing::Feature("encrypted Smooth Streaming"));
+                self.obey(Command::Fail(error));
             }
             Err(_) => self.handle(Event::Failed {
                 id,

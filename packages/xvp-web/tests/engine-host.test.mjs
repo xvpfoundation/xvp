@@ -944,6 +944,16 @@ test('a brief failure is tried again, and a lasting one keeps its status', async
   })
 })
 
+test('protected Smooth Streaming is unsupported, and a broken manifest is not', async (t) => {
+  const smooth = (inside) => `<SmoothStreamingMedia Duration="4">${inside}</SmoothStreamingMedia>`
+  const locked = simulate(t, () => smooth('<Protection><ProtectionHeader/></Protection>'))
+  const refused = locked.host.play('https://media.test/film')
+  await assert.rejects(refused, { code: 'unsupported' })
+  assert.equal(locked.seen.asked.length, 1)
+  const broken = simulate(t, () => smooth('<StreamIndex/>'))
+  await assert.rejects(broken.host.play('https://media.test/film'), { code: 'media' })
+})
+
 test('a page or half a segment instead of media is asked for again', async (t) => {
   for (const wrong of ['<!doctype html><title>Sign in</title>', named('v2').subarray(0, 9)]) {
     let left = 1

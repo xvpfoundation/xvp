@@ -646,6 +646,32 @@ fn a_service_steers_its_viewers_to_another_server() {
 }
 
 #[test]
+fn protected_smooth_streaming_is_unsupported_and_a_broken_manifest_is_not() {
+    let manifest = |inside: &str| {
+        let text =
+            format!("<SmoothStreamingMedia Duration=\"40000000\">{inside}</SmoothStreamingMedia>");
+        Reply::ok(text.into_bytes())
+    };
+    let locked = manifest("<Protection><ProtectionHeader/></Protection>");
+    for (reply, declined) in [(locked, true), (manifest("<StreamIndex/>"), false)] {
+        let mut world = through(&Service::default(), move |_, _| Some(reply.clone()));
+        world.send(Event::Play);
+        world.until("an error", |world| {
+            let last = world.news.last().map(|(_, news)| news);
+            matches!(last, Some(News::Failed(_) | News::Declined(_)))
+        });
+        let last = &world.news.last().unwrap().1;
+        let by_name = matches!(last, News::Declined("encrypted Smooth Streaming"));
+        assert_eq!(by_name, declined, "{last:?}");
+        assert_eq!(
+            matches!(last, News::Failed(Error::Media(_))),
+            !declined,
+            "{last:?}"
+        );
+    }
+}
+
+#[test]
 fn an_address_without_a_show_is_an_error_at_once() {
     for (reply, http) in [
         (Reply::status(404), true),

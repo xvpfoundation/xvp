@@ -1245,7 +1245,9 @@ impl Lane {
             self.open_at[quality] = now + shut;
             return Ok(());
         }
-        if reading.attempt.failed(Failure::Damaged, slack, now).is_ok() {
+        // A list that makes sense says the same the next time.
+        let again = matches!(reason, Error::Media(_));
+        if again && reading.attempt.failed(Failure::Damaged, slack, now).is_ok() {
             self.reading.push(reading);
         } else if !self.pass_over(now) {
             return Err(reason);
