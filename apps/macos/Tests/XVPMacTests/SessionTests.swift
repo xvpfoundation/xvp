@@ -159,6 +159,7 @@ struct SessionTests {
       try #require(chapters.count == 5)
       session.setSleep(.chapter(chapters[0].end))
       session.goToChapter(forward: true)
+      #expect(session.sleep == .chapter(chapters[1].end))
       try await until("arrives") { session.player.clock.time > chapters[1].start + 0.2 }
       #expect(session.isPlaying && session.sleep == .chapter(chapters[1].end))
       session.seek(to: 3, quietly: true)
@@ -171,6 +172,19 @@ struct SessionTests {
       session.seek(to: chapters[2].end - 0.4, quietly: true)
       try await until("stops") { session.sleep == nil }
       #expect(!session.isPlaying && abs(session.player.currentTime - chapters[2].end) < 0.5)
+    }
+  }
+
+  @Test func aQuickSkipAndUndoKeepTheLaterChapterTimer() async throws {
+    try await play(["samples/night-signal.mp4"]) { session in
+      session.player.pause()
+      session.seek(to: 1, quietly: true)
+      session.setSleep(.chapter(12))
+      session.skip(forward: true, by: 25, quietly: true)
+      session.goBack()
+      #expect(session.sleep == .chapter(36))
+      try await until("settles") { session.player.seekTarget == nil }
+      #expect(session.sleep == .chapter(36))
     }
   }
 }

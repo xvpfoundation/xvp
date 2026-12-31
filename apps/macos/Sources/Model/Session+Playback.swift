@@ -19,6 +19,7 @@ extension Session {
     }
     if !canGoBack { scrubbing.previous = player.currentTime }
     player.skip(by: Double(forward ? seconds : -seconds))
+    moveChapterTimer(to: player.seekTarget)
     resumedAt = nil
     if !quietly { showPosition(forward ? "goforward.\(seconds)" : "gobackward.\(seconds)") }
   }
@@ -36,6 +37,7 @@ extension Session {
     guard canSeek else { return }
     scrubbing.previous = player.currentTime
     player.seek(to: time)
+    moveChapterTimer(to: player.seekTarget)
     resumedAt = nil
     if !quietly { showPosition("clock") }
   }

@@ -197,8 +197,7 @@ import XVP
     } _: { session, timer in
       if timer == .reached {
         if wasSeeking {
-          let chapter = session.player.info.chapter(at: session.player.clock.time)
-          session.setSleep(chapter.map { .chapter($0.end) } ?? .item)
+          session.moveChapterTimer(to: session.player.clock.time)
         } else {
           session.pauseForSleep()
         }
@@ -740,6 +739,13 @@ extension Session {
       try? await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow)))
       if !Task.isCancelled { self?.pauseForSleep() }
     }
+  }
+
+  // A second jump can arrive before observation sees the first seek finish.
+  func moveChapterTimer(to target: TimeInterval?) {
+    guard let target, case .chapter(let end) = sleep, target >= end else { return }
+    let chapter = player.info.chapter(at: target)
+    setSleep(chapter.map { .chapter($0.end) } ?? .item)
   }
 
   private enum ChapterTimer { case off, seeking, waiting, reached }
