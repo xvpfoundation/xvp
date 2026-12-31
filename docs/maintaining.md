@@ -30,9 +30,12 @@ Cut the work so that one pull request with fewer than 400 lines finishes it. The
 2. For somebody's first pull request, GitHub waits for **Approve workflows to run**. Look at the changed files first. Take care with `.github`, `script`, `xtask`, `build.rs`, `package.json` and Gradle files, because the checks run them.
 3. If it touches the site, Android or Apple, add the label for its longer check. A label starts it once. After new commits, remove it and add it again.
 4. Read the tests first. Would they fail without the change? Then read the code.
-5. Merge with a title that says what changes. Add a text of your own if the title is not enough.
+5. If a decision is unclear, ask the author what would break if they changed it. Pause the review until they can explain it.
+6. Merge with a title that says what changes. Add a text of your own if the title is not enough.
 
 One round of corrections is normal. If the second one is still far off, close it and say what is missing.
+
+If the same mistake keeps coming up, capture it in a test or a short instruction in the nearest `AGENTS.md`.
 
 To allow a change that adds more than 400 lines, add `large change` and run the failed job again. The limit does not apply to branches in this repository.
 

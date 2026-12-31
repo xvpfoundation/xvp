@@ -1,15 +1,21 @@
-<!-- Keep each answer to a few sentences. CONTRIBUTING.md has the rules, AGENTS.md those for agents. -->
+<!-- Answer in your own words. A sentence or two per question is enough. Skip what does not apply. See CONTRIBUTING.md. -->
 
 Closes #
 
-## What changes, and why
+<!-- Remove the line above if no issue is needed. -->
 
-## What you checked, and on which platforms
+## What changes for someone using XVP?
 
-<!-- GitHub tests no playback on devices or in browsers. Say what you could not check, too. -->
+<!-- For a bug, what caused it? -->
 
-## Before the review
+## Why does this work?
 
-- [ ] The issue has the label `help wanted`, or this needs no issue.
-- [ ] It does one thing, and has a test that fails without it.
-- [ ] I read every line of it and can explain it.
+<!-- Pick one decision. What would happen if you changed it? -->
+
+## What could break?
+
+<!-- Name a behavior this change needs to preserve. -->
+
+## How did you check it?
+
+<!-- Which test failed before and passed after? Say which platforms you tried and what you could not check. -->
