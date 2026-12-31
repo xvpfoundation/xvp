@@ -7,6 +7,34 @@ import XVP
 @testable import FinderMedia
 
 @Suite(.serialized) struct FinderTests {
+  @Test func bundledDocumentsIncludeIconsAndKeepFoldersOut() throws {
+    let file = URL(filePath: #filePath).deletingLastPathComponent().appending(
+      path: "../../Info.plist")
+    let info =
+      try PropertyListSerialization.propertyList(
+        from: Data(contentsOf: file), format: nil) as? [String: Any]
+    let documents = try #require(info?["CFBundleDocumentTypes"] as? [[String: Any]])
+    var icons: [String: String] = [:]
+    for document in documents {
+      let icon = document["CFBundleTypeIconFile"] as? String
+      #expect(icon != info?["CFBundleIconFile"] as? String)
+      let types = document["LSItemContentTypes"] as? [String] ?? []
+      for id in types {
+        if id == "public.folder" { #expect(icon == nil) }
+        icons[id] = icon
+      }
+    }
+    #expect(icons["public.mpeg-4"] == "Media-MP4.icns")
+    #expect(icons["com.apple.quicktime-movie"] == "Media-MOV.icns")
+    #expect(icons["public.mp3"] == "Media-MP3.icns")
+    let imported = try #require(info?["UTImportedTypeDeclarations"] as? [[String: Any]])
+    let mkv = try #require(
+      imported.first { $0["UTTypeIdentifier"] as? String == "org.matroska.mkv" })
+    let badge = try #require(mkv["UTTypeIcons"] as? [String: String])
+    #expect(badge["UTTypeIconText"] == "MKV")
+    #expect(icons["org.matroska.mkv"] == nil)
+  }
+
   /// Use the system service so missing registration cannot pass as a working thumbnail.
   @Test(.enabled(if: ProcessInfo.processInfo.environment["XVP_FINDER"] == "1"))
   func quickLookDeliversNewMatroskaThumbnails() async throws {

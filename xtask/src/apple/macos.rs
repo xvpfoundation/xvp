@@ -306,6 +306,15 @@ fn compile_assets(resources: &Path) -> Result {
             "--minimum-deployment-target",
             OLDEST,
         ],
+    )?;
+    run(
+        "xcrun",
+        &[
+            "swift",
+            "-warnings-as-errors",
+            "apps/macos/DocumentIcons.swift",
+            &resources,
+        ],
     )
 }
 
