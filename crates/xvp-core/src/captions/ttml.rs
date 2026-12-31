@@ -50,6 +50,7 @@ struct Context {
     sequential: bool,
     fixed: bool,
     hidden: bool,
+    invisible: bool,
     delimiter: bool,
     flags: u8,
     color: Option<u32>,
@@ -134,6 +135,18 @@ impl Context {
     }
 }
 
+struct Change {
+    parts: std::ops::Range<usize>,
+    start: u128,
+    end: u128,
+    style: styles::Properties,
+}
+
+fn content(node: Node<'_, '_>, parent: Node<'_, '_>) -> bool {
+    node.tag_name().namespace() == parent.tag_name().namespace() && !node.has_tag_name("metadata")
+}
+
+#[derive(Clone, Copy)]
 struct Part<'a> {
     timing: Context,
     text: Option<&'a str>, // None denotes an explicit line break.
@@ -144,12 +157,59 @@ fn inline<'a>(
     mut timing: Context,
     styles: &Styles,
     depth: usize,
-    change: Option<roxmltree::NodeId>,
+    parent_hidden: bool,
     parts: &mut Vec<Part<'a>>,
+    changes: &mut Vec<Change>,
 ) -> Option<u128> {
     if depth > 32 {
         return None;
     }
+    let first = parts.len();
+    let from = changes.len();
+    let mut window = None;
+    for set in parent
+        .children()
+        .filter(|n| content(*n, parent) && n.has_tag_name("set"))
+    {
+        if set.has_children() || timing.sequential || parent.tag_name().namespace() != Some(TT) {
+            return None;
+        }
+        let interval = timing.timed(set)?;
+        if timing.hidden || window.is_some() {
+            // A hidden element can only reveal its own text, never a hidden ancestor.
+            if window.is_some()
+                || (depth > 0 && parent_hidden)
+                || set.attribute((STYLE, "display")) != Some("auto")
+                || set.attributes().any(|a| {
+                    !matches!(
+                        (a.namespace(), a.name()),
+                        (None, "begin" | "end" | "dur") | (Some(STYLE), "display")
+                    )
+                })
+            {
+                return None;
+            }
+            window = Some(interval);
+            timing.hidden = parent_hidden;
+        } else {
+            let style = styles.properties(set)?;
+            if style.changes_text()
+                && let Some(end) = interval.end
+                && interval.start < end
+            {
+                if changes.len() >= 32 {
+                    return None;
+                }
+                changes.push(Change {
+                    parts: first..first,
+                    start: interval.start,
+                    end,
+                    style,
+                });
+            }
+        }
+    }
+    let own = from..changes.len();
     let mut latest = timing.start;
     for child in parent.children() {
         if child.is_text() && !timing.sequential {
@@ -158,10 +218,18 @@ fn inline<'a>(
                 latest = timing.end.unwrap_or(latest);
             }
             parts.push(Part { timing, text });
-        } else if child.is_element() && Some(child.id()) != change {
+        } else if child.is_element() && content(child, parent) && !child.has_tag_name("set") {
             let scope = timing.child(child, styles)?;
             let end = match child.tag_name().name() {
-                "span" => inline(child, scope, styles, depth + 1, None, parts)?,
+                "span" => inline(
+                    child,
+                    scope,
+                    styles,
+                    depth + 1,
+                    timing.hidden,
+                    parts,
+                    changes,
+                )?,
                 "br" if !child.has_children() => {
                     parts.push(Part {
                         timing: scope,
@@ -172,6 +240,14 @@ fn inline<'a>(
                 _ => return None,
             };
             timing.advance(&mut latest, end);
+        }
+    }
+    for change in &mut changes[own] {
+        change.parts.end = parts.len();
+    }
+    if let Some(set) = window {
+        for part in &mut parts[first..] {
+            part.timing.clip(set.start, set.end);
         }
     }
     Some(timing.finish(latest))
@@ -185,7 +261,11 @@ fn render(parts: &[Part<'_>], clock: Clock, start: u128, end: u128) -> Cue {
     let mut reading = None;
     let mut opened = false;
     for part in parts {
-        if part.timing.start > start || part.timing.end.is_some_and(|stop| stop <= start) {
+        if part.timing.hidden
+            || part.timing.invisible
+            || part.timing.start > start
+            || part.timing.end.is_some_and(|stop| stop <= start)
+        {
             continue;
         }
         // Indentation between ruby spans must not separate a delimiter from its reading.
@@ -275,7 +355,10 @@ struct Script<'a> {
 impl Script<'_> {
     fn image(&mut self, source: &str, mut scope: Context) -> Option<()> {
         self.styles.clip(&mut scope);
-        let Some(end) = scope.end.filter(|end| !scope.hidden && *end > scope.start) else {
+        let Some(end) = scope
+            .end
+            .filter(|end| !scope.hidden && !scope.invisible && *end > scope.start)
+        else {
             return Some(());
         };
         let Some(place) = self.styles.place(scope.block) else {
@@ -329,35 +412,20 @@ impl Script<'_> {
     fn paragraph(
         &mut self,
         node: Node<'_, '_>,
-        mut scope: Context,
+        scope: Context,
         parent_hidden: bool,
     ) -> Option<u128> {
-        // A single display change on a hidden paragraph can be expressed by
-        // clipping the text. Its full duration still counts in a sequence.
-        let mut change = None;
-        let mut window = None;
-        if scope.hidden
-            && !scope.sequential
-            && node.tag_name().namespace().is_some()
-            && let Some(set) = node.children().find(|n| n.has_tag_name("set"))
-        {
-            if set.has_children()
-                || set.attribute((STYLE, "display")) != Some("auto")
-                || set.attributes().any(|a| {
-                    !matches!(
-                        (a.namespace(), a.name()),
-                        (None, "begin" | "end" | "dur") | (Some(STYLE), "display")
-                    )
-                })
-            {
-                return None;
-            }
-            change = Some(set.id());
-            window = Some(scope.timed(set)?);
-            scope.hidden = parent_hidden;
-        }
         let mut parts = Vec::new();
-        let finish = inline(node, scope, &self.styles, 0, change, &mut parts)?;
+        let mut changes = Vec::new();
+        let finish = inline(
+            node,
+            scope,
+            &self.styles,
+            0,
+            parent_hidden,
+            &mut parts,
+            &mut changes,
+        )?;
         let bytes = parts
             .iter()
             .map(|p| p.text.map_or(1, str::len) + 2 * usize::from(p.timing.reading.is_some()))
@@ -372,9 +440,6 @@ impl Script<'_> {
                 continue;
             }
             self.styles.clip(&mut part.timing);
-            if let Some(set) = window {
-                part.timing.clip(set.start, set.end);
-            }
             let timing = &part.timing;
             if let Some(end) = timing.end {
                 if end > timing.start {
@@ -393,13 +458,42 @@ impl Script<'_> {
                 return None;
             }
         }
-        self.work += (parts.len() + bytes) * times.len().saturating_sub(1);
+        for change in &changes {
+            for time in [change.start, change.end] {
+                if let Err(at) = times.binary_search(&time) {
+                    times.insert(at, time);
+                }
+            }
+        }
+        if times.len() > 65 {
+            return None;
+        }
+        let updates: usize = changes.iter().map(|change| change.parts.len()).sum();
+        self.work += (parts.len() + bytes + updates) * times.len().saturating_sub(1);
         if self.work > 4 * MAX_BYTES {
             return None;
         }
+        let mut frame = Vec::new();
         for &[start, end] in times.array_windows() {
-            let mut cue = render(&parts, scope.clock, start, end);
-            cue.placement = self.styles.placement(scope.block);
+            let mut block = scope.block;
+            let visible = if changes.is_empty() {
+                &parts
+            } else {
+                frame.clone_from(&parts);
+                for change in &changes {
+                    if change.start <= start && start < change.end {
+                        for part in &mut frame[change.parts.clone()] {
+                            change.style.paint(&mut part.timing);
+                        }
+                        if change.parts == (0..parts.len()) {
+                            block.align = change.style.layout.align.or(block.align);
+                        }
+                    }
+                }
+                &frame
+            };
+            let mut cue = render(visible, scope.clock, start, end);
+            cue.placement = self.styles.placement(block);
             if cue.text.trim().is_empty() {
                 continue;
             }
@@ -418,7 +512,7 @@ impl Script<'_> {
         }
         let mut latest = timing.start;
         for node in parent.children().filter(Node::is_element) {
-            if node.has_tag_name("metadata") {
+            if !content(node, parent) {
                 continue;
             }
             let scope = timing.child(node, &self.styles)?;
@@ -484,20 +578,16 @@ fn document(input: &str, end: Option<u64>, images: &[&[u8]]) -> Option<Vec<Cue>>
     } else {
         first
     };
-    if !body.has_tag_name("body") || children.next().is_some() {
-        return None;
-    }
-    if body.descendants().filter(Node::is_element).any(|n| {
-        n.tag_name().namespace() != ns
-            && !n
-                .parent_element()
-                .is_some_and(|p| p.has_tag_name("metadata"))
-    }) {
+    if body.tag_name().namespace() != ns || !body.has_tag_name("body") || children.next().is_some()
+    {
         return None;
     }
     // IMSC keeps images and text in separate tracks.
     let mut picture = false;
-    for node in root.descendants().filter(Node::is_element) {
+    for node in root
+        .descendants()
+        .filter(|n| n.is_element() && n.tag_name().namespace() == ns)
+    {
         match node.tag_name().name() {
             "image" if node.parent_element()?.has_tag_name("div") => picture = true,
             "image" | "audio" | "data" => return None,
@@ -516,6 +606,7 @@ fn document(input: &str, end: Option<u64>, images: &[&[u8]]) -> Option<Vec<Cue>>
         sequential: false,
         fixed: false,
         hidden: false,
+        invisible: false,
         delimiter: false,
         flags: 0,
         color: None,
@@ -611,6 +702,48 @@ mod tests {
                 .map(|r| (r.start, r.end, r.flags))
                 .collect::<Vec<_>>(),
             [(3, 4, 1), (4, 5, 3)]
+        );
+    }
+
+    #[test]
+    fn foreign_subtrees_and_metadata_are_not_caption_text() {
+        let xml = r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:x="urn:extra">
+        <body><div><x:p><span>Wrong</span></x:p><p dur="1s">Hi<metadata><x:data><x:note>Wrong</x:note></x:data></metadata><x:span>Wrong</x:span>!</p></div></body></tt>"#;
+        let cues = parse(xml).unwrap();
+        assert_eq!(cues.len(), 1);
+        assert_eq!(cues[0].text, "Hi!");
+    }
+
+    #[test]
+    fn an_open_paragraph_uses_the_presentation_end() {
+        let xml = r#"<tt xmlns="http://www.w3.org/ns/ttml"><body><div>
+          <p begin="1s">One</p><p begin="2s" end="3s">Two</p></div></body></tt>"#;
+        let cues = crate::captions::parse_for_media(xml, None, 4.).unwrap();
+        assert_eq!(cues.len(), 2);
+        assert_eq!((cues[0].start, cues[0].end, cues[1].end), (1., 4., 3.));
+        assert!(crate::captions::parse_for_media(xml, None, f64::INFINITY).is_none());
+        let segment = super::sample(xml, 4.).unwrap();
+        assert_eq!((segment[0].end, segment[1].end), (4., 3.));
+    }
+
+    #[test]
+    fn visibility_can_be_restored_but_not_inside_display_none() {
+        let xml = r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:s="http://www.w3.org/ns/ttml#styling">
+        <body><div s:visibility="hidden"><p dur="1s">Hidden<span s:visibility="visible">Seen</span></p></div></body></tt>"#;
+        assert_eq!(parse(xml).unwrap()[0].text, "Seen");
+        assert!(parse(&xml.replace("visibility=\"hidden", "display=\"none")).is_none());
+    }
+
+    #[test]
+    fn timed_styles_keep_text_visible_only_in_its_window() {
+        let xml = r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:s="http://www.w3.org/ns/ttml#styling">
+        <body><p dur="5s"><set s:fontFamily="serif" begin="1s"/><set s:visibility="hidden" begin="2s" dur="1s"/>A<span s:display="none"><set begin="3s" dur="1s" s:display="auto"/>B</span></p></body></tt>"#;
+        let cues = parse(xml).unwrap();
+        assert_eq!(
+            cues.iter()
+                .map(|c| (c.start, c.end, &*c.text))
+                .collect::<Vec<_>>(),
+            [(0., 2., "A"), (3., 4., "AB"), (4., 5., "A")]
         );
     }
 

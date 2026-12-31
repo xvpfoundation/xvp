@@ -1,29 +1,38 @@
 //! Print one line per file in a local copy of the WebVTT or IMSC tests.
-//! cargo run -p xvp-core --example subtitles -- path/to/webvtt path/to/imsc-tests
+//! cargo run -p xvp-core --example subtitles -- [--duration SECONDS] path/to/webvtt path/to/imsc-tests
 
 use roxmltree as _;
 use std::{fs, io, path::Path};
 use xvp_core::captions;
 
 fn main() -> io::Result<()> {
-    for name in std::env::args_os().skip(1) {
-        visit(Path::new(&name))?;
+    let mut args = std::env::args_os().skip(1).peekable();
+    let mut end = 0.;
+    if args.next_if(|a| a == "--duration").is_some() {
+        end = args
+            .next()
+            .and_then(|a| a.to_str()?.parse::<f64>().ok())
+            .filter(|t| t.is_finite() && *t > 0.)
+            .ok_or_else(|| io::Error::other("Expected a positive duration in seconds"))?;
+    }
+    for name in args {
+        visit(Path::new(&name), end)?;
     }
     Ok(())
 }
 
-fn visit(path: &Path) -> io::Result<()> {
+fn visit(path: &Path, end: f64) -> io::Result<()> {
     let kind = path.symlink_metadata()?.file_type();
     if kind.is_dir() {
         let mut entries = fs::read_dir(path)?.collect::<io::Result<Vec<_>>>()?;
         entries.sort_by_key(|entry| entry.file_name());
         for entry in entries {
-            visit(&entry.path())?;
+            visit(&entry.path(), end)?;
         }
     } else if kind.is_file()
         && let Some("vtt" | "ttml" | "dfxp" | "xml") = path.extension().and_then(|ext| ext.to_str())
     {
-        println!("{}\t{}", path.display(), inspect(path)?);
+        println!("{}\t{}", path.display(), inspect(path, end)?);
     }
     Ok(())
 }
@@ -65,7 +74,7 @@ fn verdict(path: &Path, read: usize) -> Option<String> {
     })
 }
 
-fn inspect(path: &Path) -> io::Result<String> {
+fn inspect(path: &Path, end: f64) -> io::Result<String> {
     if path.metadata()?.len() > 2 << 20 {
         return Ok("too large".into());
     }
@@ -73,7 +82,7 @@ fn inspect(path: &Path) -> io::Result<String> {
     let Ok(input) = std::str::from_utf8(&bytes) else {
         return Ok("invalid UTF-8".into());
     };
-    let cues = captions::parse(input);
+    let cues = captions::parse_for_media(input, None, end);
     let read = cues.as_ref().map_or(0, Vec::len);
     let status = verdict(path, read).unwrap_or_else(|| {
         if cues.is_none() {

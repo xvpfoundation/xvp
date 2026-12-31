@@ -217,9 +217,13 @@ pub fn webvtt_placement(settings: &str) -> Option<Placement> {
 
 // WebVTT §6.3. The settings start immediately after the third digit of the
 // fraction. Some subtitle editors use the SubRip comma here too.
-fn vtt_time(input: &str) -> Option<(f64, &str)> {
+fn vtt_time(input: &str, numbered: bool) -> Option<(f64, &str)> {
     let value = input.trim_ascii_start();
     let point = value.find(['.', ','])?;
+    // Some converted SubRip files keep the cue number and both comma timestamps.
+    if !numbered && value.as_bytes()[point] == b',' {
+        return None;
+    }
     let (time, rest) = value.split_at_checked(point + 4)?;
     if !time[point + 1..].bytes().all(|c| c.is_ascii_digit()) {
         return None;
@@ -405,9 +409,15 @@ pub fn parse(input: &str) -> Option<Vec<Cue>> {
 
 /// Parse with the frame rate of the video, which some old formats count in.
 pub fn parse_at(input: &str, rate: Option<f64>) -> Option<Vec<Cue>> {
+    parse_for_media(input, rate, 0.)
+}
+
+/// A known presentation end bounds otherwise indefinite TTML text (TTML2 §12.2.5).
+pub fn parse_for_media(input: &str, rate: Option<f64>, end: f64) -> Option<Vec<Cue>> {
     parse_events(
         input,
         rate,
+        end,
         |mut cue, style| {
             cue.appearance = style.map(Arc::new);
             cue
@@ -418,9 +428,19 @@ pub fn parse_at(input: &str, rate: Option<f64>) -> Option<Vec<Cue>> {
 
 /// Keep named styles attached when ordering sidecar events.
 pub fn parse_styled(input: &str, rate: Option<f64>) -> Option<Vec<(Cue, Option<ass::Appearance>)>> {
+    parse_styled_for_media(input, rate, 0.)
+}
+
+/// Keep named styles and use the presentation end for indefinite TTML text.
+pub fn parse_styled_for_media(
+    input: &str,
+    rate: Option<f64>,
+    end: f64,
+) -> Option<Vec<(Cue, Option<ass::Appearance>)>> {
     parse_events(
         input,
         rate,
+        end,
         |cue, style| (cue, style),
         |event| event.0.start,
     )
@@ -464,6 +484,7 @@ fn subrip_body(lines: &mut std::iter::Peekable<std::str::Lines<'_>>) -> String {
 fn parse_events<T>(
     input: &str,
     rate: Option<f64>,
+    end: f64,
     wrap: impl Fn(Cue, Option<ass::Appearance>) -> T,
     start_time: impl Fn(&T) -> f64,
 ) -> Option<Vec<T>> {
@@ -472,8 +493,16 @@ fn parse_events<T>(
     }
     let input = input.trim_start_matches('\u{feff}');
     let markup = input.trim_start().starts_with('<');
-    if markup && let Some(cues) = ttml::parse(input) {
-        return Some(cues.into_iter().map(|cue| wrap(cue, None)).collect());
+    if markup {
+        let cues = if end.is_finite() && end > 0. {
+            ttml::sample(input, end)
+        } else {
+            ttml::parse(input)
+        };
+        if let Some(cues) = cues {
+            return (!cues.is_empty())
+                .then(|| cues.into_iter().map(|cue| wrap(cue, None)).collect());
+        }
     }
     let source = input.replace("\r\n", "\n").replace('\r', "\n");
     // Older formats have their own readers, tried when no cue is found below.
@@ -511,11 +540,21 @@ fn parse_events<T>(
     let mut cues = Vec::new();
     let mut regions = regions::Regions::default();
     let mut lines = source.lines().peekable();
+    let mut number = false;
     while let Some(line) = lines.next() {
+        let numbered = number;
         if vtt {
+            number = !line.is_empty() && line.bytes().all(|c| c.is_ascii_digit());
             let tag = line.split_whitespace().next();
             if matches!(tag, Some("NOTE" | "STYLE" | "REGION")) {
-                let block = lines.by_ref().take_while(|line| !line.trim().is_empty());
+                // A bare NOTE introduces a line of comment text. A subsequent
+                // timing line starts a new block even without a blank separator.
+                if line.trim() == "NOTE" {
+                    lines.next_if(|s| !s.trim().is_empty());
+                }
+                let block = std::iter::from_fn(|| {
+                    lines.next_if(|s| !s.trim().is_empty() && !s.contains("-->"))
+                });
                 if line.trim() == "REGION" && cues.is_empty() {
                     regions.read(block);
                 } else {
@@ -526,7 +565,7 @@ fn parse_events<T>(
         }
         let mut layout = None;
         let mut appearance = None;
-        let (start, end, text) = if let Some(value) = line.strip_prefix("Dialogue:") {
+        let (start, end, text) = if !vtt && let Some(value) = line.strip_prefix("Dialogue:") {
             let mut fields = value.splitn(10, ',');
             let start = fields.nth(1).and_then(timestamp);
             let end = fields.next().and_then(timestamp);
@@ -539,10 +578,10 @@ fn parse_events<T>(
             });
             (start, end, text)
         } else if vtt && let Some((start, end)) = line.split_once("-->") {
-            let Some((start, "")) = vtt_time(start.trim_ascii_end()) else {
+            let Some((start, "")) = vtt_time(start.trim_ascii_end(), numbered) else {
                 continue;
             };
-            let Some((end, settings)) = vtt_time(end) else {
+            let Some((end, settings)) = vtt_time(end, numbered) else {
                 continue;
             };
             layout = placement(settings.split_ascii_whitespace(), &regions);
@@ -589,7 +628,10 @@ fn parse_events<T>(
         }
     }
     sort_by_key(&mut cues, |cue| rank(start_time(cue)));
-    if cues.is_empty() { older() } else { Some(cues) }
+    if cues.is_empty() {
+        return if vtt { None } else { older() };
+    }
+    Some(cues)
 }
 
 #[cfg(test)]
@@ -686,6 +728,43 @@ mod tests {
         ] {
             assert_eq!(parse_ttml_segment(invalid, 1.), None);
         }
+    }
+
+    #[test]
+    fn webvtt_blocks_end_at_the_next_timing_line() {
+        for heading in [
+            "NOTE a comment",
+            "NOTE\ncomment",
+            "STYLE\n::cue {color:red}",
+            "STYLE",
+        ] {
+            let file = format!(
+                "WEBVTT\n\n{heading}\n00:00.000 --> 00:01.000\nOne\n00:01.000 --> 00:02.000\nTwo"
+            );
+            let cues = parse(&file).unwrap();
+            assert_eq!(
+                cues.iter().map(|c| &*c.text).collect::<Vec<_>>(),
+                ["One", "Two"]
+            );
+        }
+    }
+
+    #[test]
+    fn malformed_webvtt_never_becomes_a_legacy_caption() {
+        for bad in [
+            "00:00:00:000 --> 00:00:01.000",
+            "00:00:00,000 --> 00:00:01,000",
+        ] {
+            let file = format!("WEBVTT\n\n{bad}\nBad");
+            assert!(parse(&file).is_none());
+            let cues = parse(&format!("{file}\n\n00:02.000 --> 00:03.000\nOK")).unwrap();
+            assert_eq!(cues.len(), 1);
+            assert_eq!(cues[0].text, "OK");
+        }
+        assert_eq!(
+            parse("00:00:00,000 --> 00:00:01,000\nOne").unwrap()[0].text,
+            "One"
+        );
     }
 
     #[test]
