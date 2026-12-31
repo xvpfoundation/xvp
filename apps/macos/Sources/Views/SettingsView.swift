@@ -27,18 +27,33 @@ struct SettingsView: View {
 }
 
 private struct GeneralSettings: View {
+  @State private var choosesFormats = false
   @State private var confirmsClear = false
+  @AppStorage("showMenuBarPlayer") private var showMenuBarPlayer = false
   @Bindable var preferences: Preferences
 
   var body: some View {
     Form {
       Section {
+        LabeledContent {
+          Button {
+            choosesFormats = true
+          } label: {
+            Text(.macChooseFormats)
+          }
+          .sheet(isPresented: $choosesFormats) { DefaultPlayerSheet() }
+        } label: {
+          Text(.macDefaultPlayer)
+        }
         Toggle(String(localized: .macOpenEachFilmInANewWindow), isOn: $preferences.opensInNewWindow)
         Toggle(String(localized: .macAddTheOtherFilmsOfAFolder), isOn: $preferences.addsNeighbors)
         Toggle(String(localized: .macStartInFullScreen), isOn: $preferences.startsInFullScreen)
         Toggle(
           String(localized: .macQuitWhenTheLastWindowCloses), isOn: $preferences.quitsWithLastWindow
         )
+      }
+      Section {
+        Toggle(String(localized: .macMenuBarPlayer), isOn: $showMenuBarPlayer)
       }
       Section(String(localized: .macPrivacy)) {
         Toggle(String(localized: .macHideSpoilers), isOn: $preferences.hidesSpoilers)

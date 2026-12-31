@@ -15,12 +15,15 @@ extension MediaTrack {
 
   private func menuTitle(number: Int) -> String {
     let title: String
-    if !label.isEmpty {
-      title = label
-    } else if !language.isEmpty,
+    // Some Matroska files repeat the three-letter language code as the track name.
+    if !language.isEmpty,
+      label.isEmpty
+        || (label.utf8.count <= 3 && Locale.identifier(.bcp47, from: label) == language),
       let localized = Locale.current.localizedString(forIdentifier: language)
     {
       title = localized
+    } else if !label.isEmpty {
+      title = label
     } else if let size {
       title = String(localized: .macTrackHeight(Int(size.height)))
     } else {

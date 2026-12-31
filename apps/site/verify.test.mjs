@@ -208,6 +208,20 @@ test('apps in development link to their build instructions before the SDK', asyn
   }
 })
 
+test('the Mac tour shows the Mini Player, Finder and more ways to watch', async () => {
+  const page = await html('/platforms/macos/')
+  const scenes = ['timeline', 'music', 'finder', 'trackpad']
+  const order = scenes.map((id) => page.indexOf('id="' + id + '"'))
+  assert.ok(order[0] > 0 && order.every((at, i) => !i || at > order[i - 1]))
+  for (const name of ['frames', 'music', 'mini', 'finder'])
+    assert.ok(page.includes('src="/macos/' + name + '-'), name)
+  const more = page.split('id="extras"')[1].split('</section>')[0]
+  assert.equal(more.match(/<h3>/g).length, 15)
+  for (const text of ['Arabic subtitles', 'Folder playlists', 'Sleep timer', 'Saved sessions'])
+    assert.ok(more.includes(text), text)
+  assert.ok(more.includes('href="/platforms/features/?platform=macos">See every macOS feature</a>'))
+})
+
 test('the Mac page downloads the latest disk image and keeps release notes available', async () => {
   const page = await html('/platforms/macos/')
   const releases = 'https://github.com/xvpfoundation/xvp/releases'
@@ -262,9 +276,10 @@ test('the Mac page lists supported extensions and places accessibility with the 
   for (const end of endings(true)) if (!all.has(end)) assert.ok(!shown.has(end), end)
   const sections = [...page.matchAll(/<section [^>]*id="([^"]+)"/g)].map((match) => match[1])
   const keys = sections.indexOf('use')
-  assert.deepEqual(sections.slice(keys, keys + 5), [
+  assert.deepEqual(sections.slice(keys, keys + 6), [
     'use',
     'accessibility',
+    'extras',
     'install',
     'measured',
     'start',
@@ -571,9 +586,9 @@ test('all seven platforms have the same order and requirements everywhere', asyn
   const home = await html('/')
   const platforms = await html('/platforms/')
   const downloads = await html('/downloads/')
-  const links = home.match(/<ul class="screens">[^]*?<\/ul>/)[0]
+  const screens = home.match(/<ul class="screens">[^]*?<\/ul>/)[0]
   assert.deepEqual(
-    [...links.matchAll(/href="\/platforms\/([^"/]+)\/"/g)].map((m) => m[1]),
+    [...screens.matchAll(/href="\/platforms\/([^"/]+)\/"/g)].map((m) => m[1]),
     // The two that are planned share a row, which leads to the plan.
     [...ids.slice(0, 5), 'roadmap'],
   )
@@ -607,7 +622,7 @@ test('all seven platforms have the same order and requirements everywhere', asyn
     for (const [place, text] of [
       ['downloads', item],
       ['page', page],
-      ['home', links],
+      ['home', screens],
     ])
       assert.ok(text.includes(oldest), `${id} needs ${oldest}, but ${place} does not say so`)
   }
@@ -805,7 +820,7 @@ test('the feature table distinguishes a Blu-ray file from embedded picture track
   const page = await html('/platforms/features/')
   const rows = Array.from(page.matchAll(/<tr role="row" data-row[^]*?<\/tr>/g), ([row]) => row)
   const find = (name) => {
-    const row = rows.find((row) => row.includes(name))
+    const row = rows.find((entry) => entry.includes(name))
     assert.ok(row, name)
     return row
   }

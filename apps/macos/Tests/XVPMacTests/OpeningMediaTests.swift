@@ -5,6 +5,49 @@ import Testing
 @testable import MacUI
 
 struct OpeningMediaTests {
+  @Test(arguments: ["Shows", "Shows.srt", "Shows.m3u", "Shows.xvpsession"])
+  func droppingAFolderUsesItsContentsEvenWithAFileExtension(_ name: String) async throws {
+    let files = FileManager.default
+    let base = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    let folder = base.appending(path: name)
+    try files.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? files.removeItem(at: base) }
+    for path in ["Season 10", "Season 2", "Season 2/Extras", ".ignored"] {
+      try files.createDirectory(at: folder.appending(path: path), withIntermediateDirectories: true)
+    }
+    let playable = [
+      "2.mp4", "10.mp4", "Season 2/Track.m4a", "Season 2/Extras/Film.mkv", "Season 10/Trailer.mov",
+    ]
+    for path in playable + [".other.mov", "notes.txt", "2.en.srt", ".ignored/Film.mov"] {
+      try Data().write(to: folder.appending(path: path))
+    }
+    try files.createSymbolicLink(
+      at: folder.appending(path: "Season 2/Back"), withDestinationURL: folder)
+    #expect(DropKind.intent([folder]) == .media)
+    #expect(!SavedPlayback.recognizes(folder))
+    let found = await MediaFiles.media(in: [folder])
+    #expect(
+      found.map(\.url.standardizedFileURL.path)
+        == playable.map { folder.appending(path: $0).standardizedFileURL.path })
+  }
+
+  @Test func openingAFilmTwiceAtOnceMakesOneWindow() async throws {
+    _ = NSApplication.shared
+    let file = URL(filePath: #filePath).appending(path: "../../../../../testdata/Clip.mp4")
+      .standardizedFileURL
+    let windows = Windows()
+    for _ in 0..<3 { windows.open([file], privately: true) }
+    defer { for player in windows.players { player.discard() } }
+    #expect(windows.players.count == 1)
+    let session = try #require(windows.front)
+    session.player.isMuted = true
+    try await until("opens") { session.url == file }
+    windows.open([file], privately: true)
+    #expect(windows.players.count == 1)
+    windows.open([file.deletingLastPathComponent().appending(path: "Still.mp4")], privately: true)
+    #expect(windows.players.count == 2)
+  }
+
   @Test func temporaryLocationsNeverPersist() {
     let source = URL(string: "https://example.org/a.m3u8?token=sample")!
     let store = History(file: .temporaryDirectory.appending(path: UUID().uuidString))
@@ -64,6 +107,22 @@ struct OpeningMediaTests {
     }
     #expect(session.subtitleText == "Two")
     #expect(player.secondaryCues.first?.text == "Zwei")
+  }
+
+  @Test func trackNamesLocalizeLanguageCodesAndKeepCustomTitles() async throws {
+    let session = Session(isPrivate: true)
+    defer { session.close() }
+    let player = session.player
+    let data = Data("1\n00:00:00,000 --> 00:00:03,000\nOne\n".utf8)
+    for (label, language) in [("dan", "da"), ("ara", "ar"), ("nor", "nb")] {
+      let track = try await player.addSubtitles(data, label: label, language: language)
+      let name = try #require(Locale.current.localizedString(forIdentifier: language))
+      #expect(track.title(in: player.subtitleTracks) == name)
+    }
+    for label in ["SDH", "Danish commentary", "fin"] {
+      let track = try await player.addSubtitles(data, label: label, language: "da")
+      #expect(track.title(in: player.subtitleTracks) == label)
+    }
   }
 
   @Test func twoSubtitlesWithTheSameNameHaveDistinctMenuTitles() async throws {
@@ -150,6 +209,35 @@ struct OpeningMediaTests {
     }
     #expect(card.fittingSize.height > hidden)
     #expect(session.queue.currentIndex == 0)
+
+    session.chrome.hold(.keyboard, true)
+    let canvas = NSHostingView(
+      rootView: PlayerScreen(session: session).environment(\.accessibilityEnabled, true))
+    canvas.sizingOptions = []
+    let panel = NSPanel(
+      contentRect: CGRect(origin: .zero, size: WindowGeometry.least),
+      styleMask: [.titled, .nonactivatingPanel, .fullSizeContentView], backing: .buffered,
+      defer: false)
+    panel.isReleasedWhenClosed = false
+    panel.contentView = canvas
+    defer { panel.close() }
+    for y in [0.0, 0.5, 1.0] {
+      session.preferences.controllerPlace = CGPoint(x: 0.5, y: y)
+      session.showsStatistics = true
+      try await Task.sleep(for: .milliseconds(200))
+      canvas.layoutSubtreeIfNeeded()
+      let elements = (canvas.accessibilityChildren() ?? []).map { $0 as AnyObject }
+      let controls = try #require(
+        elements.first {
+          $0.accessibilityLabel?() == String(localized: .macControls)
+        }?.accessibilityFrame?())
+      for label in [String(localized: .macPlayNext), String(localized: .macStopAfterThisVideo)] {
+        let button = try #require(
+          elements.first { $0.accessibilityLabel?() == label }?.accessibilityFrame?())
+        #expect(panel.frame.contains(button))
+        #expect(!controls.intersects(button))
+      }
+    }
   }
 
   @Test func droppingSubtitlesAgainKeepsTheMovieAndTrack() async throws {
@@ -174,6 +262,46 @@ struct OpeningMediaTests {
     #expect(session.player.subtitleTracks.filter { $0.codec == track.codec }.count == 1)
   }
 
+  @Test func chapterPicturesSurviveThePanelButNotTheMovie() async throws {
+    let name = UUID().uuidString
+    let store = try #require(UserDefaults(suiteName: name))
+    defer { store.removePersistentDomain(forName: name) }
+    let settings = Preferences(store: store)
+    settings.showsPosters = true
+    settings.hidesSpoilers = false
+    let session = Session(preferences: settings, isPrivate: true)
+    defer { session.close() }
+    session.player.isMuted = true
+    let film = URL(filePath: #filePath).deletingLastPathComponent()
+      .appending(path: "../../../../samples/night-signal.mp4").standardizedFileURL
+    session.queue.items = [.init(film), .init(film)]
+    try await session.queue.play(session.queue.items[0].id)
+    session.player.pause()
+    session.panel = .chapters
+    let picture = try #require(session.chapterPicture(at: 12))
+    let leaving = Task { await picture.load() }
+    leaving.cancel()
+    await leaving.value
+    #expect(picture.image == nil)
+    await picture.load()
+    let image = try #require(picture.image)
+    session.panel = nil
+    session.panel = .chapters
+    #expect(session.chapterPicture(at: 12)?.image === image)
+    #expect(session.chapterPicture(at: 24)?.image == nil)
+    #expect(session.player.currentTime < 12)
+    settings.hidesSpoilers = true
+    #expect(session.chapterPicture(at: 12) == nil)
+    settings.hidesSpoilers = false
+    settings.showsPosters = false
+    #expect(session.chapterPicture(at: 12) == nil)
+    settings.showsPosters = true
+    try await session.queue.play(session.queue.items[1].id)
+    let next = try #require(session.chapterPicture(at: 12))
+    #expect(next.image == nil)
+    #expect(next !== picture)
+  }
+
   @Test func locateDoesNotLoseProgress() {
     let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: file) }
@@ -184,12 +312,16 @@ struct OpeningMediaTests {
     history.keep(old, position: 72, duration: 300)
     history.remember(Data([1]), of: old)
     let entry = history.entries[0]
+    history.rememberDelay(0.4, for: "en", in: old)
     history.open(new, title: "new")
     history.keep(new, position: 104, duration: 300)
+    history.rememberDelay(-1, for: "en", in: new)
+    history.rememberDelay(2, for: "ar", in: new)
     history.move(entry, to: new)
     #expect(history.entries.count == 1)
     #expect(history[new]?.position == 104)
     #expect(history[new]?.bookmark == nil)
+    #expect(history[new]?.delays == ["en": 0.4, "ar": 2])
     history.move(entry, to: new)
     #expect(history.entries.count == 1)
   }

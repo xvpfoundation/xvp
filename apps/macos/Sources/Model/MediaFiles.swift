@@ -3,11 +3,15 @@ import XVP
 
 /// Finds the files that belong together on a disk. ``MediaLibrary`` knows the rules.
 nonisolated enum MediaFiles {
-  static func isList(_ url: URL) -> Bool { MediaLibrary.kind(of: url) == .playlist }
+  static func isList(_ url: URL) -> Bool {
+    MediaLibrary.kind(of: url) == .playlist && !isFolder(url)
+  }
 
   static func isAudio(_ url: URL) -> Bool { MediaLibrary.kind(of: url) == .audio }
 
-  static func isSubtitles(_ url: URL) -> Bool { MediaLibrary.kind(of: url) == .subtitles }
+  static func isSubtitles(_ url: URL) -> Bool {
+    MediaLibrary.kind(of: url) == .subtitles && !isFolder(url)
+  }
 
   // A disk or a server can take its time, so the application calls these.
 

@@ -3,6 +3,7 @@
 // talks about, and the build stops when one of them no longer has that state.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { icon } from '../components.mjs'
 import { platforms } from '../platforms.mjs'
 import { setups, standings, webBuild } from '../benchmark.mjs'
 import { downloadGroups } from '../downloads.mjs'
@@ -125,7 +126,7 @@ function works(id) {
   const unsure = count.unchecked
     ? ` ${count.unchecked} more still ${count.unchecked === 1 ? 'waits' : 'wait'} for a check and ${count.unchecked === 1 ? 'is' : 'are'} not counted.`
     : ''
-  const total = `${count.works} of ${featureCount} features`
+  const summary = `${count.works} of ${featureCount} features`
   const details = `${count.full} work without limits. ${count.some} have limits. The rest is on the roadmap.${note('counts', 'About these counts', `Checked against the code on ${checked}.${unsure} A feature with limits works for some sources, formats or devices. The feature table says which.`)}`
   const heading =
     id === 'macos'
@@ -134,9 +135,9 @@ function works(id) {
             <h2 id="works-title">This is just the start</h2>
             <p class="lead">We’re building the best video player for Mac.</p>
           </div>
-          <p><strong>${total}</strong><br>${details}</p>
+          <p><strong>${summary}</strong><br>${details}</p>
         </div>`
-      : head('works', total, details)
+      : head('works', summary, details)
   return `<section class="chapter wrap" id="works" aria-labelledby="works-title">
   ${heading}
   <ul class="areas">${areas(name)
@@ -146,7 +147,7 @@ function works(id) {
     )
     .join('')}</ul>
   <p class="share-key"><span><i></i>Without limits</span> <span><i class="some"></i>With limits</span></p>
-  <a class="go" href="/platforms/features/?platform=${id}">See every ${name} feature</a>
+  ${id === 'macos' ? '' : `<a class="go" href="/platforms/features/?platform=${id}">See every ${name} feature</a>`}
 </section>`
 }
 
@@ -593,36 +594,98 @@ const directory = types
   )
   .join('')
 
-const panels = [
+const moreOnMac = [
   [
-    'picture',
-    'Video',
-    'Rotate a clip, mirror the image or zoom in for a closer look.',
-    'The Video panel with controls for playback speed, rotation, zoom and color.',
+    'PilcrowLeft',
+    'Excellent RTL support',
+    'Arabic subtitles keep English names, numbers and punctuation in the right place.',
   ],
   [
-    'sound',
-    'Audio',
-    'Fine-tune the equalizer. Sync local audio in 10 ms steps up to ±5 seconds.',
-    'The Audio panel with a speaker selector, audio delay and ten equalizer bands set to Clear voices.',
+    'Languages',
+    'Subtitle translation',
+    'Pause on a line and translate it from the Subtitles menu.',
+  ],
+  [
+    'Captions',
+    'Saved subtitle timing',
+    'With history on, XVP remembers the timing of each track in a local movie.',
+  ],
+  [
+    'FolderOpen',
+    'Folder playlists',
+    'Drop a folder into XVP to play its videos and music, subfolders included.',
+  ],
+  [
+    'ListVideo',
+    'Saved sessions',
+    'Reopen a local playlist at the exact moment you stopped watching.',
+  ],
+  [
+    'Moon',
+    'Sleep timer',
+    'Pause after a set time, at the end of a chapter or when the movie ends.',
+  ],
+  ['Repeat', 'Adjustable loops', 'Repeat a scene and drag either end of the loop to fine-tune it.'],
+  [
+    'MoveHorizontal',
+    'Fine scrubbing',
+    'Drag above or below the timeline for finer control as you seek.',
+  ],
+  ['Undo2', 'Undo a jump', 'Press Option-Command-J to go back to where you were.'],
+  ['Headphones', 'Audio output', 'Choose speakers or headphones for XVP in the Audio panel.'],
+  [
+    'Clock',
+    'Time remaining',
+    'Click the time on the right to switch between total duration and time left.',
+  ],
+  [
+    'MonitorPlay',
+    'Playback statistics',
+    'Check the resolution, bitrate and dropped frames as you watch.',
+  ],
+  [
+    'SlidersHorizontal',
+    'Custom controls',
+    'Move the playback bar and choose which buttons stay in view.',
+  ],
+  [
+    'Link',
+    'Play in XVP',
+    'Select a video link in another app and open it from the Mac Services menu.',
+  ],
+  ['Pin', 'Float on top', 'Keep a video above your other windows at any size.'],
+]
+
+const panels = [
+  [
+    'chapters',
+    'Chapters',
+    'Browse chapters by thumbnail. Press Command-B to save a bookmark of your own.',
+    'Two named bookmarks above four chapter thumbnails, with the current chapter highlighted.',
   ],
   [
     'subtitles',
     'Subtitles',
-    'Search for a line of dialogue. Jump to the scene or play it on repeat.',
-    'The Subtitles panel shows English and Spanish tracks and a search field.',
-  ],
-  [
-    'chapters',
-    'Chapters',
-    'Press Command-B to save a bookmark alongside the video’s chapters.',
-    'Two named bookmarks above six chapters, with the current chapter highlighted.',
+    'Search for a line of dialogue. Jump to it, play it again or sync it with the picture.',
+    'The Subtitles panel shows English and Arabic tracks, separate timing controls and a field to find a line.',
   ],
   [
     'playlist',
     'Playlist',
     'Drop a folder to make a playlist. Save the session to keep your place.',
-    'Three videos in the playlist, with the current one marked and controls to shuffle or repeat.',
+    'Four videos in the playlist, with the current one marked and controls to shuffle or repeat.',
+  ],
+  [
+    'sound',
+    'Audio',
+    'Save your own equalizer presets. Adjust audio timing in 10 ms steps for local files.',
+    'The Audio panel with a saved Cinema preset and ten equalizer bands.',
+  ],
+  [
+    'picture',
+    'Video',
+    'Rotate a clip, mirror the image or zoom in for a closer look.',
+    'The Video panel with controls for playback speed, rotation, zoom and color.',
   ],
 ]
 
@@ -680,13 +743,13 @@ const macos = {
   body: `<div class="app-overview">
   ${intro('macos', 'Play files and streams on a Mac with Apple silicon and macOS 15 or later.', macDownload)}
   <div class="wrap mac-hero">
-    ${appWindow('player', wide, 'Playback controls and chapter markers along the bottom of the video.', { first: true })}
+    ${appWindow('player', wide, 'A skier on a snowy slope, with playback controls and two bookmarks along the timeline.', { first: true })}
   </div>
 </div>
 
 <section class="chapter wrap app-pair" id="windows" aria-labelledby="windows-title">
-  ${head('windows', 'Pick up where you left off', 'Search Recents and press Return to resume. Open a private window to watch without saving your history.', false)}
-  ${appWindow('welcome', half, 'The Welcome window shows thumbnails and progress bars for three recent videos.')}
+  ${head('windows', 'Pick up where you left off', 'Preview a video in Recents and see how much is left. Open a private window to watch without saving your history.', false)}
+  ${appWindow('welcome', half, 'Four recent videos with preview images, progress bars and time remaining.')}
 </section>
 
 <section class="chapter wrap app-pair reverse" id="open" aria-labelledby="open-title">
@@ -700,34 +763,44 @@ const macos = {
 
 <section class="band" id="panel" aria-labelledby="panel-title">
   <div class="wrap">
-    ${head('panel', 'One panel, five views', 'Fine-tune the sound or choose what plays next. The panel floats over the video, so the picture stays the same size.')}
+    ${head('panel', 'One panel, five views', 'Find a scene, fine-tune the sound or choose what plays next. Your video stays the same size.')}
     ${tour('macos', 'Parts of the panel', panels)}
   </div>
 </section>
 
 <section class="chapter wrap app-pair" id="pip" aria-labelledby="pip-title">
-  ${head('pip', 'Picture in Picture', 'Keep watching while you take notes or browse the web. Play, pause or skip ahead in the floating window.', false)}
+  ${head('pip', 'Picture in Picture', 'Keep watching while you take notes. Your subtitles come along, even in two languages.', false)}
   <div class="mac-pip">
     ${appWindow('inline', half, 'The main player shows the Return to Window button.')}
-    ${appWindow('pip', '(min-width: 60rem) 18rem, 40vw', 'The floating macOS player includes a timeline and controls to play, skip, close or restore the video.')}
+    ${appWindow('pip', '(min-width: 60rem) 18rem, 40vw', 'The floating player shows two subtitle tracks while the main window offers a way back.')}
   </div>
 </section>
 
 <section class="chapter wrap app-pair reverse" id="languages" aria-labelledby="languages-title">
-  ${head('languages', 'Subtitles in two languages', 'Read the original dialogue and a translation together. Load two text subtitle files and sync each one separately.', false)}
-  ${appWindow('dialogue', half, 'Spanish subtitles at the top of the video and English at the bottom.')}
+  ${head('languages', 'One video, two languages', 'Read the original dialogue and its translation together. Sync each track separately.', false)}
+  ${appWindow('dialogue', half, 'Arabic at the top and English at the bottom, each on a translucent dark background.')}
 </section>
 
 <section class="chapter wrap app-pair" id="timeline" aria-labelledby="timeline-title">
-  ${head('timeline', 'Customize the controls', 'Drag the controls clear of subtitles or a scoreboard. Control-click the bar to choose which buttons stay in view.', false)}
-  <div class="mac-controls">
-    ${appWindow('compact', half, '')}
-    <img src="/macos/controls.avif" draggable="false" alt="Volume, playback buttons and the timeline in a compact control bar." width="552" height="87" loading="lazy">
+  ${head('timeline', 'Down to the frame', 'Step through a shot one frame at a time. On supported local videos, click the elapsed time to see the frame number.', false)}
+  ${appWindow('frames', half, 'The timeline shows frame 900 of 2,018 in place of elapsed time and duration.')}
+</section>
+
+<section class="chapter wrap app-pair reverse" id="music" aria-labelledby="music-title">
+  ${head('music', 'Keep your music close', 'Skip a track or scrub to your favorite part in the floating Mini&nbsp;Player. You can also control playback from the menu bar.', false)}
+  <div class="mac-music">
+    ${appWindow('music', half, 'The music player shows the cover art, title, artist and timeline.')}
+    ${appWindow('mini', '(min-width: 30rem) 22.75rem, 80vw', 'The same track in the Mini Player, with cover art and playback controls.')}
   </div>
 </section>
 
+<section class="chapter wrap app-pair" id="finder" aria-labelledby="finder-title">
+  ${head('finder', 'Quick Look in Finder', 'Select an MKV file and press Space. Play it silently or scrub to a scene without adding the video to Recents.', false)}
+  ${appWindow('finder', half, 'The Quick Look preview of Waterfall.mkv with a play button and timeline.')}
+</section>
+
 <section class="chapter wrap" id="trackpad" aria-labelledby="trackpad-title">
-  ${head('trackpad', 'Trackpad gestures', 'Scrub through a video to preview frames. Feel a tap as you reach a chapter or bookmark.')}
+  ${head('trackpad', 'Trackpad gestures', 'Swipe left or right with two fingers to seek. Feel a tap as you reach a chapter or bookmark.')}
   <ul class="gestures">
     <li><h3>Resize and zoom</h3><p>Pinch to resize the window or zoom in on the video in full screen.</p></li>
     <li><h3>Fast-forward</h3><p>Hold the forward button to play faster. Release to return to your previous speed.</p></li>
@@ -739,12 +812,12 @@ const macos = {
   ${head('more', 'Video tools', 'Pause to copy text from a frame or share a still image.')}
   <div class="mac-utilities">
     <figure>${appWindow('address', '(min-width: 48rem) 30rem, 91vw', 'The Open Location window accepts a stream address or a file URL.')}<figcaption><b>Open Location.</b> Press Command-L and paste an HLS, DASH or Smooth Streaming URL.</figcaption></figure>
-    <figure>${appWindow('inspector', '(min-width: 48rem) 20rem, 76vw', 'Inspector shows video and audio formats, playback statistics and memory use.')}<figcaption><b>Inspector.</b> Check the codec, resolution, frame rate and dropped frames.</figcaption></figure>
+    <figure>${appWindow('inspector', '(min-width: 48rem) 20rem, 76vw', 'Inspector shows video and audio formats, playback statistics and memory use.')}<figcaption><b>Inspector.</b> See dropped frames or check the last minute of network and buffer activity for a stream.</figcaption></figure>
   </div>
 </section>
 
 <section class="chapter wrap" id="extensions" aria-labelledby="extensions-title">
-  ${head('extensions', 'Supported file types', 'Select an extension to check format support. Playback also depends on the codecs inside the file.')}
+  ${head('extensions', 'Supported file types', 'Select a file type to check which codecs XVP can play.')}
   ${fileSamples(examples, types)}
   ${more(
     `All ${endings.size} extensions`,
@@ -756,7 +829,7 @@ const macos = {
 </section>
 
 <section class="chapter wrap" id="use" aria-labelledby="use-title">
-  ${head('use', 'Keyboard shortcuts', 'Change letter shortcuts and skip intervals in Settings. See the full list in Help › Keyboard Shortcuts.')}
+  ${head('use', 'Keyboard shortcuts', 'Change shortcuts and skip intervals in Settings. See the full list in Help › Keyboard Shortcuts.')}
   <dl class="keys">${keys.map(shortcut).join('')}</dl>
 </section>
 
@@ -784,6 +857,14 @@ const macos = {
       'Limit animations when opening the panel, revealing controls or dropping files.',
     ],
   ])}
+</section>
+
+<section class="chapter wrap" id="extras" aria-labelledby="extras-title">
+  <div class="chapter-head"><h2 id="extras-title">And there’s more</h2></div>
+  <ul class="gestures" role="list">
+    ${moreOnMac.map(([symbol, title, text]) => `<li>${icon(symbol)}<h3>${title}</h3><p>${text}</p></li>`).join('')}
+  </ul>
+  <a class="go" href="/platforms/features/?platform=macos">See every macOS feature</a>
 </section>
 
 <section class="chapter wrap mac-install" id="install" aria-labelledby="install-title">

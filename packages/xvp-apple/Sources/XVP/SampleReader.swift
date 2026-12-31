@@ -122,7 +122,7 @@ extension XVPMedia {
     return report
   }
 
-  private static func stopReading(_ worker: UInt64) async throws {
+  static func stopReading(_ worker: UInt64) async throws {
     xvp_apple_v1_stop(worker)
     guard xvp_apple_v1_finished(worker) == 0 else { return }
     // A caller cancelling a scan still needs to know when source access ends.

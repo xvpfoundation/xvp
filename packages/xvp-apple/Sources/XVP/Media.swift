@@ -246,6 +246,44 @@ func decodePayload<T: Decodable>(_ type: T.Type, _ link: UnsafeMutablePointer<CC
   return try JSONDecoder().decode(type, from: Data(bytes: link, count: strlen(link)))
 }
 
+/// A folder of pictures must leave workers for playback and seeking. Cancel a request
+/// while it waits so scrolling past a film never opens it.
+private actor LocalThumbnails {
+  static let shared = LocalThumbnails()
+
+  private var available = 2
+  private var waiting: [(id: UUID, turn: CheckedContinuation<Void, any Error>)] = []
+
+  func make(_ decode: @Sendable () async throws -> CGImage) async throws -> CGImage {
+    if available > 0 {
+      available -= 1
+    } else {
+      let id = UUID()
+      try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation { (turn: CheckedContinuation<Void, any Error>) in
+          if Task.isCancelled {
+            turn.resume(throwing: CancellationError())
+          } else {
+            waiting.append((id, turn))
+          }
+        }
+      } onCancel: {
+        Task { await self.cancel(id) }
+      }
+    }
+    defer {
+      if waiting.isEmpty { available += 1 } else { waiting.removeFirst().turn.resume() }
+    }
+    try Task.checkCancellation()
+    return try await decode()
+  }
+
+  private func cancel(_ id: UUID) {
+    guard let index = waiting.firstIndex(where: { $0.id == id }) else { return }
+    waiting.remove(at: index).turn.resume(throwing: CancellationError())
+  }
+}
+
 extension XVPMedia {
   /// Generate a thumbnail on a separate decoder without seeking the active session.
   @concurrent public static func thumbnail(
@@ -256,12 +294,28 @@ extension XVPMedia {
       throw XVPError.invalidSource
     }
     try Task.checkCancellation()
-    let worker = url.absoluteString.withCString { address in
-      options.json.withCString { xvp_apple_v1_start(address, seconds, $0) }
+    @Sendable func decode() async throws -> CGImage {
+      let worker = url.absoluteString.withCString { address in
+        options.json.withCString { xvp_apple_v1_start(address, seconds, $0) }
+      }
+      guard worker != 0 else { throw XVPError.invalidSource }
+      guard url.isFileURL else {
+        defer { xvp_apple_v1_stop(worker) }
+        return try await thumbnail(worker: worker, maximumSize: maximumSize)
+      }
+      // A stopped decoder still occupies a native slot until its thread exits.
+      let result: Result<CGImage, any Error>
+      do {
+        result = .success(try await thumbnail(worker: worker, maximumSize: maximumSize))
+      } catch {
+        result = .failure(error)
+      }
+      try await stopReading(worker)
+      try Task.checkCancellation()
+      return try result.get()
     }
-    guard worker != 0 else { throw XVPError.invalidSource }
-    defer { xvp_apple_v1_stop(worker) }
-    return try await thumbnail(worker: worker, maximumSize: maximumSize)
+    if url.isFileURL { return try await LocalThumbnails.shared.make(decode) }
+    return try await decode()
   }
 
   @concurrent static func thumbnail(worker: UInt64, maximumSize: Int) async throws -> CGImage {

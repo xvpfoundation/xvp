@@ -9,6 +9,7 @@ struct PanelLayer: View {
 
   /// With its distance to the edge of the window.
   static let width: CGFloat = 316
+  static let returnHeight: CGFloat = 44
 
   /// Whether the panel and the controls have room next to each other. Otherwise the panel
   /// stands on the controls, and the window sees to it that it is high enough.
@@ -16,20 +17,26 @@ struct PanelLayer: View {
     width >= WindowGeometry.widthWithPanel
   }
 
+  /// A line can fit beside the panel even when the controls have to go below it.
+  static func subtitleInset(in width: CGFloat) -> CGFloat {
+    width - Self.width >= 200 ? Self.width : 0
+  }
+
   var body: some View {
     ZStack(alignment: .trailing) {
       Color.clear.allowsHitTesting(false)
       if session.panel != nil {
+        let space = panelInsets
         SidePanel(
-          session: session, compact: area.height - titleBar - Layout.margin - bottom < 260
+          session: session, compact: area.height - space.top - space.bottom < 260
         )
         .frame(width: width)
         .frame(maxHeight: .infinity)
         .clipShape(ContainerRelativeShape())
         .onPane(cornerRadius: 24)
         .padding(.trailing, Layout.margin)
-        .padding(.bottom, bottom)
-        .padding(.top, titleBar + Layout.margin)
+        .padding(.bottom, space.bottom)
+        .padding(.top, space.top)
         .transition(reducesMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
       }
     }
@@ -45,17 +52,30 @@ struct PanelLayer: View {
   }
 
   /// The panel keeps its place while the controls are hidden.
-  private var bottom: CGFloat {
-    guard !Self.fitsBesideControls(in: area.width), let controls = session.controlsFrame else {
-      return Layout.margin
+  private var panelInsets: (top: CGFloat, bottom: CGFloat) {
+    let top = titleBar + Layout.margin
+    guard !Self.fitsBesideControls(in: area.width) else { return (top, Layout.margin) }
+    let bottom = (session.controlsFrame?.height ?? 0) + 2 * Layout.margin
+    if session.player.pictureInPicture.isActive {
+      return (Self.subtitleInset(in: area.width) == 0 ? top + Self.returnHeight : top, bottom)
     }
-    return controls.height + 2 * Layout.margin
+    // In a portrait film, leave two lines below the panel and the second language above it.
+    guard Self.subtitleInset(in: area.width) == 0, !session.isMusic,
+      session.player.selectedSubtitleTrack != nil
+    else { return (top, bottom) }
+    let look = session.preferences.subtitles
+    let lines = look.letterSize(for: session.pictureSize, in: area) * 2.6
+    let above = session.player.secondarySubtitleTrack == nil ? top : max(top, lines + 24)
+    let below = max(bottom, area.height * look.height + Layout.margin) + lines
+    return (above, max(bottom, min(below, area.height - above - 110)))
   }
 }
 
 private struct SidePanel: View {
   @Bindable var session: Session
   let compact: Bool
+  @AccessibilityFocusState private var pickerFocused: Bool
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
   private var showsBookmark: Bool {
     session.panel == .chapters && session.canMark
@@ -72,6 +92,10 @@ private struct SidePanel: View {
           }
         }
         .pickerStyle(.segmented).labelsHidden()
+        .accessibilityFocused($pickerFocused)
+        .onAppear {
+          if voiceOver && !session.wantsLineSearch { pickerFocused = true }
+        }
         .frame(maxWidth: .infinity, alignment: .leading)
         if compact && showsBookmark {
           AddBookmarkButton(session: session)
@@ -110,6 +134,7 @@ private struct SidePanel: View {
     }
     .frame(maxHeight: .infinity, alignment: .top)
     .contentShape(.rect)
+    .focusSection()
     .onHover { session.chrome.hold(.panel, $0) }
     .onDisappear { session.chrome.hold(.panel, false) }
   }
@@ -150,10 +175,18 @@ struct PanelRow<Content: View>: View {
   @ViewBuilder let content: Content
 
   var body: some View {
-    HStack {
-      Text(title).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
-      Spacer(minLength: 8)
-      content.labelsHidden().fixedSize()
+    let label = Text(title).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
+    let controls = HStack { content.labelsHidden() }
+    ViewThatFits(in: .horizontal) {
+      HStack {
+        label
+        Spacer(minLength: 8)
+        controls.fixedSize()
+      }
+      VStack(alignment: .leading, spacing: 6) {
+        label
+        controls
+      }
     }
     // A native switch first measures at 24 points, then adopts the small control size.
     .frame(minHeight: 24)
@@ -185,8 +218,8 @@ struct PanelSlider: View {
           Button(format(displayed)) { value = neutral }
             .buttonStyle(.plain).foregroundStyle(.tint)
             .help(String(localized: .macPutThisBackToNormal))
-            .accessibilityLabel(String(localized: .macPutBackToNormal))
-            .accessibilityValue(title)
+            .accessibilityLabel(String(localized: .macResetAdjustment(title)))
+            .accessibilityValue(format(displayed))
         }
         if let fineAdjustment {
           Stepper(value: resting, in: range, step: fineAdjustment.step) { Text(title) }

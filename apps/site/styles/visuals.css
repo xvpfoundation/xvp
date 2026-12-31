@@ -40,8 +40,7 @@
     display: none;
   }
 
-  .mac-drop,
-  .mac-controls {
+  .mac-drop {
     position: relative;
     min-inline-size: 0;
   }
@@ -49,16 +48,6 @@
   .mac-drop > svg {
     display: none;
   }
-  /* The 552 by 87 point bar in the 700 by 394 point player. */
-  .mac-controls > img {
-    position: absolute;
-    top: 71.05%;
-    left: 10.57%;
-    width: 78.86%;
-    border-radius: 5.07% / 32.18%;
-    box-shadow: 0 0.4rem 1rem #0004;
-  }
-
   /* ---- Screens ---- One unit is a hundredth of the scene's width. */
   .screens-scene,
   .one-screen {
@@ -642,7 +631,7 @@
       .mac-hero,
       #windows .app-window,
       .mac-drop,
-      .mac-controls,
+      #timeline .app-window,
       .mac-pip {
         view-timeline: --scene block;
       }
@@ -652,7 +641,8 @@
         animation-timeline: --scene;
         animation-range: exit 0% exit 90%;
       }
-      #windows .app-window img {
+      #windows .app-window img,
+      #timeline .app-window img {
         transform-origin: 25% 38%;
         animation: open-window var(--ease) both;
         animation-timeline: --scene;
@@ -735,11 +725,6 @@
         animation: drop-file var(--ease) both;
         animation-timeline: --scene;
         animation-range: cover 24% cover 48%;
-      }
-      .mac-controls > img {
-        animation: move-controls var(--ease) both;
-        animation-timeline: --scene;
-        animation-range: cover 30% cover 50%;
       }
       .mac-pip .app-window:last-child {
         animation: dock-picture var(--ease) both;
@@ -845,11 +830,6 @@
       to {
         opacity: 1;
         transform: none;
-      }
-    }
-    @keyframes move-controls {
-      from {
-        transform: translate(6%, -56%);
       }
     }
     @keyframes dock-picture {

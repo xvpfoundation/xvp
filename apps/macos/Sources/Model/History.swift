@@ -21,8 +21,21 @@ import XVP
     var duration: TimeInterval = 0
     var date: Date
     var markers: [Marker]?
+    var delays: [String: TimeInterval]?
 
     var id: URL { url }
+
+    var remaining: TimeInterval? {
+      guard duration.isFinite, position > 0, position < duration else { return nil }
+      return (duration - position).rounded(.up)
+    }
+
+    @MainActor func preview(at fraction: Double) -> TimeInterval? {
+      guard url.isFileURL, !MediaFiles.isAudio(url), duration.isFinite, duration > 0,
+        fraction.isFinite
+      else { return nil }
+      return min(max(0, fraction) * duration, max(0, duration - 0.25))
+    }
 
     /// How much of it was seen, from 0 to 1.
     var progress: Double { duration > 0 ? min(max(position / duration, 0), 1) : 0 }
@@ -97,6 +110,14 @@ import XVP
     save()
   }
 
+  func rememberDelay(_ delay: TimeInterval, for track: String, in film: URL) {
+    guard delay.isFinite, let index = entries.firstIndex(where: { $0.url == film }) else { return }
+    var delays = entries[index].delays ?? [:]
+    delays[track] = delay == 0 ? nil : delay
+    entries[index].delays = delays.isEmpty ? nil : delays
+    save()
+  }
+
   func addMarker(_ name: String, at time: TimeInterval, to url: URL) {
     let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
     guard time.isFinite, time >= 0, !name.isEmpty,
@@ -125,6 +146,9 @@ import XVP
     }
     if let more = other?.markers {
       updated.markers = ((updated.markers ?? []) + more).sorted { $0.time < $1.time }
+    }
+    if let more = other?.delays {
+      updated.delays = (updated.delays ?? [:]).merging(more) { own, _ in own }
     }
     updated.url = url
     updated.bookmark = other?.bookmark

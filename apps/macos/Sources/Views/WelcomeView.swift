@@ -2,13 +2,18 @@ import SwiftUI
 
 struct WelcomeView: View {
   private let windows = Windows.shared
+  @Environment(\.accessibilityReduceTransparency) private var solid
+  @Environment(\.colorSchemeContrast) private var contrast
   let history: History
+  var preferences = Preferences.shared
+  @State private var choosesFormats = false
+  @AppStorage("choseDefaultPlayer") private var choseDefaultPlayer = false
   @State private var selection: URL?
   @State private var query = ""
   @FocusState private var search: Bool
 
   private var showsHistory: Bool {
-    !windows.privateWelcome && Preferences.shared.remembersHistory
+    !windows.privateWelcome && preferences.remembersHistory
   }
 
   private var entries: [History.Entry] {
@@ -27,16 +32,53 @@ struct WelcomeView: View {
 
   var body: some View {
     GeometryReader { area in
-      HStack(spacing: 0) {
-        launcher.frame(width: area.size.width * 0.51)
-          .accessibilityElement(children: .contain)
+      let stacked = area.size.width < 690
+      let compact = stacked && area.size.height < 660
+      // Center the two columns together, even on a wide display.
+      let half = area.size.width / 2
+      let leading = min(half, max(480, half - 80))
+      let layout =
+        stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+      layout {
+        VStack(spacing: 0) {
+          launcher(compact: compact)
+          if !windows.privateWelcome {
+            Button {
+              choosesFormats = true
+            } label: {
+              Text(choseDefaultPlayer ? .macManageFileTypes : .macMakeDefaultPlayer)
+                .multilineTextAlignment(.center)
+            }
+            .buttonStyle(.link)
+            .padding(.top, compact ? 4 : 8)
+            .padding(.horizontal)
+            .padding(.bottom, compact ? 12 : 0)
+          }
+        }
+        .frame(maxWidth: 480)
+        .frame(
+          width: stacked ? nil : leading,
+          height: stacked ? (compact ? (windows.privateWelcome ? 100 : 122) : 380) : nil,
+          alignment: .trailing
+        )
+        .accessibilityElement(children: .contain)
         Divider()
-        recent.accessibilityElement(children: .contain)
+        recent
+          .frame(
+            maxWidth: 640, maxHeight: stacked ? .infinity : min(area.size.height, recentHeight)
+          )
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: stacked ? .center : .leading)
+          .background {
+            if !solid && contrast != .increased { Rectangle().fill(.regularMaterial) }
+          }
+          .accessibilityElement(children: .contain)
       }
+      .frame(width: area.size.width, height: area.size.height)
     }
     .background(Color(nsColor: .windowBackgroundColor))
     .ignoresSafeArea()
     .modifier(MediaDrop(session: nil))
+    .sheet(isPresented: $choosesFormats) { DefaultPlayerSheet() }
     .onChange(of: query) { selection = entries.first?.id }
     .onChange(of: showsHistory) {
       query = ""
@@ -45,18 +87,35 @@ struct WelcomeView: View {
     .onChange(of: history.entries.map(\.id)) { if selected == nil { selection = nil } }
   }
 
-  private var launcher: some View {
-    VStack(spacing: 0) {
+  /// A short list stays by the launcher. Searching never moves the field.
+  private var recentHeight: CGFloat {
+    let count = showsHistory ? history.entries.count : 0
+    return max(460, 150 + 54 * CGFloat(count))
+  }
+
+  private func launcher(compact: Bool) -> some View {
+    let layout = compact ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 0))
+    let icon: CGFloat = compact ? 44 : 108
+    return layout {
       Image(nsImage: NSApp.applicationIconImage)
-        .resizable().scaledToFit().frame(width: 108, height: 108)
+        .resizable().scaledToFit().frame(width: icon, height: icon)
         .accessibilityHidden(true)
-      Text(.macXvp).font(.system(size: 32, weight: .semibold)).accessibilityAddTraits(.isHeader)
-      if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
-        as? String
+      Text(.macXvp).font(compact ? .title2.bold() : .system(size: 32, weight: .semibold))
+        .accessibilityAddTraits(.isHeader)
+      if !compact,
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
+          as? String
       {
         Text(.macVersion(version)).foregroundStyle(.secondary).padding(.top, 2)
       }
-      VStack(spacing: 9) {
+      if windows.privateWelcome && !compact {
+        PrivateWindowLabel()
+          .font(.callout).foregroundStyle(.secondary).padding(.top, 6)
+      }
+      if compact { Spacer(minLength: 0) }
+      let actions =
+        compact ? AnyLayout(HStackLayout(spacing: 9)) : AnyLayout(VStackLayout(spacing: 9))
+      actions {
         action(.macOpenFile, "folder") {
           Task { await windows.pickFiles(privately: windows.privateWelcome) }
         }.help(Text(.macOpenFilesOrAFolderO))
@@ -65,17 +124,30 @@ struct WelcomeView: View {
         }.help(Text(.macOpenANetworkAddressL))
         action(
           windows.privateWelcome ? .macReturnToStandardWindow : .macOpenPrivateWindow,
-          windows.privateWelcome ? "arrow.uturn.backward" : "lock"
+          windows.privateWelcome ? "arrow.uturn.backward" : "hand.raised"
         ) {
           windows.privateWelcome.toggle()
-        }
+        }.help(Text(windows.privateWelcome ? .macReturnToStandardWindow : .macOpenPrivateWindow))
       }
-      .padding(.top, 24)
-      .frame(maxWidth: 268)
-      .padding(.horizontal, 22)
+      .labelStyle(LauncherLabel(compact: compact))
+      .padding(.top, compact ? 0 : 24)
+      .frame(maxWidth: compact ? 156 : 268)
     }
+    .padding(.horizontal, 22)
+    .padding(.top, compact ? 30 : 0)
     .padding(.bottom, 6)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .frame(maxWidth: .infinity)
+  }
+
+  private struct LauncherLabel: LabelStyle {
+    let compact: Bool
+    func makeBody(configuration: Configuration) -> some View {
+      if compact {
+        Label(configuration).labelStyle(.iconOnly).frame(maxWidth: .infinity)
+      } else {
+        Label(configuration).labelStyle(.titleAndIcon)
+      }
+    }
   }
 
   private func action(
@@ -87,7 +159,6 @@ struct WelcomeView: View {
       } icon: {
         Image(systemName: symbol).frame(width: 20)
       }
-      .labelStyle(.titleAndIcon)
       .frame(maxWidth: .infinity, minHeight: 25, alignment: .leading)
       .padding(.horizontal, 5)
       .contentShape(.rect)
@@ -115,40 +186,43 @@ struct WelcomeView: View {
         PanePlaceholder(
           title: showsHistory
             ? .macNoRecentFiles : (windows.privateWelcome ? .macPrivateWindow : .macHistoryOff),
-          symbol: showsHistory ? "clock" : "lock",
-          detail: showsHistory ? .macRecentHint : .macRecentItemsAndPlaybackPositionsWonT
+          symbol: showsHistory ? "clock" : (windows.privateWelcome ? "hand.raised" : "lock"),
+          detail: showsHistory
+            ? .macRecentHint
+            : (windows.privateWelcome
+              ? .macPrivateWindowHelp : .macRecentItemsAndPlaybackPositionsWonT)
         ) { EmptyView() }
         .padding(.bottom, 44)
       }
     }
     .padding(.top, 24).padding(.bottom, 12)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(.regularMaterial)
     .onReceive(NotificationCenter.default.publisher(for: .focusHistory)) { _ in search = true }
   }
 
   @ViewBuilder private var recentList: some View {
     List(entries, selection: $selection) { item in
-      RecentRow(entry: item)
-        .accessibilityAction { open(item) }
-        .accessibilityAction(named: Text(.macStartOver)) { open(item, fromStart: true) }
-        .accessibilityAction(named: Text(.macRemoveFromRecents)) { windows.forget(item) }
+      recentRow(item)
     }
     .listStyle(.sidebar).scrollContentBackground(.hidden)
     .accessibilityLabel(Text(.macRecents))
     .contextMenu(forSelectionType: URL.self) { ids in
       if let item = entries.first(where: { ids.contains($0.id) }) {
-        Button(String(localized: .macOpen)) { open(item) }
-        if item.position > 0 {
-          Button(String(localized: .macStartOver)) { open(item, fromStart: true) }
+        Button(openTitle(item), systemImage: canResume(item) ? "play" : "folder") { open(item) }
+        if canResume(item) {
+          Button(String(localized: .macStartOver), systemImage: "arrow.counterclockwise") {
+            open(item, fromStart: true)
+          }
         }
         if item.url.isFileURL {
-          Button(String(localized: .macShowInFinder)) {
+          ShowInFinderButton {
             NSWorkspace.shared.activateFileViewerSelecting([item.url])
           }
         }
         Divider()
-        Button(String(localized: .macRemoveFromRecents)) { windows.forget(item) }
+        Button(String(localized: .macRemoveFromRecents), systemImage: "minus.circle") {
+          windows.forget(item)
+        }
       }
     } primaryAction: { ids in
       if let item = entries.first(where: { ids.contains($0.id) }) { open(item) }
@@ -161,20 +235,34 @@ struct WelcomeView: View {
     }
     if let selected {
       HStack {
-        if selected.position > 0 && Preferences.shared.resumes {
-          Text(
-            .macResumePosition(Timecode.text(selected.position), Timecode.text(selected.duration))
-          )
-          .font(.caption).monospacedDigit().foregroundStyle(.secondary)
-        }
         Spacer()
-        Button(
-          selected.position > 0 && Preferences.shared.resumes
-            ? String(localized: .macResume) : String(localized: .macOpen)
-        ) { open(selected) }
+        if canResume(selected) {
+          Button(String(localized: .macStartOver)) { open(selected, fromStart: true) }
+        }
+        Button(openTitle(selected)) { open(selected) }
+          .keyboardShortcut(.defaultAction)
       }
       .padding(.horizontal, 20)
     }
+  }
+
+  private func canResume(_ item: History.Entry) -> Bool {
+    preferences.resumes && item.position > 0
+  }
+
+  private func openTitle(_ item: History.Entry) -> String {
+    String(localized: canResume(item) ? .macResume : .macOpen)
+  }
+
+  func recentRow(_ item: History.Entry) -> some View {
+    RecentRow(entry: item, preferences: preferences)
+      .accessibilityAction { open(item) }
+      .accessibilityActions {
+        if canResume(item) {
+          Button(String(localized: .macStartOver)) { open(item, fromStart: true) }
+        }
+        Button(String(localized: .macRemoveFromRecents)) { windows.forget(item) }
+      }
   }
 
   private func open(_ item: History.Entry, fromStart: Bool = false) {
@@ -188,19 +276,26 @@ extension Notification.Name {
 
 private struct RecentRow: View {
   let entry: History.Entry
+  let preferences: Preferences
 
   var body: some View {
     HStack(spacing: 10) {
-      if Preferences.shared.showsPosters && !Preferences.shared.hidesSpoilers {
+      if preferences.showsPosters && !preferences.hidesSpoilers {
         RecentPoster(entry: entry)
       }
       VStack(alignment: .leading, spacing: 2) {
         Text(entry.title).fontWeight(.medium).lineLimit(1)
           .truncationMode(.middle)
-        Text(place).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-          .truncationMode(.head)
+        HStack(spacing: 6) {
+          Text(place).lineLimit(1).truncationMode(.head)
+          Spacer(minLength: 0)
+          if let time = entry.remaining {
+            Text(.macTimeRemaining(Timecode.text(time))).monospacedDigit().fixedSize()
+              .accessibilityLabel(String(localized: .macTimeRemaining(Timecode.spoken(time))))
+          }
+        }
+        .font(.subheadline).foregroundStyle(.secondary)
       }
-      Spacer(minLength: 0)
     }
     .padding(.vertical, 4)
     .help(entry.url.isFileURL ? entry.url.path(percentEncoded: false) : place)
@@ -226,17 +321,43 @@ private struct RecentPoster: View {
   let entry: History.Entry
 
   private static let size = CGSize(width: 58, height: 34)
+  @State private var preview: PreviewFrame?
+  @State private var picture: CGImage?
 
   var body: some View {
     ZStack {
       Color.black
-      if let image = Posters.shared.image(for: entry) {
+      if preview?.url == entry.url, let picture {
+        Image(decorative: picture, scale: 1).resizable().scaledToFill()
+      } else if let image = Posters.shared.image(for: entry) {
         Image(nsImage: image).resizable().scaledToFill()
       } else {
         Image(systemName: symbol).foregroundStyle(.secondary)
       }
     }
     .frame(width: Self.size.width, height: Self.size.height)
+    .contentShape(.rect)
+    .onContinuousHover { phase in
+      if case .active(let point) = phase,
+        let time = entry.preview(at: (point.x / Self.size.width * 20).rounded() / 20)
+      {
+        preview = PreviewFrame(url: entry.url, time: time)
+      } else {
+        preview = nil
+        picture = nil
+      }
+    }
+    .task(id: preview) {
+      guard let preview else { return }
+      try? await Task.sleep(for: .milliseconds(90))
+      guard !Task.isCancelled else { return }
+      let image = await preview.image()
+      if !Task.isCancelled { picture = image }
+    }
+    .onDisappear {
+      preview = nil
+      picture = nil
+    }
     .overlay(alignment: .bottom) {
       if entry.progress > 0 {
         ZStack {

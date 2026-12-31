@@ -7,22 +7,28 @@ use std::sync::Arc;
 /// One karaoke range on the plain cue text, in UTF-16 code units.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Syllable {
+    /// First code unit of the syllable.
     pub start: u16,
+    /// First code unit after the syllable.
     pub end: u16,
     /// Fraction filled from the left with the primary color.
     pub progress: f64,
     /// Remaining fill in RGBA, alpha last.
     pub secondary: u32,
+    /// Whether to draw the outline at the sampled time.
     pub outline: bool,
 }
 
 /// Presentation at a single media instant.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
+    /// Text appearance after applying the event's transforms.
     pub style: Appearance,
+    /// Position of the cue at the sampled time, if specified.
     pub placement: Option<Placement>,
     /// Multiplies the alpha of the entire line, including outlines.
     pub opacity: f64,
+    /// Fill and outline of each karaoke syllable at this instant.
     pub karaoke: Vec<Syllable>,
     /// Horizontal and vertical factors, where one is the authored font size.
     pub scale: [f64; 2],
@@ -34,9 +40,13 @@ pub struct Frame {
 /// and placement, so neither the original program nor a second copy is needed.
 #[derive(Debug, PartialEq)]
 pub struct Drawing {
+    /// Multiplier for the opacity of the whole cue.
     pub opacity: f64,
+    /// Karaoke ranges in the cue's plain text.
     pub karaoke: Vec<Syllable>,
+    /// Horizontal and vertical factors relative to the authored font size.
     pub scale: [f64; 2],
+    /// Counterclockwise degrees about the cue's anchor.
     pub rotation: f64,
 }
 

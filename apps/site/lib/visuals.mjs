@@ -52,31 +52,34 @@ export const fileIcons = (symbols) =>
       .join('')}
   </defs></svg>`
 
-// Windows of the apps: their size in pixels, two for each point, and the widths we serve.
-const player = [2240, 1260, [828, 1440, 2240]]
+// Logical window size in points, then the pixel widths available for the browser.
+const macPanel = [1120, 630, [1120]]
 const macos = {
-  player,
-  picture: player,
-  sound: player,
-  subtitles: player,
-  chapters: player,
-  playlist: player,
-  dialogue: player,
-  inline: [2240, 1260, [828, 1440]],
-  pip: [1186, 628, [594, 1186]],
-  compact: [1400, 788, [700, 1400]],
-  drop: [2240, 1260, [828, 1440]],
-  address: [960, 312, [960], 'themed'],
-  welcome: [1528, 824, [764, 1528], 'themed'],
-  inspector: [720, 1008, [720], 'themed'],
+  player: [1120, 630, [544, 896, 1120]],
+  picture: macPanel,
+  sound: macPanel,
+  subtitles: macPanel,
+  chapters: macPanel,
+  playlist: macPanel,
+  dialogue: [1120, 630, [672, 1120]],
+  inline: [896, 504, [896]],
+  pip: [376, 193, [376]],
+  frames: [730, 411, [448, 730]],
+  music: [592, 424, [592]],
+  mini: [364, 124, [364]],
+  finder: [896, 536, [896]],
+  drop: [1120, 630, [828, 1440]],
+  address: [480, 156, [960], 'themed'],
+  welcome: [764, 412, [764], 'themed'],
+  inspector: [360, 504, [720], 'themed'],
 }
 
-const panelShot = [2240, 1260, [1440, 2240]]
+const panelShot = [1120, 630, [1440, 2240]]
 const web = {
-  player,
-  welcome: [1344, 840, [1344], 'themed'],
-  opened: [1344, 840, [720, 1344]],
-  touch: [1688, 780, [844, 1688]],
+  player: [1120, 630, [828, 1440, 2240]],
+  welcome: [672, 420, [1344], 'themed'],
+  opened: [672, 420, [720, 1344]],
+  touch: [844, 390, [844, 1688]],
   playlist: panelShot,
   chapters: panelShot,
   speed: panelShot,
@@ -102,10 +105,11 @@ export const appWindow = (
   const dark = themed
     ? `<source media="(prefers-color-scheme: dark)" srcset="${files('-dark')}" sizes="${sizes}">`
     : ''
-  const closeup = panel
-    ? `<source media="(max-width: 47.99rem)" srcset="/${app}/${name}-720.avif" width="360" height="630">`
-    : ''
-  return `<picture class="app-window">${closeup}${dark}<img draggable="false" src="/${app}/${name}${usual}-${widths[0]}.avif" srcset="${files(usual)}" sizes="${sizes}" width="${width / 2}" height="${height / 2}" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} alt="${escape(alt)}"></picture>`
+  const closeup =
+    panel && app === 'web'
+      ? `<source media="(max-width: 47.99rem)" srcset="/${app}/${name}-720.avif" width="360" height="630">`
+      : ''
+  return `<picture class="app-window">${closeup}${dark}<img draggable="false" src="/${app}/${name}${usual}-${widths[0]}.avif" srcset="${files(usual)}" sizes="${sizes}" width="${width}" height="${height}" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} alt="${escape(alt)}"></picture>`
 }
 
 /** The two halves of the mark part for a file, as on xvp.app. */

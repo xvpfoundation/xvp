@@ -23,6 +23,21 @@ nonisolated enum WindowGeometry {
       width: (picture.width * scale).rounded(), height: (picture.height * scale).rounded())
   }
 
+  /// On a short or narrow display the picture may need bars to leave room for the controls.
+  static func windowShape(for picture: CGSize, hasPanel: Bool = false, in screen: CGSize) -> CGSize
+  {
+    let size = minimum(for: picture, hasPanel: hasPanel)
+    if size.width > screen.width {
+      let height = hasPanel && screen.width < widthWithPanel ? heightWithPanel : least.height
+      return CGSize(width: screen.width, height: height)
+    }
+    if size.height > screen.height {
+      let width = hasPanel && screen.height < heightWithPanel ? widthWithPanel : least.width
+      return CGSize(width: width, height: screen.height)
+    }
+    return picture
+  }
+
   /// The largest size in the shape of the picture that fits.
   static func fit(_ picture: CGSize, in limit: CGSize) -> CGSize {
     guard picture.width > 0, picture.height > 0 else { return limit }
@@ -30,6 +45,13 @@ nonisolated enum WindowGeometry {
     return CGSize(
       width: (picture.width * scale).rounded(.down), height: (picture.height * scale).rounded(.down)
     )
+  }
+
+  static func largestWindow(for picture: CGSize, hasPanel: Bool, in limit: CGSize) -> CGSize {
+    let shape = windowShape(for: picture, hasPanel: hasPanel, in: limit)
+    let most = fit(shape, in: limit)
+    let least = minimum(for: shape, hasPanel: hasPanel)
+    return CGSize(width: max(most.width, least.width), height: max(most.height, least.height))
   }
 
   /// A new window: one point for each pixel of the picture, and never more than most of the
@@ -73,14 +95,17 @@ nonisolated enum WindowGeometry {
   }
 
   private static func clamp(_ size: CGSize, picture: CGSize, screen: CGRect) -> CGSize {
+    let shape = windowShape(for: picture, in: screen.size)
+    if shape != picture { return shape }
     let least = minimum(for: picture)
-    if size.width < least.width { return least }
-    let most = fit(picture, in: screen.size)
-    return size.width > most.width ? most : size
+    if size.width < least.width || size.height < least.height { return least }
+    if size.width <= screen.width && size.height <= screen.height { return size }
+    return largestWindow(for: picture, hasPanel: false, in: screen.size)
   }
 
   /// Around a point, and moved as far as needed to be on the screen.
   static func center(_ size: CGSize, on point: CGPoint, in screen: CGRect) -> CGRect {
+    let size = CGSize(width: min(size.width, screen.width), height: min(size.height, screen.height))
     var origin = CGPoint(x: point.x - size.width / 2, y: point.y - size.height / 2)
     origin.x = max(screen.minX, min(origin.x, screen.maxX - size.width))
     origin.y = max(screen.minY, min(origin.y, screen.maxY - size.height))

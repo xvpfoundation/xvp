@@ -42,6 +42,7 @@ struct ControllerLayer: View {
       width: min(ControllerView.widest, area.width - 2 * Layout.margin - panel(area))
     )
     .environment(\.layoutDirection, interfaceDirection)
+    .environment(\.playerHeight, area.height)
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: Self.space)
     } action: { frame in

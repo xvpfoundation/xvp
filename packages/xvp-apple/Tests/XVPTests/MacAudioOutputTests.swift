@@ -6,6 +6,12 @@
   @testable import XVP
 
   extension CodecTests {
+    @Test func quickLookDoesNotOpenAudio() {
+      #expect(!Outputs.isFilePreview(nil))
+      #expect(!Outputs.isFilePreview(["NSExtensionPointIdentifier": "com.apple.share-services"]))
+      #expect(Outputs.isFilePreview(["NSExtensionPointIdentifier": "com.apple.quicklook.preview"]))
+    }
+
     @available(macOS 15, *)
     @Test(
       .enabled(if: ProcessInfo.processInfo.environment["XVP_MAC_AUDIO"] == "1"),

@@ -5,8 +5,14 @@ struct SubtitlePanel: View {
   let session: Session
 
   var body: some View {
-    @Bindable var player = session.player
-    PanelForm {
+    ScrollViewReader { reader in
+      form(reader)
+    }
+  }
+
+  private func form(_ reader: ScrollViewProxy) -> some View {
+    let player = session.player
+    return PanelForm {
       VStack(alignment: .leading, spacing: 12) {
         if player.subtitleTracks.isEmpty {
           VStack(alignment: .leading, spacing: 4) {
@@ -58,20 +64,24 @@ struct SubtitlePanel: View {
           SecondarySubtitlePicker(player: player).labelsHidden()
           if player.secondarySubtitleTrack != nil {
             PanelSlider(
-              title: String(localized: .macSecondaryDelay), value: $player.secondarySubtitleDelay,
+              title: String(localized: .macSecondaryDelay),
+              value: Binding(
+                get: { player.secondarySubtitleDelay },
+                set: { session.setDelay($0, secondary: true) }),
               range: -10...10
             ) { Session.name(ofDelay: $0) }
           }
         }
       }
       if !session.lines.isEmpty && session.canSeek {
-        CueSearch(session: session, cues: session.lines)
+        CueSearch(session: session, cues: session.lines, reader: reader)
           .id(player.selectedSubtitleTrack?.id)
       }
       Divider()
       VStack(spacing: 8) {
         PanelSlider(
-          title: String(localized: .macCaptionTiming), value: $player.subtitleDelay,
+          title: String(localized: .macCaptionTiming),
+          value: Binding(get: { player.subtitleDelay }, set: { session.setDelay($0) }),
           range: min(-10, player.subtitleDelay)...max(10, player.subtitleDelay)
         ) { Session.name(ofDelay: $0) }
         HStack {
@@ -90,7 +100,7 @@ struct SubtitlePanel: View {
           .accessibilityLabel(String(localized: .macSyncLater))
           .help(String(localized: .macSyncLater))
           Spacer()
-          Button(String(localized: .macResetDelay)) { player.subtitleDelay = 0 }.disabled(
+          Button(String(localized: .macResetDelay)) { session.setDelay(0) }.disabled(
             player.subtitleDelay == 0)
         }
       }
@@ -155,27 +165,36 @@ struct SubtitleLookEditor: View {
   @Binding var look: SubtitleLook
 
   var body: some View {
+    SubtitleSample(look: look)
     Toggle(String(localized: .macUseTheCaptionStyleOfTheMac), isOn: $look.followsSystem)
-    Slider(value: $look.size, in: SubtitleLook.sizes) {
-      Text(String(localized: .macSize))
-    } minimumValueLabel: {
-      Image(systemName: "textformat.size.smaller").accessibilityHidden(true)
-    } maximumValueLabel: {
-      Image(systemName: "textformat.size.larger").accessibilityHidden(true)
-    }
-    .accessibilityValue(look.size.formatted(.percent.precision(.fractionLength(0))))
-    Slider(value: $look.height, in: SubtitleLook.heights) {
-      Text(String(localized: .macHeight))
-    } minimumValueLabel: {
-      Image(systemName: "arrow.down.to.line").accessibilityHidden(true)
-    } maximumValueLabel: {
-      Image(systemName: "arrow.up").accessibilityHidden(true)
-    }
+    adjustment(
+      String(localized: .macSize), label: String(localized: .macCaptionSize),
+      value: $look.size, range: SubtitleLook.sizes)
+    adjustment(
+      String(localized: .macHeight), label: String(localized: .macCaptionPosition),
+      value: $look.height, range: SubtitleLook.heights)
     Group {
       SubtitleTintPicker(tint: $look.tint)
       SubtitleEdgePicker(edge: $look.edge)
     }
     .disabled(look.followsSystem)
+  }
+
+  private func adjustment(
+    _ title: String, label: String, value: Binding<Double>, range: ClosedRange<Double>
+  ) -> some View {
+    let percent = value.wrappedValue.formatted(.percent.precision(.fractionLength(0)))
+    return LabeledContent {
+      HStack {
+        Slider(value: value, in: range) { Text(label) }
+          .labelsHidden()
+          .accessibilityValue(percent)
+        Text(percent).monospacedDigit().foregroundStyle(.secondary)
+          .frame(minWidth: 48, alignment: .trailing).accessibilityHidden(true)
+      }
+    } label: {
+      Text(title).accessibilityHidden(true)
+    }
   }
 }
 
@@ -197,5 +216,36 @@ extension SubtitleLook.Edge {
     case .shadow: String(localized: .macShadow)
     case .box: String(localized: .macBox)
     }
+  }
+}
+
+struct SubtitleSample: View {
+  let look: SubtitleLook
+
+  var body: some View {
+    let size = 14 * look.size
+    let style = look.followsSystem ? SubtitleStyle.system(size: size) : look.style(size: size)
+    let outline = style.edge == .outline
+    let edge = style.edgeWidth ?? 1
+    LinearGradient(
+      colors: [.indigo, .gray, .black], startPoint: .topLeading, endPoint: .bottomTrailing
+    )
+    .frame(height: 124)
+    .overlay(alignment: .bottom) {
+      Text(.macSampleLine)
+        .font(style.font).foregroundStyle(style.foreground)
+        .multilineTextAlignment(.center)
+        .shadow(
+          color: style.edge == .none ? .clear : .black, radius: outline ? 0 : edge, x: edge, y: edge
+        )
+        .shadow(color: outline ? .black : .clear, radius: 0, x: -edge, y: -edge)
+        .padding(.horizontal, 4)
+        .background(style.background)
+        .background(style.window)
+        .padding(.horizontal, 8)
+        .padding(.bottom, max(6, 124 * look.height))
+    }
+    .clipShape(.rect(cornerRadius: 8))
+    .accessibilityHidden(true)
   }
 }

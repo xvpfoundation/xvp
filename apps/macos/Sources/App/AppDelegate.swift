@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    NSApp.servicesProvider = self
     NSApp.activate()
     // The menus have these keys too, and they come before the text field.
     NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -49,6 +50,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     return true
   }
 
+  @objc func playSelection(
+    _ pasteboard: NSPasteboard, userData: String?,
+    error: AutoreleasingUnsafeMutablePointer<NSString?>
+  ) {
+    guard let items = pasteboard.pasteboardItems, items.count == 1, let item = items.first,
+      let text = item.string(forType: .URL) ?? item.string(forType: .string)
+    else {
+      error.pointee = String(localized: .macSelectAddress) as NSString
+      return
+    }
+    do {
+      let url = try MediaAddress.selection(text)
+      NSApp.activate()
+      Windows.shared.open([url], privately: privateLaunch ? true : nil)
+    } catch let refusal {
+      error.pointee = refusal.localizedDescription as NSString
+    }
+  }
+
   /// Finder can send files that belong together one by one, and in any order.
   func application(_ application: NSApplication, open urls: [URL]) {
     arriving += urls
@@ -69,18 +89,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       menu.addItem(
         item(
           film.isPlaying ? String(localized: .macPause) : String(localized: .macPlay),
-          #selector(togglePlayback)))
+          symbol: film.isPlaying ? "pause" : "play", #selector(togglePlayback)))
       if film.queue.hasNext {
-        menu.addItem(item(String(localized: .macPlayNext), #selector(playNext)))
+        menu.addItem(
+          item(String(localized: .macPlayNext), symbol: "forward.end", #selector(playNext)))
       }
       menu.addItem(.separator())
     }
-    menu.addItem(item(String(localized: .macOpenDialog), #selector(pickFiles)))
+    menu.addItem(item(String(localized: .macOpenDialog), symbol: "folder", #selector(pickFiles)))
     return menu
   }
 
-  private func item(_ title: String, _ action: Selector) -> NSMenuItem {
+  private func item(_ title: String, symbol: String, _ action: Selector) -> NSMenuItem {
     let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+    item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
     item.target = self
     return item
   }

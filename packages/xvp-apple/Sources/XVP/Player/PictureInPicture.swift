@@ -193,6 +193,18 @@ public final class PictureInPicture: NSObject {
       if let successor, successor.isReadyForDisplay { goOn(with: successor) }
     #endif
     if let layer = layer as? AVSampleBufferDisplayLayer { showsPicture = layer.isReadyForDisplay }
+    #if os(macOS)
+      // Replacing a paused picture can restore the inline size inside the small window.
+      if phase == .open, showsPicture, let layer {
+        layer.setNeedsLayout()
+        // AVKit finishes moving the replacement surface after the ready notification.
+        Task { [weak self, weak layer] in
+          try? await Task.sleep(for: .milliseconds(50))
+          guard let self, phase == .open, self.layer === layer else { return }
+          layer?.setNeedsLayout()
+        }
+      }
+    #endif
     comeBack()
   }
 

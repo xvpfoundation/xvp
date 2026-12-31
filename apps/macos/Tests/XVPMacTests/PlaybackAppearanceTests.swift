@@ -7,6 +7,53 @@ import Testing
 
 struct PlaybackAppearanceTests {
   @Test(.enabled(if: ProcessInfo.processInfo.environment["XVP_CAPTURE"] != nil))
+  func captureSubtitlePanel() async throws {
+    _ = NSApplication.shared
+    let env = ProcessInfo.processInfo.environment
+    let folder = URL(filePath: try #require(env["XVP_CAPTURE"]), directoryHint: .isDirectory)
+    let session = Session(isPrivate: true)
+    session.player.isMuted = true
+    let host = PlayerWindowController(session: session)
+    defer { host.discard() }
+    session.open([URL(filePath: try #require(env["XVP_MOVIE"]))])
+    let player = session.player
+    // Let the first picture size the window before setting the widths under test.
+    for _ in 0..<120 where !session.canSeek || !host.window.isVisible {
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    try #require(session.canSeek && host.window.isVisible)
+    player.pause()
+    session.seek(to: 2, quietly: true)
+    let start = "1\n00:00:00,000 --> 01:00:00,000\n"
+    let primary = try await player.addSubtitles(
+      Data((start + "The light is still on.\nWe can see it from here.\n\n").utf8),
+      label: "", language: "en")
+    let secondary = try await player.addSubtitles(
+      Data((start + "لا يزال الضوء مضاءً.\n\n").utf8), label: "", language: "ar")
+    session.choose(subtitles: primary, quietly: true)
+    session.panel = .subtitles
+    // Opening the panel applies the film’s minimum window size on the next turn.
+    try await Task.sleep(for: .milliseconds(450))
+    for width: CGFloat in [604, 615, 616, 617] {
+      host.window.setContentSize(CGSize(width: width, height: 340))
+      player.secondarySubtitleTrack = width == 604 ? nil : secondary
+      session.chrome.hold(.keyboard, true)
+      try await Task.sleep(for: .milliseconds(600))
+      try #require(host.window.contentView?.bounds.width == width)
+      let name = "Subtitles-\(Int(width))"
+      try await capture(host.window, name: name, in: folder)
+      session.showsStatistics = true
+      try await Task.sleep(for: .milliseconds(200))
+      try await capture(host.window, name: name + "-Statistics", in: folder)
+      session.showsStatistics = false
+      session.chrome.hold(.keyboard, false)
+      session.chrome.hide()
+      try await Task.sleep(for: .milliseconds(500))
+      try await capture(host.window, name: name + "-Hidden", in: folder)
+    }
+  }
+
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["XVP_CAPTURE"] != nil))
   func capturePlayback() async throws {
     _ = NSApplication.shared
     let env = ProcessInfo.processInfo.environment
@@ -18,6 +65,7 @@ struct PlaybackAppearanceTests {
     let settings = Preferences(store: defaults)
     settings.addsNeighbors = false
     let session = Session(preferences: settings, isPrivate: true)
+    session.player.isMuted = true
     let host = PlayerWindowController(session: session)
     defer { host.discard() }
     session.open([video])

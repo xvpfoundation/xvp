@@ -5,6 +5,8 @@ import XVP
 struct ControllerView: View {
   let session: Session
   let width: CGFloat
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+  @AccessibilityFocusState private var controlsFocused: Bool
 
   /// Below the timeline.
   static let bottom: CGFloat = 12
@@ -13,16 +15,21 @@ struct ControllerView: View {
 
   var body: some View {
     let list = session.queue.items.count > 1
+    let captions = session.player.selectedSubtitleTrack != nil
+    let compact = PlaybackTool.compact(captions: captions, speed: session.player.rate)
+    let priority: Set<PlaybackTool> =
+      captions ? [.captions] : (session.player.rate != 1 ? [.speed] : [.pip])
     VStack(spacing: 5) {
       ViewThatFits(in: .horizontal) {
         row(slider: true, tools: session.preferences.tools, list: list)
-        row(slider: true, tools: [.captions, .pip], list: list)
-        row(slider: false, tools: [.captions, .pip], list: list)
-        row(slider: false, tools: [.pip], list: list)
-        row(slider: false, tools: [.pip], list: false)
+        row(slider: false, tools: session.preferences.tools, list: list)
+        row(slider: true, tools: compact, list: list)
+        row(slider: false, tools: compact, list: list)
+        row(slider: false, tools: priority, list: list)
+        row(slider: false, tools: priority, list: false)
         row(slider: false, tools: [], list: false)
       }
-      TimeRow(session: session).playbackCoordinates()
+      TimeRow(session: session, width: width)
     }
     .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, Self.bottom)
     .frame(width: max(width, 0))
@@ -30,12 +37,21 @@ struct ControllerView: View {
     .onPane(cornerRadius: Self.corner)
     .environment(\.colorScheme, .dark)
     .contextMenu {
-      Menu(String(localized: .macControlOptions)) {
+      Button(String(localized: .macResetControls), systemImage: "arrow.counterclockwise") {
+        session.preferences.controllerPlace = Preferences.controllerHome
+      }
+      .disabled(session.preferences.controllerPlace == Preferences.controllerHome)
+      Divider()
+      Menu(String(localized: .macControlOptions), systemImage: "slider.horizontal.3") {
         ToolOptions(preferences: session.preferences)
       }
     }
     .accessibilityElement(children: .contain)
     .accessibilityLabel(String(localized: .macControls))
+    .accessibilityFocused($controlsFocused)
+    .onChange(of: session.panel) { old, panel in
+      if voiceOver && old != nil && panel == nil { controlsFocused = true }
+    }
   }
 
   private func row(slider: Bool, tools: Set<PlaybackTool>, list: Bool) -> some View {
@@ -43,8 +59,7 @@ struct ControllerView: View {
       HStack(spacing: 6) {
         VolumeControl(session: session, isNarrow: !slider)
       }
-      TransportButtons(session: session, isNarrow: !slider, showsList: list)
-        .playbackCoordinates()
+      TransportButtons(session: session, spacing: slider ? 8 : 4, showsList: list)
       HStack(spacing: 5) {
         ToolButtons(
           session: session, visible: tools.intersection(session.preferences.tools),
@@ -86,6 +101,12 @@ struct TransportLayout: SwiftUI.Layout {
 
 enum PlaybackTool: String, Codable, CaseIterable {
   case captions, speed, pip, panel
+
+  static func compact(captions: Bool, speed: Double) -> Set<Self> {
+    guard speed != 1 else { return [.captions, .pip] }
+    return captions ? [.captions, .speed] : [.speed, .pip]
+  }
+
   var title: String {
     switch self {
     case .captions: String(localized: .macAudioSubtitles)
@@ -111,40 +132,63 @@ struct ToolOptions: View {
   }
 }
 
-private struct TransportButtons: View {
+struct TransportButtons: View {
   let session: Session
-  let isNarrow: Bool
+  let spacing: CGFloat
   /// Whether there is room for the buttons of the playlist.
   let showsList: Bool
+  var showsSkips = true
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     let skip = session.preferences.skip
-    HStack(spacing: isNarrow ? 4 : 8) {
-      if showsList {
-        Button(String(localized: .macPrevious), systemImage: "backward.end.fill") {
-          session.playPrevious()
-        }
-        .buttonStyle(ControlButtonStyle())
-        .disabled(!session.queue.hasPrevious)
-        .help(String(localized: .macPlayTheOneBeforeInThePlaylist))
-      }
-      if !session.isBroadcast {
+    let canSkip = showsSkips && !session.isBroadcast
+    HStack(spacing: spacing) {
+      if showsList { TrackButton(session: session, forward: false) }
+      if canSkip {
         Button(String(localized: .macBackSeconds(skip)), systemImage: "gobackward.\(skip)") {
           session.skip(forward: false, quietly: true)
         }
         .buttonStyle(ControlButtonStyle(size: .large))
+        .symbolEffectsRemoved(reduceMotion)
+        .symbolEffect(
+          .rotate.counterClockwise.byLayer, options: .speed(2.5), value: session.backwardSkips
+        )
         .disabled(!session.canSeek)
-        .help(String(localized: .macGoBackSeconds(skip)))
+        .help(session.preferences.keys.help(String(localized: .macGoBackSeconds(skip)), .backward))
       }
       PlayButton(session: session)
-      if !session.isBroadcast { ForwardButton(session: session).disabled(!session.canSeek) }
-      if showsList {
-        Button(String(localized: .macNext), systemImage: "forward.end.fill") { session.playNext() }
-          .buttonStyle(ControlButtonStyle())
-          .disabled(!session.queue.hasNext)
-          .help(String(localized: .macPlayTheNextOneInThePlaylist))
+      if canSkip {
+        ForwardButton(session: session)
+          .symbolEffectsRemoved(reduceMotion)
+          .symbolEffect(
+            .rotate.clockwise.byLayer, options: .speed(2.5), value: session.forwardSkips
+          )
+          .disabled(!session.canSeek)
       }
+      if showsList { TrackButton(session: session, forward: true) }
     }
+    .playbackCoordinates()
+  }
+}
+
+private struct TrackButton: View {
+  let session: Session
+  let forward: Bool
+
+  var body: some View {
+    Button(
+      String(localized: forward ? .macNext : .macPrevious),
+      systemImage: forward ? "forward.end.fill" : "backward.end.fill"
+    ) {
+      if forward { session.playNext() } else { session.playPrevious() }
+    }
+    .buttonStyle(ControlButtonStyle())
+    .disabled(forward ? !session.queue.hasNext : !session.queue.hasPrevious)
+    .help(
+      forward
+        ? KeyBindings.menuHelp(.macPlayTheNextOneInThePlaylist, "⌘→")
+        : KeyBindings.menuHelp(.macPlayTheOneBeforeInThePlaylist, "⌘←"))
   }
 }
 
@@ -164,15 +208,15 @@ private struct PlayButton: View {
     } label: {
       Label(
         title,
-        systemImage: ended
-          ? "arrow.counterclockwise.circle.fill"
-          : isPlaying ? "pause.circle.fill" : "play.circle.fill"
+        systemImage: ended ? "arrow.counterclockwise" : isPlaying ? "pause.fill" : "play.fill"
       )
-      .contentTransition(
-        reduceMotion ? .identity : .symbolEffect(.replace.downUp, options: .speed(2)))
+      .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+      .foregroundStyle(.black)
+      .frame(width: 36, height: 36)
+      .background(.primary, in: .circle)
     }
     .buttonStyle(ControlButtonStyle(size: .extraLarge))
-    .help(title)
+    .help(session.preferences.keys.help(title, .play))
     // Whoever speaks to the Mac says what they want, and not what the button is called now.
     .accessibilityInputLabels(
       ended
@@ -181,24 +225,40 @@ private struct PlayButton: View {
   }
 }
 
-private struct VolumeControl: View {
+struct MuteButton: View {
   let session: Session
-  let isNarrow: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    let player = session.player
-    Button(
-      session.isSilent ? String(localized: .macTurnSoundOn) : String(localized: .macMute),
-      systemImage: session.volumeSymbol
-    ) {
+    let silent = session.isSilent
+    Button {
       session.toggleMute(quietly: true)
+    } label: {
+      Label {
+        Text(String(localized: silent ? .macTurnSoundOn : .macMute))
+      } icon: {
+        Image(
+          systemName: session.volumeSymbol,
+          variableValue: silent ? nil : Double(session.player.volume)
+        )
+        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+        .transaction(value: session.player.volume) { $0.disablesAnimations = true }
+        .transaction { if reduceMotion { $0.disablesAnimations = true } }
+      }
     }
-    .buttonStyle(ControlButtonStyle())
-    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
     .help(
-      session.isSilent
-        ? String(localized: .macTurnTheSoundOn) : String(localized: .macTurnTheSoundOff))
+      session.preferences.keys.help(
+        String(localized: silent ? .macTurnTheSoundOn : .macTurnTheSoundOff), .mute))
+  }
+}
+
+private struct VolumeControl: View {
+  let session: Session
+  let isNarrow: Bool
+
+  var body: some View {
+    let player = session.player
+    MuteButton(session: session).buttonStyle(ControlButtonStyle())
     if !isNarrow {
       Slider(
         value: Binding {
@@ -210,6 +270,10 @@ private struct VolumeControl: View {
         Text(String(localized: .macVolumeAction))
       }
       .labelsHidden()
+      .accessibilityValue(
+        (player.isMuted ? 0 : Double(player.volume)).formatted(
+          .percent.precision(.fractionLength(0)))
+      )
       .controlSize(.mini)
       .tint(.white)
       .frame(width: 72)
@@ -229,15 +293,29 @@ private struct ToolButtons: View {
     let title: String =
       session.panel == nil
       ? String(localized: .macShowSidePanel) : String(localized: .macHideSidePanel)
+    let captions = session.player.selectedSubtitleTrack != nil
+    let rate = session.player.rate
+    let speed = Session.name(ofSpeed: rate)
     if visible.contains(.captions) {
-      ControlMenu(title: PlaybackTool.captions.title, symbol: "captions.bubble") {
+      ControlMenu(
+        title: PlaybackTool.captions.title,
+        symbol: captions ? "captions.bubble.fill" : "captions.bubble", isOn: captions
+      ) {
         LanguageItems(session: session)
-      }.help(String(localized: .macChooseSubtitlesAndSound))
+      }
+      .accessibilityValue(
+        captions ? String(localized: .macSubtitlesOn) : String(localized: .macSubtitlesOff)
+      )
+      .help(
+        session.preferences.keys.help(String(localized: .macChooseSubtitlesAndSound), .captions))
     }
     if visible.contains(.speed), hasSpeed {
-      ControlMenu(title: PlaybackTool.speed.title, symbol: "gauge.with.dots.needle.67percent") {
+      ControlMenu(
+        title: PlaybackTool.speed.title, symbol: "gauge.with.dots.needle.67percent",
+        value: rate == 1 ? nil : speed
+      ) {
         SpeedItems(session: session)
-      }.help(String(localized: .macChooseHowFastItPlays))
+      }.accessibilityValue(speed).help(String(localized: .macChooseHowFastItPlays))
     }
     if visible.contains(.pip) || active {
       PictureInPictureButton(session: session).buttonStyle(ControlButtonStyle())
@@ -251,22 +329,27 @@ private struct ToolButtons: View {
     {
       ControlMenu(title: String(localized: .macMore), symbol: "ellipsis.circle") {
         if showsList {
-          Button(String(localized: .macPlayNext)) { session.playNext() }.disabled(
-            !session.queue.hasNext)
-          Button(String(localized: .macPlayPrevious)) { session.playPrevious() }.disabled(
+          Button(String(localized: .macPlayNext), systemImage: "forward.end") { session.playNext() }
+            .disabled(
+              !session.queue.hasNext)
+          Button(String(localized: .macPlayPrevious), systemImage: "backward.end") {
+            session.playPrevious()
+          }.disabled(
             !session.queue.hasPrevious)
           Divider()
         }
         if !visible.contains(.captions) { LanguageItems(session: session) }
         if !visible.contains(.speed), hasSpeed {
-          Menu(PlaybackTool.speed.title) { SpeedItems(session: session) }
+          Menu(PlaybackTool.speed.title, systemImage: "gauge.with.dots.needle.67percent") {
+            SpeedItems(session: session)
+          }
         }
         if !visible.contains(.pip), !active { PictureInPictureButton(session: session) }
         if !visible.contains(.panel) {
           Button(title, systemImage: "sidebar.trailing", action: togglePanel)
         }
         Divider()
-        Menu(String(localized: .macControlOptions)) {
+        Menu(String(localized: .macControlOptions), systemImage: "slider.horizontal.3") {
           ToolOptions(preferences: session.preferences)
         }
       }.help(String(localized: .macMore))
@@ -282,6 +365,8 @@ private struct ToolButtons: View {
 private struct ControlMenu<Items: View>: View {
   let title: String
   let symbol: String
+  var isOn = false
+  var value: String?
   @ViewBuilder let items: Items
 
   var body: some View {
@@ -289,7 +374,14 @@ private struct ControlMenu<Items: View>: View {
       items
     } label: {
       // Inside, so that the whole circle opens the menu and not only its symbol.
-      ControlFace { Label(title, systemImage: symbol) }
+      ControlFace(isOn: isOn) {
+        if let value {
+          Text(value).font(.caption.bold().monospacedDigit()).lineLimit(1)
+            .minimumScaleFactor(0.75).frame(width: ButtonSize.regular.rawValue)
+        } else {
+          Label(title, systemImage: symbol)
+        }
+      }.accessibilityLabel(title)
     }
     .menuStyle(.button)
     .buttonStyle(.plain)
@@ -299,18 +391,48 @@ private struct ControlMenu<Items: View>: View {
 }
 
 /// The position, the timeline and what is left. A broadcast only says that it is live.
-private struct TimeRow: View {
+struct TimeRow: View {
   let session: Session
+  let width: CGFloat
 
   var body: some View {
     let player = session.player
     HStack(spacing: 8) {
+      if session.sleep != nil {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+          let remaining = session.secondsUntilSleep ?? 0
+          Menu {
+            SleepItems(session: session)
+          } label: {
+            HStack(spacing: 4) {
+              Image(systemName: "moon.fill").foregroundStyle(.tint)
+              if width >= 420 { Text(Timecode.text(remaining)) }
+            }
+          }
+          .menuIndicator(.hidden).menuStyle(.borderlessButton).fixedSize()
+          .accessibilityLabel(String(localized: .macSleepTimer))
+          .accessibilityValue(Timecode.spoken(remaining))
+          .help(String(localized: .macTimerRemaining(Timecode.spoken(remaining))))
+        }
+      }
+      if session.isPrivate && !session.isMiniPlayer {
+        let privacy = PrivateWindowLabel(title: .macPrivatePlayback)
+          .font(.caption).foregroundStyle(.secondary).fixedSize()
+        if width >= 420 { privacy } else { privacy.labelStyle(.iconOnly) }
+      }
       if !session.isBroadcast {
-        ElapsedTime(session: session)
+        ElapsedTime(session: session, frames: frames)
         TimelineBar(session: session)
       }
       if !player.isLive {
-        RemainingTime(session: session)
+        if let frames, session.showsFrames {
+          Text(.macFrameNumber(frames.count.formatted(.number.grouping(.never))))
+            .fixedSize()
+            .accessibilityLabel(String(localized: .macTotalFrames))
+            .accessibilityValue(frames.count.formatted())
+        } else {
+          RemainingTime(session: session)
+        }
       } else if player.timeline == nil {
         LiveLabel(symbol: "circle.fill", isAtEdge: true)
       } else {
@@ -318,9 +440,14 @@ private struct TimeRow: View {
         LiveButton(player: player)
       }
     }
-    .frame(height: TimelineBar.height)
+    .playbackCoordinates()
+    .frame(minHeight: TimelineBar.height)
     .opacity(isKnown ? 1 : 0)
     .font(.subheadline.weight(.medium).monospacedDigit())
+  }
+
+  private var frames: FrameIndex? {
+    session.player.isLive || session.isMusic ? nil : session.frameIndex
   }
 
   /// Whether the source said by now if it has a timeline.
@@ -332,21 +459,64 @@ private struct TimeRow: View {
 
 private struct ElapsedTime: View {
   let session: Session
+  let frames: FrameIndex?
   @State private var second: TimeInterval?
 
   var body: some View {
     let player = session.player
-    let time = session.scrubbing.time ?? second ?? player.clock.time
+    Group {
+      if let frames, session.showsFrames {
+        FramePosition(session: session, frames: frames)
+      } else {
+        let time = session.scrubbing.time ?? second ?? player.clock.time
+        Button {
+          if frames == nil { session.asksForTime = true } else { session.showsFrames = true }
+        } label: {
+          Text(Timecode.text(time, in: player.duration))
+        }
+        .help(
+          frames == nil
+            ? KeyBindings.menuHelp(.macGoToTime, "⌘J") : String(localized: .macShowFrameNumbers)
+        )
+        .accessibilityLabel(String(localized: .macPosition))
+        .accessibilityValue(Timecode.spoken(time))
+        .background { ClockWatch(clock: player.clock, step: 1, time: $second) }
+      }
+    }
+    .buttonStyle(.plain)
+    .disabled(!session.canSeek)
+    .frame(minWidth: 34, alignment: .trailing)
+    .fixedSize()
+    .contextMenu {
+      Button(String(localized: .macGoToTime), systemImage: "clock") { session.asksForTime = true }
+    }
+    .accessibilityAction(named: Text(.macGoToTime)) { session.asksForTime = true }
+  }
+}
+
+private struct FramePosition: View {
+  let session: Session
+  let frames: FrameIndex
+  @State private var number: Int?
+
+  var body: some View {
+    let time = session.scrubbing.time ?? session.player.clock.time
+    let value = number?.formatted(.number.grouping(.never)) ?? "–"
     Button {
-      session.asksForTime = true
+      session.showsFrames = false
     } label: {
-      Text(Timecode.text(time, in: player.duration))
-    }.buttonStyle(.plain).disabled(!session.canSeek).help(String(localized: .macGoToTime))
-      .frame(minWidth: 34, alignment: .trailing)
-      .fixedSize()
-      .accessibilityLabel(String(localized: .macPosition))
-      .accessibilityValue(Timecode.spoken(time))
-      .background { ClockWatch(clock: player.clock, step: 1, time: $second) }
+      // The timeline must not move under the pointer at powers of ten.
+      Text(.macFrameNumber(frames.count.formatted(.number.grouping(.never)))).hidden()
+        .overlay(alignment: .trailing) { Text(.macFrameNumber(value)) }
+        .contentShape(.rect)
+    }
+    .help(String(localized: .macShowElapsedTime))
+    .accessibilityLabel(String(localized: .macFramePosition))
+    .accessibilityValue(number?.formatted() ?? String(localized: .macLoading))
+    .task(id: time) {
+      let frame = await frames.number(at: time)
+      if !Task.isCancelled { number = frame }
+    }
   }
 }
 

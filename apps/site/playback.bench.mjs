@@ -169,9 +169,9 @@ async function trial(name, source = mode, engine) {
         canvas.height = 100
         const ctx = canvas.getContext('2d', { willReadFrequently: true })
         function stamp() {
-          const source = picture()
-          if (!source) return -1
-          ctx.drawImage(source, 0, 0, 100, 100)
+          const frame = picture()
+          if (!frame) return -1
+          ctx.drawImage(frame, 0, 0, 100, 100)
           const pixels = ctx.getImageData(0, 0, 100, 100).data
           if (!pixels.some((v, i) => i % 4 !== 3 && v > 64)) return -1
           let value = 0

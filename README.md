@@ -13,6 +13,8 @@
 
 **XVP is an open source video player for the web, Apple devices and Android.**
 
+Created by [Omar Albeik](https://omaralbeik.com/). Supported by [Harf Labs](https://harflabs.com/).
+
 Play MP4, MOV, Matroska, WebM and AVI files or stream live and on-demand video over HLS, DASH and Smooth Streaming.
 
 [**Try the demo**](https://xvpfoundation.com/) · [Download XVP](https://xvpfoundation.com/downloads/) · [Documentation](docs/README.md) · [Coding agents](https://xvpfoundation.com/docs/agents/) · [Benchmarks](https://xvpfoundation.com/benchmarks/)

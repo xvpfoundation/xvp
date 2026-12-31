@@ -1777,6 +1777,7 @@ public final class Player {
         first: lines.pictures, second: second, delay: secondarySubtitleDelay - subtitleDelay)
     }
     lines.primary = small ? external?.timeline : nil
+    lines.embeddedPrimary = small && external == nil
     lines.delay = subtitleDelay
     lines.secondary = small ? secondary?.timeline : nil
     lines.embeddedSecondary = small && secondaryChoice?.isExternal == false

@@ -59,7 +59,16 @@ import XVP
   let player: Player
   let queue: PlaybackQueue
   let scrubbing: Scrubbing
+  var forwardSkips = 0
+  var backwardSkips = 0
   let chrome = Chrome()
+  let monitor = PlaybackMonitor()
+  private let chapterPictures = NSCache<NSNumber, ChapterPicture>()
+  var showsStatistics = false
+  var isMiniPlayer = false
+  var menuBarTitle: String {
+    isPrivate ? String(localized: .macPrivateWindow) : player.info.title ?? title
+  }
   let dialogue = Dialogue()
   var asksForCaptionURL = false
   var downloadingCaptions = false
@@ -70,11 +79,17 @@ import XVP
   let isPrivate: Bool
   var mayRemember: Bool { !isPrivate && preferences.remembersHistory }
   var skipNextAdvance = false
+  private(set) var sleep: Sleep?
+  @ObservationIgnored private var sleepTask: Task<Void, Never>?
+  @ObservationIgnored private var hasEnded = false
   var skipInitialResume = false
   var panel: Panel?
+  var wantsLineSearch = false
   var picture = PictureSettings()
   var problem: Problem?
   var asksForTime = false
+  var showsFrames = false
+  var frameIndex: FrameIndex?
   var pendingMarker: PendingMarker?
   @ObservationIgnored private(set) var playlistID = UUID()
   /// The subtitles that the viewer wants to have translated.
@@ -94,6 +109,7 @@ import XVP
   var controlsFrame: CGRect?
 
   @ObservationIgnored weak var window: PlayerWindowController?
+  @ObservationIgnored private(set) var openingURL: URL?
   @ObservationIgnored private var opening: Task<Void, Never>?
   @ObservationIgnored private var watch: Task<Void, Never>?
   /// The item that has begun, so that its files and its cover were looked for.
@@ -114,6 +130,7 @@ import XVP
   /// The files with subtitles that came together with the film that opens now.
   @ObservationIgnored private var arriving: [URL] = []
   /// What the player has of these files, and of those that were next to the film.
+  @ObservationIgnored var localDelays: [String: TimeInterval] = [:]
   @ObservationIgnored var fromFiles: [URL: MediaTrack.ID] = [:]
 
   /// The items of the playlist that nobody asked for, because they were next to the film.
@@ -133,6 +150,7 @@ import XVP
     self.history = history
     queue = PlaybackQueue(player: player)
     scrubbing = Scrubbing(player: player)
+    chapterPictures.countLimit = 64
     lastVolume = preferences.volume
     player.volume = Float(preferences.volume)
     follow(self) {
@@ -164,8 +182,28 @@ import XVP
     follow(self) {
       $0.player.selectedSubtitleTrack?.id
     } _: { session, id in
+      session.restoreDelay(secondary: false)
       session.dialogue.record(
         session.player.searchableCues.isEmpty ? session.player.cues : [], track: id)
+    }
+    follow(self) {
+      $0.player.secondarySubtitleTrack?.id
+    } _: { session, _ in
+      session.restoreDelay(secondary: true)
+    }
+    var wasSeeking = false
+    follow(self) {
+      $0.chapterTimer
+    } _: { session, timer in
+      if timer == .reached {
+        if wasSeeking {
+          let chapter = session.player.info.chapter(at: session.player.clock.time)
+          session.setSleep(chapter.map { .chapter($0.end) } ?? .item)
+        } else {
+          session.pauseForSleep()
+        }
+      }
+      wasSeeking = timer == .seeking
     }
     watch = Task { [weak self] in
       var seconds = 0
@@ -180,6 +218,7 @@ import XVP
   }
 
   isolated deinit {
+    sleepTask?.cancel()
     watch?.cancel()
     opening?.cancel()
   }
@@ -250,6 +289,7 @@ import XVP
     }
     opening?.cancel()
     leavePlace()
+    openingURL = media.count == 1 && queue.items.isEmpty ? media[0] : nil
     opening = Task {
       if media.count == 1, SavedPlayback.recognizes(media[0]) {
         do {
@@ -318,7 +358,8 @@ import XVP
   /// ask for the others of its folder, unless they are songs or the episodes of a series.
   private var goesOn: Bool {
     // The next film would start while somebody still drags this one to its end.
-    guard !skipNextAdvance, preferences.playsNext, !scrubbing.isActive else { return false }
+    guard sleep?.stopsThisItem != true, !skipNextAdvance, preferences.playsNext, !scrubbing.isActive
+    else { return false }
     if queue.repetition == .all { return true }
     guard let index = queue.currentIndex, !queue.items.isEmpty else { return true }
     let next = queue.items[(index + 1) % queue.items.count]
@@ -404,10 +445,24 @@ import XVP
     player.play()
   }
 
+  func chapterPicture(at start: TimeInterval) -> ChapterPicture? {
+    guard preferences.showsPosters, permitsPreview(at: start), let url, url.isFileURL, !isMusic
+    else { return nil }
+    let key = NSNumber(value: start)
+    let frame = PreviewFrame(url: url, time: start)
+    if let picture = chapterPictures.object(forKey: key), picture.frame == frame { return picture }
+    let picture = ChapterPicture(frame)
+    chapterPictures.setObject(picture, forKey: key)
+    return picture
+  }
+
   /// The window closes.
   func close() {
+    setSleep(nil)
+    scrubbing.cancel()
     savePlace()
     opening?.cancel()
+    chapterPictures.removeAllObjects()
     watch?.cancel()
     if player.pictureInPicture.isActive { player.pictureInPicture.stop() }
     player.close()
@@ -419,6 +474,13 @@ import XVP
     // The system goes to another film without asking here first.
     leavePlace()
     scrubbing.cancel()
+    scrubbing.previous = nil
+    monitor.reset()
+    chapterPictures.removeAllObjects()
+    showsFrames = false
+    frameIndex = nil
+    if sleep?.stopsThisItem == true { setSleep(nil) }
+    wantsLineSearch = false
     pendingMarker = nil
     dialogue.record([], track: nil)
     begun = nil
@@ -427,9 +489,13 @@ import XVP
     lastSubtitles = nil
     ownSubtitles = []
     fromFiles = [:]
+    localDelays = [:]
+    player.subtitleDelay = 0
+    player.secondarySubtitleDelay = 0
     loopStart = nil
     picture = PictureSettings()
     guard let item = queue.currentItem else { return }
+    openingURL = nil
     // They belong to the film that they were opened with.
     ownSubtitles = arriving
     arriving = []
@@ -454,10 +520,18 @@ import XVP
     if !chrome.leavesByItself, !isStepping { chrome.show() }
     switch status {
     case .playing, .paused, .buffering:
+      if hasEnded { skipNextAdvance = false }
+      hasEnded = false
       guard let id = queue.currentItem?.id, begun != id else { return }
       begun = id
       Task { await itemBegan(id) }
-    case .ended: leavePlace()
+    case .ended:
+      hasEnded = true
+      if sleep?.stopsThisItem == true {
+        skipNextAdvance = true
+        setSleep(nil)
+      }
+      leavePlace()
     // The same item can open again, and then its files have to come again too.
     case .idle, .loading: begun = nil
     default: break
@@ -478,6 +552,8 @@ import XVP
     // Only what plays is worth finding again.
     skipNextAdvance = false
     if mayRemember, let url { history.open(url, title: title) }
+    restoreDelay(secondary: false)
+    restoreDelay(secondary: true)
     if mayRemember, let url, url.isFileURL {
       // The old one is from another place in the film.
       Posters.shared.forget(url)
@@ -600,7 +676,9 @@ import XVP
 
   /// Nobody watches while the display sleeps or somebody else uses the Mac. Music goes on.
   func pauseUnwatched() {
-    if preferences.pausesUnwatched, isPlaying, !isMusic { player.pause() }
+    let pauses = preferences.pausesUnwatched && !isMusic
+    scrubbing.end(resuming: !pauses)
+    if pauses, player.isPlaying { player.pause() }
   }
 
   // MARK: The window
@@ -626,4 +704,70 @@ import XVP
     if let url, url.isFileURL { NSWorkspace.shared.activateFileViewerSelecting([url]) }
   }
 
+}
+
+extension Session {
+  enum Sleep: Equatable {
+    case deadline(Date)
+    case chapter(TimeInterval)
+    case item
+
+    static func after(_ seconds: TimeInterval) -> Sleep {
+      .deadline(Date.now.addingTimeInterval(seconds))
+    }
+
+    var stopsThisItem: Bool {
+      if case .deadline = self { return false }
+      return true
+    }
+  }
+
+  // Repeating the file or a line could keep a chapter or item timer from ever firing.
+  var canRepeatItem: Bool { sleep?.stopsThisItem != true }
+
+  func setSleep(_ choice: Sleep?) {
+    sleepTask?.cancel()
+    sleepTask = nil
+    sleep = choice
+    if !canRepeatItem {
+      loopStart = nil
+      if queue.repetition == .one { queue.repetition = .off }
+      player.repeatedSection = nil
+    }
+    queue.advancesAutomatically = goesOn
+    guard case .deadline(let date) = choice else { return }
+    sleepTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow)))
+      if !Task.isCancelled { self?.pauseForSleep() }
+    }
+  }
+
+  private enum ChapterTimer { case off, seeking, waiting, reached }
+
+  private var chapterTimer: ChapterTimer {
+    guard case .chapter(let end) = sleep else { return .off }
+    if scrubbing.isActive || player.seekTarget != nil { return .seeking }
+    guard player.clock.time >= end else { return .waiting }
+    // Clearing the timer as the last frame arrives can start the next item.
+    if let duration = player.duration, duration - end < 1, (chapters.last?.start ?? 0) < end {
+      return .waiting
+    }
+    return .reached
+  }
+
+  private func pauseForSleep() {
+    window?.cancelDockResume()
+    scrubbing.end(resuming: false)
+    player.pause()
+    setSleep(nil)
+  }
+
+  var secondsUntilSleep: TimeInterval? {
+    guard let sleep else { return nil }
+    switch sleep {
+    case .deadline(let date): return max(0, date.timeIntervalSinceNow.rounded(.up))
+    case .chapter(let end): return max(0, end - player.currentTime)
+    case .item: return max(0, (player.duration ?? 0) - player.currentTime)
+    }
+  }
 }

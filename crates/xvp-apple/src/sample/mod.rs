@@ -64,6 +64,7 @@ pub struct Buffers {
 }
 
 impl Buffers {
+    /// Set the equalizer gains for subsequent audio buffers.
     pub fn equalize(&mut self, gains: Gains) {
         self.gains = gains;
     }

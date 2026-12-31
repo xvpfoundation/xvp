@@ -26,6 +26,8 @@ extension Session {
       } else if isFullScreen {
         window?.toggleFullScreen()
       }
+    case .chapter(let forward): goToChapter(forward: forward)
+    case .markLoop: markLoop()
     case .nextItem: playNext()
     case .previousItem: playPrevious()
     }

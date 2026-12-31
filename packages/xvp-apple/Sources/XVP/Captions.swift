@@ -28,6 +28,8 @@ public struct XVPCue: Decodable, Sendable, Equatable {
     /// How the lines of text are aligned: 0 for the left, 0.5 for the center and 1 for the right.
     /// For vertical text, 0 is the top and 1 is the bottom.
     public let align: Double
+    /// WebVTT start and end follow the direction of each line separately.
+    let alignsToStart: Bool?
     /// How the lines of text run.
     public enum Direction: Int32, Decodable, Sendable {
       /// Vertical text. Each new line is to the left of the last one.
@@ -70,6 +72,7 @@ public struct XVPCue: Decodable, Sendable, Equatable {
       size = record.size
       line = record.line
       self.align = mirrorsLines ? 1 - align : align
+      alignsToStart = record.physical == false && align != 0.5 ? align == 0 : nil
       region = record.region
     }
 
@@ -185,9 +188,25 @@ extension XVPCue {
 
 extension String {
   /// Whether the first letter that has a direction runs to the left.
-  fileprivate var beginsOnTheRight: Bool {
+  var beginsOnTheRight: Bool {
     let rule = #"^\P{Bidi_Class=L}*?[\p{Bidi_Class=R}\p{Bidi_Class=AL}]"#
-    return range(of: rule, options: .regularExpression) != nil
+    let line = prefix { !$0.isNewline }
+    // Unicode UAX #9, P2. A name inside a directional isolate cannot set the
+    // direction of the surrounding paragraph, even when isolates are nested.
+    let isolates: ClosedRange<UInt32> = 0x2066...0x2068
+    guard line.unicodeScalars.contains(where: { isolates.contains($0.value) }) else {
+      return line.range(of: rule, options: .regularExpression) != nil
+    }
+    var depth = 0
+    var outer = ""
+    for scalar in line.unicodeScalars {
+      switch scalar.value {
+      case isolates: depth += 1
+      case 0x2069: depth = Swift.max(0, depth - 1)
+      default: if depth == 0 { outer.unicodeScalars.append(scalar) }
+      }
+    }
+    return outer.range(of: rule, options: .regularExpression) != nil
   }
 }
 

@@ -7,12 +7,17 @@ extension Session {
   /// The controls appear with a pause and go with the film, so no notice says it again.
   func togglePlayback() {
     guard failure == nil else { return tryAgain() }
+    if scrubbing.isActive { return scrubbing.toggleResume() }
     player.togglePlayback()
   }
 
   func skip(forward: Bool, by distance: Int? = nil, quietly: Bool = false) {
     guard canSeek else { return }
     let seconds = distance ?? preferences.skip
+    if seconds == preferences.skip {
+      if forward { forwardSkips &+= 1 } else { backwardSkips &+= 1 }
+    }
+    if !canGoBack { scrubbing.previous = player.currentTime }
     player.skip(by: Double(forward ? seconds : -seconds))
     resumedAt = nil
     if !quietly { showPosition(forward ? "goforward.\(seconds)" : "gobackward.\(seconds)") }
@@ -29,9 +34,22 @@ extension Session {
 
   func seek(to time: TimeInterval, quietly: Bool = false) {
     guard canSeek else { return }
+    scrubbing.previous = player.currentTime
     player.seek(to: time)
     resumedAt = nil
     if !quietly { showPosition("clock") }
+  }
+
+  var canGoBack: Bool {
+    guard canSeek, !scrubbing.isActive, let previous = scrubbing.previous else { return false }
+    return player.timeline?.seekableRange.contains(previous) == true
+  }
+
+  func goBack() {
+    guard canGoBack, let time = scrubbing.previous else { return }
+    if player.repeatedSection?.contains(time) == false { player.repeatedSection = nil }
+    seek(to: time)
+    scrubbing.previous = nil
   }
 
   func startOver() {
@@ -66,7 +84,7 @@ extension Session {
     queue.repetition =
       switch queue.repetition {
       case .off: .all
-      case .all: .one
+      case .all: canRepeatItem ? .one : .off
       case .one: .off
       }
   }
@@ -165,20 +183,13 @@ extension Session {
       level: volume)
   }
 
-  var volumeSymbol: String {
-    if isSilent { return "speaker.slash.fill" }
-    return switch player.volume {
-    case ..<0.34: "speaker.wave.1.fill"
-    case ..<0.67: "speaker.wave.2.fill"
-    default: "speaker.wave.3.fill"
-    }
-  }
+  var volumeSymbol: String { isSilent ? "speaker.slash.fill" : "speaker.wave.3.fill" }
 
   // MARK: Loops
 
   /// The first time it marks the start, the second time the end, and then it ends the loop.
   func markLoop() {
-    guard canSeek else { return }
+    guard canSeek, canRepeatItem else { return }
     if player.repeatedSection != nil {
       player.repeatedSection = nil
       notices.show("repeat", String(localized: .macLoopOff))
@@ -192,12 +203,13 @@ extension Session {
       notices.show(
         "repeat",
         String(
-          localized: .macLoopFromTo(Timecode.text(min(start, now)), Timecode.text(max(start, now)))),
+          localized: .macLoopFromTo(
+            Timecode.precise(min(start, now)), Timecode.precise(max(start, now)))),
         for: .seconds(2))
     } else {
       loopStart = player.currentTime
       notices.show(
-        "repeat", String(localized: .macLoopStartsAt(Timecode.text(player.currentTime))),
+        "repeat", String(localized: .macLoopStartsAt(Timecode.precise(player.currentTime))),
         for: .seconds(2))
     }
   }
@@ -223,8 +235,7 @@ extension Session {
   }
 
   func go(to chapter: XVPChapter) {
-    player.seek(to: chapter.start)
-    resumedAt = nil
+    seek(to: chapter.start, quietly: true)
     notices.show("book.pages", Self.name(of: chapter, in: chapters), for: .seconds(1.5))
   }
 

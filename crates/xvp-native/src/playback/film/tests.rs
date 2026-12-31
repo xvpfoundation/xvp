@@ -1374,6 +1374,13 @@ fn two_subtitle_languages_follow_a_seek_independently() {
         });
         assert_eq!(line(&world).as_deref(), Some("Zwei"), "{}", world.story());
         assert_eq!(world.player.text_at(world.position()), "Two\nZwei");
+        assert_eq!(
+            world
+                .player
+                .text_tracks_at(world.position())
+                .map(|track| track[0].text.clone()),
+            ["Two", "Zwei"]
+        );
         world.send(second(None));
         assert_eq!(line(&world).as_deref(), Some(""));
         assert_eq!(world.player.text_at(world.position()), "Two");

@@ -35,8 +35,10 @@ struct AudioPanel: View {
       }
       .disabled(!player.canDelayAudio || player.audioTracks.isEmpty)
       Divider()
-      PanelSection(title: String(localized: .macEqualizer)) { EqualizerView(player: player) }
-        .disabled(!player.canChangeSound)
+      PanelSection(title: String(localized: .macEqualizer)) {
+        EqualizerView(player: player, preferences: session.preferences)
+      }
+      .disabled(!player.canChangeSound)
       if !player.canChangeSound {
         Text(String(localized: .macTheEqualizerDoesNotWorkForThis)).foregroundStyle(.secondary)
       }
@@ -155,6 +157,12 @@ struct AudioOutputControl: View {
 
 private struct EqualizerView: View {
   let player: Player
+  let preferences: Preferences
+  @State private var draft = ""
+  @State private var editing = false
+  @State private var replacing: String?
+  @State private var deleting = false
+  @State private var chosen: String?
 
   private static let presets: [(name: String, value: XVPEqualizer?)] = [
     (String(localized: .macOff), nil), (String(localized: .macClearVoices), .dialogue),
@@ -163,21 +171,71 @@ private struct EqualizerView: View {
 
   var body: some View {
     let gains = (player.equalizer ?? .flat).gains
+    let names = preferences.equalizers.keys.sorted {
+      $0.localizedStandardCompare($1) == .orderedAscending
+    }
+    let saved =
+      chosen.flatMap { preferences.equalizers[$0] == gains ? $0 : nil }
+      ?? names.first { preferences.equalizers[$0] == gains && player.equalizer != nil }
     let preset =
-      Self.presets.first { $0.value == player.equalizer }?.name ?? String(localized: .macCustom)
+      saved ?? Self.presets.first { $0.value == player.equalizer }?.name
+      ?? String(localized: .macCustom)
     PanelRow(title: String(localized: .macPreset)) {
       Picker(
         String(localized: .macPreset),
         selection: Binding {
           preset
         } set: { name in
-          player.equalizer = Self.presets.first { $0.name == name }?.value
+          chosen = name
+          player.equalizer =
+            preferences.equalizers[name].flatMap { XVPEqualizer(gains: $0) }
+            ?? Self.presets.first { $0.name == name }?.value
         }
       ) {
         ForEach(Self.presets, id: \.name) { Text($0.name).tag($0.name) }
+        if !names.isEmpty {
+          Divider()
+          ForEach(names, id: \.self) { name in Text(name).tag(name) }
+        }
         if preset == String(localized: .macCustom) {
           Text(String(localized: .macCustom)).tag(String(localized: .macCustom))
         }
+      }
+      .frame(maxWidth: 140)
+      Menu {
+        Button(String(localized: .macSavePreset), systemImage: "plus") {
+          replacing = nil
+          draft = ""
+          editing = true
+        }
+        if let saved {
+          Button(String(localized: .macRenamePreset), systemImage: "pencil") {
+            replacing = saved
+            draft = saved
+            editing = true
+          }
+          Button(String(localized: .macDeletePreset), systemImage: "trash", role: .destructive) {
+            replacing = saved
+            deleting = true
+          }
+        }
+      } label: {
+        Label(String(localized: .macMore), systemImage: "ellipsis.circle")
+      }.labelStyle(.iconOnly).menuIndicator(.hidden).fixedSize()
+    }
+    .alert(String(localized: .macPreset), isPresented: $editing) {
+      TextField(String(localized: .macPreset), text: $draft)
+      Button(String(localized: .macCancel), role: .cancel) {}
+      Button(String(localized: .macSave)) {
+        preferences.saveEqualizer(draft, gains: gains, replacing: replacing)
+        chosen = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+      }
+      .disabled(!preferences.validPreset(draft, replacing: replacing))
+    }
+    .confirmationDialog(String(localized: .macDeletePreset), isPresented: $deleting) {
+      Button(String(localized: .macDeletePreset), role: .destructive) {
+        if let replacing { preferences.equalizers[replacing] = nil }
+        chosen = nil
       }
     }
     HStack(spacing: 0) {

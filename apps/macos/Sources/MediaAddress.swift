@@ -25,6 +25,15 @@ enum MediaAddress {
     return url
   }
 
+  /// A service receives arbitrary selected prose. Only an explicit link is a request to play.
+  static func selection(_ text: String) throws(Refusal) -> URL {
+    let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard value.utf8.count <= 8192, !value.contains(where: \.isWhitespace),
+      value.lowercased().hasPrefix("https://") || value.lowercased().hasPrefix("http://")
+    else { throw Refusal(errorDescription: String(localized: .macSelectAddress)) }
+    return try url(from: value)
+  }
+
   static func accepts(_ url: URL) -> Bool {
     // The films of a folder become a playlist.
     if url.isFileURL { return true }

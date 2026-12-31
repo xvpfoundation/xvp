@@ -8,7 +8,30 @@ import XVP
   static let shared = Windows()
   var privateWelcome = false
   var privateAddress = false
-  var welcomeIsKey: Bool { others[.welcome]?.isKeyWindow == true }
+  private(set) weak var keyWindow: NSWindow?
+
+  init() {
+    // A settings or Welcome window can take the keyboard without changing the front film.
+    let center = NotificationCenter.default
+    center.addObserver(
+      self, selector: #selector(becameKey), name: NSWindow.didBecomeKeyNotification, object: nil)
+    center.addObserver(
+      self, selector: #selector(resignedKey), name: NSWindow.didResignKeyNotification, object: nil)
+  }
+
+  @objc private func becameKey(_ note: Notification) {
+    keyWindow = note.object as? NSWindow
+  }
+
+  @objc private func resignedKey(_ note: Notification) {
+    if note.object as? NSWindow === keyWindow { keyWindow = nil }
+  }
+
+  var welcomeIsKey: Bool {
+    guard let keyWindow else { return false }
+    return keyWindow === others[.welcome]
+  }
+
   var openPrivately: Bool {
     if welcomeIsKey { return privateWelcome }
     return front?.isPrivate ?? false
@@ -29,7 +52,7 @@ import XVP
   @ObservationIgnored private var closing: [Other: any NSObjectProtocol] = [:]
 
   /// Windows without a film. There is one of each.
-  enum Other: Hashable { case welcome, address, inspector, shortcuts }
+  enum Other: Hashable { case welcome, address, inspector, shortcuts, about }
 
   /// Films without a window whose small window still closes.
   @ObservationIgnored private var leaving: [Session] = []
@@ -61,10 +84,16 @@ import XVP
       target.open(urls)
       target.window?.bringToFront()
     } else if let open = players.first(where: {
-      $0.session.isPrivate == isolated && [$0.session.url] == urls
+      $0.session.isPrivate == isolated && [$0.session.url ?? $0.session.openingURL] == urls
     }) {
       // The same film twice helps nobody.
-      if fromStart { open.session.startOver() }
+      if fromStart {
+        if open.session.url == nil {
+          open.session.skipInitialResume = true
+        } else {
+          open.session.startOver()
+        }
+      }
       open.bringToFront()
     } else {
       let controller = PlayerWindowController(session: Session(isPrivate: isolated))
@@ -325,8 +354,8 @@ import XVP
     window.titleVisibility = .hidden
     window.titlebarAppearsTransparent = true
     window.isMovableByWindowBackground = true
-    window.contentMinSize = NSSize(width: 690, height: 380)
-    window.contentMaxSize = NSSize(width: 1090, height: 560)
+    window.collectionBehavior = [.fullScreenPrimary, .managed]
+    window.contentMinSize = NSSize(width: 360, height: 380)
     let view = NSHostingView(rootView: WelcomeView(history: history))
     view.sizingOptions = []
     view.safeAreaRegions = []
@@ -353,6 +382,16 @@ import XVP
       panel.becomesKeyOnlyIfNeeded = true
       panel.title = String(localized: .macInspector)
       window = panel
+    case .about:
+      let host = NSHostingController(rootView: AboutView())
+      host.safeAreaRegions = []
+      window = NSWindow(contentViewController: host)
+      window.title = String(localized: .macAboutXvp)
+      window.styleMask = [.titled, .closable, .fullSizeContentView]
+      window.titleVisibility = .hidden
+      window.titlebarAppearsTransparent = true
+      window.isMovableByWindowBackground = true
+      window.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
     case .shortcuts:
       window = NSWindow(contentViewController: NSHostingController(rootView: ShortcutsView()))
       window.title = String(localized: .macKeyboardShortcuts)

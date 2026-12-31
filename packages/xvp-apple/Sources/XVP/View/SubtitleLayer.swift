@@ -54,13 +54,8 @@ public struct SubtitleStyle: Sendable, Equatable {
     let size = size * MACaptionAppearanceGetRelativeCharacterSize(domain, nil)
     let typeface = MACaptionAppearanceCopyFontDescriptorForStyle(domain, nil, .default)
       .takeRetainedValue()
-    let name = CTFontDescriptorCopyAttribute(typeface, kCTFontNameAttribute) as? String
-    // The names of the system's own fonts begin with a point.
-    let isPlain = name?.hasPrefix(".") ?? true
     return SubtitleStyle(
-      font: isPlain
-        ? .system(size: size, weight: .semibold)
-        : Font(CTFontCreateWithFontDescriptor(typeface, size, nil)),
+      font: Font(CTFontCreateWithFontDescriptor(typeface, size, nil)),
       foreground: Color(
         cgColor: MACaptionAppearanceCopyForegroundColor(domain, nil).takeRetainedValue()
       ).opacity(MACaptionAppearanceGetForegroundOpacity(domain, nil)),
@@ -100,6 +95,7 @@ extension EnvironmentValues {
   @Entry var subtitleStyle: SubtitleStyle?
   @Entry var subtitleSize: CGFloat?
   @Entry var subtitleInset: CGFloat?
+  @Entry var subtitleTopInset: CGFloat = 0
   @Entry var subtitleTrailingInset: CGFloat = 0
 }
 
@@ -125,15 +121,22 @@ extension View {
   public func subtitleInset(_ inset: CGFloat?, trailing: CGFloat = 0) -> some View {
     environment(\.subtitleInset, inset).environment(\.subtitleTrailingInset, trailing)
   }
+
+  /// Keep the second language below controls at the top of the player.
+  public func subtitleTopInset(_ inset: CGFloat) -> some View {
+    environment(\.subtitleTopInset, inset)
+  }
 }
 
 /// The subtitles of now, at the bottom of the picture. They make room for the controls.
 struct SubtitleLayer: View {
   let player: Player
   @Environment(ControlsPresence.self) private var presence
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.subtitleStyle) private var chosen
   @Environment(\.subtitleSize) private var size
   @Environment(\.subtitleInset) private var wantedInset
+  @Environment(\.subtitleTopInset) private var wantedTop
   @Environment(\.subtitleTrailingInset) private var covered
   @Environment(\.videoScaling) private var scaling
   @Environment(\.videoAspectRatio) private var ratio
@@ -143,30 +146,36 @@ struct SubtitleLayer: View {
 
   var body: some View {
     let cues = player.cues
+    let second = player.secondaryCues
     let style = style(visits)
     let inPicture = player.pictureInPicture.isActive && player.hasWindowText
     GeometryReader { area in
-      if !player.secondaryCues.isEmpty, !inPicture {
-        CaptionOverlay(
-          cues: player.secondaryCues,
-          style: CaptionAppearance(
-            font: style.font, foreground: style.foreground, background: style.background,
-            window: style.window, edge: style.edge, edgeWidth: style.edgeWidth),
-          showsControls: presence.isVisible && presence.hasControls, secondary: true,
-          trailing: covered)
-      }
-      if !cues.isEmpty, !inPicture {
+      if !inPicture, !cues.isEmpty || !second.isEmpty {
         let picture = picture(in: area.size)
-        CaptionOverlay(
-          cues: cues,
-          style: CaptionAppearance(
-            font: style.font, foreground: style.foreground, background: style.background,
-            window: style.window, edge: style.edge, edgeWidth: style.edgeWidth),
-          showsControls: presence.isVisible && presence.hasControls,
-          inset: inset(picture, area.size),
-          // Bars around the picture can be all that is covered.
-          trailing: max(0, covered - (area.size.width - picture.maxX))
-        )
+        // The panel can cover just the bars around the picture.
+        let trailing = max(0, covered - (area.size.width - picture.maxX))
+        let appearance = CaptionAppearance(
+          font: style.font, foreground: style.foreground, background: style.background,
+          window: style.window, edge: style.edge, edgeWidth: style.edgeWidth)
+        let controls = presence.isVisible && presence.hasControls
+        let bottom = inset(picture, area.size)
+        let space = picture.height - bottom
+        let top = max(wantedTop - picture.minY, min(16, max(0, space - 96)))
+        let limit =
+          !cues.isEmpty && !second.isEmpty
+          ? max(1, (space - top - 4) / 2) : nil
+        ZStack {
+          if !second.isEmpty {
+            CaptionOverlay(
+              cues: second, style: appearance, showsControls: controls,
+              secondary: true, inset: top, trailing: trailing, maximumHeight: limit)
+          }
+          if !cues.isEmpty {
+            CaptionOverlay(
+              cues: cues, style: appearance, showsControls: controls,
+              inset: bottom, trailing: trailing, maximumHeight: limit)
+          }
+        }
         .frame(width: picture.width, height: picture.height)
         .position(x: picture.midX, y: picture.midY)
       }
@@ -175,16 +184,21 @@ struct SubtitleLayer: View {
     .onChange(of: style, initial: true) { _, style in
       player.windowStyle.ink = style.foreground.captionColor
       player.windowStyle.background = style.background.captionColor
-      player.windowStyle.size = max(30, size ?? 33)
+      let scale = chosen == nil ? MACaptionAppearanceGetRelativeCharacterSize(.user, nil) : 1
+      player.windowStyle.size = (size ?? 30) * scale
+      player.windowStyle.followsSystem = chosen == nil
+      player.windowStyle.edge = style.edge
       player.updateWindowText()
     }
     // Some viewers read them on a Braille display.
-    .onChange(of: cues) { _, cues in
+    .onChange(of: cues + second, initial: true) { previous, cues in
+      guard !previous.isEmpty || !cues.isEmpty else { return }
       MACaptionAppearanceDidDisplayCaptions(cues.map(\.text) as CFArray)
     }
-    .animation(.easeInOut(duration: 0.2), value: presence.isVisible)
-    .animation(.easeInOut(duration: 0.2), value: wantedInset)
-    .animation(.easeInOut(duration: 0.2), value: covered)
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: presence.isVisible)
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: wantedInset)
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: wantedTop)
+    .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: covered)
     .onReceive(
       NotificationCenter.default.publisher(
         for: Notification.Name(kMACaptionAppearanceSettingsChangedNotification as String))
@@ -197,8 +211,22 @@ struct SubtitleLayer: View {
 
   /// Where the picture is. Streams place subtitles in it, and not in the bars around it.
   private func picture(in area: CGSize) -> CGRect {
-    PictureFrame(scaling: scaling, ratio: ratio, transform: transform)
+    var frame = PictureFrame(scaling: scaling, ratio: ratio, transform: transform)
       .visible(player.pictureSize, in: CGRect(origin: .zero, size: area))
+    guard !player.cues.contains(where: { $0.placement != nil || $0.frame != nil }),
+      !player.secondaryCues.contains(where: { $0.frame != nil })
+    else { return frame }
+    // A panel may leave only a sliver of a portrait movie. Use its side bars too.
+    if covered > 0, area.width - covered - frame.minX < min(frame.width, 200) {
+      frame.origin.x = 0
+      frame.size.width = area.width
+    }
+    // Leave room for both languages even when the controls cover most of a wide film.
+    if wantedTop > 0, frame.maxY - max(wantedTop, frame.minY) - inset(frame, area) < 96 {
+      frame.origin.y = 0
+      frame.size.height = area.height
+    }
+    return frame
   }
 
   private func inset(_ picture: CGRect, _ area: CGSize) -> CGFloat {
@@ -207,6 +235,9 @@ struct SubtitleLayer: View {
     #else
       let (least, bar) = (CGFloat(16), CGFloat(76))
     #endif
+    if let wantedInset, wantedTop > 0, picture.height - wantedInset - wantedTop < 96 {
+      return min(max(2, wantedInset), max(2, picture.height - wantedTop - 48))
+    }
     let top: CGFloat
     if let wantedInset {
       top = area.height - wantedInset

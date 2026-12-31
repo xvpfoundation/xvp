@@ -185,11 +185,19 @@ struct PictureInPictureButton: View {
 
     var body: some View {
       Group {
-        if let item = player.interstitial {
-          InterstitialBar(player: player, item: item)
-        } else {
-          StreamBar(player: player)
-        }
+        #if os(macOS)
+          if Outputs.inQuickLook {
+            HStack(spacing: 8) {
+              PlayButton(player: player).labelStyle(.iconOnly)
+              PlayerTimeline(player)
+              PositionText(player: player)
+            }
+          } else {
+            bar
+          }
+        #else
+          bar
+        #endif
       }
       .buttonStyle(BarButtonStyle())
       .padding(.horizontal, 12).padding(.vertical, 6)
@@ -207,6 +215,14 @@ struct PictureInPictureButton: View {
       // Beyond this, holding a button shows it large in the middle of the screen.
       .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
       .padding(12)
+    }
+
+    @ViewBuilder private var bar: some View {
+      if let item = player.interstitial {
+        InterstitialBar(player: player, item: item)
+      } else {
+        StreamBar(player: player)
+      }
     }
   }
 

@@ -5,6 +5,121 @@ import XVP
 @testable import MacUI
 
 struct PlaybackLibraryTests {
+  @Test func recordingShortcutsRespectsReservedKeysAndSurvivesRelaunch() throws {
+    var keys = KeyBindings()
+    for letter in KeyBindings.choices {
+      for modifiers: NSEvent.ModifierFlags in [[], .option, .control, [.shift, .option]] {
+        if let key = KeyBindings.shortcut(letter, modifiers: modifiers),
+          keys.assign(key, to: .nextChapter)
+        {
+          #expect(keys.action(letter, modifiers: modifiers) == .chapter(forward: true))
+          #expect(!keys.available(key, for: .loop))
+        }
+      }
+    }
+    #expect(KeyBindings.shortcut("c", modifiers: .command) == nil)
+    #expect(KeyBindings.shortcut("a", modifiers: [.control, .option]) == nil)
+    #expect(KeyBindings.shortcut(" ", modifiers: []) == nil)
+    keys.assign("⌥s", to: .slower)
+    let restored = try JSONDecoder().decode(KeyBindings.self, from: JSONEncoder().encode(keys))
+    #expect(restored.action("[", modifiers: []) == nil)
+    #expect(restored.action("s", modifiers: .option) == .slower)
+    #expect(restored.action(" ", modifiers: []) == .togglePlayback)
+  }
+
+  @Test func restoringAShortcutKeepsReservedKeysWithTheirCommand() throws {
+    for command in KeyBindings.Command.allCases {
+      var keys = KeyBindings()
+      keys.assign("u", to: command)
+      try #require(keys[command] == "u")
+      let input: (String, NSEvent.ModifierFlags) =
+        switch command {
+        case .nextChapter: (KeyAction.right, [.command, .shift])
+        case .previousChapter: (KeyAction.left, [.command, .shift])
+        case .loop: ("l", [.command, .shift])
+        default: (command.rawValue, [])
+        }
+      let key = try #require(KeyBindings.shortcut(input.0, modifiers: input.1))
+      if !KeyBindings.choices.contains(key) { #expect(!keys.available(key, for: .play)) }
+      keys.assign(key, to: command)
+      #expect(keys == KeyBindings())
+    }
+  }
+
+  @Test func equalizerPresetsSurviveReopeningSettings() throws {
+    let name = UUID().uuidString
+    let store = try #require(UserDefaults(suiteName: name))
+    defer { store.removePersistentDomain(forName: name) }
+    let settings = Preferences(store: store)
+    let bands: [Int8] = [-12, 0, 3, 5, 6, 3, 4, 2, 1, 12]
+    for i in 0..<50 {
+      settings.saveEqualizer("Pair \(i)", gains: bands)
+    }
+    settings.saveEqualizer("  ", gains: bands)
+    settings.saveEqualizer("pair 1", gains: [Int8](repeating: 0, count: 10))
+    settings.saveEqualizer("Bad", gains: [14])
+    settings.saveEqualizer("Kitchen", gains: bands, replacing: "Pair 0")
+    let next = Preferences(store: store)
+    #expect(next.equalizers.count == 50)
+    #expect(next.equalizers["Kitchen"] == bands)
+    #expect(next.equalizers["Pair 1"] == bands)
+    next.equalizers["Kitchen"] = nil
+    #expect(Preferences(store: store).equalizers.count == 49)
+  }
+
+  @Test func subtitleTimingBelongsToTheFilmAndTrack() throws {
+    let path = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: path) }
+    let history = History(file: path)
+    let film = URL(filePath: "/A/Film.mp4")
+    let other = URL(filePath: "/B/Film.mp4")
+    history.open(film, title: "Movie")
+    history.open(other, title: "Movie")
+    for n in 1...100 {
+      history.rememberDelay(Double(n) / 10, for: "en", in: film)
+      history.rememberDelay(-Double(n) / 10, for: "ar", in: film)
+    }
+    history.write()
+    let saved = History(file: path)
+    #expect(saved[film]?.delays == ["en": 10, "ar": -10])
+    #expect(saved[other]?.delays == nil)
+    saved.rememberDelay(0, for: "ar", in: film)
+    #expect(saved[film]?.delays == ["en": 10])
+    saved.rememberDelay(0, for: "en", in: film)
+    #expect(saved[film]?.delays == nil)
+  }
+
+  @Test func recentTimeAndPreviewsUseOnlyPlayablePositions() {
+    var entry = History.Entry(url: URL(filePath: "/Film.mkv"), title: "Movie", date: .now)
+    #expect(entry.remaining == nil)
+    #expect(entry.preview(at: 0.5) == nil)
+    entry.position = 118.2
+    entry.duration = 119
+    #expect(entry.remaining == 1)
+    for i in -100...1000 {
+      let time = entry.preview(at: Double(i) / 100)
+      #expect((time ?? -1) >= 0 && (time ?? 120) < entry.duration)
+    }
+    entry.position = 119
+    #expect(entry.remaining == nil)
+    entry.url = URL(string: "https://example.org/film.mp4")!
+    #expect(entry.preview(at: 0.1) == nil)
+    entry.url = URL(filePath: "/Music.mp3")
+    #expect(entry.preview(at: 0.1) == nil)
+  }
+
+  @Test func scrollingPastPicturesCancelsWork() async throws {
+    let clip = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .appending(path: "../../../../testdata/Clip.mp4").standardizedFileURL
+    let requests = (0..<80).map { i in
+      Task { await PreviewFrame(url: clip, time: Double(i % 10) / 10).image() }
+    }
+    for task in requests.dropLast() { task.cancel() }
+    for task in requests.dropLast() { #expect(await task.value == nil) }
+    let final = await requests.last?.value
+    #expect(final != nil)
+  }
+
   @Test func bookmarksFollowTheirMovieAndRespectPrivacy() throws {
     let path = URL.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: path) }

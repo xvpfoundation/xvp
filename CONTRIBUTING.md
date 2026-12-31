@@ -20,6 +20,14 @@ Report only what you saw happen yourself. We close reports that come from readin
 
 Report a vulnerability [in private](SECURITY.md).
 
+## Before you contribute
+
+Contributions are voluntary. Contributing alone gives you no equity or right to payment, including a share of donations, sponsorships, revenue or proceeds from a sale of XVP.
+
+We require a signed copyright assignment from the rights holder before we merge new code from outside the team. Before you start, ask a maintainer in the issue how to arrange it. You can report problems, suggest ideas and test XVP without signing anything.
+
+Contributions are under the [license](LICENSE) of the files they change. Send only what you may give away under it.
+
 ## Pick something
 
 Issues with the label [`help wanted`](https://github.com/xvpfoundation/xvp/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) are ready to be done, and those with `good first issue` need little knowledge of the project. Each says when it is done.
@@ -75,8 +83,6 @@ Each part has to work without the next one. Say in the issue which parts will fo
 5. Say what you checked and on which platforms, and what you could not check. GitHub tests no playback on devices or in browsers. If you have no Mac, for example, that is fine as long as we know.
 
 `packages/xvp-web/generated`, `packages/xvp-web/public/codecs` and `XVPBridge.xcframework` are built. Never edit them. Add no large media to git.
-
-Contributions are under the [license](LICENSE) of the files they change. Send only what you may give away under it.
 
 ## Work with a coding agent
 

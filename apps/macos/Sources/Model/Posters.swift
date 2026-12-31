@@ -70,3 +70,28 @@ import XVP
     return NSImage(cgImage: image, size: .zero)
   }
 }
+
+/// A chapter keeps its picture between visits to the panel. Only its row needs to redraw.
+@Observable final class ChapterPicture {
+  let frame: PreviewFrame
+  private(set) var image: CGImage?
+
+  init(_ frame: PreviewFrame) { self.frame = frame }
+
+  func load() async {
+    guard image == nil, let picture = await frame.image() else { return }
+    image = picture
+  }
+}
+
+/// Short-lived pictures for chapters and the pointer. Nothing goes to disk.
+struct PreviewFrame: Equatable {
+  let url: URL
+  let time: Double
+
+  func image() async -> CGImage? {
+    guard !Task.isCancelled, url.isFileURL else { return nil }
+    let image = try? await XVPMedia.thumbnail(url, at: time, maximumSize: 160)
+    return Task.isCancelled ? nil : image
+  }
+}

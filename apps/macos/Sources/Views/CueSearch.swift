@@ -4,6 +4,8 @@ import XVP
 struct CueSearch: View {
   let session: Session
   let cues: [XVPCue]
+  let reader: ScrollViewProxy
+  @FocusState private var focused: Bool
   @State private var query = ""
   @State private var matches: [Int] = []
   @State private var searched = false
@@ -21,6 +23,16 @@ struct CueSearch: View {
         text: $query
       )
       .textFieldStyle(.roundedBorder)
+      .focused($focused)
+      .id("findLine")
+      .onChange(of: session.wantsLineSearch, initial: true) {
+        if session.wantsLineSearch {
+          reader.scrollTo("findLine", anchor: .center)
+          focused = true
+          session.wantsLineSearch = false
+        }
+      }
+      .onExitCommand { focused = false }
       .task(id: Search(term: query, count: cues.count)) {
         searched = false
         matches = []
@@ -72,9 +84,9 @@ struct CueSearch: View {
               }
               Button(String(localized: .macLoopLine), systemImage: "repeat") {
                 play(cue, repeating: true)
-              }
+              }.disabled(!session.canRepeatItem)
               Button(String(localized: .macAlignLine), systemImage: "clock") {
-                session.player.subtitleDelay = session.player.currentTime - cue.start
+                session.setDelay(session.player.currentTime - cue.start)
               }
             } label: {
               Label(String(localized: .macMore), systemImage: "ellipsis.circle")
@@ -118,17 +130,23 @@ struct UpNext: View {
       length > 25, (0...8).contains(length - player.clock.time)
     {
       let next = queue.items[(index + 1) % queue.items.count]
-      VStack(alignment: .leading, spacing: 7) {
-        Text(String(localized: .macUpNext)).font(.caption.bold()).foregroundStyle(.secondary)
-        Text(next.nowPlaying?.title ?? next.source.url?.lastPathComponent ?? "").lineLimit(1)
-        HStack {
-          Button(String(localized: .macPlayNext)) { session.playNext() }
-          Button(String(localized: .macStopAfterThisVideo)) { session.skipNextAdvance = true }
+      let title = next.nowPlaying?.title ?? next.source.url?.lastPathComponent ?? ""
+      let actions = HStack {
+        Button(String(localized: .macPlayNext)) { session.playNext() }
+          .accessibilityHint(title)
+        Button(String(localized: .macStopAfterThisVideo)) { session.skipNextAdvance = true }
+      }
+      ViewThatFits {
+        VStack(alignment: .leading, spacing: 7) {
+          Text(String(localized: .macUpNext)).font(.caption.bold()).foregroundStyle(.secondary)
+          Text(title).lineLimit(1).truncationMode(.middle)
+          actions
         }
-      }.padding(14).onPane(cornerRadius: 24)
-        .frame(maxWidth: 310)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-        .padding(.top, 44).padding(.trailing, 16)
+        .padding(14).onPane(cornerRadius: 24).frame(maxWidth: 310)
+        actions.controlSize(.small).padding(.horizontal, 8).padding(.vertical, 3)
+          .onPane(cornerRadius: 14).help(title)
+        Color.clear.frame(width: 0, height: 0)
+      }
     }
   }
 }

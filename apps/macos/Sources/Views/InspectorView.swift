@@ -20,8 +20,7 @@ struct InspectorView: View {
                 SoundFacts(track: track)
               }
             }
-            PlaybackFacts(
-              player: session.player, usesNetwork: session.url?.isFileURL == false)
+            PlaybackFacts(session: session).id(ObjectIdentifier(session))
           }
           .padding(.vertical, 6)
         }
@@ -188,14 +187,15 @@ private struct SoundFacts: View {
 
 /// Numbers that change while the film plays.
 private struct PlaybackFacts: View {
-  let player: Player
-  let usesNetwork: Bool
-  @State private var numbers: PlaybackStatistics?
+  let session: Session
+  private var player: Player { session.player }
 
   var body: some View {
     FactSection(title: String(localized: .macPlayback), key: "playback", isLast: true) {
       Fact(String(localized: .macPlayedBy), route)
-      if let numbers {
+        .onAppear { session.monitor.show(session, graphs: true) }
+        .onDisappear { session.monitor.hide(graphs: true) }
+      if let numbers = session.monitor.numbers {
         if numbers.frames > 0 {
           Fact(String(localized: .macFrames), numbers.frames.formatted())
           Fact(String(localized: .macDropped), numbers.droppedFrames.formatted())
@@ -209,14 +209,15 @@ private struct PlaybackFacts: View {
             String(localized: .macInMemory),
             Int64(numbers.bytesInMemory).formatted(.byteCount(style: .memory)))
         }
-        if usesNetwork { Fact(String(localized: .macNetwork), Amount.rate(numbers.networkSpeed)) }
+        if !session.isFile {
+          Fact(String(localized: .macNetwork), Amount.rate(numbers.networkSpeed))
+          let history = session.monitor.history.samples
+          Text(.macLastMinute).font(.caption).foregroundStyle(.secondary)
+          Trace(name: .macNetwork, values: history.map(\.speed))
+          Trace(name: .macDataRate, values: history.map(\.bitrate))
+          Trace(name: .macLoadedAhead, values: history.map(\.buffered), seconds: true)
+        }
         if numbers.stalls > 0 { Fact(String(localized: .macWaits), numbers.stalls.formatted()) }
-      }
-    }
-    .task(id: ObjectIdentifier(player)) {
-      while !Task.isCancelled {
-        numbers = await player.statistics()
-        try? await Task.sleep(for: .seconds(1))
       }
     }
   }
@@ -242,5 +243,112 @@ private enum Amount {
         + String(localized: .macKilobitsPerSecond)
       : (bits / 1_000_000).formatted(.number.precision(.fractionLength(1)))
         + String(localized: .macMegabitsPerSecond)
+  }
+}
+
+struct Trace: View {
+  let name: LocalizedStringResource
+  let values: [Double?]
+  var seconds = false
+  @Environment(\.colorSchemeContrast) private var contrast
+
+  var body: some View {
+    if let peak = values.compactMap(\.self).max() {
+      let value =
+        seconds
+        ? Timecode.spoken(peak) : Amount.rate(peak) ?? "–"
+      let description = String(localized: .macPeak(value))
+      GridRow(alignment: .center) {
+        VStack(alignment: .trailing, spacing: 2) {
+          Text(name)
+          Text(value).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        }
+        .multilineTextAlignment(.trailing)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: 112, alignment: .trailing)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(name))
+        .accessibilityValue(description)
+        Canvas { context, size in
+          let ink = GraphicsContext.Shading.color(contrast == .increased ? .primary : .accentColor)
+          var path = Path()
+          var connected = false
+          for (i, sample) in values.enumerated() {
+            guard let sample else {
+              connected = false
+              continue
+            }
+            let point = CGPoint(
+              x: size.width * Double(NetworkHistory.limit - values.count + i)
+                / Double(NetworkHistory.limit - 1),
+              y: size.height * (1 - sample / max(1, peak)))
+            if connected {
+              path.addLine(to: point)
+            } else {
+              path.move(to: point)
+              context.fill(
+                Path(ellipseIn: CGRect(x: point.x - 1.5, y: point.y - 1.5, width: 3, height: 3)),
+                with: ink)
+            }
+            connected = true
+          }
+          context.stroke(path, with: ink, lineWidth: contrast == .increased ? 2 : 1.5)
+        }
+        .padding(3).frame(height: 36)
+        .background(.quaternary, in: .rect(cornerRadius: 5))
+        .help(description)
+        .accessibilityHidden(true)
+      }
+    }
+  }
+}
+
+struct PlaybackReadout: View {
+  let session: Session
+
+  var body: some View {
+    ViewThatFits {
+      VStack(alignment: .leading, spacing: 3) {
+        picture
+        decoding
+      }
+      .padding(10).onPane(cornerRadius: 12)
+      HStack(spacing: 16) {
+        VStack(alignment: .leading, spacing: 1) { picture }
+        VStack(alignment: .leading, spacing: 1) { decoding }
+      }
+      .padding(.horizontal, 10).padding(.vertical, 4).onPane(cornerRadius: 10)
+      HStack(spacing: 10) {
+        picture
+        decoding
+      }
+      .padding(.horizontal, 8).padding(.vertical, 4).onPane(cornerRadius: 10)
+      Color.clear.frame(width: 0, height: 0)
+    }
+    .font(.caption.monospacedDigit())
+    .allowsHitTesting(false)
+    .accessibilityElement(children: .combine)
+    .onAppear { session.monitor.show(session) }
+    .onDisappear { session.monitor.hide() }
+  }
+
+  @ViewBuilder private var picture: some View {
+    let player = session.player
+    if let size = player.pictureSize {
+      Text(
+        .macPixelDimensions(
+          Int(size.width).formatted(.number.grouping(.never)),
+          Int(size.height).formatted(.number.grouping(.never))))
+    }
+    if let rate = Amount.rate(player.currentVideoTrack?.bitrate) { Text(rate) }
+  }
+
+  @ViewBuilder private var decoding: some View {
+    if let numbers = session.monitor.numbers {
+      if let decoder = numbers.videoDecoder {
+        Text(decoder == .hardware ? .macHardware : .macSoftware)
+      }
+      Text(.macDroppedCount(numbers.droppedFrames.formatted()))
+    }
   }
 }

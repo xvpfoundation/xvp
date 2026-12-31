@@ -1084,12 +1084,12 @@ test('the web file drop opens a video and stays still with reduced motion', asyn
   const scene = page.locator('.web-drop')
   const playback = scene.locator('img[src*="/web/opened-"]')
   assert.equal(await playback.count(), 1)
-  const frame = (block) =>
+  const frame = (alignment) =>
     scene.evaluate(async (element, block) => {
       element.scrollIntoView({ block, behavior: 'instant' })
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       return getComputedStyle(element.querySelector('picture:last-of-type')).opacity
-    }, block)
+    }, alignment)
   for (const viewport of [phone.viewport, { width: 1440, height: 900 }]) {
     await page.setViewportSize(viewport)
     assert.equal(await frame('center'), '1')
@@ -1304,6 +1304,24 @@ test('the Mac Welcome window sits beside the copy on wide screens and below it o
   }
 })
 
+test('the Mac Mini Player leaves the timeline visible at every size', async (t) => {
+  const page = await open(t, { reducedMotion: 'reduce' })
+  await page.goto(origin + 'platforms/macos/#music')
+  for (const width of [320, 390, 767, 768, 960, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const image of await page.locator('#timeline img, #music img, #finder img').all()) {
+      await image.scrollIntoViewIfNeeded()
+      await image.evaluate((img) => img.decode())
+    }
+    const main = await box(page, '#music img[src^="/macos/music-"]')
+    const mini = await box(page, '#music img[src^="/macos/mini-"]')
+    const overlap = main.y + main.height - mini.y
+    assert.ok(overlap > 0 && overlap < main.height * 0.04, String(width))
+    assert.ok(mini.x + mini.width > main.x + main.width, String(width))
+    await fits(page, String(width))
+  }
+})
+
 test('the Mac page floats Picture in Picture over the main window', async (t) => {
   const page = await open(t)
   await page.goto(origin + 'platforms/macos/#pip')
@@ -1329,9 +1347,9 @@ test('the Mac speedometer settles after one sweep and keeps the times in the cha
     assert.match(await chart.textContent(), /XVP.*ms.*AVPlayer.*ms/s)
   const needle = dial.locator('.needle')
   const reachesPivot = await needle.evaluate((el) => {
-    const box = el.querySelector('path').getBBox()
+    const bounds = el.querySelector('path').getBBox()
     const pivot = parseFloat(getComputedStyle(el).transformOrigin.split(' ')[1])
-    return box.y < pivot && box.y + box.height > pivot
+    return bounds.y < pivot && bounds.y + bounds.height > pivot
   })
   assert.ok(reachesPivot)
   const angle = () => needle.evaluate((el) => getComputedStyle(el).transform)
@@ -1358,14 +1376,14 @@ test('the Mac page moves its windows only when motion is welcome', async (t) => 
       )
   assert.deepEqual(await moving(), [true, true, true])
   const picture = page.locator('.mac-pip .app-window').last()
-  const position = (block) =>
+  const position = (alignment) =>
     picture.evaluate(async (element, block) => {
       element.parentElement.scrollIntoView({ block, behavior: 'instant' })
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       const main = element.parentElement.getBoundingClientRect()
       const frame = element.getBoundingClientRect()
       return [frame.left - main.left, frame.width].map(Math.round)
-    }, block)
+    }, alignment)
   const [left, width] = await position('end')
   const corner = await position('center')
   assert.ok(corner[0] > left && corner[1] < width)
@@ -1408,11 +1426,11 @@ test('the Mac page shows the app, one part of the panel at a time', async (t) =>
   assert.match(await shown(first), /^\/macos\/player-\d+\.avif$/)
   const tour = page.locator('.tour')
   const panels = {
-    Video: 'picture',
-    Audio: 'sound',
-    Subtitles: 'subtitles',
     Chapters: 'chapters',
+    Subtitles: 'subtitles',
     Playlist: 'playlist',
+    Audio: 'sound',
+    Video: 'picture',
   }
   assert.deepEqual(await tour.getByRole('tab').allTextContents(), Object.keys(panels))
   for (const [name, file] of Object.entries(panels)) {

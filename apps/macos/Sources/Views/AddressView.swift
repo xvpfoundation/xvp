@@ -8,7 +8,14 @@ struct AddressView: View {
   var body: some View {
     let address = Result { try MediaAddress.url(from: text) }
     VStack(alignment: .leading, spacing: 10) {
-      Text(String(localized: .macAddressOfAStreamOrAFile)).font(.headline)
+      HStack {
+        Text(String(localized: .macAddressOfAStreamOrAFile)).font(.headline)
+        Spacer()
+        if Windows.shared.privateAddress {
+          PrivateWindowLabel()
+            .font(.callout).foregroundStyle(.secondary)
+        }
+      }
       HStack {
         TextField(
           String(localized: .macAddress), text: $text,

@@ -208,6 +208,7 @@ final class StageView: NSView {
   }
 
   private func scroll(_ direction: ScrollAxis.Direction, _ way: CGFloat) {
+    guard way != 0 else { return }
     switch direction {
     case .vertical where session.preferences.scrollsVolume:
       // Fingers that go up make it louder.
@@ -217,8 +218,9 @@ final class StageView: NSView {
     case .horizontal where session.preferences.scrollsTime && session.canSeek:
       let old = session.scrubbing.time ?? session.player.currentTime
       session.scrubbing.move(to: old + Double(way) * secondsPerPoint)
+      guard let new = session.scrubbing.time, new != old else { return }
       session.showScrubbing()
-      if let new = session.scrubbing.time, let limits = session.scrubbing.limits {
+      if let limits = session.scrubbing.limits {
         arrive(at: new, from: old, in: limits, slack: 10 * secondsPerPoint)
       }
     default: break

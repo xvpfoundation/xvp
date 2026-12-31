@@ -584,6 +584,48 @@
   .web-hero {
     --page-width: 70rem;
   }
+  .mac-pip .app-window:first-child img {
+    outline: 1px solid light-dark(#0001, #fff1);
+  }
+  .mac-pip .app-window:last-child img {
+    border-radius: 0;
+  }
+  #timeline .app-window {
+    width: min(100%, 45.625rem);
+    margin-inline: auto;
+  }
+  .mac-music {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100%, 39rem);
+    margin-inline: auto;
+  }
+  .mac-music .app-window:first-child {
+    width: 81%;
+  }
+  .mac-music .app-window:last-child {
+    position: relative;
+    justify-self: end;
+    margin-top: -1.6%;
+    width: min(62%, 22.75rem);
+  }
+  .mac-music .app-window:last-child img {
+    border-radius: 4.4% / 13%;
+    box-shadow: 0 0.6rem 1.4rem #0004;
+  }
+  #finder .app-window img {
+    border-radius: 1.8% / 3%;
+  }
+  @media (max-width: 47.99rem) {
+    .mac-music .app-window:last-child {
+      width: min(86%, 22.75rem);
+    }
+    .macos .tour .app-window img {
+      aspect-ratio: 332/630;
+      object-fit: cover;
+      object-position: 100% center;
+    }
+  }
   .mac-pip {
     position: relative;
     padding-block-end: 8%;
@@ -594,8 +636,8 @@
   .mac-pip .app-window:last-child {
     position: absolute;
     inset-block-end: 0;
-    inset-inline-end: -1%;
-    width: 43%;
+    inset-inline-end: -2%;
+    width: 45%;
   }
   .mac-performance {
     display: grid;
@@ -865,6 +907,58 @@
     .tour > .segments button {
       flex: 1 1 max(33%, 5.5rem);
       justify-content: center;
+    }
+  }
+
+  #extras {
+    scroll-margin-block-start: calc(var(--space-6) - var(--chapter));
+  }
+  #extras .chapter-head {
+    margin-bottom: var(--space-12);
+  }
+  #extras .gestures {
+    row-gap: var(--space-12);
+    margin: 0 0 var(--space-10);
+  }
+  #extras .icon {
+    width: 1.875rem;
+    height: 1.875rem;
+    stroke-width: 1.65;
+    color: var(--accent);
+    margin-bottom: var(--space-4);
+  }
+  #extras .go {
+    min-height: var(--control-height);
+  }
+  @media (min-width: 36rem) and (max-width: 59.99rem) {
+    #extras .gestures {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 35.99rem) {
+    #extras .gestures {
+      row-gap: var(--space-6);
+      margin-bottom: var(--space-6);
+    }
+    #extras .chapter-head {
+      margin-bottom: var(--space-8);
+    }
+    #extras li {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: var(--space-4);
+    }
+    #extras .icon {
+      grid-row: span 2;
+      width: 1.5rem;
+      height: 1.5rem;
+      margin: 0;
+    }
+    #extras h3 {
+      margin-bottom: var(--space-1);
+    }
+    #extras p {
+      font-size: var(--type-control);
     }
   }
 

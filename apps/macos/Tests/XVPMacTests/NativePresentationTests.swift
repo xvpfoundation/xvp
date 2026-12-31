@@ -6,6 +6,51 @@ import VideoToolbox
 @testable import MacUI
 
 @Suite(.serialized) struct NativePresentationTests {
+  @Test func zoomDoesNotRoundAwayTheLastPointOfThePanelOrControls() {
+    for (screenWidth, screenHeight, filmWidth) in [
+      (360, 640, 1144), (516, 810, 1640), (616, 320, 2312), (616, 340, 2312),
+      (900, 1440, 5064), (940, 1880, 5288),
+    ] {
+      let size = WindowGeometry.largestWindow(
+        for: CGSize(width: filmWidth, height: 1080), hasPanel: true,
+        in: CGSize(width: screenWidth, height: screenHeight))
+      #expect(
+        size.width >= WindowGeometry.least.width && size.height >= WindowGeometry.least.height)
+      #expect(
+        size.width >= WindowGeometry.widthWithPanel || size.height >= WindowGeometry.heightWithPanel
+      )
+    }
+  }
+
+  @Test func unusualMoviesKeepTheWindowAndItsControlsOnScreen() {
+    for screen in [
+      CGRect(x: -720, y: -120, width: 720, height: 1280),
+      CGRect(x: 1920, y: 80, width: 2560, height: 540),
+      CGRect(x: 0, y: 86, width: 1920, height: 964),
+      CGRect(x: 0, y: 0, width: 512, height: 820),
+    ] {
+      for (width, height) in [(720, 1280), (4096, 800), (320, 1920), (8192, 256), (1, 1)] {
+        let film = CGSize(width: width, height: height)
+        let ratio = WindowGeometry.windowShape(for: film, hasPanel: true, in: screen.size)
+        let panel = WindowGeometry.minimum(for: ratio, hasPanel: true)
+        #expect(panel.width <= screen.width && panel.height <= screen.height)
+        #expect(
+          panel.width >= WindowGeometry.widthWithPanel
+            || panel.height >= WindowGeometry.heightWithPanel)
+        let opening = WindowGeometry.opening(film, screen: screen)
+        for frame in [
+          opening, WindowGeometry.reshape(screen, to: film, screen: screen),
+          WindowGeometry.resize(opening, width: 10, picture: film, screen: screen),
+          WindowGeometry.resize(opening, width: 16000, picture: film, screen: screen),
+        ] {
+          #expect(screen.contains(frame))
+          #expect(frame.width >= WindowGeometry.least.width)
+          #expect(frame.height >= WindowGeometry.least.height)
+        }
+      }
+    }
+  }
+
   @Test func nativePictureInPicture() async throws {
     _ = NSApplication.shared
     let video = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -167,7 +212,16 @@ import VideoToolbox
     let shown = try await waitForPicture("subtitles in the small window") {
       $0.top == before.top && $0.bottom != before.bottom
     }
+    let second = Data("WEBVTT\n\n00:00.500 --> 00:01.500\nSecond line\n".utf8)
+    player.secondarySubtitleTrack = try await player.addSubtitles(second, label: "Second")
+    let both = try await waitForPicture("both languages") {
+      $0.top != before.top && $0.bottom == shown.bottom
+    }
     player.subtitleDelay = 2
+    _ = try await waitForPicture("the second language alone") {
+      $0.top == both.top && $0.bottom == before.bottom
+    }
+    player.secondarySubtitleTrack = nil
     let delayed = try await waitForPicture("delayed subtitles") { $0 == before }
     #expect(shown.top == delayed.top)
     player.subtitleDelay = 0

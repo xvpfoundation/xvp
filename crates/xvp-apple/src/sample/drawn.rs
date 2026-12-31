@@ -120,11 +120,12 @@ impl SampleBuffer {
         let Some(mut surface) = canvas.surface(matrix) else {
             return;
         };
-        let scale = (surface.width as f64 / 640.).min(surface.height as f64 * 0.45 / h as f64);
+        // Even two tall masks must leave a gap between the languages.
+        let scale = (surface.width as f64 / 640.).min(surface.height as f64 * 0.38 / h as f64);
         let width = (w as f64 * scale).round() as usize;
         let height = (h as f64 * scale).round() as usize;
         let x = (surface.width - width) / 2;
-        let margin = surface.height / 12;
+        let margin = surface.height / 16;
         let y = if above {
             margin
         } else {

@@ -17,6 +17,8 @@ final class PlayerWindowController: NSObject, NSWindowDelegate {
   private var shaped: PlaybackQueue.Item.ID?
   /// Whether the viewer chose the size of this window.
   private var hasOwnSize = false
+  private var sizedForMusic = false
+  private var beforeMini: CGRect?
   private var waiting: Task<Void, Never>?
   private var pinchStart: CGFloat?
   private var pinch: Pinch?
@@ -121,6 +123,7 @@ final class PlayerWindowController: NSObject, NSWindowDelegate {
   }
 
   private func adapt(to new: Shape) {
+    if session.isMiniPlayer && (!new.isMusic || new.hasFailed) { toggleMiniPlayer() }
     if let picture = new.picture, picture.width > 0, picture.height > 0 {
       take(picture)
     } else if new.isMusic {
@@ -144,10 +147,10 @@ final class PlayerWindowController: NSObject, NSWindowDelegate {
     let isNew = item != shaped
     shaped = item
     shape = picture
-    window.contentMinSize = least
-    // The screen has the shape that it has.
+    sizedForMusic = false
+    grown = nil
     guard !session.isFullScreen else { return }
-    window.contentAspectRatio = picture
+    applyLimits()
     var frame: CGRect
     if isFirst, !hasOwnSize {
       frame = WindowGeometry.opening(picture, screen: screen)
@@ -163,20 +166,32 @@ final class PlayerWindowController: NSObject, NSWindowDelegate {
   }
 
   private func takeMusic() {
-    guard shape != nil || !isShown else { return }
-    let size = Self.musicSize
+    guard !sizedForMusic else { return }
     shape = nil
+    grown = nil
+    guard !session.isFullScreen else { return }
+    sizedForMusic = true
     // This also ends the fixed shape.
     window.contentResizeIncrements = CGSize(width: 1, height: 1)
     window.contentMinSize = least
-    guard !session.isFullScreen else { return }
     let middle = isShown ? window.frame.center : screen.center
-    place(WindowGeometry.center(size, on: middle, in: screen), animated: isShown)
+    place(WindowGeometry.center(Self.musicSize, on: middle, in: screen), animated: isShown)
+  }
+
+  private var windowShape: CGSize? {
+    shape.map {
+      WindowGeometry.windowShape(for: $0, hasPanel: session.panel != nil, in: screen.size)
+    }
   }
 
   /// The smallest size that the window can have now.
   private var least: CGSize {
-    WindowGeometry.minimum(for: shape, hasPanel: session.panel != nil)
+    WindowGeometry.minimum(for: windowShape, hasPanel: session.panel != nil)
+  }
+
+  private func applyLimits() {
+    window.contentMinSize = least
+    if let windowShape { window.contentAspectRatio = windowShape }
   }
 
   /// Give the window a frame that has room for everything in it.
@@ -193,9 +208,13 @@ final class PlayerWindowController: NSObject, NSWindowDelegate {
   /// The side panel never covers the controls. A window that is too small for both grows, and
   /// goes back after that unless it got another size in the meantime.
   private func makeRoom(forPanel hasPanel: Bool) {
-    window.contentMinSize = least
+    if session.isMiniPlayer {
+      guard hasPanel else { return }
+      toggleMiniPlayer()
+    }
     guard !session.isFullScreen else { return }
     let size = window.frame.size
+    applyLimits()
     if hasPanel, size.width < least.width || size.height < least.height {
       place(window.frame)
       grown = (size, window.frame.size)
@@ -215,7 +234,35 @@ final class PlayerWindowController: NSObject, NSWindowDelegate {
     window.representedURL = session.isPrivate ? nil : file
   }
 
-  func floatingChanged() { window.level = session.floats ? .floating : .normal }
+  func floatingChanged() {
+    window.level = session.floats || session.isMiniPlayer ? .floating : .normal
+  }
+
+  func toggleMiniPlayer() {
+    if let original = beforeMini {
+      session.scrubbing.end()
+      beforeMini = nil
+      session.isMiniPlayer = false
+      window.titleVisibility = .visible
+      window.styleMask.insert(.resizable)
+      window.contentMinSize = least
+      window.setFrame(
+        WindowGeometry.center(original.size, on: original.center, in: screen), display: true)
+    } else {
+      guard session.isMusic, !session.isFullScreen, session.failure == nil else { return }
+      session.scrubbing.end()
+      session.panel = nil
+      beforeMini = window.frame
+      session.isMiniPlayer = true
+      window.titleVisibility = .hidden
+      let size = MiniPlayer.size
+      window.contentMinSize = size
+      window.styleMask.remove(.resizable)
+      window.setFrame(
+        WindowGeometry.center(size, on: window.frame.center, in: screen), display: true)
+    }
+    floatingChanged()
+  }
 
   // MARK: The size
 
@@ -240,14 +287,16 @@ final class PlayerWindowController: NSObject, NSWindowDelegate {
     case .half: picture.width / 2
     case .actual: picture.width
     case .double: picture.width * 2
-    case .fit: WindowGeometry.fit(picture, in: screen.size).width
+    case .fit:
+      WindowGeometry.largestWindow(for: picture, hasPanel: session.panel != nil, in: screen.size)
+        .width
     case .larger: window.frame.width * 1.15
     case .smaller: window.frame.width / 1.15
     }
   }
 
   func resize(to size: Size) {
-    if !session.isFullScreen { resize(toWidth: width(of: size)) }
+    if !session.isFullScreen && !session.isMiniPlayer { resize(toWidth: width(of: size)) }
   }
 
   private func resize(toWidth width: CGFloat) {
@@ -328,7 +377,10 @@ final class PlayerWindowController: NSObject, NSWindowDelegate {
 
   // MARK: Controls and keys
 
-  func toggleFullScreen() { window.toggleFullScreen(nil) }
+  func toggleFullScreen() {
+    if session.isMiniPlayer { toggleMiniPlayer() }
+    window.toggleFullScreen(nil)
+  }
 
   private func chromeChanged(_ isVisible: Bool) {
     // In full screen the system shows the bar together with the menus.
@@ -374,28 +426,47 @@ final class PlayerWindowController: NSObject, NSWindowDelegate {
 
   func windowDidMiniaturize(_ notification: Notification) {
     // The small window goes on with the film.
-    guard session.preferences.pausesInDock, session.player.isPlaying,
-      !session.player.pictureInPicture.isActive
-    else { return }
-    playsAfterDock = true
-    session.player.pause()
+    let pauses = session.preferences.pausesInDock && !session.player.pictureInPicture.isActive
+    playsAfterDock = pauses && session.isPlaying
+    session.scrubbing.end(resuming: !pauses)
+    if playsAfterDock { session.player.pause() }
   }
+
+  func cancelDockResume() { playsAfterDock = false }
 
   func windowDidDeminiaturize(_ notification: Notification) {
     if playsAfterDock { session.player.play() }
     playsAfterDock = false
   }
 
-  /// The green button makes the window as large as the screen allows, without bars.
+  func windowDidChangeScreen(_ notification: Notification) {
+    guard isShown, !session.isFullScreen, !session.isMiniPlayer, window.screen != nil else {
+      return
+    }
+    let frame = window.frame
+    let previous = window.contentAspectRatio
+    applyLimits()
+    let tooLarge = frame.width > screen.width || frame.height > screen.height
+    guard tooLarge || previous != window.contentAspectRatio else { return }
+    if let shape {
+      place(WindowGeometry.reshape(frame, to: shape, screen: screen), animated: false)
+    } else {
+      place(WindowGeometry.center(frame.size, on: frame.center, in: screen), animated: false)
+    }
+  }
+
+  /// The green button makes the window as large as the screen allows.
   func windowWillUseStandardFrame(_ window: NSWindow, defaultFrame: NSRect) -> NSRect {
     guard let shape else { return defaultFrame }
-    return WindowGeometry.center(
-      WindowGeometry.fit(shape, in: defaultFrame.size), on: defaultFrame.center, in: defaultFrame)
+    let size = WindowGeometry.largestWindow(
+      for: shape, hasPanel: session.panel != nil, in: defaultFrame.size)
+    return WindowGeometry.center(size, on: defaultFrame.center, in: defaultFrame)
   }
 
   func windowWillEnterFullScreen(_ notification: Notification) {
     // A fixed shape would not fill the screen.
     window.contentResizeIncrements = CGSize(width: 1, height: 1)
+    window.contentMinSize = WindowGeometry.least
     session.isFullScreen = true
     window.showTitleBar(true, animated: false)
   }
@@ -409,8 +480,10 @@ final class PlayerWindowController: NSObject, NSWindowDelegate {
   private func leftFullScreen() {
     session.isFullScreen = false
     window.showTitleBar(session.chrome.isVisible, animated: false)
-    if let shape {
-      window.contentAspectRatio = shape
+    if session.isMusic {
+      takeMusic()
+    } else if let shape {
+      applyLimits()
       // Another film may have come in the meantime.
       let frame = WindowGeometry.reshape(window.frame, to: shape, screen: screen)
       if abs(frame.width - window.frame.width) > 1 || abs(frame.height - window.frame.height) > 1 {

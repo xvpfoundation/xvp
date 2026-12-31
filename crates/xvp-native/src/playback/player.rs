@@ -559,14 +559,21 @@ impl Player {
 
     /// Text for a picture that the system shows without a view for subtitles.
     pub fn text_at(&self, at: Time) -> String {
-        self.cues
-            .iter()
-            .zip(self.choices.delay)
-            .flat_map(|(cues, delay)| cues.list(at - delay))
-            .filter(|cue| cue.picture.is_none())
+        self.text_tracks_at(at)
+            .into_iter()
+            .flatten()
             .map(|cue| cue.text)
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    /// Keep a line break in a cue distinct from a change of language.
+    pub fn text_tracks_at(&self, at: Time) -> [Vec<xvp_core::captions::Cue>; 2] {
+        std::array::from_fn(|i| {
+            let mut cues = self.cues[i].list(at - self.choices.delay[i]);
+            cues.retain(|cue| cue.picture.is_none());
+            cues
+        })
     }
 
     /// The next packet for an output. None until there is an [`Order::Supply`] for it.

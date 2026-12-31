@@ -47,6 +47,17 @@ extension View {
 extension EnvironmentValues {
   /// How much of the top of the window its title bar covers. Nothing in full screen.
   @Entry var titleBarHeight: CGFloat = 0
+  @Entry var playerHeight: CGFloat = 0
+}
+
+struct PrivateWindowLabel: View {
+  var title: LocalizedStringResource = .macPrivateWindow
+
+  var body: some View {
+    Label(String(localized: title), systemImage: "hand.raised.fill")
+      .accessibilityLabel(String(localized: .macPrivateWindow))
+      .help(Text(.macPrivateWindowHelp))
+  }
 }
 
 /// Keep the action reachable when a short window leaves little space above the controls.

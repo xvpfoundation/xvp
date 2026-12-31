@@ -88,12 +88,28 @@ struct PositionedCaptions: View {
       if !value.characters.isEmpty { value.append(AttributedString("\n")) }
       value.append(cue.styledText(using: style.foreground))
     }
-    return Text(text).font(style.font).multilineTextAlignment(alignment)
-      .foregroundStyle(style.foreground)
-      .fixedSize(horizontal: false, vertical: true)
-      .frame(width: width, alignment: anchor)
-      .frame(height: height, alignment: p?.region?.scrollUp == true ? .bottom : .top)
-      .clipped()
+    return Group {
+      if let start = p?.alignsToStart, text.characters.contains("\n") {
+        let lines = text.characters.split(separator: "\n", omittingEmptySubsequences: false)
+        VStack(spacing: 0) {
+          ForEach(lines.indices, id: \.self) { i in
+            let line = lines[i]
+            let right = String(line).beginsOnTheRight == start
+            Text(AttributedString(text[line.startIndex..<line.endIndex]))
+              .multilineTextAlignment(right ? .trailing : .leading)
+              .frame(maxWidth: .infinity, alignment: right ? .trailing : .leading)
+          }
+        }
+      } else {
+        Text(text).multilineTextAlignment(alignment)
+      }
+    }
+    .font(style.font)
+    .foregroundStyle(style.foreground)
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(width: width, alignment: anchor)
+    .frame(height: height, alignment: p?.region?.scrollUp == true ? .bottom : .top)
+    .clipped()
   }
 
   private func animated(_ cue: XVPCue, _ frame: XVPCue.Frame, _ bounds: CGSize) -> some View {
@@ -242,9 +258,10 @@ struct PositionedCaptions: View {
 /// What makes text readable over any picture.
 struct CaptionBox: ViewModifier {
   let style: CaptionAppearance
+  var verticalPadding: CGFloat = 6
 
   func body(content: Content) -> some View {
-    edged(content).padding(6)
+    edged(content).padding(.horizontal, 6).padding(.vertical, verticalPadding)
       .background(style.background, in: .rect(cornerRadius: 5))
       .background(style.window, in: .rect(cornerRadius: 5))
   }

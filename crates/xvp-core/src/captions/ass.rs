@@ -179,8 +179,9 @@ pub struct Appearance {
     pub position: Option<[f64; 2]>,
     /// Bold, italic, underline and strike-through.
     pub flags: u8,
-    /// Outline radius and shadow offset in fractions of the picture height, with RGBA colors.
+    /// Outline radius as a fraction of picture height, and its RGBA color.
     pub outline: Option<(f64, u32)>,
+    /// Shadow offset as a fraction of picture height, and its RGBA color.
     pub shadow: Option<(f64, u32)>,
     effects: Option<Effects>,
 }

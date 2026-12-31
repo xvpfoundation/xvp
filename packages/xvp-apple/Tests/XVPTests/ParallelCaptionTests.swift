@@ -4,6 +4,68 @@ import Testing
 @testable import XVP
 
 extension CodecTests {
+  @Test(arguments: [LayoutDirection.leftToRight, .rightToLeft])
+  func bothLanguagesCenterOnTheVisiblePicture(_ direction: LayoutDirection) async throws {
+    let player = Player()
+    defer { player.close() }
+    let data = Data("WEBVTT\n\n00:00.000 --> 00:01.000\nNight Signal\n".utf8)
+    player.selectedSubtitleTrack = try await player.addSubtitles(data, label: "First")
+    player.secondarySubtitleTrack = try await player.addSubtitles(data, label: "Second")
+    let layer = SubtitleLayer(player: player)
+      .environment(ControlsPresence(hasControls: false))
+      .environment(\.layoutDirection, direction)
+      .subtitleStyle(SubtitleStyle(font: .system(size: 18)))
+      .videoAspectRatio(1)
+      .subtitleInset(16, trailing: 240)
+      .frame(width: 720, height: 360)
+      .background(.black)
+    let image = try #require(ImageRenderer(content: layer).cgImage)
+    let ctx = try #require(
+      CGContext(
+        data: nil, width: 720, height: 360, bitsPerComponent: 8, bytesPerRow: 720,
+        space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0))
+    ctx.draw(image, in: CGRect(x: 0, y: 0, width: 720, height: 360))
+    let pixels = try #require(ctx.data).assumingMemoryBound(to: UInt8.self)
+    for start in [0, 180] {
+      let columns = (0..<720).filter { x in
+        (start..<(start + 180)).contains { y in pixels[720 * y + x] > 128 }
+      }
+      let center = try (#require(columns.first) + #require(columns.last)) / 2
+      let expected = direction == .leftToRight ? 330 : 390
+      #expect(abs(center - expected) <= 2)
+    }
+  }
+
+  @Test func twoLanguagesFitAboveOrBelowTheControls() async throws {
+    let player = Player()
+    defer { player.close() }
+    let data = Data("WEBVTT\n\n00:00.000 --> 00:01.000\nMM\nMM\n".utf8)
+    player.selectedSubtitleTrack = try await player.addSubtitles(data, label: "First")
+    player.secondarySubtitleTrack = try await player.addSubtitles(data, label: "Second")
+    for band in [32..<88, 133..<185] {
+      let layer = SubtitleLayer(player: player)
+        .environment(ControlsPresence(hasControls: false))
+        .subtitleStyle(SubtitleStyle(font: .system(size: 13, weight: .medium)))
+        .videoAspectRatio(2.4)
+        .subtitleTopInset(CGFloat(band.lowerBound))
+        .subtitleInset(CGFloat(192 - band.upperBound))
+        .frame(width: 340, height: 192).background(.black)
+      let image = try #require(ImageRenderer(content: layer).cgImage)
+      let ctx = try #require(
+        CGContext(
+          data: nil, width: 340, height: 192, bitsPerComponent: 8, bytesPerRow: 340,
+          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0))
+      ctx.draw(image, in: CGRect(x: 0, y: 0, width: 340, height: 192))
+      let pixels = try #require(ctx.data).assumingMemoryBound(to: UInt8.self)
+      let rows = (0..<192).filter { row in
+        (0..<340).contains { pixels[row * 340 + $0] > 128 }
+      }
+      #expect(rows.allSatisfy(band.contains))
+      let gaps = zip(rows, rows.dropFirst()).filter { $1 - $0 > 2 }
+      #expect(gaps.count == 3)
+    }
+  }
+
   @Test(arguments: [XVPPlayer.Decoding.native, .software])
   func dualSubtitles(_ path: XVPPlayer.Decoding) async throws {
     let clip = try #require(Bundle.module.url(forResource: "Clip", withExtension: "mp4"))

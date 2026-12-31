@@ -4,6 +4,33 @@ import Testing
 @testable import MacUI
 
 struct MediaAddressTests {
+  @Test func servicesMenuOffersPlaybackForASelectedLink() throws {
+    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .appending(path: "../../Info.plist").standardizedFileURL
+    let plist =
+      try PropertyListSerialization.propertyList(
+        from: Data(contentsOf: url), format: nil) as? [String: Any]
+    let services = try #require(plist?["NSServices"] as? [[String: Any]])
+    let service = try #require(services.first { $0["NSMessage"] as? String == "playSelection" })
+    let context = try #require(service["NSRequiredContext"] as? [String: String])
+    #expect(context["NSTextContent"] == "URL")
+  }
+
+  @Test func aServiceAcceptsOneExplicitWebAddress() throws {
+    for number in 0..<500 {
+      let link = "https://example.com/a%20film/\(number).mp4?q=a%20b"
+      #expect(try MediaAddress.selection("  \(link)\n").absoluteString == link)
+      #expect(throws: MediaAddress.Refusal.self) { try MediaAddress.selection(link + "\n" + link) }
+    }
+    for text in [
+      "file:///tmp/Film.mp4", "https://name:secret@example.com", "some text", "one",
+      "https://example.com/a https://example.com/b", "ftp://example.com/film", "",
+    ] {
+      let refusal = #expect(throws: MediaAddress.Refusal.self) { try MediaAddress.selection(text) }
+      #expect(refusal?.errorDescription?.contains("secret") == false)
+    }
+  }
+
   @Test(arguments: [
     ("https://example.com/film.m3u8", "https://example.com/film.m3u8"),
     ("  example.com/film.mp4\n", "https://example.com/film.mp4"),

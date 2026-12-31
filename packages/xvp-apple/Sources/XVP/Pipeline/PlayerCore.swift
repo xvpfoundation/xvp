@@ -259,10 +259,11 @@ struct PlayerCore: ~Copyable {
       return withExtendedLifetime(captions) {
         let owner = Unmanaged.passUnretained(captions).toOpaque()
         return owned(
-          xvp_apple_v1_player_captioned_picture(pointer, owner) { owner, time, text in
-            guard let owner else { return XVPCaptionMask() }
+          xvp_apple_v1_player_caption_pair(pointer, owner) { owner, time, first, second in
+            guard let owner else { return XVPCaptionPair() }
             let captions = Unmanaged<WindowCaptions>.fromOpaque(owner).takeUnretainedValue()
-            return captions.draw(at: time, embedded: String(text))
+            return captions.draw(
+              at: time, embedded: WindowLine(first), translation: WindowLine(second))
           })
       }
     }

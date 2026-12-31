@@ -308,6 +308,7 @@ struct CaptionOverlay: View {
   var inset: CGFloat?
   /// What is covered at the end of the lines.
   var trailing: CGFloat = 0
+  var maximumHeight: CGFloat?
 
   #if os(macOS) || os(tvOS)
     @Environment(\.dynamicTypeSize) private var textSize
@@ -373,7 +374,10 @@ struct CaptionOverlay: View {
             text.append(cue.styledText(using: style.foreground))
           }
         )
-        .padding(.horizontal).padding(secondary ? .top : .bottom, secondary ? 16 : bottomInset)
+        .frame(maxHeight: maximumHeight, alignment: secondary ? .top : .bottom)
+        .padding(.horizontal).padding(
+          secondary ? .top : .bottom, secondary ? inset ?? 16 : bottomInset
+        )
         .padding(.trailing, trailing)
       }
     }
@@ -382,7 +386,10 @@ struct CaptionOverlay: View {
 
   private func label(_ text: AttributedString) -> some View {
     Text(text).font(displayStyle.font).multilineTextAlignment(.center)
-      .foregroundStyle(style.foreground).modifier(CaptionBox(style: style))
+      .minimumScaleFactor(maximumHeight == nil ? 1 : 0.6)
+      .foregroundStyle(style.foreground)
+      .modifier(
+        CaptionBox(style: style, verticalPadding: min(6, max(1, ((maximumHeight ?? 60) - 32) / 2))))
   }
 }
 

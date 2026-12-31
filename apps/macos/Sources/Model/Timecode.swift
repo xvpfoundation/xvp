@@ -15,13 +15,29 @@ nonisolated enum Timecode {
       : sign + "\(minutes):" + end
   }
 
+  static func precise(_ time: TimeInterval, in duration: TimeInterval? = nil) -> String {
+    guard time.isFinite else { return text(time) }
+    let position = Duration.seconds(time)
+    if max(time, duration ?? 0) >= 3600 {
+      return position.formatted(
+        .time(pattern: .hourMinuteSecond(padHourToLength: 1, fractionalSecondsLength: 1)))
+    }
+    return position.formatted(
+      .time(pattern: .minuteSecond(padMinuteToLength: 1, fractionalSecondsLength: 1)))
+  }
+
   static func remaining(_ seconds: TimeInterval, duration: TimeInterval) -> String {
     text(-seconds, in: duration)
   }
 
   /// For VoiceOver.
-  static func spoken(_ time: TimeInterval) -> String {
+  static func spoken(_ time: TimeInterval, tenths: Bool = false) -> String {
     guard time.isFinite else { return "" }
+    if tenths {
+      return Duration.seconds(abs(time)).formatted(
+        .units(
+          allowed: [.hours, .minutes, .seconds], width: .wide, fractionalPart: .show(length: 1)))
+    }
     return Duration.seconds(Int(abs(time)))
       .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
   }

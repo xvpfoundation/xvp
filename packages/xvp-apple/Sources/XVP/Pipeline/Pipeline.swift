@@ -276,8 +276,10 @@ actor Pipeline {
   /// Refill the picture queue without moving the clock or interrupting the sound.
   func setWindowText(_ text: WindowText?, _ number: Int) {
     guard let source, source.number == number else { return }
+    // While playing, apply a change to the next picture without discarding decoded frames.
+    let continues = source.captions != nil && text != nil && source.isPlaying && clock.rate > 0
     source.captions = text.map(WindowCaptions.init)
-    restore(.picture, replacingCaptions: true)
+    if !continues { restore(.picture, replacingCaptions: true) }
   }
 
   func selectSubtitle(_ choice: Int?, delay: MediaTime, _ number: Int) {
@@ -489,6 +491,12 @@ actor Pipeline {
     }
     isDraining = false
     if hasLanded { tellLanding() }
+    if landing == .nothing, let source, source.needsCaptions {
+      source.needsCaptions = false
+      if !source.isPlaying, source.captions != nil {
+        return restore(.picture, replacingCaptions: true)
+      }
+    }
     for case let source? in [source, next] {
       if let buffered = source.checkBuffer() { report(.buffered(buffered), of: source) }
     }
@@ -553,6 +561,12 @@ actor Pipeline {
       report(.news(.failed(known)), of: source)
     case .tell(let news):
       if case .timeline = news { source.checkBufferSoon() }
+      // An embedded track can arrive after the still picture of a seek.
+      if source === self.source, !source.isPlaying, let captions = source.captions,
+        captions.isMissing(news)
+      {
+        source.needsCaptions = true
+      }
       report(.news(news), of: source)
       // Nothing comes after the end, so a seek to it has nothing to wait for.
       if case .status(.ended) = news { tellLanding() }
@@ -693,6 +707,7 @@ private final class PipelineItem {
   let number: Int
   let core: PlayerCore
   var captions: WindowCaptions?
+  var needsCaptions = false
   let downloader: any Downloader
   var downloads: [UInt32: any Download] = [:]
   /// Why the last request was refused, if it was not the address.

@@ -56,6 +56,11 @@ extension CodecTests {
     ("align:start", "- 😀 Hello مرحبا", 0, 0, 0),
     ("align:start", "أين؟", 1, 0, 1),
     ("align:start", "- 😀 איפה Paul?", 1, 0, 1),
+    ("align:start", "\u{2066}XVP\u{2069} مرحباً", 1, 0, 1),
+    ("align:start", "\u{2067}שלום\u{2069} Hello", 0, 0, 0),
+    ("align:end", "\u{2068}A\u{2067}ד\u{2069}\u{2069} شكراً", 0, 0, 0),
+    ("align:start", "\u{2067}שלום", 0, 0, 0),
+    ("align:start", "123\nשלום", 0, 0, 0),
     ("align:end", "أين؟", 0, 0, 0),
     // What says left means left.
     ("align:left", "أين؟", 0, 0, 0),
@@ -72,6 +77,42 @@ extension CodecTests {
     let place = try #require(try await XVPCue.parse(Data(script.utf8)).first?.placement)
     #expect((place.anchorX, place.anchorY) == (anchorX, anchorY))
     #expect(place.align == align)
+  }
+
+  @Test(arguments: ["start", "end", "left", "right"])
+  @MainActor func eachLineHasItsOwnDirection(_ align: String) async throws {
+    let source = """
+      WEBVTT
+
+      00:00.000 --> 00:01.000 size:90% position:50%,center align:\(align)
+      <b>Hello</b>
+      مرحباً
+      """
+    let cues = try await XVPCue.parse(Data(source.utf8))
+    for direction in [LayoutDirection.leftToRight, .rightToLeft] {
+      let view = PositionedCaptions(
+        cues: cues, style: CaptionAppearance(font: .system(size: 24)), bottomInset: 0
+      )
+      .frame(width: 460, height: 160).background(.black)
+      .environment(\.layoutDirection, direction)
+      let image = try #require(ImageRenderer(content: view).cgImage)
+      let ctx = try #require(
+        CGContext(
+          data: nil, width: 460, height: 160, bitsPerComponent: 8, bytesPerRow: 460,
+          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0))
+      ctx.draw(image, in: CGRect(x: 0, y: 0, width: 460, height: 160))
+      let pixels = try #require(ctx.data).assumingMemoryBound(to: UInt8.self)
+      let ink = (0..<460 * 160).filter { pixels[$0] > 128 }
+      // The vowel above the Arabic letters can reach past the midpoint.
+      let first = try #require(ink.first) / 460
+      let rows = Set(ink.map { $0 / 460 })
+      let gap = try #require((first..<160).first { !rows.contains($0) })
+      let english = ink.filter { $0 / 460 < gap }
+      let arabic = ink.filter { $0 / 460 > gap }
+      #expect(!english.isEmpty && !arabic.isEmpty)
+      #expect(english.allSatisfy { ($0 % 460 < 230) == (align == "start" || align == "left") })
+      #expect(arabic.allSatisfy { ($0 % 460 < 230) == (align == "end" || align == "left") })
+    }
   }
 
   @Test @MainActor func arabicBeginsOnTheRight() async throws {

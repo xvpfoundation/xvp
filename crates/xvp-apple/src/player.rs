@@ -881,7 +881,7 @@ impl Core {
                     let drawing = self.player.drawing(at - self.offset);
                     if let Some(window) = window {
                         let time = at - self.offset;
-                        window.draw(&mut sample, time, &self.player.text_at(time), &drawing);
+                        window.draw(&mut sample, time, &self.player, &drawing);
                     } else {
                         sample.draw(drawing.iter().map(AsRef::as_ref));
                     }
@@ -1646,23 +1646,96 @@ pub struct CaptionMask {
 
 type Draw = extern "C" fn(*mut c_void, f64, Text) -> CaptionMask;
 
-struct CaptionDrawer {
-    owner: *mut c_void,
-    draw: Draw,
+/// Independent text masks for the two languages of a picture.
+#[repr(C)]
+pub struct CaptionPair {
+    bottom: CaptionMask,
+    top: CaptionMask,
+    bottom_edge: *const u8,
+    top_edge: *const u8,
+}
+
+#[repr(C)]
+pub struct CaptionLine {
+    text: Text,
+    decorations: *const u16,
+    count: usize,
+}
+
+fn with_line<T>(cues: Vec<Cue>, body: impl FnOnce(CaptionLine) -> T) -> T {
+    let mut text = String::new();
+    let mut runs = Vec::new();
+    for cue in cues {
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        if !cue.styles.is_empty() {
+            let offset = text.encode_utf16().count();
+            for run in cue.styles {
+                if let (Ok(start), Ok(end)) = (
+                    u16::try_from(offset + usize::from(run.start)),
+                    u16::try_from(offset + usize::from(run.end)),
+                ) {
+                    runs.extend([start, end, u16::from(run.flags)]);
+                }
+            }
+        }
+        text.push_str(&cue.text);
+    }
+    body(CaptionLine {
+        text: text.as_bytes().into(),
+        decorations: runs.as_ptr(),
+        count: runs.len(),
+    })
+}
+
+type DrawPair = extern "C" fn(*mut c_void, f64, CaptionLine, CaptionLine) -> CaptionPair;
+
+enum CaptionDrawer {
+    Combined(*mut c_void, Draw),
+    Separate(*mut c_void, DrawPair),
 }
 
 impl CaptionDrawer {
-    #[expect(unsafe_code, reason = "the host lends the mask for this call")]
-    fn draw(&self, sample: &mut SampleBuffer, at: Time, text: &str, embedded: &[Arc<Picture>]) {
-        let mask = (self.draw)(self.owner, at.as_seconds(), text.as_bytes().into());
-        // SAFETY: The callback lends the mask until this picture is done.
-        unsafe { mask.paint(sample, false, embedded) };
+    #[expect(unsafe_code, reason = "the host lends the masks for this call")]
+    fn draw(
+        &self,
+        sample: &mut SampleBuffer,
+        at: Time,
+        player: &Player,
+        embedded: &[Arc<Picture>],
+    ) {
+        match *self {
+            Self::Combined(owner, draw) => {
+                let text = player.text_at(at);
+                let mask = draw(owner, at.as_seconds(), text.as_bytes().into());
+                // SAFETY: The callback lends the mask until this picture is done.
+                unsafe { mask.paint(sample, false, embedded, ptr::null()) };
+            }
+            Self::Separate(owner, draw) => {
+                let [first, second] = player.text_tracks_at(at);
+                let pair = with_line(first, |first| {
+                    with_line(second, |second| draw(owner, at.as_seconds(), first, second))
+                });
+                // SAFETY: Both masks live until this picture is done.
+                unsafe {
+                    pair.bottom.paint(sample, false, embedded, pair.bottom_edge);
+                    pair.top.paint(sample, true, &[], pair.top_edge);
+                }
+            }
+        }
     }
 }
 
 impl CaptionMask {
     #[expect(unsafe_code, reason = "the caller lends the mask")]
-    unsafe fn paint(&self, sample: &mut SampleBuffer, above: bool, embedded: &[Arc<Picture>]) {
+    unsafe fn paint(
+        &self,
+        sample: &mut SampleBuffer,
+        above: bool,
+        embedded: &[Arc<Picture>],
+        edge: *const u8,
+    ) {
         // SAFETY: The host holds the track as long as the text mask.
         if let Some(track) = unsafe { self.pictures.as_ref() } {
             track.show(self.seconds, Some(sample), embedded);
@@ -1676,6 +1749,11 @@ impl CaptionMask {
         let size = (mask.width as usize, mask.height as usize);
         // SAFETY: The host keeps these rows until the call for this picture returns.
         let pixels = unsafe { slice::from_raw_parts(mask.pixels, size.0 * size.1) };
+        if !edge.is_null() {
+            // SAFETY: An edge has the same extent and lifetime as the text.
+            let shadow = unsafe { slice::from_raw_parts(edge, pixels.len()) };
+            sample.caption(shadow, size, mask.ink & 0xff00_0000, 0, above);
+        }
         sample.caption(pixels, size, mask.ink, mask.background, above);
     }
 }
@@ -1717,13 +1795,49 @@ pub unsafe extern "C" fn xvp_apple_v1_window_positioned_picture(
     mask: CaptionMask,
     above: i32,
 ) -> *mut c_void {
+    // SAFETY: The caller lends the pixels and mask for the copy.
+    unsafe {
+        copy_window(pool, pixels, at, duration, |sample| {
+            mask.paint(sample, above != 0, &[], ptr::null())
+        })
+    }
+}
+
+/// # Safety
+/// As for window_positioned_picture. Both masks live through this call.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_window_caption_pair(
+    pool: *mut sample::Frames,
+    pixels: *const c_void,
+    at: f64,
+    duration: f64,
+    pair: CaptionPair,
+) -> *mut c_void {
+    // SAFETY: The caller lends the pixels and both masks for the copy.
+    unsafe {
+        copy_window(pool, pixels, at, duration, |sample| {
+            pair.bottom.paint(sample, false, &[], pair.bottom_edge);
+            pair.top.paint(sample, true, &[], pair.top_edge);
+        })
+    }
+}
+
+#[expect(unsafe_code, reason = "the reader lends the picture and pool")]
+unsafe fn copy_window(
+    pool: *mut sample::Frames,
+    pixels: *const c_void,
+    at: f64,
+    duration: f64,
+    paint: impl FnOnce(&mut SampleBuffer),
+) -> *mut c_void {
     let copy = contain(|| {
         let at = Time::from_seconds(at)?;
         let duration = Time::from_seconds(duration)?;
         // SAFETY: The caller lends these exclusively.
         unsafe {
             let mut sample = pool.as_mut()?.copy(pixels, at, duration)?;
-            mask.paint(&mut sample, above != 0, &[]);
+            paint(&mut sample);
             Some(sample)
         }
     });
@@ -1754,7 +1868,25 @@ pub unsafe extern "C" fn xvp_apple_v1_player_captioned_picture(
     owner: *mut c_void,
     draw: Draw,
 ) -> *mut c_void {
-    let window = CaptionDrawer { owner, draw };
+    // SAFETY: The caller lends the player and callback.
+    unsafe { captioned(player, CaptionDrawer::Combined(owner, draw)) }
+}
+
+/// # Safety
+/// As for player_captioned_picture. The callback lends both masks for this call.
+#[expect(unsafe_code, reason = "versioned C symbol")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xvp_apple_v1_player_caption_pair(
+    player: *mut Core,
+    owner: *mut c_void,
+    draw: DrawPair,
+) -> *mut c_void {
+    // SAFETY: The caller lends the player and callback.
+    unsafe { captioned(player, CaptionDrawer::Separate(owner, draw)) }
+}
+
+#[expect(unsafe_code, reason = "the host lends the player")]
+unsafe fn captioned(player: *mut Core, window: CaptionDrawer) -> *mut c_void {
     // SAFETY: The host lends the player and window exclusively.
     let sample = unsafe {
         with(player, |core| {

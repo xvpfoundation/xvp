@@ -102,9 +102,43 @@ extension Session {
     }
   }
 
+  private func delayKey(secondary: Bool) -> String? {
+    guard let track = secondary ? player.secondarySubtitleTrack : player.selectedSubtitleTrack
+    else { return nil }
+    if let file = fromFiles.first(where: { $0.value == track.id })?.key {
+      return file.fingerprint
+    }
+    guard let index = player.subtitleTracks.firstIndex(where: { $0.id == track.id }) else {
+      return nil
+    }
+    return "\(index).\(track.language).\(track.codec).\(track.label.prefix(128))"
+  }
+
+  func restoreDelay(secondary: Bool) {
+    let delay =
+      delayKey(secondary: secondary).flatMap { key -> Double? in
+        if let value = localDelays[key] { return value }
+        guard mayRemember, let url else { return nil }
+        return history[url]?.delays?[key]
+      } ?? 0
+    if secondary {
+      if player.secondarySubtitleDelay != delay { player.secondarySubtitleDelay = delay }
+    } else if player.subtitleDelay != delay {
+      player.subtitleDelay = delay
+    }
+  }
+
+  func setDelay(_ delay: TimeInterval, secondary: Bool = false) {
+    guard delay.isFinite else { return }
+    if secondary { player.secondarySubtitleDelay = delay } else { player.subtitleDelay = delay }
+    guard let key = delayKey(secondary: secondary) else { return }
+    localDelays[key] = delay
+    if mayRemember, let url { history.rememberDelay(delay, for: key, in: url) }
+  }
+
   func changeSubtitleDelay(by seconds: Double) {
     let delay = ((player.subtitleDelay + seconds) * 10).rounded() / 10
-    player.subtitleDelay = delay
+    setDelay(delay)
     notices.show("captions.bubble", String(localized: .macSubtitleDelay(Self.name(ofDelay: delay))))
   }
 

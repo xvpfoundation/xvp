@@ -24,7 +24,7 @@ nonisolated struct SavedPlayback: Codable, Equatable {
   }
 
   static func recognizes(_ url: URL) -> Bool {
-    url.isFileURL && url.pathExtension.lowercased() == suffix
+    url.isFileURL && url.pathExtension.lowercased() == suffix && !MediaFiles.isFolder(url)
   }
 
   static func decode(_ data: Data) throws -> Self {
@@ -103,7 +103,7 @@ extension Session {
     panel.allowedContentTypes = [UTType(filenameExtension: suffix) ?? .data]
     panel.nameFieldStringValue =
       files[index].deletingPathExtension().lastPathComponent + "." + suffix
-    if !playlist { panel.message = String(localized: .macSessionHelp) }
+    panel.message = String(localized: playlist ? .macPlaylistHelp : .macSessionHelp)
     guard await panel.begin() == .OK, let file = panel.url else { return }
     do { try await saved.write(to: file, playlist: playlist) } catch {
       problem = Problem(

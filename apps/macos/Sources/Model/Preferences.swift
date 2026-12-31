@@ -12,6 +12,7 @@ import XVP
 
   var remembersHistory: Bool { didSet { store.set(remembersHistory, forKey: "history") } }
   var showsPosters: Bool { didSet { store.set(showsPosters, forKey: "posters") } }
+  var equalizers: [String: [Int8]] { didSet { save(equalizers, "equalizers") } }
   var keys: KeyBindings { didSet { save(keys, "keys") } }
   var tools: Set<PlaybackTool> { didSet { save(tools, "playbackTools") } }
   var hidesSpoilers: Bool { didSet { store.set(hidesSpoilers, forKey: "hidesSpoilers") } }
@@ -83,6 +84,7 @@ import XVP
     ])
     remembersHistory = store.bool(forKey: "history")
     showsPosters = store.bool(forKey: "posters")
+    equalizers = Self.read("equalizers", from: store) ?? [:]
     keys = Self.read("keys", from: store) ?? KeyBindings()
     tools = Self.read("playbackTools", from: store) ?? Set(PlaybackTool.allCases)
     hidesSpoilers = store.bool(forKey: "hidesSpoilers")
@@ -118,6 +120,26 @@ import XVP
 
   private func save(_ value: some Encodable, _ key: String) {
     store.set(try? JSONEncoder().encode(value), forKey: key)
+  }
+
+  func validPreset(_ name: String, replacing old: String?) -> Bool {
+    let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    let builtIn = [
+      String(localized: .macOff), String(localized: .macCustom),
+      String(localized: .macClearVoices), String(localized: .macMoreBass),
+    ]
+    return (1...40).contains(name.count) && !name.contains(where: \.isNewline)
+      && !(builtIn + equalizers.keys.filter { $0 != old }).contains {
+        $0.localizedCaseInsensitiveCompare(name) == .orderedSame
+      }
+  }
+
+  func saveEqualizer(_ name: String, gains: [Int8], replacing old: String? = nil) {
+    guard validPreset(name, replacing: old), XVPEqualizer(gains: gains) != nil else { return }
+    var next = equalizers
+    if let old { next[old] = nil }
+    next[name.trimmingCharacters(in: .whitespacesAndNewlines)] = gains
+    equalizers = next
   }
 
   private static func read<Value: Decodable>(_ key: String, from store: UserDefaults) -> Value? {

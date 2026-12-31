@@ -72,6 +72,7 @@ const about = {
   <section id="sponsors" aria-labelledby="sponsors-title">
     <h3 id="sponsors-title">Sponsors</h3>
     ${sponsorList}
+    <p>Harf Labs manages sponsorships for XVP. Sponsors help pay for test devices, hosting and developer accounts.</p>
   </section>
   <div class="actions">${sponsorButton}<a class="go" href="${write('Joining the XVP Foundation team')}">Join the team</a></div>
 </div>`,

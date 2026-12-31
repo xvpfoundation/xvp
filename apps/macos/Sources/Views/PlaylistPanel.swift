@@ -35,23 +35,28 @@ struct PlaylistPanel: View {
         .scrollContentBackground(.hidden)
         .contextMenu(forSelectionType: PlaybackQueue.Item.ID.self) { ids in
           if ids.count == 1, let id = ids.first {
-            Button(String(localized: .macPlay)) { session.play(id) }
+            Button(String(localized: .macPlay), systemImage: "play") { session.play(id) }
             if let index = queue.items.firstIndex(where: { $0.id == id }),
               let here = queue.currentIndex, index != here && index != here + 1
             {
-              Button(String(localized: .macPlayNext)) {
+              Button(
+                String(localized: .macPlayNext),
+                systemImage: "text.line.first.and.arrowtriangle.forward"
+              ) {
                 session.move(from: IndexSet(integer: index), to: here + 1)
               }
             }
             if let url = queue.items.first(where: { $0.id == id })?.source.url, url.isFileURL {
-              Button(String(localized: .macShowInFinder)) {
+              ShowInFinderButton {
                 NSWorkspace.shared.activateFileViewerSelecting([url])
               }
             }
             Divider()
           }
           if ids.contains(where: { $0 != current }) {
-            Button(String(localized: .macRemoveFromPlaylist)) { remove(ids) }
+            Button(String(localized: .macRemoveFromPlaylist), systemImage: "minus.circle") {
+              remove(ids)
+            }
           }
         } primaryAction: { ids in
           if let id = ids.first { session.play(id) }
@@ -195,7 +200,8 @@ private struct ChapterList: View {
           ForEach(chapters, id: \.start) { chapter in
             ChapterRow(
               name: Session.name(of: chapter, in: chapters), start: chapter.start,
-              isCurrent: chapter.start == current
+              isCurrent: chapter.start == current,
+              picture: session.chapterPicture(at: chapter.start)
             ) { session.go(to: chapter) }
           }
         }
@@ -221,11 +227,31 @@ private struct ChapterRow: View {
   let name: String
   let start: TimeInterval
   let isCurrent: Bool
+  let picture: ChapterPicture?
   let go: () -> Void
 
   var body: some View {
     Button(action: go) {
       HStack {
+        if let picture {
+          RoundedRectangle(cornerRadius: 5)
+            .fill(.quaternary)
+            .frame(width: 48, height: 30)
+            .overlay {
+              if let image = picture.image {
+                Image(decorative: image, scale: 1).resizable().scaledToFill()
+              } else {
+                Color.clear.task(
+                  id: ObjectIdentifier(picture), priority: isCurrent ? .medium : .utility
+                ) {
+                  // Give the current chapter and the initial scroll to it the first turn.
+                  if !isCurrent { await Task.yield() }
+                  await picture.load()
+                }
+              }
+            }
+            .clipShape(.rect(cornerRadius: 5))
+        }
         Text(name).lineLimit(2).fontWeight(isCurrent ? .semibold : .regular)
         Spacer()
         Text(Timecode.text(start)).monospacedDigit().foregroundStyle(.secondary).fixedSize()

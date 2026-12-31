@@ -9,8 +9,12 @@ struct LanguageItems: View {
     SubtitleItems(session: session)
     if session.player.audioTracks.count > 1 { SoundItems(player: session.player) }
     Divider()
-    Button(String(localized: .macSubtitleSettings)) { session.panel = .subtitles }
-    Button(String(localized: .macAudioOutput)) { session.panel = .audio }
+    Button(String(localized: .macSubtitleSettings), systemImage: "captions.bubble") {
+      session.panel = .subtitles
+    }
+    Button(String(localized: .macAudioOutput), systemImage: "speaker.wave.2") {
+      session.panel = .audio
+    }
   }
 }
 
@@ -36,9 +40,13 @@ struct SubtitleItems: View {
     if player.selectedSubtitleTrack != nil, !player.availableSecondarySubtitles.isEmpty {
       SecondarySubtitlePicker(player: player).pickerStyle(.menu)
     }
-    Button(String(localized: .macAddSubtitles)) { Task { await session.pickSubtitles() } }
-    Button(String(localized: .macCaptionLink)) { session.asksForCaptionURL = true }
-      .disabled(session.downloadingCaptions)
+    Button(String(localized: .macAddSubtitles), systemImage: "plus.bubble") {
+      Task { await session.pickSubtitles() }
+    }
+    Button(String(localized: .macCaptionLink), systemImage: "link") {
+      session.asksForCaptionURL = true
+    }
+    .disabled(session.downloadingCaptions)
   }
 }
 
@@ -102,8 +110,12 @@ struct SpeedItems: View {
       }
     }
     .pickerStyle(.inline).labelsHidden()
-    Button(String(localized: .macCustomSpeed)) { session.panel = .video }
-    Button(String(localized: .macNormalSpeed)) { session.setSpeed(1) }.disabled(
+    Button(String(localized: .macCustomSpeed), systemImage: "slider.horizontal.3") {
+      session.panel = .video
+    }
+    Button(String(localized: .macNormalSpeed), systemImage: "arrow.counterclockwise") {
+      session.setSpeed(1)
+    }.disabled(
       session.player.rate == 1)
   }
 }
@@ -122,9 +134,22 @@ struct PictureInPictureButton: View {
     ) { pip?.toggle() }
     .disabled(!isActive && pip?.isPossible != true)
     .help(
-      isActive
-        ? String(localized: .macBringThePictureBackIntoThisWindow)
-        : String(localized: .macShowThePictureInASmallWindow))
+      KeyBindings.menuHelp(
+        isActive ? .macBringThePictureBackIntoThisWindow : .macShowThePictureInASmallWindow,
+        "⌃⌘P"))
+  }
+}
+
+struct ShowInFinderButton: View {
+  let action: () -> Void
+
+  private var symbol: String {
+    if #available(macOS 26, *) { return "finder" }
+    return "folder"
+  }
+
+  var body: some View {
+    Button(String(localized: .macShowInFinder), systemImage: symbol, action: action)
   }
 }
 
@@ -154,15 +179,23 @@ struct ContextMenu: View {
       Button(String(localized: .macPlayNext), systemImage: "forward.end") { session.playNext() }
     }
     Divider()
-    Menu(String(localized: .macSubtitles)) { SubtitleItems(session: session).labelsHidden() }
+    Menu(String(localized: .macSubtitles), systemImage: "captions.bubble") {
+      SubtitleItems(session: session).labelsHidden()
+    }
     if session.subtitleText != nil {
-      Button(String(localized: .macTranslateSubtitle)) { session.translateSubtitles() }
+      Button(String(localized: .macTranslateSubtitle), systemImage: "translate") {
+        session.translateSubtitles()
+      }
     }
     if player.audioTracks.count > 1 {
-      Menu(String(localized: .macSound)) { SoundItems(player: player).labelsHidden() }
+      Menu(String(localized: .macSound), systemImage: "speaker.wave.2") {
+        SoundItems(player: player).labelsHidden()
+      }
     }
     if !session.isBroadcast {
-      Menu(String(localized: .macPlaybackSpeed)) { SpeedItems(session: session) }
+      Menu(String(localized: .macPlaybackSpeed), systemImage: "gauge.with.dots.needle.67percent") {
+        SpeedItems(session: session)
+      }
     }
     Divider()
     if player.pictureSize != nil {
@@ -192,7 +225,7 @@ struct ContextMenu: View {
       })
     if session.url?.isFileURL == true {
       Divider()
-      Button(String(localized: .macShowInFinder), systemImage: "finder") { session.showInFinder() }
+      ShowInFinderButton { session.showInFinder() }
     }
   }
 }

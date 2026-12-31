@@ -11,16 +11,19 @@ struct ForwardButton: View {
     let skip = session.preferences.skip
     let title = String(localized: .macForwardSeconds(skip))
     ControlFace(size: .large, isPressed: isPressed) {
-      Label(title, systemImage: "goforward.\(skip)")
-    }
-    .accessibilityHidden(true)
-    .overlay {
-      PressureButton(title: title, help: String(localized: .macGoForwardSeconds(skip))) {
-        session.skip(forward: true, quietly: true)
-      } hold: {
-        session.goFast($0)
-      } press: {
-        isPressed = $0
+      ZStack {
+        Label(title, systemImage: "goforward.\(skip)").accessibilityHidden(true)
+        PressureButton(
+          title: title,
+          help: session.preferences.keys.help(
+            String(localized: .macGoForwardSeconds(skip)), .forward)
+        ) {
+          session.skip(forward: true, quietly: true)
+        } hold: {
+          session.goFast($0)
+        } press: {
+          isPressed = $0
+        }
       }
     }
   }
@@ -68,8 +71,15 @@ private final class ClearButton: NSButton {
   /// Without this, a button that feels pressure never says that somebody let go outside of it.
   override func mouseDown(with event: NSEvent) { super.mouseDown(with: event) }
 
+  private var circle: NSBezierPath { NSBezierPath(ovalIn: bounds) }
+
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    guard circle.contains(convert(point, from: superview)) else { return nil }
+    return super.hitTest(point)
+  }
+
   override var focusRingMaskBounds: NSRect { bounds }
-  override func drawFocusRingMask() { NSBezierPath(ovalIn: bounds).fill() }
+  override func drawFocusRingMask() { circle.fill() }
 }
 
 /// The button of the system that feels pressure. It draws nothing, and the system gives the
@@ -89,7 +99,8 @@ private struct PressureButton: NSViewRepresentable {
       changed(button.integerValue > 0)
       let pointer = NSApp.currentEvent.map { button.convert($0.locationInWindow, from: nil) }
       press.change(
-        to: button.integerValue, isInside: pointer.map(button.bounds.contains) ?? true)
+        to: button.integerValue,
+        isInside: pointer.map { NSBezierPath(ovalIn: button.bounds).contains($0) } ?? true)
     }
   }
 
