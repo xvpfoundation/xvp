@@ -10,7 +10,7 @@ XVP is on Maven Central, where new projects look already. Add one artifact:
 
 ```kts
 // app/build.gradle.kts, inside dependencies
-implementation("com.xvpfoundation.xvp:xvp-android-ui:0.3.1")
+implementation("com.xvpfoundation.xvp:xvp-android-ui:0.4.0")
 ```
 
 To keep the files yourself, unpack `XVP-Android.zip` from the [releases](https://github.com/xvpfoundation/xvp/releases) in the folder of your project, or [make it](docs/building.md#make-the-artifacts), and name its repository:

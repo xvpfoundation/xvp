@@ -2,7 +2,7 @@
 // by its stable asset name, even between a release and the next site build.
 export const releases = 'https://github.com/xvpfoundation/xvp/releases'
 
-const version = '0.3.1'
+const version = '0.4.0'
 
 export const latest = {
   version,

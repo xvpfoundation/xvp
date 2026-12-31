@@ -5,7 +5,7 @@ description: Play video and audio in an app with the XVP SDKs, on the web (xvp-w
 
 # XVP
 
-XVP is an open source player with one engine and three SDKs. This skill is for version 0.3.1.
+XVP is an open source player with one engine and three SDKs. This skill is for version 0.4.0.
 
 XVP is newer than most of what you know, and names can change until 1.0. Do not write its API from memory. Read the guide of the platform before you write code, and look up every name that the guide does not show.
 
@@ -13,11 +13,11 @@ XVP is newer than most of what you know, and names can change until 1.0. Do not 
 
 | Project                  | Guide                                           | Every public name                                               |
 | ------------------------ | ----------------------------------------------- | --------------------------------------------------------------- |
-| Web page or web app      | https://xvpfoundation.com/docs/web/index.md     | https://xvpfoundation.com/docs/web/reference/0.3.1/index.md     |
-| iOS, iPadOS, macOS, tvOS | https://xvpfoundation.com/docs/apple/index.md   | https://xvpfoundation.com/docs/apple/reference/0.3.1/index.md   |
-| Android, Android TV      | https://xvpfoundation.com/docs/android/index.md | https://xvpfoundation.com/docs/android/reference/0.3.1/index.md |
+| Web page or web app      | https://xvpfoundation.com/docs/web/index.md     | https://xvpfoundation.com/docs/web/reference/0.4.0/index.md     |
+| iOS, iPadOS, macOS, tvOS | https://xvpfoundation.com/docs/apple/index.md   | https://xvpfoundation.com/docs/apple/reference/0.4.0/index.md   |
+| Android, Android TV      | https://xvpfoundation.com/docs/android/index.md | https://xvpfoundation.com/docs/android/reference/0.4.0/index.md |
 
-Each name has a page of its own, such as https://xvpfoundation.com/docs/apple/reference/0.3.1/Player/index.md. Capital letters count.
+Each name has a page of its own, such as https://xvpfoundation.com/docs/apple/reference/0.4.0/Player/index.md. Capital letters count.
 
 - Does it play this file or codec? https://xvpfoundation.com/formats/index.md
 - Does it have this feature on this platform? https://xvpfoundation.com/platforms/features/index.md
@@ -32,7 +32,7 @@ The web SDK is on npm as `xvp-web`, the Android SDK on Maven Central in the grou
 ### Web
 
 ```sh
-npm install --save-exact xvp-web@0.3.1
+npm install --save-exact xvp-web@0.4.0
 ```
 
 The package brings its types and longer guides: `node_modules/xvp-web/README.md` and `node_modules/xvp-web/docs/`. Read `docs/frameworks.md` for React, Next.js, Vue, Svelte and Angular, and `docs/hosting.md` for headers and a content security policy.
@@ -40,7 +40,7 @@ The package brings its types and longer guides: `node_modules/xvp-web/README.md`
 ### Apple
 
 ```swift
-.package(url: "https://github.com/xvpfoundation/xvp", from: "0.3.1")
+.package(url: "https://github.com/xvpfoundation/xvp", from: "0.4.0")
 // In the target
 .product(name: "XVP", package: "xvp")
 ```
@@ -51,7 +51,7 @@ It needs iOS 18, macOS 15 on Apple silicon or tvOS 18, and Swift 6.2. In an Xcod
 
 ```kotlin
 // app/build.gradle.kts, inside dependencies
-implementation("com.xvpfoundation.xvp:xvp-android-ui:0.3.1")
+implementation("com.xvpfoundation.xvp:xvp-android-ui:0.4.0")
 ```
 
 It needs `minSdk` 26, `compileSdk` 35, Android Gradle plugin 8.6 and Kotlin 2.2, or higher. If the project does not find it, `mavenCentral()` is missing in the repositories of `settings.gradle.kts`.

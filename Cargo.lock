@@ -821,7 +821,7 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
 name = "xtask"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -829,7 +829,7 @@ dependencies = [
 
 [[package]]
 name = "xvp-android"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "xvp-core",
  "xvp-native",
@@ -839,14 +839,14 @@ dependencies = [
 
 [[package]]
 name = "xvp-android-library"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "xvp-android",
 ]
 
 [[package]]
 name = "xvp-apple"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "base64",
  "serde",
@@ -860,7 +860,7 @@ dependencies = [
 
 [[package]]
 name = "xvp-cipher"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "aes",
  "cbc",
@@ -868,14 +868,14 @@ dependencies = [
 
 [[package]]
 name = "xvp-core"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "roxmltree",
 ]
 
 [[package]]
 name = "xvp-lab"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -885,7 +885,7 @@ dependencies = [
 
 [[package]]
 name = "xvp-native"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "aes",
  "cbc",
@@ -895,15 +895,15 @@ dependencies = [
 
 [[package]]
 name = "xvp-picture"
-version = "0.3.1"
+version = "0.4.0"
 
 [[package]]
 name = "xvp-sound"
-version = "0.3.1"
+version = "0.4.0"
 
 [[package]]
 name = "xvp-web"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
@@ -912,7 +912,7 @@ dependencies = [
 
 [[package]]
 name = "xvp-web-decoders"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "wasm-bindgen",
  "xvp-picture",
@@ -921,7 +921,7 @@ dependencies = [
 
 [[package]]
 name = "xvp-web-downloads"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "wasm-bindgen",
  "xvp-core",
@@ -929,7 +929,7 @@ dependencies = [
 
 [[package]]
 name = "xvp-web-files"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "js-sys",
  "wasm-bindgen",

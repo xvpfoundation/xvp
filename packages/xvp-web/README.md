@@ -12,7 +12,7 @@ XVP plays files, playlists and live or adaptive streams in the browser. The pack
 npm install --save-exact xvp-web
 ```
 
-Interfaces can change before 1.0, so keep the exact version. The [releases](https://github.com/xvpfoundation/xvp/releases) have the same package as `xvp-web-0.3.1.tgz`. To make it from the source, run `npm run pack:web` in the root of the repository. The file lands in `artifacts/`.
+Interfaces can change before 1.0, so keep the exact version. The [releases](https://github.com/xvpfoundation/xvp/releases) have the same package as `xvp-web-0.4.0.tgz`. To make it from the source, run `npm run pack:web` in the root of the repository. The file lands in `artifacts/`.
 
 ## The finished player
 
