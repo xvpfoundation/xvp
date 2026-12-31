@@ -153,7 +153,6 @@ final class Outputs {
       startCheck = PlayerCore.now() + Self.patience
       startDelay = 2 * Self.patience
     }
-    speed = Float(rate)
     stopDrawing()
     if let time {
       destination = (time, .now)
@@ -162,9 +161,11 @@ final class Outputs {
       best = nil
       still = rate == 0 ? time : nil
       clock.setRate(Float(rate), time: time.time)
-    } else if clock.rate != Float(rate) {
+    } else if speed != Float(rate) || clock.rate != Float(rate) {
+      // The audio clock can report zero while a nonzero rate change is pending.
       clock.rate = Float(rate)
     }
+    speed = Float(rate)
   }
 
   /// How fast the clock was told to run.

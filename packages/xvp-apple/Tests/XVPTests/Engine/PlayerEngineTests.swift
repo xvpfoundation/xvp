@@ -205,6 +205,22 @@ import VideoToolbox
     #expect(player.status == .playing)
   }
 
+  @Test func pausingImmediatelyAfterARateChangeStopsTheClock() async throws {
+    let server = try await MediaServer(await StreamMaker().files())
+    let player = Player.undisturbed()
+    defer { player.close() }
+    try await open(server, player)
+    player.rate = 4
+    player.play()
+    try await wait(player, "plays") { player.currentTime > 0.5 }
+    player.rate = 1
+    player.pause()
+    try await wait(player, "pauses") { player.status == .paused }
+    let place = player.currentTime
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(abs(player.currentTime - place) < 0.05, "\(place) \(player.currentTime)")
+  }
+
   @Test func aSeekShowsExactlyThePictureOfItsPosition() async throws {
     let server = try await MediaServer(await StreamMaker().files())
     let player = Player.undisturbed()
