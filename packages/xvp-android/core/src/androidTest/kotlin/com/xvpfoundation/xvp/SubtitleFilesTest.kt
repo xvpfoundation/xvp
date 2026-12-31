@@ -56,7 +56,8 @@ class SubtitleFilesTest {
             "/long.mp4" -> answer(slowCaptions(16))
             "/silent.mp4" -> answer(slowCaptions(32))
             "/moving.ass" -> answer(moving.encodeToByteArray())
-            "/fonts.mkv" -> answer(withFont(File("/system/fonts/Roboto-Regular.ttf").readBytes()))
+            // Some Android versions ship a variable Roboto larger than the 2 MiB attachment limit.
+            "/fonts.mkv" -> answer(withFont(File("/system/fonts/NotoSerif-Regular.ttf").readBytes()))
             "/damaged.mkv" -> answer(withFont(ByteArray(4096)))
             "/disc.sup" -> answer(disc)
             "/slow.srt" -> {
@@ -432,13 +433,13 @@ Dialogue: 0,0:00:00.00,0:00:03.00,Main,,0,0,0,,{\move(20,50,180,50)\kf300}Hi
     /** Give ass.mkv a font of the test device. Replace its seek head and padding with an attachment. */
     private fun withFont(font: ByteArray): ByteArray {
         val film = instrumentation.context.assets.open("ass.mkv").use { it.readBytes() }
-        val name = "Helvetica".encodeToByteArray()
+        val name = "Style: Default,Helvetica".encodeToByteArray()
         val at = film.indices.first { film[it] == name[0] && film.copyOfRange(it, it + name.size).contentEquals(name) }
-        "Roboto   ".encodeToByteArray().copyInto(film, at)
+        "Style:Default,Noto Serif".encodeToByteArray().copyInto(film, at)
         fun element(id: String, data: ByteArray) =
             id.hexToByteArray() + ByteBuffer.allocate(4).putInt(0x10000000 or data.size).array() + data
         val file =
-            element("466e", "Roboto.ttf".encodeToByteArray()) +
+            element("466e", "NotoSerif.ttf".encodeToByteArray()) +
                 element("4660", "font/ttf".encodeToByteArray()) +
                 element("46ae", byteArrayOf(1)) +
                 element("465c", font)
