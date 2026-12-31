@@ -684,6 +684,32 @@ fn is_understood(node: Node, purpose: Option<&str>) -> bool {
         })
 }
 
+/// What a representation holds, as a content type or a MIME type.
+fn kind<'a>(rep: Node<'a, '_>, set: Node<'a, '_>) -> &'a str {
+    ["contentType", "mimeType"]
+        .iter()
+        .find_map(|key| rep.attribute(*key).or_else(|| set.attribute(*key)))
+        .unwrap_or("")
+}
+
+fn is_video(kind: &str) -> bool {
+    kind == "video" || kind.starts_with("video/")
+}
+
+fn has_codec(rep: Node) -> bool {
+    rep.ancestors().any(|n| n.attribute("codecs").is_some())
+}
+
+/// Whether a set has the role `main`, or no role, which means the same (DASH-IF IOP 3.9.4.2).
+fn is_film(set: Node) -> bool {
+    let mut roles = set
+        .children()
+        .filter(|n| n.has_tag_name("Role"))
+        .filter(|n| n.attribute("schemeIdUri") == Some("urn:mpeg:dash:role:2011"))
+        .peekable();
+    roles.peek().is_none() || roles.any(|n| n.attribute("value") == Some("main"))
+}
+
 /// The DASH-IF property for several pictures in one image, as columns x rows.
 fn tiles(rep: Node, set: Node) -> Option<Tiles> {
     let value = [rep, set]
@@ -1306,10 +1332,17 @@ pub fn parse_at(
         // Why a picture or a sound is left out.
         let mut unread = [Vec::new(), Vec::new()];
         let mut ignored = [false; 2];
-        for set in period
+        let sets = period
             .children()
-            .filter(|n| n.has_tag_name("AdaptationSet"))
-        {
+            .filter(|n| n.has_tag_name("AdaptationSet"));
+        // A film that cannot play counts too, so that its error is reported.
+        let has_film = sets.clone().any(|set| {
+            let mut reps = set.children().filter(|n| n.has_tag_name("Representation"));
+            is_film(set)
+                && property(set, "trickmode").is_none()
+                && reps.any(|rep| is_video(kind(rep, set)) && has_codec(rep))
+        });
+        for set in sets {
             // Key frames for scrubbing. They cannot play as a film.
             if property(set, "trickmode").is_some() {
                 if is_understood(set, Some("trickmode"))
@@ -1344,6 +1377,7 @@ pub fn parse_at(
                     && node.attribute("schemeIdUri") == Some("urn:mpeg:dash:role:2011")
                     && node.attribute("value") == Some("main")
             });
+            let aside = has_film && !is_film(set);
             let services = Arc::new(text::closed_captions(set));
             let plays = is_understood(set, None);
             // Without its grid, a preview would show all of its pictures at once.
@@ -1353,10 +1387,10 @@ pub fn parse_at(
             };
             let set_previews = previews(set);
             for rep in set.children().filter(|n| n.has_tag_name("Representation")) {
-                let kind = ["contentType", "mimeType"]
-                    .iter()
-                    .find_map(|key| rep.attribute(*key).or_else(|| set.attribute(*key)))
-                    .unwrap_or("");
+                let kind = kind(rep, set);
+                if aside && is_video(kind) {
+                    continue;
+                }
                 let mut has = |name| rep.ancestors().any(|n| shared.child(n, name).is_some());
                 let locked = !has_keys && has("ContentProtection");
                 let is_image = kind == "image" || kind.starts_with("image/");
@@ -1366,9 +1400,7 @@ pub fn parse_at(
                     plays && is_understood(rep, None)
                 };
                 let (target, unread, ignored) = match kind {
-                    _ if kind == "video" || kind.starts_with("video/") => {
-                        (&mut current.video, &mut unread[0], &mut ignored[0])
-                    }
+                    _ if is_video(kind) => (&mut current.video, &mut unread[0], &mut ignored[0]),
                     _ if kind == "audio" || kind.starts_with("audio/") => {
                         (&mut current.audio, &mut unread[1], &mut ignored[1])
                     }
@@ -1400,7 +1432,7 @@ pub fn parse_at(
                 }
                 let level = if locked {
                     Err(PROTECTED)
-                } else if rep.ancestors().any(|n| n.attribute("codecs").is_some()) {
+                } else if has_codec(rep) {
                     rendition(rep, window, &mut budget, None, &mut shared, &mut grows)
                 } else {
                     // Without a codec it cannot be checked against the device. Play the others.
