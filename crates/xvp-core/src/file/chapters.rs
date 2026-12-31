@@ -6,7 +6,14 @@ use super::labels::in_order;
 
 /// Chapters by the number that the file gives them. Nobody says when they end.
 #[derive(Default)]
-pub struct Chapters(Vec<(u16, Chapter)>);
+pub struct Chapters(Vec<Entry>);
+
+/// What the comments say about one chapter. Its time and its name come in any order.
+struct Entry {
+    number: u16,
+    start: Option<f64>,
+    title: String,
+}
 
 impl Chapters {
     /// Take in a comment, with its name in capitals. One has the start of a chapter and
@@ -22,28 +29,40 @@ impl Chapters {
         let (Ok(number), Ok(value)) = (number.parse(), std::str::from_utf8(value)) else {
             return;
         };
-        let mut chapters = self.0.iter_mut();
-        let known = chapters.find(|(known, _)| *known == number);
-        match (rest, known, seconds(value)) {
-            ("", None, Some(start)) => {
-                let chapter = Chapter {
-                    start,
-                    end: start,
-                    title: String::new(),
-                };
-                self.0.push((number, chapter));
+        match (rest, seconds(value)) {
+            ("", Some(start)) => {
+                self.entry(number).start.get_or_insert(start);
             }
-            ("NAME", Some((_, chapter)), _) => value.clone_into(&mut chapter.title),
+            ("NAME", _) => value.clone_into(&mut self.entry(number).title),
             _ => {}
         }
     }
 
-    /// All of them in order, for a file that ends at this time.
+    /// The chapter with this number, which may be a new one.
+    fn entry(&mut self, number: u16) -> &mut Entry {
+        let known = self.0.iter().position(|entry| entry.number == number);
+        let at = known.unwrap_or_else(|| {
+            self.0.push(Entry {
+                number,
+                start: None,
+                title: String::new(),
+            });
+            self.0.len() - 1
+        });
+        &mut self.0[at]
+    }
+
+    /// All that have a time, in order, for a file that ends at this time.
     pub fn in_order(self, end: f64) -> Vec<Chapter> {
-        in_order(
-            self.0.into_iter().map(|(_, chapter)| chapter).collect(),
-            end,
-        )
+        let chapters = self.0.into_iter().filter_map(|entry| {
+            let start = entry.start?;
+            Some(Chapter {
+                start,
+                end: start,
+                title: entry.title,
+            })
+        });
+        in_order(chapters.collect(), end)
     }
 }
 
@@ -86,9 +105,23 @@ mod tests {
         ] {
             all.comment(name, value);
         }
-        let chapters = all.0.iter();
-        let chapters = chapters.map(|(number, one)| (*number, one.start, &*one.title));
-        let chapters: Vec<_> = chapters.collect();
-        assert_eq!(chapters, [(1, 0., "One"), (2, 3723.5, "Two")]);
+        let chapters = all.in_order(4000.);
+        let chapters: Vec<_> = chapters.iter().map(|c| (c.start, &*c.title)).collect();
+        assert_eq!(chapters, [(0., "One"), (3723.5, "Two")]);
+    }
+
+    #[test]
+    fn a_name_may_come_before_its_time() {
+        let mut all = Chapters::default();
+        all.comment("CHAPTER002NAME", b"Two");
+        all.comment("CHAPTER001NAME", b"One");
+        all.comment("CHAPTER001", b"00:00:00");
+        all.comment("CHAPTER002", b"00:00:03");
+        let chapters = all.in_order(6.);
+        let chapters: Vec<_> = chapters
+            .iter()
+            .map(|c| (&*c.title, c.start, c.end))
+            .collect();
+        assert_eq!(chapters, [("One", 0., 3.), ("Two", 3., 6.)]);
     }
 }
