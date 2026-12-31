@@ -9066,6 +9066,348 @@
           }
         }
       }
+    },
+    "mac.filesOpenInXvp": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose which files open in XVP when you double-click them in Finder."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر الملفات التي تفتح في XVP عند النقر المزدوج عليها في فايندر."
+          }
+        }
+      }
+    },
+    "mac.formatSearch": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search file types"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البحث في أنواع الملفات"
+          }
+        }
+      }
+    },
+    "mac.allMedia": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select All Media"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديد كل الوسائط"
+          }
+        }
+      }
+    },
+    "mac.mediaSelectionHelp": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select video, audio and playlists. Choose subtitles separately."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديد الفيديو والصوت وقوائم التشغيل. اختر الترجمات بشكل منفصل."
+          }
+        }
+      }
+    },
+    "mac.playlists": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playlists"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قوائم التشغيل"
+          }
+        }
+      }
+    },
+    "mac.applyFormats": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تطبيق"
+          }
+        }
+      }
+    },
+    "mac.pendingFormats": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply (%lld)"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تطبيق (%lld)"
+          }
+        }
+      }
+    },
+    "mac.changeConfirmation": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS may ask you to confirm each change."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قد يطلب منك macOS تأكيد كل تغيير."
+          }
+        }
+      }
+    },
+    "mac.changeStopped": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t change the app for %@."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تغيير تطبيق فتح ملفات %@."
+          }
+        }
+      }
+    },
+    "mac.stoppedHelp": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed changes are saved. Review the remaining choices before trying again."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم حفظ التغييرات المكتملة. راجع الخيارات المتبقية قبل المحاولة مجددًا."
+          }
+        }
+      }
+    },
+    "mac.changingType": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changing the app for %@…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تغيير تطبيق فتح ملفات %@…"
+          }
+        }
+      }
+    },
+    "mac.stopChanges": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف"
+          }
+        }
+      }
+    },
+    "mac.stoppingChanges": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopping…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ الإيقاف…"
+          }
+        }
+      }
+    },
+    "mac.noDefaultApp": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No default app"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يوجد تطبيق افتراضي"
+          }
+        }
+      }
+    },
+    "mac.chooseAnotherPlayer": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %@ with"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح %@ باستخدام"
+          }
+        }
+      }
+    },
+    "mac.restorePlayer": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استعادة %@"
+          }
+        }
+      }
+    },
+    "mac.noOtherApps": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No other app is registered for this file type. You can choose one in Finder using Get Info."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يوجد تطبيق آخر مسجّل لنوع الملف هذا. يمكنك اختيار تطبيق في فايندر باستخدام «إحضار المعلومات»."
+          }
+        }
+      }
+    },
+    "mac.openWithPlayer": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens with %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يفتح باستخدام %@"
+          }
+        }
+      }
+    },
+    "mac.playerSelection": {
+      "comment": "Mac interface, DefaultPlayerSheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ of %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ من %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
