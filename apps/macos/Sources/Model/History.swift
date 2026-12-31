@@ -147,6 +147,9 @@ import XVP
     if let more = other?.markers {
       updated.markers = ((updated.markers ?? []) + more).sorted { $0.time < $1.time }
     }
+    if let more = other?.delays {
+      updated.delays = (updated.delays ?? [:]).merging(more) { own, _ in own }
+    }
     updated.url = url
     updated.bookmark = other?.bookmark
     entries.removeAll { $0.url == url }

@@ -312,12 +312,16 @@ struct OpeningMediaTests {
     history.keep(old, position: 72, duration: 300)
     history.remember(Data([1]), of: old)
     let entry = history.entries[0]
+    history.rememberDelay(0.4, for: "en", in: old)
     history.open(new, title: "new")
     history.keep(new, position: 104, duration: 300)
+    history.rememberDelay(-1, for: "en", in: new)
+    history.rememberDelay(2, for: "ar", in: new)
     history.move(entry, to: new)
     #expect(history.entries.count == 1)
     #expect(history[new]?.position == 104)
     #expect(history[new]?.bookmark == nil)
+    #expect(history[new]?.delays == ["en": 0.4, "ar": 2])
     history.move(entry, to: new)
     #expect(history.entries.count == 1)
   }
