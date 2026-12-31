@@ -27,6 +27,25 @@ struct PlaybackLibraryTests {
     #expect(restored.action(" ", modifiers: []) == .togglePlayback)
   }
 
+  @Test func restoringAShortcutKeepsReservedKeysWithTheirCommand() throws {
+    for command in KeyBindings.Command.allCases {
+      var keys = KeyBindings()
+      keys.assign("u", to: command)
+      try #require(keys[command] == "u")
+      let input: (String, NSEvent.ModifierFlags) =
+        switch command {
+        case .nextChapter: (KeyAction.right, [.command, .shift])
+        case .previousChapter: (KeyAction.left, [.command, .shift])
+        case .loop: ("l", [.command, .shift])
+        default: (command.rawValue, [])
+        }
+      let key = try #require(KeyBindings.shortcut(input.0, modifiers: input.1))
+      if !KeyBindings.choices.contains(key) { #expect(!keys.available(key, for: .play)) }
+      keys.assign(key, to: command)
+      #expect(keys == KeyBindings())
+    }
+  }
+
   @Test func equalizerPresetsSurviveReopeningSettings() throws {
     let name = UUID().uuidString
     let store = try #require(UserDefaults(suiteName: name))

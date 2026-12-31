@@ -48,6 +48,16 @@ nonisolated struct KeyBindings: Codable, Equatable {
   }
 
   static func shortcut(_ key: String, modifiers: NSEvent.ModifierFlags) -> String? {
+    if let letter = letterShortcut(key, modifiers: modifiers) { return letter }
+    let symbol = [KeyAction.left: "←", KeyAction.right: "→"][key] ?? key.lowercased()
+    switch modifiers.intersection([.command, .option, .control, .shift]) {
+    case []: return Command(rawValue: symbol)?.rawValue
+    case [.command, .shift]: return Command(rawValue: "⇧⌘" + symbol)?.rawValue
+    default: return nil
+    }
+  }
+
+  private static func letterShortcut(_ key: String, modifiers: NSEvent.ModifierFlags) -> String? {
     guard choices.contains(key.lowercased()), !modifiers.contains(.command),
       !modifiers.contains([.control, .option])
     else { return nil }
@@ -63,10 +73,10 @@ nonisolated struct KeyBindings: Codable, Equatable {
   }
 
   func available(_ key: String, for command: Command) -> Bool {
-    guard let last = key.last, Self.choices.contains(String(last)),
-      ["", "⌃", "⌥", "⇧", "⌃⇧", "⌥⇧"].contains(String(key.dropLast()))
-    else { return false }
-    return conflict(key, for: command) == nil
+    guard conflict(key, for: command) == nil else { return false }
+    if key == command.rawValue { return true }
+    guard let last = key.last, Self.choices.contains(String(last)) else { return false }
+    return ["", "⌃", "⌥", "⇧", "⌃⇧", "⌥⇧"].contains(String(key.dropLast()))
   }
 
   @discardableResult
@@ -77,7 +87,7 @@ nonisolated struct KeyBindings: Codable, Equatable {
   }
 
   func action(_ key: String, modifiers: NSEvent.ModifierFlags) -> KeyAction? {
-    if let key = Self.shortcut(key, modifiers: modifiers) {
+    if let key = Self.letterShortcut(key, modifiers: modifiers) {
       return Command.allCases.first { self[$0] == key }?.action
     }
     if let command = Command(rawValue: key), self[command] != key { return nil }
