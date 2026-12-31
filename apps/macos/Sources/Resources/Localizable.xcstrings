@@ -9408,6 +9408,78 @@
           }
         }
       }
+    },
+    "mac.defaultPlayer": {
+      "comment": "Mac interface, SettingsView.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default Player"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المشغّل الافتراضي"
+          }
+        }
+      }
+    },
+    "mac.makeDefaultPlayer": {
+      "comment": "Mac interface, WelcomeView.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set as Default Player…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعيين كمشغّل افتراضي…"
+          }
+        }
+      }
+    },
+    "mac.manageFileTypes": {
+      "comment": "Mac interface, WelcomeView.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage File Types…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إدارة أنواع الملفات…"
+          }
+        }
+      }
+    },
+    "mac.chooseFormats": {
+      "comment": "Mac interface, SettingsView.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Formats…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار التنسيقات…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

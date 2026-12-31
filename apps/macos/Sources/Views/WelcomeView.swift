@@ -6,6 +6,8 @@ struct WelcomeView: View {
   @Environment(\.colorSchemeContrast) private var contrast
   let history: History
   var preferences = Preferences.shared
+  @State private var choosesFormats = false
+  @AppStorage("choseDefaultPlayer") private var choseDefaultPlayer = false
   @State private var selection: URL?
   @State private var query = ""
   @FocusState private var search: Bool
@@ -38,16 +40,33 @@ struct WelcomeView: View {
       let layout =
         stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
       layout {
-        launcher(compact: compact)
-          .frame(maxWidth: 480)
-          .frame(
-            width: stacked ? nil : leading,
-            height: stacked ? (compact ? 100 : 380) : nil, alignment: .trailing
-          )
-          .accessibilityElement(children: .contain)
+        VStack(spacing: 0) {
+          launcher(compact: compact)
+          if !windows.privateWelcome {
+            Button {
+              choosesFormats = true
+            } label: {
+              Text(choseDefaultPlayer ? .macManageFileTypes : .macMakeDefaultPlayer)
+                .multilineTextAlignment(.center)
+            }
+            .buttonStyle(.link)
+            .padding(.top, compact ? 4 : 8)
+            .padding(.horizontal)
+            .padding(.bottom, compact ? 12 : 0)
+          }
+        }
+        .frame(maxWidth: 480)
+        .frame(
+          width: stacked ? nil : leading,
+          height: stacked ? (compact ? (windows.privateWelcome ? 100 : 122) : 380) : nil,
+          alignment: .trailing
+        )
+        .accessibilityElement(children: .contain)
         Divider()
         recent
-          .frame(maxWidth: 640, maxHeight: stacked ? .infinity : recentHeight)
+          .frame(
+            maxWidth: 640, maxHeight: stacked ? .infinity : min(area.size.height, recentHeight)
+          )
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: stacked ? .center : .leading)
           .background {
             if !solid && contrast != .increased { Rectangle().fill(.regularMaterial) }
@@ -59,6 +78,7 @@ struct WelcomeView: View {
     .background(Color(nsColor: .windowBackgroundColor))
     .ignoresSafeArea()
     .modifier(MediaDrop(session: nil))
+    .sheet(isPresented: $choosesFormats) { DefaultPlayerSheet() }
     .onChange(of: query) { selection = entries.first?.id }
     .onChange(of: showsHistory) {
       query = ""
@@ -116,7 +136,7 @@ struct WelcomeView: View {
     .padding(.horizontal, 22)
     .padding(.top, compact ? 30 : 0)
     .padding(.bottom, 6)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .frame(maxWidth: .infinity)
   }
 
   private struct LauncherLabel: LabelStyle {

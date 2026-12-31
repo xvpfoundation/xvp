@@ -38,6 +38,8 @@ Click the arrows in the top corner of a music window to switch to the floating m
 
 ## Finder and Services
 
+Choose **Set as Default Player** in Welcome or **Settings › General › Default Player › Choose Formats**. Select All Media covers video, audio and playlists. Choose subtitles separately. Extensions on the same row share a setting. Click **Apply** when you’re ready. macOS may ask you to confirm each change. To switch back, clear a file type’s checkbox and choose the previous app or another installed player.
+
 Launch the built app once to register its extensions. In Finder, select a local Matroska video (`.mkv`) and press Space. The preview plays silently and has a timeline. In icon view, Finder can show a frame from each film. Previewing a film leaves Recents and saved positions alone.
 
 If Space works but the icons stay generic, check **Show icon preview** in Finder’s View Options and the XVP Quick Look extensions in System Settings. macOS can keep using the previous thumbnail provider after installation. After saving your work, signing out and back in gives it a fresh start.
