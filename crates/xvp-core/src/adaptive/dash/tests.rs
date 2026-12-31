@@ -358,6 +358,27 @@ fn an_empty_period_is_left_out() {
     assert_eq!(periods(&[empty]).err(), Some("Missing DASH period."));
 }
 
+#[test]
+fn a_period_on_another_server_is_told_from_one_without_tracks() {
+    let ad = |attributes: &str, body| {
+        let attributes = format!(r#"{attributes} start="PT0S" duration="PT12S""#);
+        periods(&[(&attributes, body), (r#"start="PT12S""#, TRACK)])
+    };
+    // Any prefix can stand for the namespace.
+    for prefix in ["xlink", "x"] {
+        let remote = format!(
+            r#"xmlns:{prefix}="http://www.w3.org/1999/xlink" {prefix}:href="https://ads.example.com/ad.xml""#
+        );
+        assert_eq!(ad(&remote, "").err(), Some(REMOTE));
+        // What the manifest has in its place plays.
+        assert_eq!(ad(&remote, TRACK).unwrap().periods.len(), 2);
+    }
+    for local in ["", r#"href="ad.xml""#] {
+        let reason = ad(local, "").err();
+        assert_eq!(reason, Some("No playable DASH representation."));
+    }
+}
+
 /// A film of these sets, each named after its kind and what is special about it.
 fn film(sets: &[&str]) -> Result<Presentation> {
     let set = |name: &&str| {

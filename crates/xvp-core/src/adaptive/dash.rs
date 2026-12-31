@@ -1074,6 +1074,8 @@ const NEEDS_INDEX: &str =
 
 /// Why a manifest is refused without a key system.
 pub(crate) const PROTECTED: &str = "Protected DASH requires a configured key system.";
+/// Why a manifest is refused that leaves the tracks of a period to another file.
+pub(crate) const REMOTE: &str = "DASH with periods on another server is not supported.";
 
 fn document(input: &str) -> Result<Document<'_>> {
     let options = ParsingOptions {
@@ -1403,6 +1405,9 @@ pub fn parse_at(
             }
         }
         if current.video.is_empty() && current.audio.is_empty() {
+            if period.has_attribute(("http://www.w3.org/1999/xlink", "href")) {
+                return Err(REMOTE);
+            }
             return Err("No playable DASH representation.");
         }
         sort_by_key(&mut current.video, |r| r.bandwidth);

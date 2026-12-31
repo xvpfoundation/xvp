@@ -2647,6 +2647,19 @@ fn protected_media_plays_only_where_the_host_can_get_a_licence() {
     }
 }
 
+#[test]
+fn a_film_with_an_ad_on_another_server_is_refused_by_name() {
+    let ad = r#"<Period xmlns:xlink="http://www.w3.org/1999/xlink" duration="PT8S"
+        xlink:href="https://ads.example.com/ad.xml" xlink:actuate="onLoad"/>"#;
+    let mut host = Host::new(|_, _| Ok(8_000));
+    host.source = manifest()
+        .replacen("<Period>", &format!("{ad}<Period>"), 1)
+        .into();
+    host.play();
+    let expected = missing("DASH with periods on another server");
+    assert_eq!(host.error, Some(expected));
+}
+
 /// The quality and the number of a segment.
 fn numbered(path: &str) -> Option<(&str, i64)> {
     let (quality, number) = path.split_once('/')?;

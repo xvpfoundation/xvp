@@ -1007,6 +1007,7 @@ impl Engine {
             let manifest = dash::parse_at(&text, self.preferences.licences, elapsed);
             let manifest = Box::new(manifest.map_err(|reason| match reason {
                 dash::PROTECTED => missing("encrypted DASH"),
+                dash::REMOTE => missing("DASH with periods on another server"),
                 _ => Error::Media(reason),
             })?);
             let periods = manifest.periods.iter();
