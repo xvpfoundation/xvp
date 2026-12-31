@@ -5,7 +5,7 @@
 
 use crate::{
     base64,
-    file::{Chapter, MAX_COVER, Tags},
+    file::{Chapters, MAX_COVER, Tags},
 };
 
 /// The number of the picture that is meant as a cover. Others show the band, or a page of
@@ -18,8 +18,7 @@ const MAX_WORDS: usize = 64 * 1024;
 #[derive(Default)]
 pub struct Notes {
     pub tags: Tags,
-    /// By the number that the file gives them. Nobody says when they end.
-    pub chapters: Vec<(u16, Chapter)>,
+    pub chapters: Chapters,
     /// The cover, and whether it was meant to be one.
     cover: Option<(bool, Vec<u8>)>,
 }
@@ -69,9 +68,7 @@ impl Notes {
                 return;
             }
             _ => {
-                if let Some(rest) = name.strip_prefix("CHAPTER") {
-                    self.chapter(rest, value);
-                }
+                self.chapters.comment(name, value);
                 return;
             }
         };
@@ -94,32 +91,6 @@ impl Notes {
     /// The cover as JPEG or PNG.
     pub fn cover(self) -> Option<Vec<u8>> {
         self.cover.map(|(_, image)| image)
-    }
-
-    // One comment has the start of a chapter and another one its name: `CHAPTER01` and
-    // `CHAPTER01NAME`.
-    fn chapter(&mut self, rest: &str, value: &[u8]) {
-        let count = rest.bytes().take_while(u8::is_ascii_digit).count();
-        let Some((number, rest)) = rest.split_at_checked(count).filter(|_| count <= 3) else {
-            return;
-        };
-        let (Ok(number), Ok(value)) = (number.parse(), std::str::from_utf8(value)) else {
-            return;
-        };
-        let mut chapters = self.chapters.iter_mut();
-        let known = chapters.find(|(known, _)| *known == number);
-        match (rest, known, seconds(value)) {
-            ("", None, Some(start)) => {
-                let chapter = Chapter {
-                    start,
-                    end: start,
-                    title: String::new(),
-                };
-                self.chapters.push((number, chapter));
-            }
-            ("NAME", Some((_, chapter)), _) => value.clone_into(&mut chapter.title),
-            _ => {}
-        }
     }
 }
 
@@ -156,21 +127,6 @@ fn language(value: &[u8]) -> Option<String> {
     let known = (2..=3).contains(&first.len()) && letters && code.len() <= 35;
     let rest = parts.all(|part| part.bytes().all(|byte| byte.is_ascii_alphanumeric()));
     (known && rest && !code.eq_ignore_ascii_case("und")).then(|| code.to_owned())
-}
-
-/// A time such as `01:02:03.456`.
-fn seconds(value: &str) -> Option<f64> {
-    let mut parts = value.trim().split(':');
-    let (hours, minutes, seconds) = (parts.next()?, parts.next()?, parts.next()?);
-    let hours: u16 = hours.parse().ok()?;
-    let minutes: u16 = minutes.parse().ok()?;
-    let plain = |byte: u8| byte.is_ascii_digit() || byte == b'.';
-    let seconds: f64 = Some(seconds)
-        .filter(|s| s.bytes().all(plain))?
-        .parse()
-        .ok()?;
-    let whole = f64::from(hours) * 3600. + f64::from(minutes) * 60. + seconds;
-    parts.next().is_none().then_some(whole)
 }
 
 #[cfg(test)]
@@ -255,29 +211,6 @@ pub(super) mod tests {
             let list = list(&[("Language", value.as_bytes())]);
             assert_eq!(Notes::default().read(&list), code, "{value}");
         }
-    }
-
-    #[test]
-    fn chapters_have_a_time_and_a_name() {
-        let notes = read(&[
-            ("CHAPTER001", b"00:00:00.000".as_slice()),
-            ("CHAPTER001NAME", b"One"),
-            ("CHAPTER002", b"01:02:03.5"),
-            ("chapter002name", b"Two"),
-            // None of these is one.
-            ("CHAPTER002URL", b"https://a.test/"),
-            ("CHAPTER003", b"00:-1:00"),
-            ("CHAPTER004", b"1:2"),
-            ("CHAPTER005", b"1:2:inf"),
-            ("CHAPTER006NAME", b"Lost"),
-            ("CHAPTER0007", b"00:00:01"),
-            ("CHAPTERS", b"2"),
-            ("CHAPTER08", b"0:1:2:3"),
-        ]);
-        let chapters = notes.chapters.iter();
-        let chapters = chapters.map(|(number, one)| (*number, one.start, &*one.title));
-        let chapters: Vec<_> = chapters.collect();
-        assert_eq!(chapters, [(1, 0., "One"), (2, 3723.5, "Two")]);
     }
 
     #[test]
