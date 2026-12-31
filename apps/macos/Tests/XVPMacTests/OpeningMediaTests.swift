@@ -31,6 +31,23 @@ struct OpeningMediaTests {
         == playable.map { folder.appending(path: $0).standardizedFileURL.path })
   }
 
+  @Test func openingAFilmTwiceAtOnceMakesOneWindow() async throws {
+    _ = NSApplication.shared
+    let file = URL(filePath: #filePath).appending(path: "../../../../../testdata/Clip.mp4")
+      .standardizedFileURL
+    let windows = Windows()
+    for _ in 0..<3 { windows.open([file], privately: true) }
+    defer { for player in windows.players { player.discard() } }
+    #expect(windows.players.count == 1)
+    let session = try #require(windows.front)
+    session.player.isMuted = true
+    try await until("opens") { session.url == file }
+    windows.open([file], privately: true)
+    #expect(windows.players.count == 1)
+    windows.open([file.deletingLastPathComponent().appending(path: "Still.mp4")], privately: true)
+    #expect(windows.players.count == 2)
+  }
+
   @Test func temporaryLocationsNeverPersist() {
     let source = URL(string: "https://example.org/a.m3u8?token=sample")!
     let store = History(file: .temporaryDirectory.appending(path: UUID().uuidString))

@@ -84,10 +84,16 @@ import XVP
       target.open(urls)
       target.window?.bringToFront()
     } else if let open = players.first(where: {
-      $0.session.isPrivate == isolated && [$0.session.url] == urls
+      $0.session.isPrivate == isolated && [$0.session.url ?? $0.session.openingURL] == urls
     }) {
       // The same film twice helps nobody.
-      if fromStart { open.session.startOver() }
+      if fromStart {
+        if open.session.url == nil {
+          open.session.skipInitialResume = true
+        } else {
+          open.session.startOver()
+        }
+      }
       open.bringToFront()
     } else {
       let controller = PlayerWindowController(session: Session(isPrivate: isolated))

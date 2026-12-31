@@ -109,6 +109,7 @@ import XVP
   var controlsFrame: CGRect?
 
   @ObservationIgnored weak var window: PlayerWindowController?
+  @ObservationIgnored private(set) var openingURL: URL?
   @ObservationIgnored private var opening: Task<Void, Never>?
   @ObservationIgnored private var watch: Task<Void, Never>?
   /// The item that has begun, so that its files and its cover were looked for.
@@ -288,6 +289,7 @@ import XVP
     }
     opening?.cancel()
     leavePlace()
+    openingURL = media.count == 1 && queue.items.isEmpty ? media[0] : nil
     opening = Task {
       if media.count == 1, SavedPlayback.recognizes(media[0]) {
         do {
@@ -493,6 +495,7 @@ import XVP
     loopStart = nil
     picture = PictureSettings()
     guard let item = queue.currentItem else { return }
+    openingURL = nil
     // They belong to the film that they were opened with.
     ownSubtitles = arriving
     arriving = []
