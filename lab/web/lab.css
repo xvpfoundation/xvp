@@ -731,6 +731,9 @@ dialog .actions .action {
   }
 }
 @media (pointer: coarse) {
+  :root {
+    scrollbar-gutter: auto;
+  }
   td button,
   #stop,
   #counts button,
