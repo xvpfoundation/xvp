@@ -224,6 +224,9 @@ export class Interface {
     player.on('ratechange', ({ playbackRate }) => {
       if (!this.hurried) this.settings.speed = playbackRate
     })
+    // The element knows it before the page hears of it.
+    player.on('seeking', () => (media.seeking = true))
+    player.on('seeked', () => (media.seeking = false))
     for (const type of FORWARDED)
       player.on(type, (detail) => element.dispatchEvent(new CustomEvent(type, { detail })))
     // The page can also change these on the player itself.

@@ -1294,6 +1294,109 @@ for (const [name, path] of [
   ['file', '/clip.mp4'],
   ['stream', '/master.m3u8'],
 ])
+  test(`seeking and the ranges of a ${name} are those of a video element`, async ({ page }) => {
+    serveStream()
+    await place(page, `<xvp-player muted></xvp-player>`)
+    const look = () =>
+      ask(page, ({ seeking, seekable, buffered, duration }) => {
+        const list = (ranges) => Array.from(ranges, (_, i) => [ranges.start(i), ranges.end(i)])
+        return { seeking, seekable: list(seekable), buffered: list(buffered), duration }
+      })
+    const nothing = { seeking: false, seekable: [], buffered: [], duration: 0 }
+    expect(await look()).toEqual(nothing)
+    await ask(page, (player, src) => player.open(src), host.url + path)
+    await expect.poll(() => state(page)).toBe('paused')
+    await expect.poll(async () => (await look()).buffered.length).toBeGreaterThan(0)
+    const { seeking, seekable, buffered, duration } = await look()
+    expect(duration).toBeGreaterThan(3)
+    expect([seeking, seekable]).toEqual([false, [[0, duration]]])
+    expect(buffered[0][0]).toBeLessThan(0.2)
+    expect(buffered[0][1]).toBeGreaterThan(0.5)
+
+    // It is true at once and in the first event, and false in the second.
+    const seen = await ask(page, async (player) => {
+      const log = []
+      const done = new Promise((resolve) => player.addEventListener('seeked', resolve))
+      for (const type of ['seeking', 'seeked'])
+        player.addEventListener(type, () => log.push([type, player.seeking]))
+      player.currentTime = 2
+      log.push(player.seeking)
+      await done
+      return log
+    })
+    expect(seen).toEqual([['seeking', true], true, ['seeked', false]])
+
+    // Another title ends a seek without an event.
+    const ended = await ask(
+      page,
+      (player, src) => {
+        player.currentTime = 1
+        const before = player.seeking
+        player.open(src)
+        return [before, player.seeking]
+      },
+      host.url + '/a.mp4',
+    )
+    expect(ended).toEqual([true, false])
+    expect(await look()).toEqual(nothing)
+  })
+
+test('a seek is over when another size or a failure ends it', async ({ page }) => {
+  // The film loads, and then its server stops to answer or refuses.
+  let answer
+  for (const path of ['/360.mp4', '/lost.mp4'])
+    host.routes.set(path, (_, res, serve) => (answer ? answer(res) : serve()))
+  await place(
+    page,
+    `<xvp-player><source src="${host.url}/1080.mp4" height="1080" />
+    <source src="${host.url}/360.mp4" height="360" /></xvp-player>`,
+  )
+  const seeking = () => ask(page, (player) => player.seeking)
+  // The answer can come before the next question of the test.
+  const leap = () =>
+    ask(page, (player) => {
+      player.currentTime = 50
+      return player.seeking
+    })
+  await expect.poll(() => state(page)).toBe('paused')
+  answer = () => {}
+  expect(await leap()).toBe(true)
+  await page.waitForTimeout(300)
+  expect(await seeking()).toBe(true)
+  await settings(page, 'Quality')
+  await page.locator('#menu').getByRole('menuitemradio', { name: '1080p' }).click()
+  await expect.poll(films).toEqual(['/360.mp4', '/1080.mp4'])
+  await expect.poll(() => state(page)).toBe('paused')
+  expect(await seeking()).toBe(false)
+
+  answer = undefined
+  await ask(page, (player, src) => player.open(src), host.url + '/lost.mp4')
+  await expect.poll(() => state(page)).toBe('paused')
+  answer = (res) => res.writeHead(404).end()
+  expect(await leap()).toBe(true)
+  await expect.poll(() => state(page)).toBe('error')
+  expect(await seeking()).toBe(false)
+})
+
+test('a live stream says how far back a page can go', async ({ page }) => {
+  streamRoutes(host.routes)
+  await place(page, `<xvp-player preload="auto" src="${host.url}/rewind.m3u8"></xvp-player>`)
+  const range = () =>
+    ask(page, ({ seekable }) => seekable.length && [seekable.start(0), seekable.end(0)])
+  await expect.poll(range).toBeTruthy()
+  const [start, end] = await range()
+  expect(end - start).toBeGreaterThan(20)
+  const reached = await ask(page, (player) => {
+    player.currentTime = -100
+    return player.currentTime - player.seekable.start(0)
+  })
+  expect(Math.abs(reached)).toBeLessThan(1)
+})
+
+for (const [name, path] of [
+  ['file', '/clip.mp4'],
+  ['stream', '/master.m3u8'],
+])
   test(`whoever goes back from the end of a ${name} goes on watching`, async ({ page }) => {
     serveStream()
     await place(page, `<xvp-player muted src="${host.url}${path}"></xvp-player>`)

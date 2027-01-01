@@ -13,6 +13,7 @@ import type {
 } from '../sdk.js'
 import type { InterfaceWord } from './words.js'
 import { REFLECTED, reflect } from './attributes'
+import { timeRanges } from './buffer'
 import { Interface } from './interface'
 import { Level } from './level'
 import { Media } from './media'
@@ -321,6 +322,22 @@ export class XvpPlayerElement extends Base {
   /** Seconds. Zero while unknown and for a live stream. */
   get duration(): number {
     return this.#media.duration
+  }
+  /** Whether it is on its way to another place, from `seeking` to `seeked`. */
+  get seeking(): boolean {
+    return this.#media.seeking
+  }
+  /** What is ready to play without a wait. For a file that is what XVP has decoded ahead, and not
+   * all that has loaded. Empty until the title is open. */
+  get buffered(): TimeRanges {
+    const { ready, player } = this.#media
+    return timeRanges(ready ? player!.buffered : [])
+  }
+  /** Where `currentTime` can go. Empty until the title is open, and for a live stream that keeps
+   * little of its past. */
+  get seekable(): TimeRanges {
+    const { range } = this.#media
+    return timeRanges(range ? [range] : [])
   }
   /** How fast it plays. 1 is the usual speed. */
   get playbackRate(): number {

@@ -9,7 +9,7 @@ const server = await createServer({
   optimizeDeps: { noDiscovery: true },
 })
 const load = (name) => server.ssrLoadModule(`/packages/xvp-web/src/ui/${name}.ts`)
-const { bufferTrack } = await load('buffer')
+const { bufferTrack, timeRanges } = await load('buffer')
 const { clock } = await load('clock')
 const { Edge } = await load('edge')
 const { readChapters, readCues } = await load('cues')
@@ -164,6 +164,16 @@ test('the buffered rail clips live ranges while preserving unloaded gaps', () =>
   assert.equal(bufferTrack(ranges, 10, 10), 'none')
   assert.equal(bufferTrack([], 0, 100), 'none')
   assert.equal(bufferTrack(ranges, 20, 25), 'none')
+})
+
+test('ranges answer as those of a video element', () => {
+  const ranges = timeRanges([
+    { start: 1, end: 2 },
+    { start: 5, end: 9 },
+  ])
+  assert.deepEqual([ranges.length, ranges.start(1), ranges.end(1)], [2, 5, 9])
+  assert.throws(() => ranges.start(2), { name: 'IndexSizeError' })
+  assert.throws(() => timeRanges([]).end(0), { name: 'IndexSizeError' })
 })
 
 test('chapter files may have names, settings, comments and Windows line ends', () => {

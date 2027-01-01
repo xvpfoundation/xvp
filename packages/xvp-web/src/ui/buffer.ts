@@ -19,3 +19,17 @@ export function bufferTrack(
   }
   return stops.length ? `linear-gradient(to right, ${stops.join(', ')})` : 'none'
 }
+
+/** Ranges in the form that a video element has them. Browsers let nobody make that one. */
+export function timeRanges(ranges: readonly { start: number; end: number }[]): TimeRanges {
+  const at = (index: number) => {
+    const range = ranges[index]
+    if (!range) throw new DOMException(`There is no range ${index}.`, 'IndexSizeError')
+    return range
+  }
+  return {
+    length: ranges.length,
+    start: (index) => at(index).start,
+    end: (index) => at(index).end,
+  }
+}
