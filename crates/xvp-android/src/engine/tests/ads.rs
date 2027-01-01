@@ -458,10 +458,11 @@ fn an_ad_that_stops_in_the_middle_does_not_hold_the_film() {
         let place = format!("X-ASSET-URI=\"{PLACE}ad.m3u8\",{STAYS}");
         let mut desk = desk(&[("a", 5, &place)]);
         let low = std::str::from_utf8(&desk.files[&format!("{PLACE}low.m3u8")]).unwrap();
-        let (start, rest) = low.split_once("#EXT-X-BYTERANGE:9020").unwrap();
+        let (third, _) = low.match_indices("#EXT-X-BYTERANGE:").nth(2).unwrap();
+        let (start, rest) = low.split_at(third);
         let start = start.replace("CLASS=", "X-CLASS=");
         let rest = rest.replace("low.mp4", "nowhere.mp4");
-        let ad = format!("{start}#EXT-X-BYTERANGE:9020{rest}").into_bytes();
+        let ad = format!("{start}{rest}").into_bytes();
         desk.files.insert(format!("{PLACE}ad.m3u8"), ad);
         desk.send(Command::Open(Box::new(Opening {
             address: opening(1, &format!("{PLACE}high.m3u8")).address,
