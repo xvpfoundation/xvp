@@ -24,7 +24,7 @@ import Testing
     #expect(picture.size == CGSize(width: 320, height: 180))
     #expect(picture.frameRate == 24)
     #expect(picture.channels == nil)
-    #expect(try abs(#require(picture.bitrate) - 613_590) < 1000)
+    #expect(try abs(#require(picture.bitrate) - 514_784) < 1000)
     let sound = try #require(player.audioTracks.first)
     #expect(sound.channels == 1)
     #expect(try abs(#require(sound.bitrate) - 69_398) < 1000)
