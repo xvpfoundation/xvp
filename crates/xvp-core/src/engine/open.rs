@@ -302,8 +302,8 @@ pub(super) fn single(list: Playlist) -> Lanes {
 
 /// Whether two variants are the same quality at different addresses.
 fn is_twin(one: &hls::Variant, other: &hls::Variant) -> bool {
-    let quality = |v: &hls::Variant| (v.bandwidth, v.resolution.clone(), v.formats.clone());
-    quality(one) == quality(other)
+    (one.bandwidth, &one.resolution, &one.formats)
+        == (other.bandwidth, &other.resolution, &other.formats)
 }
 
 /// One more address for a quality, in case the others fail. None if it is known.
@@ -586,31 +586,65 @@ fn hls_lanes(
             !v.audio.is_empty()
         }
     });
-    let mut offered: Vec<(hls::Variant, Vec<Route>)> = Vec::new();
-    // Which sound belongs to which servers.
-    let mut sounds: Vec<(String, Arc<Vec<hls::Audio>>)> = Vec::new();
-    for variant in variants {
-        let address = absolute(base, &variant.playlist.path)?;
-        let twin = offered.iter_mut().find(|(v, _)| is_twin(v, &variant));
-        let known = twin.as_ref().map_or(&[][..], |(_, routes)| routes);
-        let Some(route) = spare(known, &variant.pathway, address) else {
-            continue;
+    // How close each group of sound is to the one that plays. Of equals, the later one wins.
+    let chosen: Vec<_> = variants.iter().filter(|v| v.audio == audio).collect();
+    let mut ranks: Vec<(&Arc<Vec<hls::Audio>>, [usize; 3])> = Vec::new();
+    for (at, v) in variants.iter().enumerate() {
+        let distance = match chosen.iter().any(|other| is_twin(other, v)) {
+            true => 0,
+            false if chosen.iter().any(|other| other.formats == v.formats) => 1,
+            false => 2,
         };
-        sounds.push((route.pathway.clone(), Arc::clone(&variant.audio)));
-        match twin {
-            Some((_, routes)) => routes.push(route),
-            None => offered.push((variant, vec![route])),
+        match ranks.iter_mut().find(|(group, _)| **group == v.audio) {
+            Some((_, [near, far, _])) => {
+                (*near, *far) = (distance.min(*near), distance.max(*far));
+            }
+            None => ranks.push((&v.audio, [distance, distance, at])),
         }
     }
+    let mut entries = Vec::new();
+    for variant in &variants {
+        let rank = ranks.iter().find(|(group, _)| **group == variant.audio);
+        let [near, far, at] = rank.map_or([0; 3], |(_, rank)| *rank);
+        let rank = ((near * 3 + far) * variants.len()).saturating_sub(at);
+        entries.push((rank, absolute(base, &variant.playlist.path)?, variant));
+    }
+    let mut offered: Vec<(&hls::Variant, Vec<Route>)> = Vec::new();
+    for entry in &entries {
+        // An address is one quality, with the bitrate of its closest sound.
+        let (_, address, variant) = entry;
+        let same = entries.iter().filter(|(_, other, _)| other == address);
+        let best = same.min_by_key(|(rank, ..)| *rank);
+        if !best.is_some_and(|best| std::ptr::eq(best, entry)) {
+            continue;
+        }
+        let twin = offered.iter_mut().find(|(v, _)| is_twin(v, variant));
+        let known = twin.as_ref().map_or(&[][..], |(_, routes)| routes);
+        let route = spare(known, &variant.pathway, address.clone());
+        match twin {
+            Some((_, routes)) => routes.extend(route),
+            None => offered.push((variant, route.into_iter().collect())),
+        }
+    }
+    // The sound that plays comes first. Another one only fills in for servers without it.
+    entries.reverse();
+    sort_by_key(&mut entries, |(rank, ..)| *rank as u64);
+    let sounds = entries.iter().map(|(_, address, variant)| {
+        // Two servers can share a video but not the sound.
+        let own = |route: &&Route| {
+            route.addresses[0] == *address
+                && route.pathway.split('\n').next() == Some(&variant.pathway)
+        };
+        let route = offered.iter().flat_map(|(_, routes)| routes).find(own);
+        let pathway = route.map_or(&variant.pathway, |route| &route.pathway);
+        (pathway, &variant.audio)
+    });
+    let sounds: Vec<_> = sounds.collect();
     let rendition = |quality, routes: Vec<Route>| {
         let first = routes.first().and_then(|route| route.addresses.first());
         let address = first.cloned().unwrap_or_default();
         hls_rendition(open(address), quality, routes)
     };
-    sort_by_key(&mut offered, |(variant, _)| variant.bandwidth);
-    // The sound that most pictures use comes first. Another one only fills in for
-    // servers that do not have it.
-    sort_by_key(&mut sounds, |(_, group)| u64::from(*group != audio));
     let video = offered.iter().map(|(variant, routes)| {
         let quality = Quality {
             bandwidth: variant.bandwidth,
@@ -645,16 +679,20 @@ fn hls_lanes(
                         == (&option.label, &option.language, option.description)
                 });
                 if let Some(twin) = twins.find_map(|twin| twin.playlist.as_ref())
-                    && routes.iter().all(|route| route.pathway != *pathway)
+                    && routes.iter().all(|route| route.pathway != **pathway)
                 {
                     routes.push(Route {
-                        pathway: pathway.clone(),
+                        pathway: (*pathway).clone(),
                         addresses: vec![absolute(base, &twin.path)?],
                     });
                 }
             }
             // Picture and sound prefer the same servers.
-            let order = offered.first().map_or(&[][..], |(_, routes)| routes);
+            let heard = |(v, _): &&(&hls::Variant, _)| chosen.iter().any(|c| is_twin(c, v));
+            let order = offered
+                .iter()
+                .find(heard)
+                .map_or(&[][..], |(_, routes)| routes);
             let order = |route: &Route| order.iter().position(|r| r.pathway == route.pathway);
             sort_by_key(&mut routes, |route| {
                 order(route).map_or(u64::MAX, |at| at as u64)
@@ -960,19 +998,140 @@ low
 #EXT-X-STREAM-INF:BANDWIDTH=2,RESOLUTION=1920x1080,FRAME-RATE=59.940,AUDIO=\"a\"
 high
 ";
-        let hls::Manifest::Master(variants, _) = hls::parse_with_keys(master, false).unwrap()
-        else {
-            panic!("a master playlist");
-        };
-        let offer = Offer::Hls {
+        let picture = vec![picture(640, 360, 29_970), picture(1920, 1080, 59_940)];
+        let expected = [(Track::Video, picture), (Track::Audio, vec![sound(6)])];
+        assert_eq!(shapes(hls_offer(master)), expected);
+    }
+
+    fn hls_offer(master: &str) -> Offer {
+        let mut variants = Vec::new();
+        if let hls::Manifest::Master(all, _) = hls::parse_with_keys(master, false).unwrap() {
+            variants = all;
+        }
+        Offer::Hls {
             variants,
             variables: Arc::default(),
             base: "https://media.test/".to_owned(),
             previews: Vec::new(),
+        }
+    }
+
+    /// Each row is `path@pathway sound:kilobits ...`. The pathway is optional.
+    fn master(rows: &str) -> String {
+        let mut master = "#EXTM3U\n".to_owned();
+        for row in rows.split(", ") {
+            let (video, sounds) = row.split_once(' ').unwrap();
+            let (video, pathway) = video.split_once('@').unwrap_or((video, "."));
+            let server = video.rfind('/').map_or("", |end| &video[..=end]);
+            for (sound, rate) in sounds.split(' ').filter_map(|sound| sound.split_once(':')) {
+                let codec = match sound {
+                    "ac3" => "ac-3",
+                    "ec3" => "ec-3",
+                    _ => "mp4a.40.2",
+                };
+                let id = format!("{server}{sound}");
+                let media = format!(
+                    "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"{id}\",NAME=\"English\",URI=\"{id}\"\n"
+                );
+                if !master.contains(&media) {
+                    master += &media;
+                }
+                master += &format!(
+                    "#EXT-X-STREAM-INF:PATHWAY-ID=\"{pathway}\",BANDWIDTH={rate}000,\
+                     RESOLUTION=640x360,CODECS=\"avc1.4d401e,{codec}\",AUDIO=\"{id}\"\n{video}\n"
+                );
+            }
+        }
+        master
+    }
+
+    fn lanes(master: &str) -> Lanes {
+        let lanes = hls_offer(master).lanes(Time::ZERO, |_| true, &Preferences::default());
+        lanes.unwrap()
+    }
+
+    /// The kilobits and the paths of each quality.
+    fn places(master: &str) -> Vec<String> {
+        let place = |r: &Rendition| {
+            let addresses = r.routes.iter().flat_map(|route| &route.addresses);
+            let paths = addresses.map(|a| a.replace("https://media.test/", " "));
+            format!(
+                "{}{}",
+                r.quality.bandwidth / 1000,
+                paths.collect::<String>()
+            )
         };
-        let picture = vec![picture(640, 360, 29_970), picture(1920, 1080, 59_940)];
-        let expected = [(Track::Video, picture), (Track::Audio, vec![sound(6)])];
-        assert_eq!(shapes(offer), expected);
+        let lane = |all: &Vec<_>| all.iter().map(place).collect::<Vec<_>>().join(", ");
+        lanes(master).iter().map(|(_, all)| lane(all)).collect()
+    }
+
+    fn listed(rows: &str) -> Vec<String> {
+        places(&master(rows))
+    }
+
+    #[test]
+    fn a_video_that_is_listed_with_every_sound_is_one_quality() {
+        assert_eq!(listed("v1 aac:900 ac3:1200"), ["1200 v1", "0 ac3"]);
+        assert_eq!(listed("v1 lo:900 hi:900"), ["900 v1", "0 hi"]);
+        let more = listed("v1 aac:900 ac3:1200, v2 aac:2000");
+        assert_eq!(more, ["900 v1, 2000 v2", "0 aac"]);
+    }
+
+    #[test]
+    fn different_videos_of_one_size_stay_different_qualities() {
+        let videos = listed("v1 aac:900 ac3:1200, v2 aac:900 ac3:1500");
+        assert_eq!(videos, ["1200 v1, 1500 v2", "0 ac3"]);
+        let one = "one/v1 lo:900 hi:1200, one/v2 lo:1200 hi:1500";
+        assert_eq!(listed(one)[0], "1200 one/v1, 1500 one/v2");
+        let both = listed(&format!("{one}, {}", one.replace("one", "two")));
+        assert_eq!(both[0], "1200 one/v1 two/v1, 1500 one/v2 two/v2");
+        let other = listed(&format!("{one}, two/v1 hi:1200, two/v3 hi:2500"));
+        assert_eq!(other[0], "1200 one/v1 two/v1, 1500 one/v2, 2500 two/v3");
+    }
+
+    #[test]
+    fn a_backup_stays_when_the_servers_have_different_other_sounds() {
+        let one = "one/v1 aac:900 ac3:1200, one/v2 aac:2000";
+        let lanes = listed(&format!("{one}, two/v1 aac:900 ec3:1300, two/v2 aac:2000"));
+        assert_eq!(lanes[0], "900 one/v1 two/v1, 2000 one/v2 two/v2");
+        assert_eq!(lanes[1], "0 one/aac two/aac");
+    }
+
+    #[test]
+    fn a_server_without_the_sound_that_plays_has_its_own_quality_and_sound() {
+        let lanes = listed("one/v1@one aac:900 ac3:1200, two/v1@two aac:900");
+        assert_eq!(lanes, ["900 two/v1, 1200 one/v1", "0 one/ac3 two/aac"]);
+    }
+
+    #[test]
+    fn a_sound_keeps_its_other_server_when_both_share_the_video() {
+        let lanes = listed("v1@one lo:900, v1@two hi:1200");
+        assert_eq!(lanes, ["1200 v1", "0 hi lo"]);
+        let lanes = listed("v1@one one/aac:900, v1@two two/aac:900");
+        assert_eq!(lanes, ["900 v1", "0 one/aac two/aac"]);
+    }
+
+    #[test]
+    fn a_backup_has_the_same_sound_if_the_other_server_has_it() {
+        for [one, two] in [["one/v1", "two/v1"], ["one/v1@one", "two/v1@two"]] {
+            let both = listed(&format!("{one} aac:900 ac3:1200, {two} aac:900 ac3:1200"));
+            assert_eq!(both, ["1200 one/v1 two/v1", "0 one/ac3 two/ac3"]);
+        }
+        let equal = listed("one/v1 lo:900 hi:900, two/v1 lo:900 hi:900");
+        assert_eq!(equal[1], "0 one/hi two/hi");
+        let one = "one/v1 aac:900, one/v2 aac:2000, one/v3 aac:3000, one/v4 aac:3500";
+        let two = "two/v1 aac:900 ac3:1200, two/v2 aac:2000 ac3:2300, two/v5 aac:5000";
+        let lanes = listed(&format!("{one}, {two}"));
+        assert!(lanes[0].starts_with("900 one/v1 two/v1, 2000 one/v2 two/v2"));
+        assert_eq!(lanes[1], "0 one/aac two/aac");
+        let one = "one/v1 lo:900, one/v2 lo:2000, one/v3 lo:3000";
+        let lanes = listed(&format!(
+            "{one}, two/v1 lo:900 hi:1200, two/v4 lo:4000 hi:4300"
+        ));
+        assert_eq!(lanes[1], "0 one/lo two/lo");
+        let one = "one/v1@one aac:900, one/v2@one aac:2000";
+        let lanes = listed(&format!("{one}, two/v1@two aac:910 ac3:1210"));
+        assert_eq!(lanes[1], "0 one/aac two/aac");
     }
 
     #[test]
