@@ -217,11 +217,23 @@ export class XvpPlayerElement extends Base {
     this.#internals = this.attachInternals()
     this.#internals.role = 'region'
     // A page can set these before the element exists.
-    for (const name of [...REFLECTED, 'labels', 'volume', 'muted', 'currentTime'] as const) {
+    for (const name of [
+      ...REFLECTED,
+      'labels',
+      'volume',
+      'muted',
+      'currentTime',
+      'playbackRate',
+    ] as const) {
       if (!Object.hasOwn(this, name)) continue
       const value = this[name]
       delete (this as Record<string, unknown>)[name]
-      Object.assign(this, { [name]: value })
+      try {
+        Object.assign(this, { [name]: value })
+      } catch (error) {
+        // An error in here would leave the element without its interface.
+        reportError(error)
+      }
     }
   }
 
@@ -294,6 +306,10 @@ export class XvpPlayerElement extends Base {
   get paused(): boolean {
     return !this.#media.wanted
   }
+  /** Whether it has played to the end. False again once it plays or goes to another place. */
+  get ended(): boolean {
+    return this.#media.state === 'ended'
+  }
   /** Seconds from the start. Assign to seek. */
   get currentTime(): number {
     return this.#media.position
@@ -305,6 +321,17 @@ export class XvpPlayerElement extends Base {
   /** Seconds. Zero while unknown and for a live stream. */
   get duration(): number {
     return this.#media.duration
+  }
+  /** How fast it plays. 1 is the usual speed. */
+  get playbackRate(): number {
+    return this.#media.rate
+  }
+  /** From 0.25 to 3, also before the title is open. It stays for the next titles. */
+  set playbackRate(rate: number) {
+    rate = Number(rate)
+    if (!(rate >= 0.25 && rate <= 3)) throw new RangeError('Use a rate between 0.25 and 3.')
+    this.#media.speed = rate
+    this.#interface?.settings.setSpeed(rate)
   }
   /** From 0 to 1. Unaffected by `muted`. */
   get volume(): number {

@@ -422,6 +422,7 @@ test('taps show the controls, skip at the sides and hold to play fast', async ({
       window.lift = () => send('pointerup')
     }, finger)
     await expect.poll(speed).toBe(2)
+    expect(await ask(page, (player) => player.playbackRate)).toBe(2)
     await expect(page.locator('#bump')).toHaveText('2×')
     await page.evaluate(() => window.lift())
     await expect.poll(speed).toBe(1)

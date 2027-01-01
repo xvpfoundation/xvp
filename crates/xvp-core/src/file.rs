@@ -23,6 +23,7 @@
 //! the only one leaves them out, without the feature `files`.
 
 pub mod avi;
+mod chapters;
 #[cfg(test)]
 mod damage;
 mod flac;
@@ -45,6 +46,7 @@ mod wave;
 mod window;
 
 use avi::Avi;
+use chapters::Chapters;
 use flac::Flac;
 use flv::Flv;
 use frames::Frames;

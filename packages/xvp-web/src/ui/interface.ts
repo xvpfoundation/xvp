@@ -220,15 +220,16 @@ export class Interface {
     const { signal } = this.life
     this.applyLevel()
     this.subtitles.style()
+    // The page can change the speed again as soon as it hears of it, so this comes first.
+    player.on('ratechange', ({ playbackRate }) => {
+      if (!this.hurried) this.settings.speed = playbackRate
+    })
     for (const type of FORWARDED)
       player.on(type, (detail) => element.dispatchEvent(new CustomEvent(type, { detail })))
     // The page can also change these on the player itself.
     player.on('volumechange', ({ volume, muted }) => {
       level.follow(volume, muted)
       this.refresh()
-    })
-    player.on('ratechange', ({ playbackRate }) => {
-      if (!this.hurried) this.settings.speed = playbackRate
     })
     player.subscribe((now) => media.observe(now), { signal, interval: 250 })
   }

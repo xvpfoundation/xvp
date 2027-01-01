@@ -53,7 +53,6 @@ export interface Deeds {
 
 /** What the viewer can change, and the pages of the menu that show it. */
 export class Settings {
-  speed = 1
   repeat: RepeatMode = 'off'
   private voices = false
   private night = false
@@ -69,6 +68,13 @@ export class Settings {
     private readonly words: () => Words,
     private readonly act: Deeds,
   ) {}
+
+  get speed() {
+    return this.media.speed
+  }
+  set speed(rate: number) {
+    this.media.speed = rate
+  }
 
   /** Another title has its turn. What belongs to one title alone starts anew. */
   reset() {
@@ -99,7 +105,7 @@ export class Settings {
   }
 
   setSpeed(rate: number) {
-    this.speed = within(rate, 0.25, 3)
+    this.speed = rate
     const { player, ready } = this.media
     if (player && ready && this.paced) player.playbackRate = this.speed
     this.act.changed()
@@ -281,7 +287,7 @@ export class Settings {
         symbol: 'speed',
         label: words.transport.speed,
         value: words.speed(this.speed),
-        step: (by) => this.setSpeed(this.speed + by * 0.05),
+        step: (by) => this.setSpeed(within(this.speed + by * 0.05, 0.25, 3)),
       },
       ...SPEEDS.map((rate) => ({
         label: words.speed(rate),

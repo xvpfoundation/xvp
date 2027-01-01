@@ -1034,6 +1034,121 @@ test('a page can lower the volume to zero and raise it again', async ({ page }) 
   await expect.poll(sound).toEqual([false, false, 30])
 })
 
+test('the speed is that of a video element, and the menu and the keys agree', async ({ page }) => {
+  await place(page, `<xvp-player preload="none" src="${host.url}/a.mp4"></xvp-player>`, () => {
+    window.rates = []
+    document.addEventListener(
+      'ratechange',
+      ({ target }) => window.rates.push(target.playbackRate),
+      true,
+    )
+  })
+  const speed = () =>
+    ask(page, (player) => [player.playbackRate, player.player?.playbackRate, window.rates])
+  const set = (rate) => ask(page, (player, next) => void (player.playbackRate = next), rate)
+  expect(await speed()).toEqual([1, undefined, []])
+  await set(1.125)
+  expect((await speed())[0]).toBe(1.125)
+  await page.locator('#start').click()
+  await expect.poll(speed).toEqual([1.125, 1.125, [1.125]])
+
+  await set(1.5)
+  await settings(page)
+  await expect(page.getByRole('menuitem', { name: /^Playback speed/ })).toContainText('1.5×')
+  await page.getByRole('menuitem', { name: /^Playback speed/ }).click()
+  await page.getByRole('menuitemradio', { name: '2×' }).click()
+  await page.locator('#stage').press('Shift+<')
+  expect(await speed()).toEqual([1.5, 1.5, [1.125, 1.5, 2, 1.5]])
+
+  // The player refuses what the SDK refuses, and keeps its speed.
+  const refused = await ask(page, (player) =>
+    [0, 4, NaN].flatMap((rate) =>
+      [player, player.player].map((target) => {
+        try {
+          target.playbackRate = rate
+          return ''
+        } catch (error) {
+          return String(error)
+        }
+      }),
+    ),
+  )
+  expect(refused).toEqual(Array(6).fill('RangeError: Use a rate between 0.25 and 3.'))
+  expect((await speed())[0]).toBe(1.5)
+  // Text counts as its number, as on a video element.
+  await set('2')
+  expect((await speed()).slice(0, 2)).toEqual([2, 2])
+  // The last speed counts, also if the page sets it while it hears of another.
+  await ask(page, (player) => {
+    player.addEventListener('ratechange', () => (player.playbackRate = 1.75), { once: true })
+    player.playbackRate = 1.25
+  })
+  expect((await speed()).slice(0, 2)).toEqual([1.75, 1.75])
+  await settings(page)
+  await expect(page.getByRole('menuitem', { name: /^Playback speed/ })).toContainText('1.75×')
+  await page.keyboard.press('Escape')
+  await set(1.5)
+  // It stays for the next title, and for an element that leaves the page and returns.
+  await ask(
+    page,
+    async (player, src) => {
+      player.open(src)
+      player.remove()
+      await new Promise((done) => setTimeout(done, 50))
+      document.querySelector('main').append(player)
+      await player.play()
+    },
+    host.url + '/clip.mp4',
+  )
+  expect((await speed()).slice(0, 2)).toEqual([1.5, 1.5])
+})
+
+test('a wrong speed from before the element exists does not break it', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', ({ message }) => errors.push(message))
+  await place(page, '')
+  const early = (rate) =>
+    page.evaluate((playbackRate) => {
+      // The element is unknown in a document without a window, as before its script has loaded.
+      const player = document.implementation.createHTMLDocument('').createElement('xvp-player')
+      Object.assign(player, { playbackRate })
+      document.querySelector('main').replaceChildren(player)
+      return [player.playbackRate, Boolean(player.shadowRoot.querySelector('#stage'))]
+    }, rate)
+  expect(await early(2)).toEqual([2, true])
+  expect(errors).toEqual([])
+  expect(await early(9)).toEqual([1, true])
+  await expect.poll(() => errors).toEqual(['Use a rate between 0.25 and 3.'])
+})
+
+test('it has ended at the end, until it plays again', async ({ page }) => {
+  await place(page, `<xvp-player muted src="${host.url}/clip.mp4"></xvp-player>`, () => {
+    window.told = []
+    for (const type of ['ended', 'play'])
+      document.addEventListener(type, ({ target }) => window.told.push([type, target.ended]), true)
+  })
+  const ended = () => ask(page, (player) => player.ended)
+  expect(await ended()).toBe(false)
+  const finish = () =>
+    ask(page, async (player) => {
+      await player.play()
+      player.currentTime = player.duration - 0.4
+    })
+  await finish()
+  await expect.poll(ended).toBe(true)
+  await ask(page, (player) => player.play())
+  await expect.poll(ended).toBe(false)
+  expect(await page.evaluate(() => window.told)).toEqual([
+    ['play', false],
+    ['ended', true],
+    ['play', false],
+  ])
+  await finish()
+  await expect.poll(ended).toBe(true)
+  await ask(page, (player) => (player.currentTime = 1))
+  await expect.poll(ended).toBe(false)
+})
+
 /** A page of which the browser knows no press until the first real one. Safari forgets one after a
  * few seconds, and a file that somebody drops is none. */
 function unpressed() {

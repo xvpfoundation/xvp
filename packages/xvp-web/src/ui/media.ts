@@ -99,6 +99,8 @@ export class Media {
   /** Whether the viewer has started one of them. */
   started = false
   failure?: Error
+  /** The speed that the viewer or the page chose, for this and the next titles. */
+  speed = 1
   /** The size that the viewer chose. Without one, the size of the player decides. */
   height?: number
   /** What the player got to open, after the page prepared it. */
@@ -170,6 +172,10 @@ export class Media {
   }
   get duration() {
     return this.ready ? this.player!.duration : this.length
+  }
+  /** The speed now. It differs from the chosen one while the viewer holds the picture. */
+  get rate() {
+    return this.ready ? this.player!.playbackRate : this.speed
   }
   /** Where the viewer can go. A stream that keeps little of its past has no such place. */
   get range(): { readonly start: number; readonly end: number } | undefined {

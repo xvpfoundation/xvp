@@ -582,6 +582,33 @@ fn tags_and_a_cover_come_from_the_header() {
 }
 
 #[test]
+fn chapters_come_from_the_comments() {
+    let frames = fixed(&INFO, 10);
+    let chapters = |comments: &[&str]| {
+        let blocks = [block(4, &comments::block(comments))];
+        let about = open(&build(&INFO, &blocks, &frames)).about;
+        let chapters = about.chapters.into_iter();
+        let chapters: Vec<_> = chapters.map(|c| (c.title, c.start, c.end)).collect();
+        (chapters, about.duration)
+    };
+    let (found, end) = chapters(&[
+        "CHAPTER001=00:00:00.000",
+        "CHAPTER001NAME=One",
+        "TITLE=All",
+        "chapter002=00:00:00.010",
+        "Chapter002Name=Two",
+    ]);
+    let (one, two) = ("One".to_owned(), "Two".to_owned());
+    assert_eq!(found, [(one, 0., 0.01), (two, 0.01, end)]);
+    // The name may come first.
+    let (found, end) = chapters(&["CHAPTER001NAME=Intro", "CHAPTER001=00:00:00.000"]);
+    assert_eq!(found, [("Intro".to_owned(), 0., end)]);
+    // A chapter needs no name, but a time.
+    let (found, end) = chapters(&["CHAPTER1=0:0:0", "CHAPTER2=soon", "CHAPTER2NAME=Two"]);
+    assert_eq!(found, [(String::new(), 0., end)]);
+}
+
+#[test]
 fn a_tag_says_which_speakers_the_channels_are_for() {
     let info = INFO;
     let layout = |mask: u32| {

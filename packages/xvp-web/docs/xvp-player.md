@@ -135,8 +135,9 @@ document.querySelector('#trailer').onclick = () => {
 | `open(source, options?)`                    | Open an address, a file, an item or a list of items. It stays paused |
 | `load()`                                    | Go back to the title of the markup                                   |
 | `play()`, `pause()`                         | Can follow `open()` at once. `play()` returns a promise, see below   |
-| `state`, `paused`, `duration`               | What it does now                                                     |
+| `state`, `paused`, `ended`, `duration`      | What it does now                                                     |
 | `currentTime`, `volume`, `muted`            | Read or change them, also before the title is open                   |
+| `playbackRate`                              | The speed, from 0.25 to 3. The settings show it, too                 |
 | `addSubtitles({ source, label, language })` | Add subtitles to the open title, and show them                       |
 | `showMessage(text)`                         | Show a short message on the picture. Screen readers read it, too     |
 | `focus()`                                   | Give the keys to the player                                          |

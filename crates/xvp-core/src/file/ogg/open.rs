@@ -10,7 +10,6 @@ use super::links::{Border, Ends, LOOK, Mark, Tail};
 use super::packets::Joiner;
 use super::page::{Page, Walk};
 use super::{MAX_LOOK, Ogg, Stream, is};
-use crate::file::labels::in_order;
 use crate::file::window::{Need, READ, Window};
 use crate::file::{About, File, Format, Host, Kind, Only, Step, Track};
 
@@ -555,8 +554,7 @@ impl Opening {
             }
         }
         (about.origin, about.duration) = (from, to - from);
-        let chapters = std::mem::take(&mut notes.chapters).into_iter();
-        about.chapters = in_order(chapters.map(|(_, chapter)| chapter).collect(), to);
+        about.chapters = std::mem::take(&mut notes.chapters).in_order(to);
         about.tags = std::mem::take(&mut notes.tags);
         about.picture = notes.cover();
         (about.duration > 0.).then(|| File {

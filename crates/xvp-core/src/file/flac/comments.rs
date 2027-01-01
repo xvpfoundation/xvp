@@ -1,6 +1,6 @@
 //! Tags in the way of Vorbis: a row of names with values. RFC 9639, section 8.6.
 
-use crate::file::Tags;
+use crate::file::{Chapters, Tags};
 
 /// The fields of each name, in the order of their worth.
 const FIELDS: [(&str, &str); 13] = [
@@ -42,6 +42,14 @@ pub fn read(data: &[u8], tags: &mut Tags) {
             Some(total) => tags.push(Some(field), &[text, b"/", total].concat()),
             None => tags.push(Some(field), text),
         }
+    }
+}
+
+/// Take in the chapters of a block.
+pub fn chapters(data: &[u8], chapters: &mut Chapters) {
+    for (name, value) in Comments::new(data) {
+        let name = String::from_utf8_lossy(name).to_ascii_uppercase();
+        chapters.comment(&name, value);
     }
 }
 
