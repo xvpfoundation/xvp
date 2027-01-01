@@ -77,7 +77,7 @@
   <div class="pixel-tools">
     <div class="presets choice-group" role="group" aria-label="Sample locations">
       <button class="ui-button" type="button" data-spot="lamp" aria-pressed="true">Lamp</button>
-      <button class="ui-button" type="button" data-spot="planet" aria-pressed="false">Planet</button>
+      <button class="ui-button" type="button" data-spot="moon" aria-pressed="false">Moon</button>
       <button class="ui-button" type="button" data-spot="sea" aria-pressed="false">Sea</button>
     </div>
     <output class="rgb" aria-label="Pixel position and color" aria-live="polite" aria-atomic="true">
@@ -93,7 +93,7 @@
       <h3>Aspect ratio on a phone</h3>
 <p>The <strong>aspect ratio</strong> compares width to height. A 16∶9 video is 16 units wide and 9 high. An upright phone screen might be 9∶16.</p>
 <figure class="experiment plate" id="fit-lab" data-screen="phone" data-mode="fit">
-  <figcaption>With <b>Phone</b> selected, switch from <b>Fit</b> to <b>Fill</b>. Then choose <b>Stretch</b>. What happens to the planet?</figcaption>
+  <figcaption>With <b>Phone</b> selected, switch from <b>Fit</b> to <b>Fill</b>. Then choose <b>Stretch</b>. What happens to the shape of the lighthouse?</figcaption>
   <div class="fit-tools">
     <div class="choice-group" role="group" aria-label="Screen shape">
       <button type="button" class="ui-button" data-shape="wide" aria-pressed="false"><i aria-hidden="true"></i>Wide</button>
@@ -109,7 +109,7 @@
   <div class="fit-views">
     <div class="fit-source">
       <div class="fit-map">
-        <img loading="lazy" src="frames/aspect.jpg" width="768" height="432" alt="The original frame with a lighthouse on the left and a round planet on the right">
+        <img loading="lazy" src="frames/aspect.jpg" width="768" height="432" alt="The original frame with a lighthouse on the left and a crescent moon on the right">
         <span aria-hidden="true"></span>
       </div>
       <div class="fit-measure">Original frame <span id="fit-visible">100% visible</span></div>
@@ -131,7 +131,7 @@
       <h2>How video compression works</h2>
       <p><strong>Compression</strong> reduces the data needed to store video. An <strong>encoder</strong> can reuse details that barely change between frames.</p>
       <figure class="experiment plate">
-        <figcaption>Move the slider to 6 frames. Look for the turquoise light at the foot of the planet’s ring. Where does it appear on the <b>Pixel changes</b> map?</figcaption>
+        <figcaption>Move the slider to 6 frames. Look for the turquoise light just above the mountain ridge. Where does it appear on the <b>Pixel changes</b> map?</figcaption>
         <div id="beam-diff-lab">
 
   <div class="plates">
@@ -175,7 +175,7 @@
         <p class="feedback" id="vl-read" role="status"></p>
       </figure>
       <p>Drag back to frame 1. It’s a <strong>keyframe</strong>, so nothing is copied and there are no lines. In <strong>Underwater</strong>, the camera pulls back fast at first, and long lines cover the whole picture.</p>
-      <p>Both clips last four seconds and use the same quality setting. The landing takes 319 kB and the underwater scene 557 kB. Movement and fine detail both cost bits.</p>
+      <p>Both clips last four seconds and use the same quality setting. The landing takes 473 kB and the underwater scene 912 kB. Movement and fine detail both cost bits.</p>
       <details class="deeper">
         <summary>Are these the real motion vectors?</summary>
         <p>Yes. We encoded both clips from our master file with x264, then read the vectors out of the finished files with FFmpeg. They belong to the exact files you’re watching. H.264 measures them in quarter pixels.</p>
@@ -232,15 +232,15 @@
       <details class="deeper">
         <summary>How we calculated the sizes</summary>
         <p>The sample stores brightness for every pixel, but color only once for every four. With 4:2:0 sampling, that averages 1.5 bytes per pixel. The frames need 1,920 × 1,080 × 1.5 × 1,440 = 4,478,976,000 bytes. As RGB, with three bytes per pixel, they would need twice as much. One gigabyte (GB) equals 1,000 megabytes (MB).</p>
-        <p>The master MP4 contains 35,998,356 bytes of H.264 video. With audio, subtitles and metadata, it totals 39.0 MB. The homepage and the clips on this page use smaller copies.</p>
+        <p>The master MP4 contains 35,986,625 bytes of H.264 video. With audio, subtitles and metadata, it totals 38.9 MB. The homepage and the clips on this page use smaller copies.</p>
       </details>
       <h3>How bitrate affects detail</h3>
 <p><strong>Bitrate</strong> measures bits per second. We encoded the same four seconds twice in H.264 at 768 × 432 pixels and 24 fps.</p>
 <figure class="experiment plate" id="quality-lab">
   <figcaption id="quality-guide">At 39 seconds, look at the outer ring of light on the water. Drag or use the arrow keys. Move right for more of the lower bitrate image, left for the higher one.</figcaption>
   <div class="q-stats">
-    <div><b>Lower bitrate</b><span>75 kbps</span>39.6 kB file</div>
-    <div><b>Higher bitrate</b><span>2,491 kbps</span>1,248 kB file</div>
+    <div><b>Lower bitrate</b><span>86 kbps</span>45.1 kB file</div>
+    <div><b>Higher bitrate</b><span>2,490 kbps</span>1,247 kB file</div>
   </div>
   <div class="q-frame">
     <img alt="At the lower bitrate, the lights blur into thick blue bands around the lighthouse." width="768" height="432" loading="lazy" decoding="async" src="frames/low-rate.png">
@@ -519,7 +519,7 @@
           </div>
           <div class="ft-scene" hidden>
             <div class="ft-data">
-              <div class="ft-spread"><span>night-signal.mp4</span><span>39.0 MB</span></div>
+              <div class="ft-spread"><span>night-signal.mp4</span><span>38.9 MB</span></div>
               <div class="ft-file" aria-hidden="true"><i></i></div>
               <div class="ft-zoom" aria-hidden="true"></div>
               <div class="ft-reads">
@@ -549,7 +549,7 @@
               </div>
               <div class="ft-isolate"><span>XVP’s MP4 reader</span></div>
               <div class="ft-chunk">
-                <b>H.264 &nbsp;·&nbsp; 26,627 bytes</b>
+                <b>H.264 &nbsp;·&nbsp; 62,532 bytes</b>
                 <span id="ft-which"></span><span id="ft-hex" aria-live="polite"></span>
               </div>
               <button type="button" id="ft-bytes" class="ft-link">Show last 8 bytes</button>
@@ -1010,16 +1010,16 @@
       <details class="deeper transcript">
         <summary>What the sample video shows and says</summary>
         <p>The default soundtrack mixes music, waves and bells. The words are in the subtitles.</p>
-        <p><b>00:00</b> Waves lap at a lighthouse beneath a ringed planet. In a sunlit room, Mum, a puffin in a blue scarf, whistles three notes. She dips her head on the last one. The little keeper wears a yellow scarf. “Mum whistled three notes to call me home.”</p>
+        <p><b>00:00</b> Waves lap at a rocky island with a lighthouse. The sun is low between the mountains. In a sunlit room, Mum, a puffin in a blue scarf, whistles three notes. She dips her head on the last one. The little keeper wears a yellow scarf. “Mum whistled three notes to call me home.”</p>
         <p><b>00:07</b> Fish swim past a submerged cottage. Bubbles drift up from the chimney. “Our house is under the waves now.”</p>
-        <p><b>00:12</b> Brass gears turn inside the lighthouse. Three hammers tap out Mum’s tune on bells. “So I taught the lighthouse her song.”</p>
+        <p><b>00:12</b> Brass gears turn inside the lighthouse. Bells play Mum’s tune. “So I taught the lighthouse her song.”</p>
         <p><b>00:19</b> The keeper holds a blue feather beside an empty stretch of brass railing. “I saved her a place on the rail.”</p>
         <p><b>00:24</b> The beam sweeps across the sky. Two notes sound on the left. The keeper tilts its head and listens. “Tonight, I stopped at two.”</p>
-        <p><b>00:31.5</b> A bell rings on the right, followed by a wavering whistle. A turquoise light rises from the mountains and traces an arc across the planet towards the tower. “Someone out there knew the third.”</p>
+        <p><b>00:31.5</b> A bell rings on the right, followed by a wavering whistle. A turquoise light rises from the mountains and arcs towards the tower. “Someone out there knew the third.”</p>
         <p><b>00:36</b> Seen from above, rings of light spread across the sea as the bells echo.</p>
         <p><b>00:39</b> “I’d know that wobble anywhere.” Mum flies in from the right and lands on the rail beside the keeper.</p>
         <p><b>00:45</b> The puffins trade whistles, close their eyes and lean together under the northern lights. “This time, I called Mum home.”</p>
-        <p><b>00:54</b> Three golden dots light up under the title <cite>Night Signal</cite> as the tune plays once more.</p>
+        <p><b>00:54</b> Three dots light up under the title <cite>Night Signal</cite> as the tune plays once more.</p>
       </details>
       <p>Further reading at FFmpeg.org includes <a href="https://ffmpeg.org/about.html">tools and libraries</a> and <a href="https://ffmpeg.org/ffmpeg.html#Detailed-description">how FFmpeg processes media</a>.</p>
     </div>

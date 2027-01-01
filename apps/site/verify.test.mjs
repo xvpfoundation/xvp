@@ -444,6 +444,12 @@ test('homepage previews cover the whole sample and lie inside their sheet', asyn
   assert.equal(end, 60)
 })
 
+test('the frame 757 exercise decodes packets from the shared film', () => {
+  const film = readFileSync('../../samples/night-signal.mp4')
+  const packets = readFileSync('src/articles/how-video-works/frames/packets.bin')
+  assert.ok(packets.length > 0 && film.includes(packets))
+})
+
 test('a cached range can only be completed with the same film', async () => {
   const file = 'night-signal-360.mp4'
   const url = origin + '/' + file

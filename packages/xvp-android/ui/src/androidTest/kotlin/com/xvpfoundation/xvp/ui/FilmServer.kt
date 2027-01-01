@@ -92,7 +92,7 @@ internal class FilmServer private constructor(private val assets: AssetManager) 
 
         /** Length and beginning of each part of `high.mp4`, see `high.m3u8`. */
         private val PARTS =
-            listOf("20508@836", "36758@21344", "22143@58102", "35034@80245", "23094@115279", "33623@138373")
+            listOf("20699@836", "35471@21535", "23784@57006", "34738@80790", "23517@115528", "34367@139045")
         private const val HEAD = "#EXT-X-MAP:URI=\"high.mp4\",BYTERANGE=\"836@0\""
     }
 }

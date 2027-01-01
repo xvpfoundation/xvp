@@ -28,7 +28,25 @@ Mum used to whistle three notes to call a little puffin home. Now the puffin kee
 | `artifacts/Night-Signal.blend`                                                   | Blender timeline with the editable 3D scenes and cover                                |
 | `artifacts/Night-Signal-Scenes/`                                                 | Individual Blender projects for each shot                                             |
 
-## Rebuild the film
+## Refresh the shared sample
+
+The current player sample comes from the 4K render. Keep the master outside Git. To repeat the encode, set `master` to the path of the 60-second master with two audio tracks, English and Arabic subtitles and five chapters. Run from the repository root in Bash.
+
+```sh
+mkdir -p .tools/night-signal
+encode=(ffmpeg -v error -y -i "$master" -map 0:v:0 -map 0:a -map 0:s -map_chapters 0
+  -c copy -vf scale=1920:1080:flags=lanczos,format=yuv420p -c:v libx264 -preset medium
+  -b:v 4800k -g 48 -sc_threshold 0 -force_key_frames 0,12,24,36,48
+  -passlogfile .tools/night-signal/sample -colorspace bt709 -color_trc bt709 -color_primaries bt709
+  -bsf:v h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1)
+"${encode[@]}" -pass 1 -f null -
+"${encode[@]}" -pass 2 -movflags +faststart samples/night-signal.mp4
+node samples/showcase/verify.mjs
+```
+
+Refresh the [website copies and poster](../../apps/site/README.md#cloudflare-workers-builds), the [interactive article](../../apps/site/README.md#interactive-article), the two brand examples and the test clips below. Re-encoding changes byte ranges even when the frame times stay the same.
+
+## Rebuild the original film
 
 The 8K pass composites eleven native-resolution shots, then creates the 4K and 1080p pictures by downsampling. Run these commands from the repository root on a Mac with Metal, Blender 5.3, the Swift compiler, Rust with edition 2024 support and FFmpeg with libx264 and hardware HEVC Main 10 support at 8K via VideoToolbox. Allow about 25 GB for intermediate frames and encodes. Regenerating a scene overwrites its generated Blender file. Save hand edits under a new name.
 
@@ -70,7 +88,7 @@ ffmpeg -v error -y -ss 5 -i samples/night-signal.mp4 -t 4 \
 
 Other test clips are made from that excerpt or by FFmpeg:
 
-- The pictures in `testdata/stream`, and `Old.avi` and `channel.ts` of the Android tests, come from the excerpt.
+- The pictures in `testdata/stream`, and `Old.avi`, `small.mp4` and `channel.ts` of the Android tests, come from the excerpt. Keep the HLS and DASH byte ranges together with the ranges in the Android tests’ `MediaServer.kt` and `FilmServer.kt`.
 - `Camera.mov`, `Disc.mpg`, `Old.wmv`, `Signs.mkv`, `Signs.mp4`, `Still.mp4` and `Studio.mkv` hold test pictures and tones of FFmpeg.
 - `dvbsub.ts`, `dvdsub.mpg` and `sup.m2ts` hold the same media as the `.mkv` files of these names.
 
