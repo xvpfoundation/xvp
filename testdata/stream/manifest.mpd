@@ -7,12 +7,12 @@
           <SegmentList timescale="48000">
             <Initialization range="0-836" />
             <SegmentTimeline><S d="96000" /><S d="96000" /><S d="96000" /><S d="96000" /><S d="96000" /><S d="96000" /></SegmentTimeline>
-            <SegmentURL mediaRange="837-9206" />
-            <SegmentURL mediaRange="9207-22147" />
-            <SegmentURL mediaRange="22148-31167" />
-            <SegmentURL mediaRange="31168-44185" />
-            <SegmentURL mediaRange="44186-53758" />
-            <SegmentURL mediaRange="53759-66018" />
+            <SegmentURL mediaRange="837-9070" />
+            <SegmentURL mediaRange="9071-21648" />
+            <SegmentURL mediaRange="21649-30929" />
+            <SegmentURL mediaRange="30930-43759" />
+            <SegmentURL mediaRange="43760-53145" />
+            <SegmentURL mediaRange="53146-65666" />
           </SegmentList>
         </Representation>
         <Representation id="high" mimeType="video/mp4" codecs="avc1.4d4015" bandwidth="110000" width="320" height="180" frameRate="24">
@@ -20,12 +20,12 @@
           <SegmentList timescale="48000">
             <Initialization range="0-835" />
             <SegmentTimeline><S d="96000" /><S d="96000" /><S d="96000" /><S d="96000" /><S d="96000" /><S d="96000" /></SegmentTimeline>
-            <SegmentURL mediaRange="836-21343" />
-            <SegmentURL mediaRange="21344-58101" />
-            <SegmentURL mediaRange="58102-80244" />
-            <SegmentURL mediaRange="80245-115278" />
-            <SegmentURL mediaRange="115279-138372" />
-            <SegmentURL mediaRange="138373-171995" />
+            <SegmentURL mediaRange="836-21534" />
+            <SegmentURL mediaRange="21535-57005" />
+            <SegmentURL mediaRange="57006-80789" />
+            <SegmentURL mediaRange="80790-115527" />
+            <SegmentURL mediaRange="115528-139044" />
+            <SegmentURL mediaRange="139045-173411" />
           </SegmentList>
         </Representation>
       </AdaptationSet>

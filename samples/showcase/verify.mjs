@@ -106,7 +106,7 @@ for (const path of [shared, ...process.argv.slice(2)]) {
     '-frames:v',
     '2',
     '-vf',
-    'scale=960:540,crop=40:40:620:268',
+    'scale=960:540,crop=40:40:570:224',
     '-pix_fmt',
     'rgb24',
     '-f',

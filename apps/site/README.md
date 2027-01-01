@@ -55,7 +55,16 @@ Workers Builds compiles the player from the same commit, as it does for [xvp.app
 
 The production watch paths must cover `*`, because any merge can bring a new contributor.
 
-A new decoder or movie needs one full local build and the CLI deployment below. Then update the digests in `codecs/published.txt`, or those of the four MP4s and `seek.jpg` in `published-media.json`. The player and article share the first frame from the 1080p encode. After changing the movie, refresh the checked-in still for both build modes with `ffmpeg -i dist/night-signal-1080.mp4 -frames:v 1 -q:v 2 -y src/night-signal-start.jpg`, then build again.
+A new decoder or movie needs one full local build and the CLI deployment below. Then update the digests in `codecs/published.txt`, or those of the four MP4s and `seek.jpg` in `published-media.json`. The player and article share the first frame from the 1080p encode. After changing the movie, refresh the checked-in posters with FFmpeg and libaom, then build again.
+
+```sh
+ffmpeg -i dist/night-signal-1080.mp4 -frames:v 1 -vf scale=1280:720:flags=lanczos -q:v 2 -y src/night-signal-start.jpg
+for width in 828 1280 1920; do
+  ffmpeg -i dist/night-signal-1080.mp4 -map 0:v:0 -map_chapters -1 -frames:v 1 \
+    -vf "scale=$width:-2:flags=lanczos,setsar=1" -c:v libaom-av1 -cpu-used 5 -still-picture 1 \
+    -crf 26 -pix_fmt yuv420p -y "src/night-signal-start-$width.avif"
+done
+```
 
 ## Deploy with the Cloudflare CLI
 
@@ -163,6 +172,8 @@ Check a status against the code, tests or package README before changing it, and
 [How video works](http://127.0.0.1:8787/articles/how-video-works/) is the web edition of the original standalone XVP article. Its chapters and glossary are in `content/articles/how-video-works.html`, and `article.mjs` puts them together. The exercises and media live in `src/articles/how-video-works/`. It takes the sample video of the homepage apart. The chapter clips, original compressed frame packets and decoder comparison are specific to this article.
 
 The lines of the motion vectors belong to `clips/land.mp4` and `clips/pull.mp4`, four seconds each of `samples/night-signal.mp4` from 42 and 8 seconds. A clip and its `.bin` go together: after encoding one again, export its vectors again too, with FFmpeg's `export_mvs`. `reader.js` describes the file.
+
+The frame tour reads `frames/packets.bin` from the start of the video packet at 30 seconds through the end of the last video packet before 32 seconds, including the intervening audio. Use the same encode for the offsets, sizes, presentation times, decoder configuration and example bytes in `reader.js`. Check the frame types and decoding order against the explanation in the tour.
 
 The simulations run the engine's own decisions, compiled from `content/articles/how-video-works.rs` and kept in `reader.js`. That file says how to renew them.
 

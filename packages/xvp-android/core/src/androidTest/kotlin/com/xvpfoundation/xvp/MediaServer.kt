@@ -93,8 +93,8 @@ internal val RecordedRequest.first: Int
 internal val RecordedRequest.isForLater: Boolean
     get() =
         when (name) {
-            "low.mp4" -> first >= 22_076
-            "high.mp4" -> first >= 58_111
+            "low.mp4" -> first >= 21_649
+            "high.mp4" -> first >= 57_006
             "english.mp4" -> first >= 13_401
             else -> false
         }
