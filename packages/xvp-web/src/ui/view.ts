@@ -224,10 +224,11 @@ export function arrange(view: View, touch: boolean) {
     focused.focus({ preventScroll: true })
 }
 
-/** Give up the least important controls until the others have room. */
+/** Give up the least important controls until the others have room. Captions go before mute,
+ * because the menu has them too. */
 export function squeeze(view: View) {
   const { row, top, centre, volume, chapter, forward, back, pip, mute, time, cc, settings } = view
-  const candidates = [volume, chapter, forward, back, pip, mute, time, cc, settings]
+  const candidates = [volume, chapter, forward, back, pip, time, cc, mute, settings]
   for (const control of candidates) control.classList.remove('crowded')
   const sizes = candidates.map((control) => control.offsetWidth)
   for (const bar of [row, top, centre]) {
