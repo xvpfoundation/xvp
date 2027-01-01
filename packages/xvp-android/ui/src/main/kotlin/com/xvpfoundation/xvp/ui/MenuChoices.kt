@@ -210,7 +210,9 @@ private fun nameIn(address: String): String? {
     val last = Uri.decode(uri.encodedPath?.substringAfterLast('/')) ?: return null
     if (uri.scheme != ContentResolver.SCHEME_CONTENT) return last.withoutEnding().ifBlank { null }
     // Other apps have codes for their files, such as "video:1234". Only an ending shows that it is a name.
-    val file = last.substringAfterLast('/').substringAfterLast(':')
+    // A document starts with its storage, such as "primary:Movies/Film.mp4". Any other colon is part of the name.
+    val isDocument = uri.pathSegments.let { it.getOrNull(it.size - 2) == "document" }
+    val file = (if (isDocument) last.substringAfter(':') else last).substringAfterLast('/')
     return file.withoutEnding().takeIf { it != file && it.isNotBlank() }
 }
 
