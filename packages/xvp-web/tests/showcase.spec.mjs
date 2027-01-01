@@ -93,8 +93,8 @@ test('the controls fit a thumb in every window, also in fullscreen', async ({ br
       expect(Math.abs(stage.x + stage.width / 2 - width / 2), size).toBeLessThan(1)
       const boxes = []
       // A narrow player gives up buttons that the menu has too, but never these.
-      const always = ['play', 'settings', 'full', 'seek']
-      for (const id of [...always, 'back-ten', 'forward-ten', 'mute', 'cc', 'pip']) {
+      const always = ['play', 'mute', 'settings', 'full', 'seek']
+      for (const id of [...always, 'back-ten', 'forward-ten', 'cc', 'pip']) {
         const box = await page.locator('#' + id).boundingBox()
         const which = id + ' at ' + size
         if (!box) {

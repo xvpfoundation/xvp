@@ -1015,6 +1015,45 @@ test('a video that starts by itself is silent until someone wants the sound', as
   expect(await page.evaluate(() => Object.keys(localStorage))).not.toContain('xvp-player')
 })
 
+for (const [lang, mute, unmute] of [
+  ['en', 'Mute', 'Unmute'],
+  ['ar', 'كتم الصوت', 'إلغاء كتم الصوت'],
+]) {
+  test('a narrow player on a wide page keeps its mute button in ' + lang, async ({ page }) => {
+    await place(
+      page,
+      `<xvp-player lang="${lang}" muted preload="auto" src="${host.url}/clip.mp4">
+        <track kind="subtitles" srclang="en" label="English" src="${host.url}/en.vtt"/>
+      </xvp-player>`,
+    )
+    await expect.poll(() => state(page)).toBe('paused')
+    await ask(page, (player) => void (player.volume = 0.5))
+    await page.locator('#start').click()
+    await expect.poll(() => state(page)).toBe('playing')
+    await toggle(page)
+    await expect.poll(() => state(page)).toBe('paused')
+    const button = page.locator('#mute')
+    const sound = () => ask(page, ({ muted, volume }) => [muted, volume])
+    for (const width of [320, 375, 480]) {
+      await ask(page, (player, wide) => void (player.style.width = wide + 'px'), width)
+      await expect(page.locator('#stage')).toHaveCSS('width', width + 'px')
+      await expect(button).toHaveAccessibleName(unmute)
+      await button.click()
+      expect(await sound()).toEqual([false, 0.5])
+      await expect(button).toHaveAccessibleName(mute)
+      await button.press('Enter')
+      expect(await sound()).toEqual([true, 0.5])
+    }
+    // With less room still, captions go first. The menu has them too.
+    await ask(page, (player) => {
+      player.style.width = '320px'
+      player.insertAdjacentHTML('beforeend', '<i slot="controls" style="width: 100px"></i>')
+    })
+    await expect(page.locator('#cc')).toBeHidden()
+    await expect(button).toBeVisible()
+  })
+}
+
 test('a page can lower the volume to zero and raise it again', async ({ page }) => {
   await place(page, `<xvp-player preload="auto" src="${host.url}/a.mp4"></xvp-player>`)
   await expect.poll(() => state(page)).toBe('paused')
