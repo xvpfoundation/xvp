@@ -86,6 +86,47 @@ export function decorations(
 }
 
 type Group = { element: HTMLElement; cue: CaptionCue }
+type Rect = { left: number; top: number; right: number; bottom: number }
+const GAP = 1
+const overlap = (a: number, b: number) => (b - a > 1e-6 ? b - a : 0)
+const mediaMap = new WeakMap<HTMLElement, HTMLVideoElement | HTMLCanvasElement>()
+
+/** Pick the vertical offset in `[minTop, maxTop]` nearest to `blockTop` clear of obstacles. */
+export function placeSecondBlock(
+  blockTop: number,
+  blockHeight: number,
+  blockLeft: number,
+  blockRight: number,
+  minTop: number,
+  maxTop: number,
+  obstacles: readonly Rect[],
+) {
+  const upper = Math.max(minTop, maxTop)
+  const clamp = (y: number) => Math.min(upper, Math.max(minTop, y))
+  const target = clamp(blockTop)
+  const span = (o: Rect) => Math.min(blockRight, o.right) - Math.max(blockLeft, o.left)
+  const blockers = obstacles.filter(
+    (o) => span(o) > Math.min(blockRight - blockLeft, o.right - o.left) / 1024,
+  )
+  if (!blockers.length) return target
+  const candidates = [target, minTop, upper]
+  for (const o of blockers)
+    candidates.push(o.top - GAP - blockHeight, o.bottom + GAP, o.top - blockHeight, o.bottom)
+  let [best, bestA, bestB, bestD] = [target, Infinity, Infinity, Infinity]
+  for (const raw of candidates) {
+    const y = clamp(raw)
+    let [a, b] = [0, 0]
+    for (const o of blockers) {
+      const s = span(o)
+      a += overlap(Math.max(y, o.top), Math.min(y + blockHeight, o.bottom)) * s
+      b += overlap(Math.max(y, o.top - GAP), Math.min(y + blockHeight, o.bottom + GAP)) * s
+    }
+    const d = Math.abs(y - target)
+    if (a < bestA || (a === bestA && (b < bestB || (b === bestB && d < bestD))))
+      [best, bestA, bestB, bestD] = [y, a, b, d]
+  }
+  return best
+}
 
 // Measure only after the browser has shaped and wrapped the text. Recompute
 // from authored anchors on every resize, never from a previous displacement.
@@ -94,6 +135,8 @@ function layout(
   plane: HTMLElement,
   dialogue: HTMLElement[],
   groups: Group[],
+  second: HTMLElement[] = [],
+  secondTop?: number,
 ) {
   const picture = plane.getBoundingClientRect()
   const viewport = overlay.getBoundingClientRect()
@@ -103,11 +146,25 @@ function layout(
   const height = Math.min(picture.bottom, viewport.bottom) - top
   if (width <= 0 || height <= 0) return
 
+  const scaleX = overlay.clientWidth > 0 ? viewport.width / overlay.clientWidth : 1
+  const scaleY = overlay.clientHeight > 0 ? viewport.height / overlay.clientHeight : 1
+  const custom = secondTop !== undefined && second.length > 0
+  const obstacles: Rect[] = []
+  const add = (r: DOMRect) =>
+    r.width > 0 &&
+    r.height > 0 &&
+    obstacles.push({
+      left: (r.left - viewport.left) / scaleX,
+      top: (r.top - viewport.top) / scaleY,
+      right: (r.right - viewport.left) / scaleX,
+      bottom: (r.bottom - viewport.top) / scaleY,
+    })
   const rows = new Float64Array((dialogue.length + groups.length) * 5)
   let offset = 0
   for (const element of dialogue) {
     const r = element.getBoundingClientRect()
     rows.set([r.left - left, r.top - top, r.width, r.height, 0], offset)
+    if (custom) add(r)
     offset += 5
   }
   for (const { element, cue } of groups) {
@@ -132,14 +189,55 @@ function layout(
     rows.set([x, y, r.width, r.height, cue.vertical === 'rl' ? -2 : cue.vertical ? 2 : 1], offset)
     offset += 5
   }
-  const positions = position_captions(width, height, rows)
-  if (!positions) return
-  // Only translation changes. It cannot change an observed box's dimensions.
-  offset = dialogue.length * 2
-  for (const { element } of groups) {
-    const x = (positions[offset++]! + left - picture.left) / picture.width
-    const y = (positions[offset++]! + top - picture.top) / picture.height
-    element.style.translate = `${100 * x}cqw ${100 * y}cqh`
+  const positions = groups.length ? position_captions(width, height, rows) : undefined
+  if (groups.length && !positions && !custom) return
+  if (positions) {
+    // Only translation changes. It cannot change an observed box's dimensions.
+    offset = dialogue.length * 2
+    for (let i = 0; i < groups.length; i++) {
+      const px = positions[offset++]!
+      const py = positions[offset++]!
+      const x = (px + left - picture.left) / picture.width
+      const y = (py + top - picture.top) / picture.height
+      const g = groups[i]!.element
+      g.style.translate = `${100 * x}cqw ${100 * y}cqh`
+      if (custom)
+        for (const el of g.style.overflow === 'hidden' ? [g] : g.children)
+          add(el.getBoundingClientRect())
+    }
+  }
+  if (!custom) return
+  for (const canvas of overlay.querySelectorAll('[data-xvp-image-layer="0"] canvas'))
+    add(canvas.getBoundingClientRect())
+  let [blockL, blockR, blockH] = [Infinity, -Infinity, GAP * (second.length - 1)]
+  const items = second.map((element) => {
+    const r = element.getBoundingClientRect()
+    const [w, h, l] = [r.width / scaleX, r.height / scaleY, (r.left - viewport.left) / scaleX]
+    const cur = parseFloat(element.style.translate.split(' ')[1] ?? '') || 0
+    blockL = Math.min(blockL, l)
+    blockR = Math.max(blockR, l + w)
+    blockH += h
+    return { element, h, offsetTop: (r.top - viewport.top) / scaleY - cur }
+  })
+  const media = mediaMap.get(plane)
+  const h0 = overlay.clientHeight
+  const tr = media?.style.transform ?? ''
+  const sideways = /rotate\((?:90|270)deg\)/.test(tr)
+  const m = /translate\([^,]+,\s*([^%]+)%\).*scale\([^,]+,\s*([^)]+)\)/.exec(tr)
+  const cy = h0 / 2 + (m ? (parseFloat(m[1]!) / 100) * (media?.clientHeight ?? 0) : 0)
+  const baseH = sideways ? picture.width / scaleX : picture.height / scaleY
+  const halfH = (baseH / 2) * (m ? Math.abs(parseFloat(m[2]!)) : 1)
+  const [picTop, picBottom] = [Math.max(0, cy - halfH), Math.min(h0, cy + halfH)]
+  if (picBottom <= picTop) return
+  const css = getComputedStyle(overlay)
+  const pad = (v: string) => parseFloat(v) || 0
+  const minTop = Math.max(picTop, pad(css.paddingTop))
+  const maxTop = Math.min(picBottom, h0 - pad(css.paddingBottom)) - blockH
+  const target = picTop + secondTop * (picBottom - picTop)
+  let y = placeSecondBlock(target, blockH, blockL, blockR, minTop, maxTop, obstacles)
+  for (const { element, h, offsetTop } of items) {
+    element.style.translate = `0 ${y - offsetTop}px`
+    y += h + GAP
   }
 }
 
@@ -150,10 +248,13 @@ export function renderCues(
   cues: CaptionCue[],
   fonts: WeakMap<CaptionCue, string>,
   announcements?: HTMLElement,
+  secondTop?: number,
 ) {
   const fragment = document.createDocumentFragment()
   const groups = new Map<string, Group>()
   const dialogue: HTMLElement[] = []
+  const fixed: HTMLElement[] = []
+  const second: HTMLElement[] = []
   let plane: HTMLElement | undefined
   for (const cue of cues) {
     const box = document.createElement('span')
@@ -196,25 +297,22 @@ export function renderCues(
       box.style.order = '-1'
       box.style.fontSize = '0.85em'
       box.setAttribute('aria-hidden', 'true')
+      if (secondTop !== undefined)
+        box.style.cssText +=
+          ';position:absolute;top:0;left:0;right:0;margin-inline:auto;inline-size:fit-content'
+      second.push(box)
     }
     if (cue.secondary || cue.x === undefined) {
+      if (!cue.secondary) fixed.push(box)
       dialogue.push(box)
       fragment.append(box)
       continue
-    }
-    if (!plane) {
-      const viewport = document.createElement('div')
-      viewport.style.cssText = 'position:absolute;inset:0;container-type:size'
-      plane = viewport.appendChild(document.createElement('div'))
-      plane.style.cssText =
-        'position:absolute;left:50%;top:50%;translate:-50% -50%;container-type:size'
-      fragment.append(viewport)
     }
     const { x, y = 0, anchorX = 0, anchorY = 0, vertical, size, align, region } = cue
     const key = [x, y, anchorX, anchorY, vertical, size, region?.index, cue.line].join('/')
     let group = groups.get(key)?.element
     if (!group) {
-      group = plane.appendChild(document.createElement('div'))
+      group = document.createElement('div')
       group.style.cssText =
         'position:absolute;left:0;top:0;display:flex;flex-direction:column;max-block-size:100%;max-inline-size:100%;inline-size:max-content'
       if (region) {
@@ -232,6 +330,16 @@ export function renderCues(
     box.style.maxInlineSize = '100%'
     box.style.textAlign = align ?? 'center'
     group.append(box)
+  }
+  const customSecond = secondTop !== undefined && second.length > 0
+  if (customSecond || groups.size) {
+    const viewport = document.createElement('div')
+    viewport.style.cssText = 'position:absolute;inset:0;container-type:size'
+    plane = viewport.appendChild(document.createElement('div'))
+    plane.style.cssText =
+      'position:absolute;left:50%;top:50%;translate:-50% -50%;container-type:size'
+    for (const { element } of groups.values()) plane.append(element)
+    fragment.append(viewport)
   }
   // The content box excludes the controls. Leave room for both languages at
   // large text sizes, including the 1px gaps between adjacent boxes.
@@ -263,17 +371,24 @@ export function renderCues(
   if (!plane) return
   const picture = plane
   const boxes = Array.from(groups.values())
-  const observer = new ResizeObserver(() => layout(overlay, picture, dialogue, boxes))
+  const primary = customSecond ? fixed : dialogue
+  let currentTop = secondTop
+  const place = (nextTop = currentTop) => {
+    currentTop = nextTop
+    layout(overlay, picture, primary, boxes, second, currentTop)
+  }
+  const observer = new ResizeObserver(() => place())
   // The overlay's content size also tracks the inset above the controls.
   observer.observe(overlay)
   observer.observe(plane)
   for (const element of dialogue) observer.observe(element)
   for (const { element } of boxes) observer.observe(element)
-  return { plane, observer }
+  return { plane, observer, place }
 }
 
 /** Use intrinsic dimensions, independent of the player's CSS pixel size. */
 export function fitCues(plane: HTMLElement, picture: HTMLVideoElement | HTMLCanvasElement) {
+  mediaMap.set(plane, picture)
   const width = 'videoWidth' in picture ? picture.videoWidth : picture.width
   const height = 'videoHeight' in picture ? picture.videoHeight : picture.height
   const { objectFit } = picture.style

@@ -361,6 +361,9 @@ export interface CaptionStyle {
   announce?: boolean
   /** Hide the built-in overlay when rendering active cues yourself. */
   hidden?: boolean
+  /** Distance from the top of the visible picture to the top of the second subtitle text, as a
+   * fraction from 0 to 1. Leave out for automatic placement. */
+  secondTop?: number
 }
 
 /** Descriptive container tags. Values are untrusted plain text. */
@@ -1243,7 +1246,7 @@ export interface PlayerSubtitles {
    * starts at zero. Throws a `RangeError` beyond that. */
   setDelay(seconds: number): void
   /** Replaces all earlier settings, so `{}` restores the defaults. It stays for later sources.
-   * Throws a `RangeError` for an invalid size. */
+   * Throws a `RangeError` for an invalid size or second subtitle position. */
   setStyle(style: CaptionStyle): void
 }
 

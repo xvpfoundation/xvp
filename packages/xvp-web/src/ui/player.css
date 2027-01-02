@@ -93,6 +93,9 @@
 #stage.shown #screen {
   --xvp-caption-inset: max(var(--rest), calc(var(--raised) + var(--under, 0px)));
 }
+#stage.shown:is(.headed, .touch, :has(#unmute:not([hidden]))) #screen {
+  --xvp-caption-top-inset: calc(var(--hit) + max(var(--pad), var(--above, 0px)));
+}
 /* Two lines fit between the picture and the controls, which do not dim them there. */
 #stage.tall #screen {
   --xvp-caption-inset: max(calc(var(--below) - 3.4 * var(--caption, 15px)), var(--rest));
@@ -1378,6 +1381,9 @@ kbd {
     --hit: 48px;
     --icon: 28px;
     --pad: 18px;
+  }
+  #stage.shown:is(.headed, .touch, :has(#unmute:not([hidden]))) #screen {
+    --xvp-caption-top-inset: calc(48px + max(18px, var(--above, 0px)));
   }
   #time,
   #chapter-now {

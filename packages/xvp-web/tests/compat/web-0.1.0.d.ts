@@ -220,6 +220,9 @@ export interface CaptionStyle {
     announce?: boolean;
     /** Hide the built-in overlay when rendering active cues yourself. */
     hidden?: boolean;
+    /** Distance from the top of the visible picture to the top of the second subtitle text, as a
+     * fraction from 0 to 1. Leave out for automatic placement. */
+    secondTop?: number;
 }
 /** Descriptive container tags. Values are untrusted plain text. */
 export interface FileTags {

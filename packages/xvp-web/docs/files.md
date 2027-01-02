@@ -285,7 +285,11 @@ CEA services from the video, or one of each in either order.
 
 The two languages share a delay. The second appears above ordinary dialogue in
 smaller type. Its cues have `secondary: true`. Screen readers announce only the
-first language. Use `subtitles.selectSecond(null)` to clear the second language,
+first language. Pass `secondTop` to `subtitles.setStyle` as a fraction from 0
+to 1 to place the top of the second text block at that distance from the top of
+the visible picture. Omit it for automatic placement. It keeps the first
+language in place and moves to the nearest free space when it would overlap the
+first language or controls. Use `subtitles.selectSecond(null)` to clear the second language,
 `subtitles.select(null)` to clear a primary track or `subtitles.load(null)` to
 clear a primary file.
 

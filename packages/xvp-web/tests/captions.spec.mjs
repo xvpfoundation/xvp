@@ -611,3 +611,161 @@ test('TTML regions follow the fitted picture, alignment and replacement', async 
   await page.keyboard.press('ArrowRight')
   await expect(overlay).toBeEmpty()
 })
+
+test('second subtitle position moves while paused, avoids collisions and resets', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.locator('#stats').click()
+  await expect(page.locator('#state')).toHaveText('paused')
+  const host = page.locator('xvp-player')
+  const stage = page.locator('#stage')
+  const overlay = page.locator('[data-xvp-captions]')
+  const read = () =>
+    overlay.evaluate((box) => {
+      const pic = (box.querySelector('[data-fit]') ?? box).getBoundingClientRect()
+      const area = box.getBoundingClientRect()
+      const css = getComputedStyle(box)
+      const rect = (el) => {
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return {
+          top: r.top - pic.top,
+          bottom: r.bottom - pic.top,
+          size: getComputedStyle(el).fontSize,
+        }
+      }
+      return {
+        primary: rect(box.querySelector('span:not([aria-hidden])')),
+        second: rect(box.querySelector('span[aria-hidden]')),
+        img: rect(box.querySelector('[data-xvp-bitmap]')),
+        height: pic.height,
+        picTop: pic.top,
+        areaTop: area.top,
+        areaHeight: area.height,
+        padTop: parseFloat(css.paddingTop) || 0,
+        safeBottom:
+          Math.min(pic.bottom, area.bottom - (parseFloat(css.paddingBottom) || 0)) - pic.top,
+      }
+    })
+  const style = (next) => host.evaluate(({ player }, s) => player.subtitles.setStyle(s), next)
+  const at = (secondTop, extra) => style({ size: 22, secondTop, ...extra })
+  const css = (el, next) => el.evaluate((n, s) => Object.assign(n.style, s), next)
+  const load = (first, second) =>
+    host.evaluate(
+      ({ player: { subtitles: s } }, [a, b]) => {
+        if (a === null) s.select(null)
+        else if (a !== undefined) s.load(Array.isArray(a) ? Uint8Array.from(a) : a)
+        if (b === null) s.selectSecond(null)
+        else if (b !== undefined) s.loadSecond(b)
+      },
+      [first, second],
+    )
+  const times = () =>
+    host.evaluate(({ player }) =>
+      player.playback.activeCues.map((c) => [c.secondary, c.start, c.end]),
+    )
+  const wait = (fn) => expect.poll(fn).toBe(true)
+  const waitRead = (fn) => wait(async () => fn(await read()))
+  const near = (a, b, tol = 1.5) => Math.abs(a - b) < tol
+  const apart = (a, b) => a.top >= b.bottom - 0.5 || a.bottom <= b.top + 0.5
+  const y = (s, r = s.second) => r.top + s.picTop - s.areaTop
+  const topClear = () =>
+    page.locator('#top').evaluate((bar) => {
+      const top = bar.getBoundingClientRect()
+      const s = bar.getRootNode().querySelector('[data-xvp-captions] [aria-hidden]')
+      return !!s && top.height > 0 && s.getBoundingClientRect().top >= top.bottom - 0.5
+    })
+  const vtt = (text) => `WEBVTT\n\n00:00.000 --> 00:20.000\n${text}`
+  await at()
+  await load(null)
+  await load(vtt('First line one\nFirst line two'), vtt('Second line one\nSecond line two'))
+  await expect(overlay.locator('span')).toHaveCount(2)
+  const [auto, cuesBefore] = [await read(), await times()]
+  expect(auto.second.bottom).toBeLessThanOrEqual(auto.primary.top)
+  for (const bad of [-0.1, 1.1, Number.NaN, Number.POSITIVE_INFINITY])
+    await expect(at(bad)).rejects.toThrow()
+  expect(await read()).toEqual(auto)
+  await at(0.15)
+  await waitRead((s) => near(s.second.top, 0.15 * s.height))
+  const placed = await read()
+  expect(await times()).toEqual(cuesBefore)
+  expect(near(placed.primary.top, auto.primary.top, 0.5)).toBe(true)
+  expect([placed.primary.size, placed.second.size]).toEqual([auto.primary.size, auto.second.size])
+  expect(placed.second.bottom).toBeLessThanOrEqual(placed.primary.top)
+  await at(0)
+  await wait(topClear)
+  await stage.evaluate((el) => el.classList.remove('fresh'))
+  await stage.evaluate((el) => el.classList.add('shown', 'headed', 'touch'))
+  await wait(topClear)
+  await stage.evaluate((el) => el.classList.remove('shown', 'headed', 'touch'))
+  await waitRead((s) => near(s.second.top, 0))
+  await at(1)
+  await waitRead((s) => s.second.bottom <= s.primary.top && s.second.bottom <= s.safeBottom + 0.5)
+  await at(0.55)
+  await overlay.evaluate((box) => box.style.setProperty('--xvp-caption-inset', '220px'))
+  await waitRead((s) => s.second.bottom <= s.primary.top && s.primary.bottom <= s.safeBottom + 1)
+  await overlay.evaluate((box) => box.style.removeProperty('--xvp-caption-inset'))
+  await waitRead((s) => near(s.second.top, 0.55 * s.height))
+  await css(host, { width: '480px', height: '180px' })
+  await waitRead((s) => s.second.bottom <= s.primary.top && s.second.top >= -0.5)
+  await css(host, { width: '', height: '' })
+  await waitRead((s) => near(s.second.top, 0.55 * s.height))
+  await css(host, { transform: 'scale(0.5)', transformOrigin: 'top left' })
+  await at(0.3)
+  await waitRead((s) => near(s.second.top / s.height, 0.3, 0.01))
+  await css(host, { transform: '', transformOrigin: '' })
+  const pic = (s) => host.evaluate(({ player }, v) => player.picture.setStyle(v), s)
+  await css(host, { width: '500px', height: '697px' })
+  await pic({ rotation: 90 })
+  await at(0.1)
+  await waitRead((s) => s.height < 400 && near(y(s), (s.areaHeight - 500) / 2 + 50, 2))
+  await pic({})
+  await css(host, { width: '', height: '' })
+  await at()
+  const [ay, ap] = [auto.second.top, auto.primary.top]
+  await waitRead((s) => near(s.second.top, ay, 1) && near(s.primary.top, ap, 0.5))
+  const ass = (text) =>
+    `[Script Info]\nPlayResY: 360\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, Alignment\nStyle: Main,sans-serif,18,&H00FFFFFF,2\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:20.00,Main,,0,0,0,,${text}`
+  await at(0, { authored: true })
+  await load(undefined, ass('{\\fad(1,1)\\fscy200}Scaled'))
+  await waitRead((s) => near(s.second.top, s.padTop))
+  await load(ass('{\\pos(192,180)\\fscy200}Primary'), vtt('Second text'))
+  await at(0.4, { authored: true })
+  await waitRead((s) => !!s.second && apart(s.second, s.primary))
+  await css(host, { width: '640px', height: '480px' })
+  await pic({ panY: 0.25 })
+  await load(vtt('Primary'), vtt('Second text'))
+  await at(0)
+  await waitRead((s) => near(y(s), 180, 2))
+  await pic({})
+  await css(host, { width: '', height: '' })
+  await at()
+  await load('WEBVTT\n\n00:00.000 --> 00:20.000 line:20% position:50% size:60%\nFixed cue', null)
+  await expect(overlay.locator('span')).toHaveCount(1)
+  const fixed = (await read()).primary.top
+  await at(0.2)
+  expect((await read()).primary.top).toBeCloseTo(fixed, 0)
+  await load(undefined, vtt('Second text'))
+  await waitRead((s) => !!s.second && near(s.primary.top, fixed, 1) && apart(s.second, s.primary))
+  const topSup = Buffer.from(displaySet(0, true))
+  for (let i = 0; i < topSup.length - 3; i++)
+    if (topSup[i] === 1 && topSup[i + 1] === 44 && topSup[i + 2] === 1 && topSup[i + 3] === 134)
+      [topSup[i + 2], topSup[i + 3]] = [0, 40]
+  await load([...topSup], null)
+  await expect(page.locator('[data-xvp-bitmap]')).toBeVisible()
+  const imgTop = (await read()).img.top
+  await at(0.08)
+  await load(undefined, vtt('Second text'))
+  await waitRead((s) => !!s.second && near(s.img.top, imgTop, 0.5) && apart(s.second, s.img))
+  await load(undefined, null)
+  await at()
+  await css(host, { width: '640px', height: '360px' })
+  await waitRead((s) => near(s.height, 360, 1))
+  const rotImg = (await read()).img.top
+  await pic({ rotation: 90 })
+  await waitRead((s) => near(y(s, s.img), rotImg, 0.5))
+  await pic({})
+  await css(host, { width: '', height: '' })
+  await style({})
+})
